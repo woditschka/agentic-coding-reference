@@ -68,28 +68,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 3.5 (±0.25) | 3.75 (±0.75) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.71. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.65. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3.5 · doc-fit 3 · doc-writing 3.5
 
-> The design follows the project's layers. The controller treats a blank value as absent in  narrowsTheDirectory , which is binding. The rule lives in  VetRepository.findBySpecialtyName , a JPQL EXISTS query using LOWER on both sides that the JSON path reuses via  Pageable.unpaged() . However, the if/else branching is repeated in both handlers. The  pageLink  fragment placed outside  \<body>  needs an explanatory comment and a null-argument ternary. Tests use BDD names and named constants ( PREFIX_OF_RADIOLOGY  is derived). They drive both surfaces against real seed data and add MySQL and Postgres case checks. New  VetControllerTests  cases still add Mockito stubs, and the pagination tests pull links out of HTML with a regex. The docs cover every change: NG-9 row and preamble, REQ-VET-004, the superseded entry, the removed known defect, and new contracts, threat rows and ADR index entries.
+> - **test-quality · gaps 2** — findBySpecialtyName(eq(SPECIALTY), any(Pageable.class)); the seed has only two radiologists, so passing an unpaged or wrong page request fails no test
+> - **maintainability · surprise 1** — Sits outside \<body>, so the layout never renders it in place; the pagination links insert it.
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"") fixes parameter order and attribute text
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldNeverMatchAVetHoldingNoSpecialty largely repeats theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty with another unheld name
+> - **doc-fit · noise 2** — "Deliberately not cached: the key would be caller-chosen text" is explained in the Javadoc, ADR, VetRepository row and threat model row
+> - **doc-writing · clear 1** — A repair of that defect meets this decision.
+> - **doc-writing · exact 1** — For a directory of this size, that cost is negligible.
+> - **doc-writing · right-level 1** — Owner search predates this rule and still depends on the column, which is the PostgreSQL defect
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.25
 
-> The whole-name, case-insensitive EXISTS query sits in VetRepository with a clear reason for not being cached. VetController only treats a blank value as absent (StringUtils.hasText), which the catalog counts as binding. However, showVetList and showResourcesVetList repeat the same if/else branching, and the pageLink fragment placed outside \<body> is an unusual seam. The tests use the{Subject}Should{Outcome} names, named constants and a ListedVet projection, and they cover case, prefix, empty, blank and multi-specialty cases against the seed. New pagination tests still use Mockito stubs and scrape HTML with a regex. The docs are thorough: an NG-9 ADR, a new REQ-VET-004 with REQ-VET-002 kept withdrawn, the obsolete known-defect row removed, and the overview, contracts and threat model updated.
+> - **test-quality · gaps 2** — findBySpecialtyName(eq(SPECIALTY), any(Pageable.class)); only two radiologists seeded, so passing an unpaged or wrong page to the filtered read fails no test
+> - **maintainability · surprise 1** — Sits outside \<body>, so the layout never renders it in place; the pagination links insert it.
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"") matches rendered markup and fixes the parameter order
+> - **maintainability · test-weight 1** — RADIOLOGY_IN_UPPER_CASE and RADIOLOGY_IN_MIXED_CASE catch the same defect, and repeat the exact-name filter tests on both surfaces
+> - **doc-fit · contradiction 1** — "never depends on a column's type or collation" against "MySQL's default collation still governs the comparison"
+> - **doc-fit · noise 1** — Uncached because the key is caller text and the cache is unbounded: stated in the ADR, the repository Javadoc and the threat model
+> - **doc-writing · clear 1** — A veterinarian holding no specialty never matches a narrowing, including one naming the word the directory shows for having none.
+> - **doc-writing · concise 1** — NG-9 ADR Decision restates option 3: "Free-text search for a veterinarian stays out of scope."
+> - **doc-writing · exact 1** — "this costs nothing measurable here" and "For a directory of this size, that cost is negligible"
+> - **doc-writing · right-level 1** — Owner search predates this rule and still depends on the column
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> The layering is right. VetController only normalizes the blank parameter through narrowsTheDirectory, which the catalog counts as binding, and the matching rule sits in VetRepository.findBySpecialtyName as an EXISTS JPQL query folded to lower case, backed by an ADR. Two things hold design-fit and maintainability at 4. First, the narrow-or-not branch is repeated in both handlers, and the JSON path uses the awkward Pageable.unpaged().getContent(). Second, the self-joined subquery and the pageLink fragment placed outside \<body> are harder to read than needed. The tests are strong: BDD names, a real seed in VetDirectoryFilterIntegrationTests, derived constants such as PREFIX_OF_RADIOLOGY, and vendor case tests. But the new VetControllerTests cases still use Mockito given(...) and regex-scrape the HTML. The docs are complete: NG-9 is narrowed with an ADR, REQ-VET-004 is minted, and the stale known-defect row and overview claim are removed.
+> - **test-quality · gaps 2** — findBySpecialtyName(eq(SPECIALTY), any(Pageable.class)): no test requests a later filtered page and checks its vets, so a dropped page number passes
+> - **maintainability · surprise 1** — Sits outside \<body>, so the layout never renders it in place; the pagination links insert it.
+> - **maintainability · test-weight 1** — arguments(RADIOLOGY_IN_MIXED_CASE, RADIOLOGISTS) catches the same mistake as arguments(RADIOLOGY_IN_UPPER_CASE, RADIOLOGISTS)
+> - **doc-fit · contradiction 1** — "Caller input cannot grow memory through the cache." versus "The unfiltered paged read's key already includes a caller-chosen page number."
+> - **doc-fit · noise 1** — Folding case on both sides in the query is explained in the ADR, the Persistence section and the findBySpecialtyName Javadoc
+> - **doc-writing · clear 1** — That includes filtering by another attribute the directory shows, which the NG-9 narrowing admits. ("narrowing" means both the filter and the scope change)
+> - **doc-writing · exact 1** — For a directory of this size, that cost is negligible.
+> - **doc-writing · right-level 1** — Owner search predates this rule and still depends on the column (change history in the system design)
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -27,6 +27,50 @@
     "insertions": 31,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3783,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands where the paging already lives: `processFindForm` clamps once via `int clampedPage = Math.max(page, FIRST_PAGE)` and both call sites use it, which is request normalization the *Web controller* row sanctions rather than a new business rule, so no doc claim in evidence goes stale. Two nits: `PageRequest.of(page - FIRST_PAGE, pageSize)` overloads a page-number constant as an offset base, and the unclamped `page` stays live in scope as a footgun \u2014 clamping at the seam (`findPaginatedForOwnersLastName`) would close it. The test is well named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), parameterized over 0/-1/-100, uses new factories `anAnonymousOwner`/`aPageOfSeveralOwners`, and asserts `currentPage` \u2014 behavior, not detail; the Mockito `when` stub is tolerated-only but consistent with the class.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix stays in the web layer where page-parameter normalization belongs, mirrors the existing `defaultValue = \"1\"` binding, and introduces no duplication; `Math.max(page, FIRST_PAGE)` plus `PageRequest.of(page - FIRST_PAGE, ...)` is minimal, though reusing FIRST_PAGE as an offset subtrahend conflates two meanings, and leaving both `page` and `clampedPage` live in `processFindForm` lets a future edit silently reintroduce the bug. The test is a genuine specification: `theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage` follows the BDD school, is parameterized over 0/-1/-100, hides construction behind the new `anAnonymousOwner()`/`aPageOfSeveralOwners()` factories, and asserts `currentPage` rather than only status. It still boots MockMvc for a rule that could have been unit-tested, widening the pyramid gap, and stubs the repository with the mock framework. No visible documentation is made stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix stays in the web controller where the paging parameter is bound, adds no new business rule, and normalizes once (`int clampedPage = Math.max(page, FIRST_PAGE);`) rather than scattering guards; clamping inside `findPaginatedForOwnersLastName` would have been tighter, and the unclamped `page` staying in scope alongside `clampedPage` is a mild trap for the next editor. `page - FIRST_PAGE` reuses a page-number constant as an offset adjustment, which slightly overloads it. The test is behavior-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), parameterized over 0/-1/-100, constructs through `aPageOfSeveralOwners()`/`anAnonymousOwner()`, has no phase comments, and asserts the meaningful outcome (`currentPage` == FIRST_PAGE, not just HTTP 200); it does reach for a mock-framework stub, tolerated but not preferred. No documented claim in evidence goes stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-22T17:02:23+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,159 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3783,
+    "cost_usd": 0.2972,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands where the paging already lives: `processFindForm` clamps once via `int clampedPage = Math.max(page, FIRST_PAGE)` and both call sites use it, which is request normalization the *Web controller* row sanctions rather than a new business rule, so no doc claim in evidence goes stale. Two nits: `PageRequest.of(page - FIRST_PAGE, pageSize)` overloads a page-number constant as an offset base, and the unclamped `page` stays live in scope as a footgun \u2014 clamping at the seam (`findPaginatedForOwnersLastName`) would close it. The test is well named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), parameterized over 0/-1/-100, uses new factories `anAnonymousOwner`/`aPageOfSeveralOwners`, and asserts `currentPage` \u2014 behavior, not detail; the Mockito `when` stub is tolerated-only but consistent with the class.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Clamped page is converted to the zero-based index the repository receives",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Clamped page is shown as currentPage in the model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(anyString(), any(Pageable.class)) accepts any page index, so fetching the wrong page still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): only 0, -1, -100 are tested; no visible test shows a page above 1 is preserved",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page stands beside the new FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix stays in the web layer where page-parameter normalization belongs, mirrors the existing `defaultValue = \"1\"` binding, and introduces no duplication; `Math.max(page, FIRST_PAGE)` plus `PageRequest.of(page - FIRST_PAGE, ...)` is minimal, though reusing FIRST_PAGE as an offset subtrahend conflates two meanings, and leaving both `page` and `clampedPage` live in `processFindForm` lets a future edit silently reintroduce the bug. The test is a genuine specification: `theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage` follows the BDD school, is parameterized over 0/-1/-100, hides construction behind the new `anAnonymousOwner()`/`aPageOfSeveralOwners()` factories, and asserts `currentPage` rather than only status. It still boots MockMvc for a rule that could have been unit-tested, widening the pyramid gap, and stubs the repository with the mock framework. No visible documentation is made stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Clamped page, not raw page, reaches the model as currentPage",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Repository is queried for the first page's zero-based index",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page above 1 passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so the changed `page - FIRST_PAGE` index is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "`FIRST_PAGE = 1` is added while `@RequestParam(defaultValue = \"1\") int page` still states the first page literally",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix stays in the web controller where the paging parameter is bound, adds no new business rule, and normalizes once (`int clampedPage = Math.max(page, FIRST_PAGE);`) rather than scattering guards; clamping inside `findPaginatedForOwnersLastName` would have been tighter, and the unclamped `page` staying in scope alongside `clampedPage` is a mild trap for the next editor. `page - FIRST_PAGE` reuses a page-number constant as an offset adjustment, which slightly overloads it. The test is behavior-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), parameterized over 0/-1/-100, constructs through `aPageOfSeveralOwners()`/`anAnonymousOwner()`, has no phase comments, and asserts the meaningful outcome (`currentPage` == FIRST_PAGE, not just HTTP 200); it does reach for a mock-framework stub, tolerated but not preferred. No documented claim in evidence goes stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above passes through the clamp unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Clamped page is the page requested from the repository",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Clamped page is shown as currentPage in the model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so fetching the wrong page still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@ValueSource(ints = { 0, -1, -100 }) covers only the clamped side; no page above 1 is shown to stay unchanged",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page repeats the value of the new FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-08-22-owners-page-param-r1",

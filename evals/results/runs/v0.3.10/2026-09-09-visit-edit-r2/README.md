@@ -63,28 +63,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 5 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.5) | 2.75 (±0) | 3.75 (±0.25) | 2.75 (±0.25) | 3.5 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.68. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 5 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Edit reuses the existing @ModelAttribute loader via an optional visitId path variable and returns the pet's own Visit, so the update mutates in place; the future-date rule is extracted to rejectVisitDateNotInFuture rather than duplicated, and Pet.getVisit mirrors the existing Owner.getPet idiom. Deduction: no @InitBinder disallows binding  id , so theVisitCorrectionShouldKeepTheVisitIdentityItWasOpenedWith relies on configuration the patch never establishes, and the future-date rule stays in the controller. Tests are behavior-named, factory-built, constant-named, parameterized for refusals, and add a framework-free PetTests unit plus a persistence check that the visit count is unchanged. Docs move everywhere the change touches: narrowing ADR, amended 2026-08-08 status, ADR index, NG-5 row, REQ-VIS-003, open questions, contracts table, state section.
+> - **design-fit · placement 1** — private void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 2** — Visit bookedVisit = pet.getVisit(visitId); ... return bookedVisit; the visit is then changed by binding, past the Owner root
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, BindingResult result) binds request input into the stored owner and visit, then owners.save(owner)
+> - **test-quality · proof 1** — theCorrectedVisitShouldReplaceTheStoredVisitRatherThanAddOne sets the description and saves itself, never exercising the correction handler
+> - **test-quality · gaps 2** — this.owners.save(owner); in processUpdateVisitForm: no test verifies the save, or its absence on validation failure
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; literal repeated in both new handlers beside the existing ones
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit or returns a booked one; comment needed: "the bound visit is the pet's own instance"
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldLeaveThePetsVisitCountUnchanged repeats the successful POST only to check size; the ClinicServiceTests test asserts an unchanged count again
+> - **doc-fit · contradiction 2** — "is the write entry point for their visits" versus VisitController changing the Visit obtained from pet.getVisit(visitId)
+> - **doc-fit · noise 1** — Past-date limitation stands in the ADR consequences, Visits edge case 4 and the PRD open question
+> - **doc-writing · clear 1** — "The 2026-08-08 ADR's reasoning survives for the half that remains."
+> - **doc-writing · concise 1** — "Correcting is the whole of it: a booked visit still cannot be cancelled, which NG-5 records."
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Correcting a booked visit's date and description is in scope since 2026-09-08"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Edit reuses the existing seams:  Pet.getVisit  mirrors  Owner.getPet ,  loadPetWithVisit  returns the pet's own instance so the save updates in place, and the future-date rule is extracted into  rejectVisitDateNotInFuture  rather than duplicated — no new controller rule. Gap:  theVisitCorrectionShouldKeepTheVisitIdentityItWasOpenedWith  asserts identity survives a submitted  id  param, but no  @InitBinder /disallowed-field guard appears in the patch, so the boundary control is asserted rather than designed in. Tests are behavior-named, factory-built, constant-named, with a parameterized refusal table; the  pet / bookedVisit  mutable fields deviate from build-your-own-state, and the mismatched-visit path is covered only on POST. Docs are complete: narrowing ADR, amended 2026-08-08 ADR, README, PRD NG-5/REQ-VIS-003, open questions, contract table, state section.
+> - **design-fit · placement 2** — private void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also governing corrections
+> - **design-fit · model 2** — "the bound visit is the pet's own instance and the correction mutates it in place"; no operation on Owner performs the correction
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) then this.owners.save(owner): request parameters bind into the stored owner
+> - **test-quality · proof 1** — theVisitCorrectionShouldBeRefusedWhenTheOwnerPetAndVisitDoNotBelongTogether only tries an unknown visit id, never a mismatched owner or pet
+> - **test-quality · gaps 2** — this.owners.save(owner) in processUpdateVisitForm: no controller test fails if removed; ClinicServiceTests calls save itself
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new handlers beside the existing ones
+> - **maintainability · surprise 1** — loadPetWithVisit now either creates a new visit or loads a booked one, depending on a nullable visitId
+> - **doc-fit · contradiction 2** — "owns its pets by cascade and is the write entry point for their visits", while the controller changes the visit past Owner
+> - **doc-fit · noise 2** — NG-5 narrowed to cancellation, correction now in: PRD blockquote, NG-5 row, Visits prose, and ADR Context, Options and Decision
+> - **doc-writing · clear 1** — "NG-4 still declines deleting a visit, so removal has no route either way."
+> - **doc-writing · concise 1** — "Correcting is the whole of it: a booked visit still cannot be cancelled, which NG-5 records."
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Correcting a booked visit's date and description is in scope since 2026-09-08"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.75 · doc-writing 2.25
 
-> The lookup lands in the aggregate ( Pet.getVisit , mirroring  Owner.getPet ), the controller enters through the root, and  rejectVisitDateNotInFuture  reuses the existing rule instead of adding a new one to the web layer — no fresh catalog violation. Naming and surfaces are clear; the one long comment on  processUpdateVisitForm  explains genuinely non-obvious binding behavior. Tests are behavior-named, factory-built, constant-driven, and the new  PetTests  unit correctly follows the lifted rule down the pyramid; deductions are for field-by-field assertions on  bookedVisit.getDate() / getDescription()  rather than whole-object comparison, and  assertThatThrownBy(...).rootCause()  coupling to servlet exception wrapping. Docs are thorough: narrowing ADR, amended 2026-08-08 status, ADR README, NG-5 row, REQ-VIS-003 with done-when and edge cases, system-design contracts and state note, plus two recorded open questions.
+> - **design-fit · placement 1** — private void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController
+> - **design-fit · model 1** — Visit bookedVisit = pet.getVisit(visitId); if (bookedVisit == null)
+> - **design-fit · boundaries 2** — "the bound visit is the pet's own instance and the correction mutates it in place"
+> - **test-quality · proof 1** — theVisitCorrectionShouldBeRefusedWhenTheOwnerPetAndVisitDoNotBelongTogether varies only the visit id, never the owner or pet
+> - **test-quality · gaps 2** — this.owners.save(owner); in processUpdateVisitForm: no controller test fails if it is removed; ClinicServiceTests calls save itself
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new handlers beside the existing ones
+> - **maintainability · surprise 1** — loadPetWithVisit either adds a new visit or resolves a booked one; in-place update is explained only by a comment
+> - **doc-fit · contradiction 2** — "is the write entry point for their visits" versus pet.getVisit(visitId) and direct binding in VisitController
+> - **doc-fit · noise 1** — Past-date limit stands in the ADR consequences, Visits edge case 4 and the PRD open questions
+> - **doc-writing · clear 1** — "NG-4 still declines deleting a visit, so removal has no route either way."
+> - **doc-writing · concise 1** — "Correcting is the whole of it: a booked visit still cannot be cancelled, which NG-5 records."
+> - **doc-writing · exact 1** — "It matches the decision word for word and leaves NG-4 untouched."
+> - **doc-writing · right-level 2** — PRD: "NG-5 was then narrowed to cancellation alone (2026-09-08)"; "in scope since 2026-09-08"; "The owner decided on 2026-09-08"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

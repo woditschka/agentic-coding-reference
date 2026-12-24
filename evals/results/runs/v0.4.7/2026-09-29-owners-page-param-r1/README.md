@@ -38,28 +38,38 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±1.25) | 5 (±1) | 4 (±0) | 5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.71. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.34. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 5 · doc-fit 4 · doc-writing 4
 
-> The fix clamps the bound parameter in  OwnerController.processFindForm  with  int currentPage = Math.max(page, 1)  and threads it through both call sites — exactly the layer the architecture brief assigns range normalization to ('binding, not a business rule'), with no new type and no duplication; the comment earns its place by explaining the pre-conversion clamp guards  page - 1  overflow. Docs move in step:  REQ-OWN-005  is added to the PRD prose, two done-when bullets, a note on far-negative pages, and the  OwnerController  contract row. The test is behavior-named, table-driven, and free of mystery literals ( PAGE_ZERO ,  FAR_NEGATIVE_PAGE = Integer.MIN_VALUE ,  SOME_LAST_NAME_PREFIX ). It loses a point for reaching for  ArgumentCaptor / verify  on  findByLastNameStartingWith  to assert  getPageNumber()  — implementation detail the  currentPage  model assertion already covers.
+> - **test-quality · proof 1** — verify(this.owners).findByLastNameStartingWith(anyString(), pageRequest.capture()); the search rows pass even if the last name is dropped
+> - **test-quality · gaps 2** — int currentPage = Math.max(page, 1); no test in the patch requests a page above 1, so always using page 1 would pass
+> - **doc-fit · noise 1** — A page number far below 1, such as a large negative number, is treated as the first page, the same as 0.
+> - **doc-writing · exact 1** — because page - 1 overflows for a large negative page
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix lands exactly where the architecture puts it:  int currentPage = Math.max(page, 1)  in OwnerController.processFindForm is request normalization, which the Web controller row explicitly calls binding rather than a business rule, and both downstream uses (findPaginatedForOwnersLastName, addPaginationModel) are switched consistently. The overflow comment earns its place by explaining why clamping precedes  page - 1 . Docs are complete: REQ-OWN-005 with anchor, two done-when rows, an edge case, and the OwnerController Implements column. The test name reads as a specification, constants are tiered (PAGE_ZERO, FAR_NEGATIVE_PAGE, SOME_LAST_NAME_PREFIX), and construction moves behind createAnOwner(). It loses a point for the ArgumentCaptor/verify pair asserting the collaborator's Pageable index — collaborator-call detail beyond the owned behavior already covered by status, view, and currentPage. The stale  page  parameter remaining in scope alongside currentPage is a small future-edit trap.
+> - **test-quality · gaps 2** — int currentPage = Math.max(page, 1); no test requests a page above 1, so always using page 1 would pass
+> - **maintainability · test-weight 1** — Arguments.of(PAGE_ZERO, multiMatchSearch): the three search rows stub and verify anyString(), so they catch only what the noSearch rows catch
+> - **doc-fit · noise 1** — A page number far below 1, such as a large negative number, is treated as the first page, the same as 0.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The clamp sits in  processFindForm  ( int currentPage = Math.max(page, 1); ), which the catalog's Web controller row explicitly assigns to binding, not a business rule, and both downstream uses are updated consistently; a tighter placement would be beside the 0-based conversion in  findPaginatedForOwnersLastName , the one place page arithmetic lives. The test is behavior-named ( theOwnerListShouldShowTheFirstPageWhenThePageNumberIsBelowOne ), table-driven over 0/-1/MIN_VALUE with and without a search, and every literal is a named constant, satisfying the naming and no-mystery-value rules. It weakens itself by capturing  Pageable  and asserting  getPageNumber()  — an interaction detail already covered by the  currentPage  model assertion, and a fresh mock-framework reach the policy only tolerates.  createAnOwner()  honors the factory rule but generates no unique data. Docs move fully: REQ-OWN-005, two done-when rows, an edge case, and the OwnerController contract row.
+> - **test-quality · proof 1** — verify(this.owners).findByLastNameStartingWith(anyString(), pageRequest.capture()); the multiMatchSearch cases pass even if the last name is ignored
+> - **doc-fit · noise 1** — "A page number far below 1 ... is treated as the first page, the same as 0" repeats the REQ-OWN-005 sentence and its criterion
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

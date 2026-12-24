@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±2) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.29. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the architecture brief places it:  OwnerController.processFindForm  normalizes the bound parameter ( int page = Math.max(requestedPage, 1) ), which the Web controller row calls binding rather than a business rule, so no layering or placement debt is added; the explicit  name = "page"  keeps the renamed parameter bound. Naming ( requestedPage  vs  page ) is self-explanatory with no narration comments. The test is behavior-named, four-phase, free of phase comments, uses named defaults ( george() ,  anOwner() ), and asserts the observable outcome ( currentPage == 1 ) plus status and view; a row-per-class table covers 0 and -1. Minor roughness: the any-argument  when(...)  stub is the tolerated-not-encouraged path, and  @ValueSource(strings=...)  types an int parameter as String. Docs move with the code: new  [REQ-OWN-005]  text, anchor, done-when row, and the  OwnerController  traceability row.
+> No defect found.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the explicit  @RequestParam(name = "page")  plus the  requestedPage / page  split keeps the intent readable with no new type, seam, or duplication. Documentation moves with the code: REQ-OWN-005 is added to the PRD prose with a matching done-when row, and the  OwnerController  row in system-design.md gains the new requirement, leaving no stale claim visible in the evidence. The test is behavior-named, four-phase, table-driven with both boundary rows named, and asserts the observable  currentPage  outcome; minor noise only — the second owner in  PageImpl  is irrelevant to the outcome yet visible to the reader.
+> - **test-quality · gaps 2** — @ValueSource(strings = { "0", "-1" }) expects only currentPage 1; no page above 1, so an ignored page parameter or constant 1 passes
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and renaming the bound param to  requestedPage  while keeping the downstream  page  variable leaves the rest of the method untouched — no duplication, no new type, no layer drift. Naming is clear and the surface stays one line. The test is behavior-named ( theOwnerListShouldShowTheFirstPageFor... ), states both rows, asserts the observable outcome (200, view,  currentPage  1) rather than internals, and uses  george() / anOwner() . It still reaches for a mock-framework stub ( when(this.owners...) ) and stages a second, outcome-irrelevant owner in  firstPage . Docs move fully: REQ-OWN-005 plus its done-when in prd.md, and the OwnerController traceability row.
+> No defect found.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

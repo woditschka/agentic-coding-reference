@@ -63,28 +63,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.25 (±0) | 2.5 (±0) | 2.75 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.77. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.75. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Placement is sound: SpecialtyController.java:37-41 binds and delegates only, grouping and ordering live in the immutable SpecialtyDirectoryEntry record (defensive List.copyOf, named comparators), and dependencies are constructor-injected. Two nits: directoryOf is a domain-service-shaped operation hung on an entry type, and SpecialtyRepository gives a non-root lookup type its own repository without an ADR. Tests are the strongest part — behavior names throughout, hand-written stubs instead of a mock framework, and a framework-free unit test for the read model. But specialty(...)/vet(...) factories are duplicated verbatim in both test classes, StubSpecialtyRepository is a shared mutable bean restored in @BeforeEach, and containsExactly(3, 1, 2) is bare-id scaffolding. specialtyList.html:24 concatenates a trailing space to separate holders — a display hack. Docs (PRD, contracts, persistence, security, open questions, ADR index) are all current.
+> - **design-fit · boundaries 1** — public static List\<SpecialtyDirectoryEntry> directoryOf(... — public type and factory, called only by package-private SpecialtyController
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldPresentTheHoldersOfASpecialtyInAStableOrder: stub already supplies Linda Douglas before Rafael Ortega, so it passes unsorted; the entry test catches it
+> - **test-quality · gaps 2** — "Deliberately not @Cacheable("vets")" has no test; nor do List.copyOf(holders) and the absence of 'none' for held specialties
+> - **test-quality · readable 1** — SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage tests no page; "InAStableOrder" names do not state the order
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("radiology", "surgery", "dentistry") relies on seed data the test neither creates nor names
+> - **maintainability · surprise 1** — SpecialtyDirectoryEntry is "One line of the specialty directory" yet its directoryOf also groups and sorts the whole directory
+> - **maintainability · test-coupling 1** — content().string(stringContainsInOrder("dentistry", "none", "radiology")) matches page text although the model attribute was available
+> - **maintainability · test-weight 2** — Controller tests re-prove specialty order, holder order, omitted vet and empty directory; entry tests ListEverySpecialty and InAStableOrder catch the same defect
+> - **doc-fit · contradiction 1** — "A listing that loads its full result set orders it in Java" versus ADR "The specialty directory is the first such listing"
+> - **doc-fit · noise 2** — Java-instead-of-ORDER BY rationale stands in the ADR, system-design Persistence, SpecialtyDirectoryEntry Javadoc and SpecialtyRepository Javadoc; same-name grouping is repeated similarly
+> - **doc-writing · clear 1** — "it groups holders on the specialty identifier rather than on the specialty name, which is what leaves two specialties sharing one name as two entries"
+> - **doc-writing · concise 1** — "That absence is deliberate for this round; a visible entry point is a separate request." repeats the preceding sentences and the open question
+> - **doc-writing · right-level 1** — system-design contract row: "deliberately not, because a second no-argument method in the same cache would share a key with  findAll "
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 3 · doc-writing 3.5
 
-> Ordering and grouping sit in  SpecialtyDirectoryEntry.directoryOf , unit-testable without the framework, leaving  SpecialtyController.showSpecialtyDirectory  rule-free — the pyramid and Web-controller rows are respected; the  @Cacheable  key-collision note on  findAllHoldingASpecialty  is exactly the reasoning a reviewer wants. Minor:  directoryOf  returning the whole directory from an entry type reads as a missing  SpecialtyDirectory , and  SpecialtyRepository  assumes Specialty is an aggregate root. Tests use hand-written stubs over mocks and BDD names, but  specialty(...) / vet(...)  factories are copy-pasted across both test classes against the shared-vocabulary rule, and  doesNotContain("page=")  and  stringContainsInOrder("navbar", ...)  are brittle proxies.  specialtyList.html  uses  #{specialties} / #{none}  yet no bundle file changes, so the German assertion looks unsatisfiable. Docs are current throughout.
+> - **design-fit · boundaries 1** — public static List\<SpecialtyDirectoryEntry> directoryOf(...) and public interface SpecialtyRepository: the only production caller is the package-private SpecialtyController
+> - **test-quality · proof 1** — stringContainsInOrder("Linda Douglas", "Rafael Ortega"): the stub already supplies this order, so it passes without sorting; the entry test catches it
+> - **test-quality · gaps 2** — th:if="${entry.holders.isEmpty()}": no test fails if "none" also shows beside holders; cache exclusion and List.copyOf are also unproven
+> - **test-quality · readable 1** — SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage involves no page; "InAStableOrder" names do not state which order
+> - **test-quality · independent 1** — anySatisfy(holder -> assertThat(holder.getNrOfSpecialties()).isGreaterThan(1)) relies on seed data the test neither creates nor names
+> - **maintainability · surprise 1** — SpecialtyDirectoryEntry is "One line of the specialty directory", yet its directoryOf groups and sorts the whole directory
+> - **maintainability · test-coupling 1** — stringContainsInOrder("navbar", "/vets.html") matches a CSS class name in the markup as text
+> - **maintainability · test-weight 2** — Controller tests re-prove omitted vet, unheld specialty, and specialty order; entry tests ListEverySpecialtyOnOnePage and PresentSpecialtiesInAStableOrder catch the same defect
+> - **doc-fit · noise 2** — Two specialties sharing one name being two entries is explained in the PRD edge case, PRD open question, ADR, system-design, and record Javadoc
+> - **doc-writing · clear 1** — "it is an immutable read model assembled per request, and it groups holders on the specialty identifier rather than on the specialty name, which is what leaves two"
+> - **doc-writing · concise 1** — "That absence is deliberate for this round; a visible entry point is a separate request."
+> - **doc-writing · right-level 1** — system-design VetRepository row: "deliberately not, because a second no-argument method in the same cache would share a key with  findAll "
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Placement and layering are right: SpecialtyController delegates only, grouping and ordering live in the immutable SpecialtyDirectoryEntry record (List.copyOf in the compact constructor), and SpecialtyRepository exposes one read. The findAllHoldingASpecialty javadoc explaining the SimpleKey.EMPTY cache-key collision shows real care. Tests avoid mock frameworks (StubVetRepository, StubSpecialtyRepository), use BDD names, and split framework-free unit tests from the @WebMvcTest and @DataJpaTest slices. Deductions: the specialty()/vet() factories are duplicated verbatim in SpecialtyControllerTests and SpecialtyDirectoryEntryTests instead of shared vocabulary; bare id literals (containsExactly(3, 1, 2)) read as mystery values; the navigation test hardcodes a relative path and a bare substring match. Docs — PRD REQ-VET-003, contracts table, persistence rule, ADR + index, open question 5 — are all current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectoryEntry(...) with public static directoryOf, called only by the package-private SpecialtyController in the same package
+> - **test-quality · proof 1** — Controller holder-order test: the stub already supplies Douglas before Ortega, so it passes without sorting; the unit test catches the mistake
+> - **test-quality · gaps 2** — th:if="${entry.holders.isEmpty()}": no test shows "none" is absent for held specialties; List.copyOf and the uncached read are also unproven
+> - **test-quality · readable 1** — SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage: the unit test has no page, it asserts sorted names
+> - **test-quality · independent 1** — anySatisfy(holder -> assertThat(holder.getNrOfSpecialties()).isGreaterThan(1)) relies on seeded vets the test neither creates nor names
+> - **maintainability · surprise 1** — SpecialtyDirectoryEntry is one line of the directory, yet directoryOf also groups and sorts the whole directory
+> - **maintainability · test-coupling 1** — content().string(stringContainsInOrder("dentistry", "radiology", "surgery")) matches markup as text although the model attribute holds the ordered entries
+> - **maintainability · test-weight 2** — Unit ListEverySpecialtyOnOnePage and PresentSpecialtiesInAStableOrder assert the same sort; controller tests prove specialty order, holder order and omission again
+> - **doc-fit · contradiction 1** — "The ordering rule lives next to the code that renders it rather than in three hand-maintained schema files."
+> - **doc-fit · noise 2** — Two specialties sharing a name are two entries: explained in the ADR, PRD edge case 4, PRD open question, system-design invariants and record Javadoc
+> - **doc-writing · clear 1** — "it groups holders on the specialty identifier rather than on the specialty name, which is what leaves two specialties sharing one name as two entries"
+> - **doc-writing · concise 1** — "That absence is deliberate for this round; a visible entry point is a separate request." repeated in the open questions
+> - **doc-writing · right-level 1** — system-design contract row: "deliberately not, because a second no-argument method in the same cache would share a key with  findAll "
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

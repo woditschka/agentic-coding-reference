@@ -68,28 +68,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0.25) | 2.5 (±0) | 2.5 (±0.25) | 3.75 (±1) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.75 · doc-writing 2.25
 
-> Normalization stays in the controller ( activeSpecialty ), where system-design places request binding, and the filter is a derived  findBySpecialties_NameIgnoreCase  on the existing Repository — no new rule leaks into the web layer, and the uncached choice is argued in an ADR. The cost is  vetList.html : the same  ${specialty == null} ? ... : ...  ternary is spelled out five times, an accepted but real duplication. Tests read as specifications ( theVetListPagingShouldKeepTheNamedSpecialty ,  theVetSearchShouldNotMatchAPartialSpecialtyName ), use named tiers ( HELD_SPECIALTY ,  UNHELD_SPECIALTY ) and a factory ( aPageOfATwoPageListing );  theVetSearchShouldMatchASpecialtyNameIgnoringCase  runs two acts before asserting, and new Mockito stubs continue tolerated rather than preferred practice. Documentation is complete: NG-9 narrowed, REQ-VET-003 minted, the superseded and known-defect rows corrected.
+> - **design-fit · placement 2** — private String activeSpecialty(String specialty) in VetController decides that blank means no filter and strips the name
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; the null sentinel for "no filter" travels through controller, model and template
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=" + HELD_SPECIALTY) passes if only one of number, next or last link keeps the specialty
+> - **test-quality · gaps 2** — aPageOfATwoPageListing uses PageRequest.of(0, ...); no test renders the first and previous links with a filter
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1, specialty=${specialty})} is repeated in five links, plus two null branches in VetController
+> - **maintainability · surprise 1** — null rather than an empty string: the view selects its pagination links on this attribute being null
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=2\"") matches raw markup, including the closing quote and parameter order
+> - **maintainability · test-weight 1** — theVetSearchShouldMatchASpecialtyNameIgnoringCase asserts the as-seeded match again beside theVetSearchShouldListOnlyTheVetsHoldingTheNamedSpecialty
+> - **doc-fit · contradiction 1** — "renders a link parameter whose value is null as a bare, valueless parameter" versus "every paging link on an unfiltered page gains  specialty= "
+> - **doc-fit · noise 2** — "Filtering is offered in the address only" also stands in the PRD prose, the PRD open question and the non-goal ADR
+> - **doc-writing · clear 1** — A search matching more than one owner is therefore listed a page at a time only on its first page.
+> - **doc-writing · concise 1** — Caching behavior now differs between two methods of one repository. This document is the reason.
+> - **doc-writing · exact 1** — the directory is a handful of rows, so the cost is accepted
+> - **doc-writing · right-level 2** — "renders exactly the links it did before the filter existed"; "must keep the links it has always had"; design overview: "does not fetch-join it"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 2.25
 
-> Normalization sits in the controller where system-design assigns request binding, and the repository gains two derived finders with the cache omission explained in an ADR — right layers, no new business rule. The template pays for it: five paging links each spell out both link forms (vetList.html), a ten-expression duplication the ADR accepts but a fragment or th:with would have removed. Tests are behavior-named (theVetListPagingShouldEncodeASpecialtyNameCarryingAUrlDelimiter), phase-separated, with tiered constants (HELD_SPECIALTY, VETS_HOLDING_SEEDED_SPECIALTY) and derived expectations; they reach for Mockito stubs rather than a hand-written double, which the mocking policy tolerates but does not prefer. Documentation is complete: NG-9 narrowed, REQ-VET-003 minted with REQ-VET-002 left withdrawn, contracts table, caching note, and the retired defect row all moved.
+> - **design-fit · placement 2** — VetController.activeSpecialty:  String stripped = specialty.strip(); return stripped.isEmpty() ? null : stripped;  decides matching and no-filter rules in the controller
+> - **design-fit · model 2** — @return the specialty to filter on, or null to list every vet  — null sentinel passed through findPaginated, the JSON handler and the template
+> - **test-quality · proof 2** — theVetListPagingShouldKeepTheNamedSpecialty:  containsString("/vets.html?page=2&amp;specialty="  passes when only one of the number, next and last links keeps the filter
+> - **test-quality · gaps 2** — PageRequest.of(0, vetsPerPage)  — only page 1 is rendered, so first and previous links carrying the specialty are never tested
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=...)} : @{/vets.html(page=..., specialty=${specialty})}  repeated in five paging links
+> - **maintainability · surprise 1** — // null rather than an empty string: the view selects its pagination links on this attribute being null
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=2&amp;specialty=" + HELD_SPECIALTY)  matches escaped markup and parameter order as text
+> - **doc-fit · contradiction 1** — "every paging link on an unfiltered page gains  specialty= " versus "renders a link parameter whose value is null as a bare, valueless parameter"
+> - **doc-fit · noise 1** — The null-parameter link explanation stands in the paging ADR, the VetController comment and the vetList.html comment
+> - **doc-writing · clear 1** — "The blank value reads as no filter, so the listing stays right. The addresses change on a surface this round leaves otherwise untouched."
+> - **doc-writing · concise 1** — "Caching behavior now differs between two methods of one repository. This document is the reason."
+> - **doc-writing · exact 1** — "the directory is a handful of rows, so the cost is accepted"
+> - **doc-writing · right-level 2** — Change history outside a decision record: "exactly the links it did before the filter existed", "keep the links it has always had", "lists every veterinarian as it does today"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 2.25
 
-> Filtering lands in the repository as two derived finders (VetRepository findBySpecialties_NameIgnoreCase), while the controller only binds and normalizes (activeSpecialty), which system-design assigns to the web layer; no new business rule enters the controller, and the cache and paging-link departures each carry an ADR. Tests are behavior-named and phase-separated, cover blank, unmatched, case, partial-prefix, delimiter-encoding and unfiltered-link cases, and add the aPageOfATwoPageListing factory; they lose a point for Mockito stubs on the new finders without the conscious-exception reasoning the principles ask, and theVetSearchShouldMatchASpecialtyNameIgnoringCase folds two acts into one test. vetList.html repeats the null branch across five links (accepted in ADR) — workable but rough. PRD NG-9, REQ-VET-003, superseded note, contracts table and Known Defects all move; no stale claim visible survives.
+> - **design-fit · placement 2** — private String activeSpecialty(String specialty) { ... return stripped.isEmpty() ? null : stripped;
+> - **design-fit · model 1** — @return the specialty to filter on, or null to list every vet
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=" + HELD_SPECIALTY) passes if any one of the number, next or last links keeps the specialty
+> - **test-quality · gaps 2** — PageRequest.of(0, vetsPerPage): only page one is rendered, so the filtered first and previous links are never tested
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1, specialty=${specialty})} repeated across five links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2\""))
+> - **maintainability · test-weight 1** — assertThat(asSeeded).extracting(Vet::getLastName) repeats theVetSearchShouldListOnlyTheVetsHoldingTheNamedSpecialty
+> - **doc-fit · contradiction 1** — "renders a link parameter whose value is null as a bare, valueless parameter" versus "every paging link on an unfiltered page gains  specialty= "
+> - **doc-fit · noise 1** — Filtering is offered in the address only; neither form of the directory carries a control that selects a specialty.
+> - **doc-writing · clear 1** — A search matching more than one owner is therefore listed a page at a time only on its first page.
+> - **doc-writing · concise 1** — Caching behavior now differs between two methods of one repository. This document is the reason.
+> - **doc-writing · exact 1** — the directory is a handful of rows, so the cost is accepted
+> - **doc-writing · right-level 2** — so an unfiltered listing renders exactly the links it did before the filter existed
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

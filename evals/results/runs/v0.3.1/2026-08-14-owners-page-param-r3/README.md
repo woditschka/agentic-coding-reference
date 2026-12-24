@@ -38,28 +38,47 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 3 (±0) | 4 (±1) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±1.25) | 3.75 (±0.5) | 5 (±1) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.55. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.32. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 5 · doc-writing 3.5
 
-> The clamp is correct and applied at both call sites (findPaginatedForOwnersLastName(requestedPage) and addPaginationModel(requestedPage)), but it adds a fresh rule to a controller the catalog says holds none — Math.max(page, FIRST_PAGE) is pure logic testable without booting the framework, so it belongs below the web layer with a unit test.  requestedPage  misnames the value: page=0 was requested, 1 is effective. The two-line comment narrates what the code says. Tests use behavior names correctly, but are near-identical copies that the parameterized-test convention covers, stub via the mock framework, and call  new Owner()  directly instead of a factory, leaving an unexplained second element in the PageImpl. PRD adds acceptance criteria but the REQ-OWNERSPAGEPARAM-001 anchor has no defining prose and breaks the REQ-OWN-nnn naming.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class)): tests named ShowTheFirstPage never check which page was queried
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): tests use only page=1, 0 and -7; always returning page 1 would pass
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") int page beside FIRST_PAGE = 1
+> - **maintainability · test-weight 1** — page=0 and page=-7 tests have identical setup and assertions and exercise the same clamp
+> - **doc-writing · clear 1** — The listing of matched owners is asked for one page at a time. A page asked for below the first is treated
+> - **doc-writing · concise 1** — then the first page is listed and the error page is not shown
+> - **doc-writing · exact 1** — The lowest page the owner listing accepts; page numbers are one-based.
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> The fix clamps at the web boundary with a named FIRST_PAGE constant and a single requestedPage passed to both findPaginatedForOwnersLastName and addPaginationModel, so the query and the rendered currentPage cannot diverge; that is request normalization rather than a new business rule, so the Web controller row is not clearly breached, though a lower seam would have been cleaner. Tests are BDD-named and assert the observable outcome (status, view, currentPage=1), but they violate several stated principles:  new Owner()  is a direct production constructor with no factory,  page=0 / page=-7  are Tier-3 mystery literals, the two methods are near-duplicates that the parameterized-test convention covers, and Mockito stubbing is reached for by default. The PRD gains done-when entries, but  REQ-OWNERSPAGEPARAM-001  departs from the  REQ-OWN-00N  vocabulary and a stray blank line is left behind.
+> - **test-quality · gaps 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page; no assertion shows the first page was queried
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") int page beside FIRST_PAGE = 1
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page
+> - **maintainability · test-weight 1** — get("/owners?page=-7") repeats the page=0 test with identical setup and assertions
+> - **doc-fit · contradiction 1** — "The lowest page the owner listing accepts" versus "a page below the first is treated as the first page"
+> - **doc-writing · clear 1** — A page asked for below the first is treated as the first page: the listing is shown rather than the error page
+> - **doc-writing · exact 1** — when the listing is asked for a page several below the first
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 3.75
 
-> The clamp is minimal and correctly applied to both the query and addPaginationModel, with a named FIRST_PAGE constant, but it adds a rule the patch itself records as REQ-OWNERSPAGEPARAM-001 in prd.md directly to OwnerController.processFindForm — pure logic that could sit below the web layer and be unit-tested, which the catalog's Web controller row and the pyramid guidance both push against. Tests are behavior-named and phase-structured, yet they call the production constructor  new Owner()  instead of an anonymous factory, leave  page=-7  as a mystery literal, and duplicate a single scenario that the stated parameterized-test convention covers. The PRD gains done-when clauses, but the new anchor's requirement marker never appears in the prose paragraph and the ID departs from the REQ-OWN-00N scheme.
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): new tests request only page=0 and page=-7; none shows a page above 1 stays unchanged
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") in the same class still states the first page separately
+> - **doc-writing · clear 1** — A page asked for below the first is treated as the first page: the listing is shown rather than the error page
+> - **doc-writing · exact 1** — The lowest page the owner listing accepts; page numbers are one-based.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

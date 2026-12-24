@@ -27,6 +27,50 @@
     "insertions": 339,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5701,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "SpecialtyController lands in the vet package, is package-private with constructor injection, and adds no repository (ADR justifies deriving from cached findAll); SpecialtyView is immutable via List.copyOf. The pure grouping/sorting in directory() is unit-testable yet sits in the controller and is exercised only through MockMvc, widening the pyramid gap. Tests use behavior names, a hand-written InMemoryVetRepository instead of a mock framework, and cover empty roster, tie-break, and the no-specialty vet; but arrangement hides in @BeforeEach (shared fixture), store() silently clears rather than adds, and model().attributeDoesNotExist(\"totalPages\") asserts another controller's detail. specialtyList.html references #{specialties} with no message bundle entry added and no rendering test, so it likely renders ??specialties??. PRD, contracts table, and ADR index all move; SpecialtyView is absent from the contracts table.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "SpecialtyController fits the vet package with constructor injection and reuses VetRepository, but directory() puts grouping, full-name formatting and ordering in the controller \u2014 pure logic the checklist says must not land there and that the ADR merely notes ('imposed in the handler'); a stateless domain service is a sanctioned unused pattern. SpecialtyView matches no catalog pattern and the ADR does not cover it, nor does the contracts table list it. Tests are strong: behavior names, four phases, a hand-written InMemoryVetRepository instead of Mockito, empty-roster and tie-break cases. Weaknesses: expectations are bare literals (containsExactly(\"dentistry\", \"radiology\", \"surgery\")) rather than derived or named; attributeDoesNotExist(\"totalPages\") tests an implementation detail; store() silently clears, so setup()'s roster vanishes; all coverage sits at the web slice.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Placement, package-private visibility, constructor injection and the immutable SpecialtyView record fit well, but SpecialtyController.directory() puts the grouping and stable-ordering rule in the controller \u2014 the checklist forbids new rules there, and the sanctioned Domain service needs no ADR; the ADR records the choice without justifying the departure, and SpecialtyView matches no catalog pattern. Because the rule sits in a private controller method, all six tests boot MockMvc where a unit was possible. Tests are otherwise strong: behavior names, hand-written InMemoryVetRepository over Mockito, aVet factory, whole-object assertions, empty and tie-break cases; dings are bare literals (\"radiology\", \"James\"), store() that silently clears, and the attributeDoesNotExist(\"totalPages\") absence check. Docs move well; SpecialtyView is missing from the contracts table.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-22T18:25:19+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,428 @@
     "route_decision": null
   },
   "quality_judge": {
-    "cost_usd": 0.5701,
+    "cost_usd": 0.4397,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 2.0,
+      "doc_fit": 2.5,
+      "doc_writing": 3.5,
+      "maintainability": 5.0,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "SpecialtyController lands in the vet package, is package-private with constructor injection, and adds no repository (ADR justifies deriving from cached findAll); SpecialtyView is immutable via List.copyOf. The pure grouping/sorting in directory() is unit-testable yet sits in the controller and is exercised only through MockMvc, widening the pyramid gap. Tests use behavior names, a hand-written InMemoryVetRepository instead of a mock framework, and cover empty roster, tie-break, and the no-specialty vet; but arrangement hides in @BeforeEach (shared fixture), store() silently clears rather than adds, and model().attributeDoesNotExist(\"totalPages\") asserts another controller's detail. specialtyList.html references #{specialties} with no message bundle entry added and no rendering test, so it likely renders ??specialties??. PRD, contracts table, and ADR index all move; SpecialtyView is absent from the contracts table.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Vets are grouped under each specialty they hold",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldersByFullNameGivenNameFirst"
+          },
+          {
+            "condition": "Specialties are listed by stored name in alphabetical order",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Holder is formatted as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldersByFullNameGivenNameFirst"
+          },
+          {
+            "condition": "Holders are ordered by family name first",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders with equal family names are ordered by given name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderTiedHoldersByGivenName"
+          },
+          {
+            "condition": "Vet holding no specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty held by no veterinarian is omitted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Empty roster yields an empty directory",
+            "proven_by": "theSpecialtyDirectoryShouldRenderNoRowsGivenAnEmptyRoster"
+          },
+          {
+            "condition": "All specialties appear on one page without pagination",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders a row with specialty name and holder names",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template separates several holders with a space",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "PRD: \"every specialty is listed by its stored name, all on one page\"",
+            "why_false": "The controller lists only specialties held by at least one veterinarian; an unheld stored specialty never appears."
+          },
+          {
+            "statement": "ADR: \"No acceptance criterion requires an unheld specialty to appear\"",
+            "why_false": "The first REQ-SPC-001 criterion requires every one of the clinic's specialties to be listed."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "\"specialty-to-holder grouping and stable ordering are imposed in the handler\"; SpecialtyController.directory() groups, sorts and formats full names",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage asserts only attributeDoesNotExist(\"totalPages\"); three specialties would not expose a page limit",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test covers omitting an unheld specialty, the rendered rows and holder names, or family-name-first ordering",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "doesNotContain(\"James Carter\") relies on setup() to show that James Carter holds no specialty",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "The system-design contracts table adds SpecialtyController but no row for the new SpecialtyView, though the comparable Vets wrapper has one",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"every specialty is listed by its stored name\"; ADR: \"the page lists the specialties that are held\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "Derivation from the cached vet roster instead of a specialties store is explained in the ADR, the system-design paragraph and the SpecialtyController Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"is the page's source of truth the specialties store (so a specialty held by no veterinarian would appear with no holders), or the specialties actually held...\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then it presents specialties and their holders rather than the full veterinarian roster\" repeats the preceding criterion and the paragraph above",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"This request adds no navigation entry and no link from another page\" narrates the change inside a requirement",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "SpecialtyController fits the vet package with constructor injection and reuses VetRepository, but directory() puts grouping, full-name formatting and ordering in the controller \u2014 pure logic the checklist says must not land there and that the ADR merely notes ('imposed in the handler'); a stateless domain service is a sanctioned unused pattern. SpecialtyView matches no catalog pattern and the ADR does not cover it, nor does the contracts table list it. Tests are strong: behavior names, four phases, a hand-written InMemoryVetRepository instead of Mockito, empty-roster and tie-break cases. Weaknesses: expectations are bare literals (containsExactly(\"dentistry\", \"radiology\", \"surgery\")) rather than derived or named; attributeDoesNotExist(\"totalPages\") tests an implementation detail; store() silently clears, so setup()'s roster vanishes; all coverage sits at the web slice.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html answers 200 with the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage"
+          },
+          {
+            "condition": "Vets are grouped under each specialty name they hold",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldersByFullNameGivenNameFirst"
+          },
+          {
+            "condition": "Specialties are ordered by name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Specialty held by no veterinarian is left out",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet holding no specialty is left out",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Holders are ordered by family name first",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders with equal family names are ordered by given name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderTiedHoldersByGivenName"
+          },
+          {
+            "condition": "Holder is shown as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldersByFullNameGivenNameFirst"
+          },
+          {
+            "condition": "Empty roster gives an empty directory",
+            "proven_by": "theSpecialtyDirectoryShouldRenderNoRowsGivenAnEmptyRoster"
+          },
+          {
+            "condition": "All specialties appear on one page, without pagination",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders one row per specialty with its stored name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders each holder's name in the specialty's row",
+            "proven_by": "none"
+          },
+          {
+            "condition": "SpecialtyView copies its holders list defensively",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.0,
+        "doc_fit": 2.25,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "PRD: \"every specialty is listed by its stored name, all on one page\"",
+            "why_false": "The controller lists only specialties held by at least one veterinarian; a stored but unheld specialty never appears."
+          },
+          {
+            "statement": "ADR: \"No acceptance criterion requires an unheld specialty to appear\"",
+            "why_false": "The first PRD criterion says every specialty is listed, given the clinic's specialties, without limiting it to held ones."
+          },
+          {
+            "statement": "system-design: `VetRepository` implements only REQ-VET-001",
+            "why_false": "The new specialty directory reads its data through VetRepository.findAll(), so it also serves REQ-SPC-001."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "holdersBySpecialtyName.computeIfAbsent(specialty.getName(), name -> new ArrayList<>()).add(vet); in SpecialtyController.directory(), with sorting and full-name composition",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage: .andExpect(model().attributeDoesNotExist(\"totalPages\"))",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test asserts rendered content: th:each=\"holder : ${specialty.holders}\"; family-name ordering and the unheld-specialty omission are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "`VetRepository` | Spring Data repository for veterinarians; results are cached | ... | REQ-VET-001",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"presented in a stable order rather than an arbitrary one\" never states the built order: specialty name, then family and given name",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD \"every specialty is listed by its stored name\" against ADR \"Only specialties at least one veterinarian holds appear\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "Derivation from the cached roster instead of a specialties store is explained in the ADR, system-design.md and the SpecialtyController Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"is the page's source of truth the specialties store (so a specialty held by no veterinarian would appear with no holders), or the specialties actually held\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then it presents specialties and their holders rather than the full veterinarian roster\" repeats the requirement paragraph and the preceding criterion",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the page inherits the vet cache's read characteristics\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"This request adds no navigation entry and no link from another page\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Placement, package-private visibility, constructor injection and the immutable SpecialtyView record fit well, but SpecialtyController.directory() puts the grouping and stable-ordering rule in the controller \u2014 the checklist forbids new rules there, and the sanctioned Domain service needs no ADR; the ADR records the choice without justifying the departure, and SpecialtyView matches no catalog pattern. Because the rule sits in a private controller method, all six tests boot MockMvc where a unit was possible. Tests are otherwise strong: behavior names, hand-written InMemoryVetRepository over Mockito, aVet factory, whole-object assertions, empty and tie-break cases; dings are bare literals (\"radiology\", \"James\"), store() that silently clears, and the attributeDoesNotExist(\"totalPages\") absence check. Docs move well; SpecialtyView is missing from the contracts table.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Veterinarians are grouped under each specialty they hold",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldersByFullNameGivenNameFirst"
+          },
+          {
+            "condition": "Specialties are ordered by name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Holders are ordered by family name first",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders with equal family names are ordered by given name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderTiedHoldersByGivenName"
+          },
+          {
+            "condition": "Holder is shown as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldersByFullNameGivenNameFirst"
+          },
+          {
+            "condition": "Veterinarian without a specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty held by no veterinarian is left out",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Empty roster gives an empty directory",
+            "proven_by": "theSpecialtyDirectoryShouldRenderNoRowsGivenAnEmptyRoster"
+          },
+          {
+            "condition": "Directory reads the full roster without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage"
+          },
+          {
+            "condition": "Template prints each specialty name in a row",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template prints each holder, separated by a space",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.0,
+        "doc_fit": 3.25,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "PRD: a page that lists every specialty it knows by its stored name",
+            "why_false": "The controller lists only specialties held by at least one veterinarian."
+          },
+          {
+            "statement": "ADR: No acceptance criterion requires an unheld specialty to appear",
+            "why_false": "The PRD criterion says every one of the clinic's specialties is listed by its stored name."
+          },
+          {
+            "statement": "system-design: VetRepository implements REQ-VET-001",
+            "why_false": "It is now also the read path for REQ-SPC-001, which the row omits."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "holdersBySpecialtyName.computeIfAbsent(specialty.getName(), name -> new ArrayList<>()).add(vet); in SpecialtyController.directory()",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage: model().attributeDoesNotExist(\"totalPages\")",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "No test asserts response content, so th:text=\"${specialty.name}\" and the holder loop are unproven; family-name ordering is also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "`VetRepository` | Spring Data repository for veterinarians; results are cached | ... | REQ-VET-001",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "The contracts table gains `SpecialtyController` but no row for the new `SpecialtyView` type, although `Vets` has one",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD \"every specialty is listed by its stored name\" against ADR \"No acceptance criterion requires an unheld specialty to appear\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Derived from veterinarians \"rather than a specialties store\" stands in the ADR, the system-design paragraph and the controller Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "is the page's source of truth the specialties store (so a specialty held by no veterinarian would appear with no holders), or the specialties actually held",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "then it presents specialties and their holders rather than the full veterinarian roster",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"This request adds no navigation entry and no link from another page\"; \"The seeded specialties are all held\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.5
     }
   },
   "run": "2026-08-22-specialty-directory-r1",

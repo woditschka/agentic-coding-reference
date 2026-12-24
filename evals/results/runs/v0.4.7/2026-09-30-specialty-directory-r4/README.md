@@ -63,28 +63,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 2.25 (±0.75) | 3.5 (±0) | 3.75 (±0.5) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.73. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 4 · doc-writing 3.25
 
-> Placement is idiomatic: grouping lives in an immutable  SpecialtyDirectory  record (defensive  List.copyOf , names copied so no entity escapes), the read is a bare- Repository   SpecialtyRepository , and  VetController.showSpecialtyDirectory  only binds, delegates, and selects the view, reusing the cached  vetRepository.findAll() . Unit tests are exemplary — behavior names, four phases, factories ( aVetHolding ,  specialty ), whole-object  isEqualTo(directoryOf(...)) , empty/duplicate/tie cases, and a hand-written lambda repository bean instead of a framework stub. Deductions:  theSpecialtyDirectoryShouldCarryTheStandardNavigation  asserts the layout's  id="main-navbar"  markup, re-testing another unit on an implementation detail; ordering is stated twice ( ORDER BY specialty.name  plus  SPECIALTY_ORDER ), and  Entry.specialty  is a  String  name. Docs are current: PRD REQ-VET-003, contracts rows, package line, open questions.
+> - **design-fit · fit-for-purpose 1** — HOLDER_ORDER  .thenComparing(Vet::getId) : Holder keeps only first and last name, so this tie-break never changes the result
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage: only two specialties are stubbed, so a paginated page would still pass
+> - **test-quality · gaps 2** — th:if="${entry.holders.isEmpty()}" : no test asserts that a held specialty does not show "none"
+> - **test-quality · readable 1** — return () -> List.of(radiology(), dentistry());  sits in a nested configuration, so the tests do not show that dentistry is unheld
+> - **maintainability · one-place 1** — ORDER BY specialty.name  in SpecialtyRepository repeats  Comparator.comparing(Specialty::getName)  in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — STANDARD_NAVIGATION = "id=\"main-navbar\""  is matched as raw markup text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHolderByFirstThenLastNameUnderTheirSpecialty is proven again by the integration test on seeded data
+> - **doc-fit · noise 1** — "It matches holders to specialties by stored identifier" is repeated in the Scale and Load table and the  of  Javadoc
+> - **doc-writing · clear 1** — "Rows exist only for paths a slice has sized. Paths no slice has touched since the survey carry no row yet."
+> - **doc-writing · concise 1** — "A veterinarian holding no specialty appears nowhere on it; the page lists specialties, not every veterinarian."
+> - **doc-writing · exact 1** — "Name-ordered repository query; simplest readable form"
+> - **doc-writing · right-level 1** — "One pass over the roster grouping holders by specialty identifier, then sorts" puts implementation detail in the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.25
 
-> Grouping and ordering live in the immutable  SpecialtyDirectory  record, leaving  VetController.showSpecialtyDirectory  to bind, delegate and select a view — no new controller rule;  SpecialtyRepository  extends bare  Repository  for a read-only surface. Design nit: a third, unrelated HTTP surface is bolted onto  VetController  rather than a  SpecialtyController , and name ordering is stated twice (the  ORDER BY specialty.name  query plus  SPECIALTY_ORDER ).  SpecialtyDirectoryTests  is exemplary: behavior names, factories ( aVetHolding ,  specialty ), named constants, whole-record equality, no mocks;  VetControllerTests  uses a hand-written lambda double. Weaker:  theSpecialtyDirectoryShouldCarryTheStandardNavigation  asserts  id="main-navbar" , an unrequested implementation detail owned by the layout.  Entry.specialty  holds a String name, slightly misleading. PRD REQ-VET-003, contracts, package structure and open questions all move.
+> - **test-quality · gaps 2** — th:if="${entry.holders.isEmpty()}": no test fails if 'none' also appears under a held specialty; HOLDER_ORDER's identifier tie is also unproven
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and SPECIALTY_ORDER in SpecialtyDirectory both state the specialty order
+> - **maintainability · test-coupling 1** — STANDARD_NAVIGATION = "id=\"main-navbar\"" matches layout markup as text
+> - **maintainability · test-weight 1** — stringContainsInOrder(DENTISTRY, RADIOLOGY) proves the name order again at web level, already proven in SpecialtyDirectoryTests
+> - **doc-fit · stale 1** — "Every individual requirement remains provisional", corrected by the added line below it
+> - **doc-fit · noise 1** — "It matches holders to specialties by stored identifier; the entities carry no value equality" repeats the Javadoc and the Scale and Load row
+> - **doc-writing · clear 1** — "Rows exist only for paths a slice has sized. Paths no slice has touched since the survey carry no row yet."
+> - **doc-writing · concise 1** — "**Hot paths:** none recorded." and "**Limits:** unrecorded."
+> - **doc-writing · exact 1** — "simplest readable form", stated twice in the Scale and Load table with nothing behind it
+> - **doc-writing · right-level 1** — "One pass over the roster grouping holders by specialty identifier, then sorts" is implementation detail in a design overview
 
-**Sample 3** — design-fit 4 · test-quality 5 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 3.5 · doc-writing 2.25
 
-> Grouping and ordering live in an immutable record ( SpecialtyDirectory.of ,  holdersBySpecialtyId ), leaving  showSpecialtyDirectory  as pure binding/delegation, and  SpecialtyRepository  extends bare  Repository  so no write leaks — clean layering. Minor debt: a second HTTP surface is bolted onto  VetController  rather than its own controller, and the template passes  'specialties'  to the layout's active-menu slot though no nav entry was requested. Tests are exemplary:  theSpecialtyDirectoryShould...  names, blank-line phases, test-owned factories ( specialty ,  aVetHolding ,  entry ), whole-object  isEqualTo  comparisons, a hand-written  SpecialtyRepository  lambda instead of a mock framework; only  STANDARD_NAVIGATION = "id=\"main-navbar\""  asserts markup detail. New keys  #{specialties} ,  #{name} ,  #{vets}  arrive with no bundle entries, risking the REQ-LANG-002 gate. PRD and system-design (contracts, package line, scale table, open questions) are fully current.
+> - **design-fit · fit-for-purpose 1** — HOLDER_ORDER  .thenComparing(Vet::getId) : Holder keeps only names, so this tie-break can never change the output
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage uses only two specialties, so a paginated page would still pass
+> - **test-quality · gaps 2** — th:if="${entry.holders.isEmpty()}" : no test fails if "none" also appears under a held specialty
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentSpecialtiesAndHoldersInAStableOrder does not name the order it proves
+> - **maintainability · one-place 1** — ORDER BY specialty.name  in SpecialtyRepository and  Comparator.comparing(Specialty::getName)  in SpecialtyDirectory both state the name order
+> - **maintainability · test-coupling 1** — STANDARD_NAVIGATION = "id=\"main-navbar\""  matches layout markup as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldMatchHoldersToSpecialtiesByStoredIdentifier repeats other tests, which already use fresh radiology() and dentistry() instances
+> - **doc-fit · stale 1** — "Every individual requirement remains provisional"
+> - **doc-fit · contradiction 1** — PRD: "A second route returns the same list"; design: "a serialized vet collection from a third route"
+> - **doc-fit · noise 1** — "It matches holders to specialties by stored identifier; the entities carry no value equality" repeats the SpecialtyDirectory.of Javadoc
+> - **doc-writing · clear 1** — "Rows exist only for paths a slice has sized. Paths no slice has touched since the survey carry no row yet."
+> - **doc-writing · concise 1** — "the page lists specialties, not every veterinarian" restates the clause before it
+> - **doc-writing · exact 1** — "simplest readable form" is a judgment given as the form in two table rows
+> - **doc-writing · right-level 2** — "One pass over the roster grouping holders by specialty identifier, then sorts"; PRD: "the owner asked for the specialty directory,  REQ-VET-003 , on 2026-09-30"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

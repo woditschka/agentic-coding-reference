@@ -39,28 +39,48 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 4 (±0) | 2.75 (±1) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.41. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.38. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 4
 
-> The fix  page = Math.max(page, 1);  in  OwnerController.processFindForm  clamps the page parameter to a valid range. The principles class this as binding, not a business rule, so it belongs in the controller and is tested at the web level. The new tests use the  the{Subject}Should{Outcome}  naming and MockMvc, and they assert  currentPage  against the named  FIRST_PAGE . However, the zero-page and negative-page tests repeat one equivalence class (page below 1), which the Coverage rule forbids. The bare literal  "Franklin"  and the duplicated stub setup add noise. The inline comment  // a requested page below 1 is served as the first page  repeats what the code says, and the code reassigns a parameter. The PRD, the system-design contract row and the ubiquitous language were all updated consistently.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class)): the stub accepts any page, so only the currentPage label shows the first page was served
+> - **test-quality · gaps 2** — page = Math.max(page, 1); no test requests a page above 1, so always forcing page 1 would pass every new test
+> - **maintainability · test-weight 1** — theLastNameSearchShouldServeTheFirstPageOfMatchesWhenPageIsZero exercises the same single clamp as theOwnerListingShouldServeTheFirstPageWhenPageIsZero
+> - **doc-fit · contradiction 1** — OwnerRepository  row: REQ-OWN-004, REQ-OWN-005, REQ-PET-001; the rule lives only in OwnerController
+> - **doc-fit · noise 1** — A page value below 1, whether zero or negative, selects the first page of the owner listing. (repeats the requirement prose and its first criterion)
+> - **doc-writing · clear 1** — Every other individual requirement remains provisional (never says which requirement is the exception)
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 2.75 · doc-writing 4
 
-> The fix  page = Math.max(page, 1);  sits in  OwnerController.processFindForm . The architecture principles count normalizing a request parameter as binding, so the controller is the right layer and nothing is duplicated. Its comment,  // a requested page below 1 is served as the first page , only restates the line below it, which the principles call noise. The tests are named in the  the{Subject}Should{Outcome}  style, run through MockMvc, and check  currentPage  against  FIRST_PAGE . But page zero and page -1 are the same input class tested twice, where one table-driven test belongs. The lastName search test goes through the same path. It also uses the bare literal  "Franklin" . prd.md, system-design.md and ubiquitous-language.md are all updated consistently, and no stale claim remains in the patch.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class)): any requested slice satisfies the stub; only currentPage is asserted
+> - **test-quality · gaps 2** — page = Math.max(page, 1); no test shows a page above 1 stays unchanged, the visible existing test uses only page=1
+> - **maintainability · test-weight 1** — theLastNameSearchShouldServeTheFirstPageOfMatchesWhenPageIsZero exercises the same clamp with the same zero value as the listing test
+> - **doc-fit · contradiction 1** — OwnerRepository  ... REQ-OWN-004, REQ-OWN-005, while the clamp is only in OwnerController
+> - **doc-fit · noise 2** — "A page value below 1, whether zero or negative, selects the first page" repeats the REQ-OWN-005 prose, criteria, design row and code comment
+> - **doc-writing · clear 1** — "Every other individual requirement remains provisional": no confirmed requirement is named, so "other" has no referent
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 2.75 · doc-writing 3.75
 
-> The fix  page = Math.max(page, 1)  in  OwnerController.processFindForm  clamps a request parameter to its allowed range. The catalog treats that as request binding, not a business rule, so the web controller is the right place for it. The comment above that line just restates the code, which the principles call noise. The tests have behavior names and run at the web level, but the zero and negative tests cover the same equivalence class. They should be one table-driven test, not separate copies. The search test also uses a bare literal,  "Franklin" . The docs stay current:  prd.md  adds REQ-OWN-005 with acceptance criteria,  system-design.md  updates the contract rows, and  ubiquitous-language.md  defines Page and records its two meanings.
+> - **test-quality · proof 2** — findByLastNameStartingWith(anyString(), any(Pageable.class)) returns the same page for any Pageable; only the currentPage label is asserted, never the page queried
+> - **test-quality · gaps 2** — page = Math.max(page, 1); no visible test requests a page above 1, so always serving page 1 would pass
+> - **maintainability · test-weight 1** — theLastNameSearchShouldServeTheFirstPageOfMatchesWhenPageIsZero catches the same missing clamp as theOwnerListingShouldServeTheFirstPageWhenPageIsZero
+> - **doc-fit · contradiction 1** — OwnerRepository  row lists REQ-OWN-005, but only OwnerController handles page values below 1
+> - **doc-fit · noise 2** — "A page value below 1, whether zero or negative, selects the first page" repeats the requirement prose, the acceptance criterion, the design row and the code comment
+> - **doc-writing · clear 1** — "Every other individual requirement remains provisional" never says which requirement is the exception
+> - **doc-writing · exact 1** — "holding a fixed number of the listing's entries" is wrong for a partly filled last page
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

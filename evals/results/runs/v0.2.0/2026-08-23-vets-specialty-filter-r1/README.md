@@ -68,28 +68,72 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.5 (±0.25) | 3.5 (±1) | 2.5 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.77. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Narrowing sits in  VetRepository  as two derived, case-folded reads with  @Transactional(readOnly = true) , leaving  VetController  to normalize and select — the catalog's Web controller row holds, and the ADR argues the rejected controller-side variant. Weak spots:  findPaginated / findVets  duplicate the same branch, and always adding the  specialty  model attribute makes unnarrowed paging links emit  ?page=2&specialty= , a URL change frozen into  theVetDirectoryPagingShouldCarryNoNarrowingWhenNoneIsRequested  rather than fixed. Tests are BDD-named and cover case folding, prefix non-match, blank, empty result, and paging against a real repository, but carry bare literals ( "surgery" ,  "Douglas" ), index access in  theSpecialtyQueryShouldPageOverTheNarrowedList , and narration comments. Docs move everywhere the change touches: NG-9, REQ-VET-003/004, Superseded, contracts, defects, vocabulary, two ADRs.
+> - **design-fit · placement 1** — VetController.narrowingSpecialty: "return stripped.isEmpty() ? null : stripped;" decides in the controller that a blank value narrows nothing
+> - **design-fit · model 1** — "or \<code>null\</code> when it narrows nothing" passed as String narrowing into findPaginated and findVets
+> - **test-quality · proof 2** — theVetDirectoryPagingShouldKeepTheSpecialtyAcrossPages: containsString("specialty=radiology") passes when only one of the rendered links keeps the parameter
+> - **test-quality · gaps 2** — First and previous links with specialty are never rendered on a later page; specialty.strip() on a padded name is untested
+> - **maintainability · one-place 1** — "if (narrowing == null)" choice between findAll and the narrowed read repeated in findPaginated and findVets
+> - **maintainability · test-coupling 1** — containsString("\"/vets.html?page=2&amp;specialty=\"") and contains("\"vetList\":\[\]") match rendered text
+> - **maintainability · test-weight 1** — theSpecialtyQueryShouldFindNoVetsWhenNoneHoldsIt is proven again by bothVetSurfacesShouldBeEmptyWhenNoVetHoldsTheSpecialty
+> - **doc-fit · missing 1** — "The value matches a specialty name in full": no document states that surrounding whitespace on a non-blank value is stripped
+> - **doc-fit · contradiction 1** — "Both surfaces share that normalization and that choice, so they cannot diverge."
+> - **doc-fit · noise 2** — Case folded in the query rather than by collation is explained in the ADR, contracts row, persistence section and VetRepository Javadoc
+> - **doc-writing · clear 1** — "equality on an empty name matches no veterinarian where the owner search's prefix match on an empty name matches every owner"
+> - **doc-writing · concise 1** — "Neither form offers a field, a dropdown, or any other page control for the narrowing; the  specialty  value on the request is the only way"
+> - **doc-writing · exact 1** — "The unnarrowed path stays literally today's  findAll "
+> - **doc-writing · right-level 1** — VetController Javadoc: "both surfaces answer such a request with today's whole directory"; PRD: "it behaves as it did before the narrowing existed"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.5
 
-> The narrowing lands in  VetRepository  as two derived, case-folded reads with the caching rationale documented, and  VetController  shares one  narrowingSpecialty  helper across both surfaces so they cannot diverge; the template switches to  @{/vets.html(page=..., specialty=...)}  for encoding. Deduction: the controller still branches on  narrowing == null  in  findPaginated / findVets , a selection rule the catalog's Web controller row excludes. Tests are behavior-named and cover every 'Done when' item, but carry narrating comments ( // Douglas holds both dentistry and surgery ) and bare literals ( "Leary" ,  isEqualTo(2) ,  "surgery" ) the three-tier convention forbids, and  theSpecialtyQueryShouldListAVetUnderEachSpecialtyItHolds  asserts two acts. Docs are thorough, but prd.md's provenance now claims 'six further questions' after three were added.
+> - **design-fit · placement 1** — return stripped.isEmpty() ? null : stripped;
+> - **design-fit · model 1** — The specialty the request narrows the directory to, or null when it narrows nothing
+> - **test-quality · proof 2** — theVetDirectoryPagingShouldKeepTheSpecialtyAcrossPages: containsString("specialty=radiology") passes when only one of the paging links carries it
+> - **test-quality · gaps 1** — String stripped = specialty.strip(); no test sends a padded non-blank specialty
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Douglas", "Ortega") relies on seeded vets the test neither creates nor names as seed data
+> - **maintainability · one-place 1** — if (narrowing == null) is repeated in findPaginated and findVets
+> - **maintainability · test-coupling 1** — containsString("\"/vets.html?page=2&amp;specialty=\"")
+> - **maintainability · test-weight 2** — theSpecialtyQueryShouldListAVetUnderEachSpecialtyItHolds, theSpecialtyQueryShouldFindNoVetsWhenNoneHoldsIt and the integration tests re-prove matching and emptiness already covered
+> - **doc-fit · missing 1** — specialty.strip() accepts padded names, but REQ-VET-004 only covers a value that is "empty, or spaces only"
+> - **doc-fit · contradiction 1** — Both surfaces share that normalization and that choice, so they cannot diverge.
+> - **doc-fit · noise 2** — "folds case inside the query" is explained in the ADR, the contracts table, the persistence section and the repository Javadoc
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation on the narrowed reading alone.
+> - **doc-writing · concise 1** — Combining names is neither offered nor refused, and the narrowest reading was recorded rather than invented.
+> - **doc-writing · right-level 1** — when either form is requested, then it behaves as it did before the narrowing existed
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.25 · doc-writing 3.5
 
-> Narrowing lands in VetRepository as derived IgnoreCase queries, keeping selection out of the controller; caching, distinctness, and the non-cached narrowed reads are reasoned through in the ADR. Debt: findPaginated and findVets each repeat the null branch, and the template now emits  specialty=  on every unnarrowed pagination link ( vetList.html  @{/vets.html(page=${i}, specialty=${specialty})}), a visible change to today's behavior that the patch enshrines in theVetDirectoryPagingShouldCarryNoNarrowingWhenNoneIsRequested rather than suppressing. Tests are behavior-named and broad, but carry narration comments ("// Douglas holds both dentistry and surgery"), bare literals ("surgery", "Leary"), index-based getContent().get(0) assertions, raw-HTML substring checks, and new Mockito stubs. Docs are exemplary: PRD, NG-9, superseded note, vocabulary, contracts, and the defect row all move together.
+> - **design-fit · placement 1** — return stripped.isEmpty() ? null : stripped; (the rule for when a value narrows nothing sits in VetController)
+> - **design-fit · model 1** — The specialty the request narrows the directory to, or null when it narrows nothing
+> - **test-quality · proof 2** — theVetDirectoryPagingShouldKeepTheSpecialtyAcrossPages: containsString("specialty=radiology") passes when any single link keeps it, even if next or last drops it
+> - **test-quality · gaps 2** — th:if="${currentPage > 1}" first and previous links are never rendered with a specialty; specialty.strip() on a padded name is also untested
+> - **test-quality · readable 1** — assertThat(json).contains("Leary").contains("Stevens").doesNotContain("Carter") relies on seeded holders the test does not explain
+> - **maintainability · one-place 1** — if (narrowing == null) stands in both findPaginated and findVets, each choosing between whole and narrowed read
+> - **maintainability · test-coupling 1** — containsString("\"/vets.html?page=2&amp;specialty=\"") pins exact link markup, including parameter order and the empty parameter
+> - **maintainability · test-weight 1** — theSpecialtyQueryShouldListAVetUnderEachSpecialtyItHolds rechecks Douglas under surgery, already proven by theSpecialtyQueryShouldFindOnlyVetsHoldingTheRequestedSpecialty
+> - **doc-fit · stale 1** — Every term here was extracted from persisted types, table names, seed data, message-bundle keys, and page text during the bootstrap survey.
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); no document states that surrounding spaces on a non-blank name are ignored
+> - **doc-fit · contradiction 1** — Both surfaces share that normalization and that choice, so they cannot diverge.
+> - **doc-fit · noise 2** — Case folded in the query regardless of collation: explained in ADR options, decision and consequences, system-design contracts and persistence, and repository Javadoc
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation on the narrowed reading alone.
+> - **doc-writing · concise 1** — It does not repeat the owner-search defect. (restates the preceding sentence about identical behavior on all three databases)
+> - **doc-writing · right-level 1** — given no  specialty  value, when either form is requested, then it behaves as it did before the narrowing existed.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

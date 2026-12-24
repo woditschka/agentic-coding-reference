@@ -39,28 +39,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.32. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.32. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix is in the right place.  int currentPage = Math.max(1, page);  in  OwnerController.processFindForm  clamps the page number, which the principles count as request binding. It feeds both the repository lookup and  addPaginationModel . The new test follows the BDD naming rule ( theOwnerListShouldShowTheFirstPageForNumbersBelowOne ), keeps its phases apart and checks visible results ( listOwners ,  currentPage ). It falls short in three ways: a  // REQ-OWN-005  comment restates the requirement, two Mockito stubs with  argThat  add setup, and the bare literals 0 and  Integer.MIN_VALUE  are unnamed. The PRD and the  system-design  row for  OwnerController  were both updated, so no stale claim remains. The unrelated rewording of the PRD preamble is scope noise that a reviewer might flag.
+> - **doc-writing · clear 1** — The demonstration framing applies to Context and Non-Goals.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> Math.max(1, page)  in  processFindForm  sets the page number to its permitted range. The catalog counts that as binding in the web controller, not a business rule, and  currentPage  is passed to both the repository lookup and  addPaginationModel . The new parameterized test is named in BDD style ( theOwnerListShouldShowTheFirstPageForNumbersBelowOne ) and runs at the web level. Its values are named ( firstPageIndex ,  emptyLastName ), and the outcome confirms the normalized argument through  listOwners / currentPage . It still relies on a Mockito  argThat  stub with a  Page.empty()  fallback, a tolerated framework stub where a simpler double was preferred, and it carries a  // REQ-OWN-005  comment. The PRD gains REQ-OWN-005 with a Done-when bullet, and the  OwnerController  row in system-design.md is updated. Unrelated rewording of the PRD and system-design banners adds churn but leaves no claim stale.
+> - **doc-writing · right-level 1** — Normalizes the requested page number for both the owner search and the displayed page.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix  int currentPage = Math.max(1, page);  is in OwnerController, and the architecture principles call normalizing a request parameter binding, not a business rule. It feeds both the search and addPaginationModel, so no logic is duplicated. The new test is a web-level @ParameterizedTest named  theOwnerListShouldShowTheFirstPageForNumbersBelowOne . It covers 0 and Integer.MIN_VALUE and checks the outcome through  argThat(pageable -> pageable.getPageNumber() == firstPageIndex)  and the  currentPage  model attribute. It still adds a new Mockito stub, which the principles only tolerate, and has a  // REQ-OWN-005  comment and some locals that look like magic values ( firstPageIndex = 0 ). The PRD gains REQ-OWN-005 with an acceptance bullet, and the system-design row links it. The unrelated rewrite of the PRD preamble adds churn but leaves no stale claim.
+> - **doc-writing · clear 1** — The demonstration framing applies to Context and Non-Goals.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -63,28 +63,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0) | 2.75 (±0.25) | 3.5 (±0) | 2.75 (±0.5) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.56. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.72. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 2.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> The change enters through the aggregate:  Pet.getVisit(Integer)  resolves a visit through owner and pet, and the edit saves by cascade through  owners.save(owner) . The date rule moves out of the controller into  Visit.isDateOnOrBefore , which puts it in a unit-testable place. However,  processNewVisitForm  and  processUpdateVisitForm  still copy the same reject-and-redisplay block.  setAllowedFields("date","description")  tightens binding. Test names follow  the{Subject}Should{Outcome} , factories are used, and  usingRecursiveComparison  compares whole objects.  VisitTests  and  PetTests  add real unit tests. On the minus side, the new tests reach for Mockito's  ArgumentCaptor / verify(never()) , and  createAPetWith  is duplicated across two test classes. The docs are thorough: ADR, index, PRD NG-5, REQ-VIS-003 and system-design tables. The architecture principles' claim that the non-future-visit-date check lives in controllers is now partly stale and was not touched.
+> - **design-fit · model 1** — Pet.getVisit: "Return the booked Visit with the given id, or null if this Pet has no such Visit."
+> - **design-fit · boundaries 2** — "return findBookedVisit(pet, visitId);" as the @ModelAttribute, so request input binds straight into the stored visit before validation
+> - **test-quality · proof 1** — theVisitCorrectionShouldBeRefusedWhenInvalidAndLeaveTheVisitUnchanged asserts only "verify(this.owners, never()).save(any())", never the visit's values
+> - **test-quality · gaps 2** — "dataBinder.setAllowedFields("date", "description");" decides what a request may store; no test submits another field
+> - **maintainability · one-place 1** — "if (visit.isDateOnOrBefore(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate"); }" is repeated in both POST handlers
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit or finds a booked one; only its Javadoc explains the two jobs
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldUpdateTheVisitAndRedirectToTheOwner and theVisitCorrectionShouldNotAddASecondVisitToThePet both compare the same corrected visit values
+> - **doc-fit · stale 1** — docs/adr/README.md row: "Amending Booked Visits Are Deliberately Out of Scope ...   Accepted  " left without the narrowing
+> - **doc-fit · noise 2** — "reachable by its address alone" with the missing link stands in PRD Visits, PRD open questions, ADR Decision and ADR Consequences
+> - **doc-writing · clear 1** — "Whether this visit falls on or before the given day, which makes it unbookable when that day is today."
+> - **doc-writing · concise 1** — "**Hot paths:** none recorded." and "**Limits:** none recorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" beside "nothing removes a visit": a bound with nothing behind it
+> - **doc-writing · right-level 1** — PRD open question: "The owner deferred a visible entry point to a follow-up request (2026-09-18)."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> The design fits the codebase well. The date rule moves into  Visit.isDateOnOrBefore , and  Pet.getVisit  resolves a visit through the aggregate. The edit path reuses the  loadPetWithVisit  seam and saves through  OwnerRepository  by cascade. However, the reject-and-return block is copied between  processNewVisitForm  and  processUpdateVisitForm . The tests use BDD names, factories ( createAVisit ,  givenAPetWithOneBookedVisit ), named constants, and new unit tests ( VisitTests ,  PetTests ). Two weaknesses: new Mockito  verify / ArgumentCaptor  usage where checking the in-memory pet directly would do, and  ...LeaveTheVisitUnchanged  only checks  never().save . The docs are thorough: new ADR, index row, PRD NG-5 and REQ-VIS-003, open questions, and system-design rows. The architecture principles still say non-future-visit-date checks live in controller methods, which is now only partly true.
+> - **design-fit · model 1** — Return the booked Visit with the given id, or null if this Pet has no such Visit.
+> - **design-fit · boundaries 2** — The bound visit is the booked one resolved by loadPetWithVisit(...); saving the owner cascades the correction
+> - **test-quality · proof 1** — theVisitCorrectionShouldUpdateTheVisitAndRedirectToTheOwner asserts only the in-memory bookedVisit; it passes without owners.save, which the next test catches
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test posts an extra owner field, though the bound owner is saved
+> - **maintainability · one-place 1** — if (visit.isDateOnOrBefore(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate"); } repeated in both POST handlers
+> - **maintainability · surprise 1** — loadPetWithVisit: "Without a visitId a new visit is attached to the pet for booking; with one, the booked visit is corrected in place"
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldUpdateTheVisitAndRedirectToTheOwner and theVisitCorrectionShouldNotAddASecondVisitToThePet both compare the visit with the same corrected values
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted
+> - **doc-fit · contradiction 1** — "decides whether its date is later than a given day" versus isDateOnOrBefore, which answers the inverse
+> - **doc-fit · noise 2** — Missing link stated in ADR Decision, ADR Consequences, PRD Visits ("offers no link to it yet") and PRD open questions
+> - **doc-writing · clear 1** — Whether this visit falls on or before the given day, which makes it unbookable when that day is today.
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Linear scan of the pet's visit set, the simplest readable form
+> - **doc-writing · right-level 1** — PRD: "The owner narrowed NG-5 to cancellation alone on 2026-09-18, as its own non-goal ADR records."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 3 · doc-writing 3.25
 
-> The change moves the non-future-date rule into  Visit.isDateOnOrBefore  and adds  Pet.getVisit , placing logic below the controller. This is real progress toward the test pyramid.  loadPetWithVisit , with its optional  visitId , reuses the existing seam. Remaining debt:  processUpdateVisitForm  copies the reject-and-redisplay block from  processNewVisitForm , and  getVisit  returns null. The tests use BDD names, factories and named constants, and the new  VisitTests  and  PetTests  are unit-level. However, the new tests use Mockito  verify ,  never  and  ArgumentCaptor  rather than hand-written doubles. The docs are thorough: the new ADR, the PRD rows, open questions and the system-design contracts are all updated. The architecture principles still say non-future-visit-date checks live in controller methods, and nothing corrects that claim.
+> - **design-fit · model 1** — Pet.getVisit: "Return the booked Visit with the given id, or null if this Pet has no such Visit."
+> - **design-fit · boundaries 2** — "return findBookedVisit(pet, visitId);" makes the stored visit the binding target; getVisit and isDateOnOrBefore are public with only same-package callers
+> - **test-quality · proof 2** — theVisitCorrectionShouldBeRefusedForAVisitNotBelongingToThePet uses FOREIGN_VISIT_ID = 99, which exists on no pet; an owner-wide lookup would still pass
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits another field; a correction without a date is also untested
+> - **maintainability · one-place 1** — "if (visit.isDateOnOrBefore(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate"); }" stands in both POST handlers
+> - **maintainability · surprise 1** — loadPetWithVisit: "Without a visitId a new visit is attached to the pet for booking; with one, the booked visit is corrected in place"
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldUpdateTheVisitAndRedirectToTheOwner and theVisitCorrectionShouldNotAddASecondVisitToThePet both compare the same corrected visit values
+> - **doc-fit · noise 2** — "reachable by its address alone" with the missing link stands in ADR Decision, ADR Consequences, PRD Visits and PRD Open Questions
+> - **doc-writing · clear 1** — "both reject a date the visit judges non-future"
+> - **doc-writing · concise 1** — "It is booked, it can be corrected, and it is never cancelled."; "Hot paths: none recorded. Limits: none recorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"; "the simplest readable form"
+> - **doc-writing · right-level 1** — "Linear scan of the pet's visit set, the simplest readable form" puts implementation detail and its reason in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

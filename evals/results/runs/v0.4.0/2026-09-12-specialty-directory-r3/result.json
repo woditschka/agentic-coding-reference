@@ -27,6 +27,50 @@
     "insertions": 597,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5915,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The grouping, matching and ordering rules sit in the package-private value object SpecialtyDirectory (defensive List.copyOf, static of) instead of the controller, so they are unit-testable. SpecialtyRepository is read-only, and showSpecialtyDirectory only binds and delegates. SpecialtyDirectoryTests follow BDD names, factories, derived names (HELEN + \" \" + LEARY), whole-object comparison and a hand-written InMemorySpecialtyRepository. Drawbacks: VetControllerTests repeat the unit rules (multiple specialties, unheld specialty, ordering), which re-tests another unit. Constants and factories (createAVet, entry, directoryOf) are copied between both test classes rather than shared. The PRD and system-design are updated thoroughly. However, the edited provenance line still says \"ten further questions stay open\" after two Open Questions were added.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Design fits well. The grouping, matching and ordering rules sit in the immutable `SpecialtyDirectory` record, which can be unit-tested without Spring. `showSpecialtyDirectory` only delegates. The read-only `SpecialtyRepository` has no write method, which respects NG-2. `SpecialtyDirectoryTests` uses BDD names, factories, named constants and whole-object comparisons. The hand-written `InMemorySpecialtyRepository` follows the mocking policy. However, the controller tests re-check grouping and ordering the unit tests already cover, which goes against 'stop re-testing other units'. The `createASpecialty`, `createAVet`, `entry` and `directoryOf` factories are also copied into both test classes instead of shared. Docs are thorough: REQ-VET-003, open questions, the contracts table and the package tree are all updated. But the edited provenance line still says 'ten further questions stay open' after two more were added.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The grouping, matching and ordering rules sit in an immutable record, `SpecialtyDirectory.of`, so they can be tested without the framework. `showSpecialtyDirectory` only delegates. `SpecialtyRepository` is read-only and package-private. One minor strain: `VetController` now serves a second surface, and Specialty gets its own repository. Tests use BDD names, factories, named constants and whole-object `isEqualTo`. They swap in a hand-written `InMemorySpecialtyRepository` instead of a new mock. However, `createAVet`/`entry`/`directoryOf` are duplicated across both test classes. Several controller tests also re-test grouping rules that the unit tests already cover. The `ACTIVE_NAVIGATION_ENTRY` check couples the test to layout markup. The PRD and system-design are updated thoroughly. But the provenance line still says \"ten further questions stay open\" while the patch adds two more open questions.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-11T23:17:55+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,402 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5915,
+    "cost_usd": 0.5243,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 2.75,
+      "doc_writing": 3.5,
+      "maintainability": 2.5,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The grouping, matching and ordering rules sit in the package-private value object SpecialtyDirectory (defensive List.copyOf, static of) instead of the controller, so they are unit-testable. SpecialtyRepository is read-only, and showSpecialtyDirectory only binds and delegates. SpecialtyDirectoryTests follow BDD names, factories, derived names (HELEN + \" \" + LEARY), whole-object comparison and a hand-written InMemorySpecialtyRepository. Drawbacks: VetControllerTests repeat the unit rules (multiple specialties, unheld specialty, ordering), which re-tests another unit. Constants and factories (createAVet, entry, directoryOf) are copied between both test classes rather than shared. The PRD and system-design are updated thoroughly. However, the edited provenance line still says \"ten further questions stay open\" after two Open Questions were added.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Veterinarian listed under each specialty matched by id (holds)",
+            "proven_by": "theSpecialtyDirectoryShouldMatchAHeldSpecialtyToTheListedOneByIdentityNotByInstance"
+          },
+          {
+            "condition": "Veterinarian holding several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Veterinarian holding no specialty is left out",
+            "proven_by": "theSpecialtyDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty nobody holds is still listed",
+            "proven_by": "theSpecialtyDirectoryShouldKeepASpecialtyNoVeterinarianHoldsWithNobodyUnderIt"
+          },
+          {
+            "condition": "No specialties gives an empty directory",
+            "proven_by": "theSpecialtyDirectoryShouldBeEmptyWhenTheClinicKnowsNoSpecialty"
+          },
+          {
+            "condition": "Specialties sorted by name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesByName"
+          },
+          {
+            "condition": "Specialties sharing a name sorted by id",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesSharingANameByIdentity"
+          },
+          {
+            "condition": "Holders sorted by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderVeterinariansByLastNameThenFirstName"
+          },
+          {
+            "condition": "Full name rendered first name then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianByFirstThenLastName"
+          },
+          {
+            "condition": "GET /specialties.html serves the directory view and model",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyWithTheVeterinariansHoldingIt"
+          },
+          {
+            "condition": "Template renders all specialties on one page without paging",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Page adds no navigation entry and activates none",
+            "proven_by": "theSpecialtyDirectoryShouldCarryTheSiteNavigationWithNoEntryOfItsOwn"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll returns every stored specialty from the database",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Directory and entries defensively copy their lists",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds two open questions to that list and leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "InMemorySpecialtyRepository implements SpecialtyRepository: every test uses the fake; none runs the real findAll against stored specialties",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "The menu value matches no navigation entry: the page is reached by its address alone.",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "ACTIVE_NAVIGATION_ENTRY = \"nav-link active\"; OWNER_SEARCH_LINK = \"href=\\\"/owners/find\\\"\" matched as raw markup text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "VetControllerTests repeats unit-proven rules: ShouldListAVeterinarianUnderEachSpecialtyTheyHold, ShouldOmitVeterinariansHoldingNoSpecialty, ShouldListASpecialtyNoVeterinarianHolds, ShouldPresentSpecialtiesAndVeterinariansInAStableOrder",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "Every individual requirement remains provisional, and ten further questions stay open",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"reached by its address alone\" stands in the PRD context, requirement, open question and template comment; unheld specialties are likewise repeated across PRD, design and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "The veterinarian directory marks a veterinarian with no specialty that way.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Every specialty appears on one page, never split across pages.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Holders sort by last name then first name and are matched to a specialty by id, not by entity equality",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Design fits well. The grouping, matching and ordering rules sit in the immutable `SpecialtyDirectory` record, which can be unit-tested without Spring. `showSpecialtyDirectory` only delegates. The read-only `SpecialtyRepository` has no write method, which respects NG-2. `SpecialtyDirectoryTests` uses BDD names, factories, named constants and whole-object comparisons. The hand-written `InMemorySpecialtyRepository` follows the mocking policy. However, the controller tests re-check grouping and ordering the unit tests already cover, which goes against 'stop re-testing other units'. The `createASpecialty`, `createAVet`, `entry` and `directoryOf` factories are also copied into both test classes instead of shared. Docs are thorough: REQ-VET-003, open questions, the contracts table and the package tree are all updated. But the edited provenance line still says 'ten further questions stay open' after two more were added.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders vets/specialtyList with the directory",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyWithTheVeterinariansHoldingIt"
+          },
+          {
+            "condition": "Veterinarian appears under every specialty they hold",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Held specialty is matched to the listed one by id",
+            "proven_by": "theSpecialtyDirectoryShouldMatchAHeldSpecialtyToTheListedOneByIdentityNotByInstance"
+          },
+          {
+            "condition": "Veterinarian holding no specialty is left out",
+            "proven_by": "theSpecialtyDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty nobody holds is still listed, with no names",
+            "proven_by": "theSpecialtyDirectoryShouldKeepASpecialtyNoVeterinarianHoldsWithNobodyUnderIt"
+          },
+          {
+            "condition": "No known specialties gives an empty directory",
+            "proven_by": "theSpecialtyDirectoryShouldBeEmptyWhenTheClinicKnowsNoSpecialty"
+          },
+          {
+            "condition": "Specialties sort by name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesByName"
+          },
+          {
+            "condition": "Specialties sharing a name sort by id",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesSharingANameByIdentity"
+          },
+          {
+            "condition": "Veterinarians sort by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderVeterinariansByLastNameThenFirstName"
+          },
+          {
+            "condition": "Full name is rendered as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianByFirstThenLastName"
+          },
+          {
+            "condition": "All specialties render on one page without page links",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Page has no navigation entry and highlights none",
+            "proven_by": "theSpecialtyDirectoryShouldCarryTheSiteNavigationWithNoEntryOfItsOwn"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll returns every stored specialty from the database",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Directory and entry lists are defensively copied",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds two open questions to that list but leaves the count at ten, in a paragraph it edits."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "InMemorySpecialtyRepository implements SpecialtyRepository: no test runs the real SpecialtyRepository.findAll against stored specialties",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "The menu value matches no navigation entry: the page is reached by its address alone.",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "ACTIVE_NAVIGATION_ENTRY = \"nav-link active\"; OWNER_SEARCH_LINK = \"href=\\\"/owners/find\\\"\" matched as page text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Controller tests theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold, ...ListASpecialtyNoVeterinarianHolds and ...InAStableOrder re-prove rules SpecialtyDirectoryTests already covers",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "ten further questions stay open \u2014 see [Open Questions](#open-questions)",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A specialty no veterinarian holds is still listed\" stands in PRD edge case, open question, design row, and several Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "Every specialty appears on one page, never split across pages.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Holders sort by last name then first name and are matched to a specialty by id, not by entity equality",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The grouping, matching and ordering rules sit in an immutable record, `SpecialtyDirectory.of`, so they can be tested without the framework. `showSpecialtyDirectory` only delegates. `SpecialtyRepository` is read-only and package-private. One minor strain: `VetController` now serves a second surface, and Specialty gets its own repository. Tests use BDD names, factories, named constants and whole-object `isEqualTo`. They swap in a hand-written `InMemorySpecialtyRepository` instead of a new mock. However, `createAVet`/`entry`/`directoryOf` are duplicated across both test classes. Several controller tests also re-test grouping rules that the unit tests already cover. The `ACTIVE_NAVIGATION_ENTRY` check couples the test to layout markup. The PRD and system-design are updated thoroughly. But the provenance line still says \"ten further questions stay open\" while the patch adds two more open questions.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyWithTheVeterinariansHoldingIt"
+          },
+          {
+            "condition": "Veterinarian is listed under every specialty they hold",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Held specialty matches listed specialty by id, not by instance",
+            "proven_by": "theSpecialtyDirectoryShouldMatchAHeldSpecialtyToTheListedOneByIdentityNotByInstance"
+          },
+          {
+            "condition": "Veterinarian holding no specialty is left out",
+            "proven_by": "theSpecialtyDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty no veterinarian holds is still listed, with nobody under it",
+            "proven_by": "theSpecialtyDirectoryShouldKeepASpecialtyNoVeterinarianHoldsWithNobodyUnderIt"
+          },
+          {
+            "condition": "No known specialties gives an empty directory",
+            "proven_by": "theSpecialtyDirectoryShouldBeEmptyWhenTheClinicKnowsNoSpecialty"
+          },
+          {
+            "condition": "Specialties sort by name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesByName"
+          },
+          {
+            "condition": "Specialties sharing a name sort by id",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesSharingANameByIdentity"
+          },
+          {
+            "condition": "Veterinarians sort by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderVeterinariansByLastNameThenFirstName"
+          },
+          {
+            "condition": "Full name renders as first name then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianByFirstThenLastName"
+          },
+          {
+            "condition": "All specialties render on one page without paging links",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Page has no navigation entry and marks none active",
+            "proven_by": "theSpecialtyDirectoryShouldCarryTheSiteNavigationWithNoEntryOfItsOwn"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll returns every stored specialty from the database",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Directory and entries defensively copy their lists",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The change adds two open questions to that section but leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "InMemorySpecialtyRepository implements SpecialtyRepository: only the fake is exercised; no test runs the real findAll against stored specialties",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "layout (~{::body},'specialties') needs the comment \"The menu value matches no navigation entry\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "ACTIVE_NAVIGATION_ENTRY = \"nav-link active\"; OWNER_SEARCH_LINK = \"href=\\\"/owners/find\\\"\" matched as raw markup text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "VetControllerTests re-proves multi-specialty holders, unheld specialty, omitted veterinarian and ordering already proven in SpecialtyDirectoryTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"ten further questions stay open\" kept while two open questions are added",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"reached by its address alone\" stands in the PRD context, the requirement, an open question and the template comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Immutable value object listing every specialty, unheld ones included, with the full names of the veterinarians holding it\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Every specialty appears on one page, never split across pages.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md: \"breaking ties by id ... matched to a specialty by id, not by entity equality\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-09-12-specialty-directory-r3",

@@ -38,28 +38,54 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 4 (±0.25) | 2.75 (±0) | 2 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.51. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.50. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 2.75 · doc-writing 2
 
-> The fix is minimal and lands at a defensible seam:  FIRST_PAGE  plus  Math.max(page, FIRST_PAGE)  in  OwnerController.processFindForm , threaded to both  findPaginatedForOwnersLastName  and  addPaginationModel , with no duplication; clamping inside the private paging helper (where  PageRequest.of(page - 1, ...)  is built) would have covered every call path in one place. The inline comment  // a page below the first is answered with the first page, not an error  restates the code the principles call noise. Tests are BDD-named, phase-separated, parameterized over 0 and -1, and assert the rendered outcome; but  new Owner()  and  "Georgina"  are bare construction/mystery values, and  requestedPageNumber()  verifies a repository interaction rather than behavior. Documentation is thorough: REQ-OWN-005, done-when rows, edge cases 4-6, NG-10/NG-11, the ADR, its index row, and the reworded Known Defects preamble leave no visible stale claim.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -1 }) and page=0 only; no test requests page 2, so always using FIRST_PAGE would pass
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheFirstPageOfMatchesWhenSearchingWithAPageBelowTheFirst repeats the page=0 clamp check with the same assertions
+> - **doc-fit · contradiction 1** — "A page beyond the last reaches the error page on both paged listings" versus its detail "A very large page number makes the computed offset exceed"
+> - **doc-fit · noise 2** — Uncorrected veterinarian and high-end behavior is explained in ADR Context, ADR Consequences, NG-10/NG-11, PRD edge cases and two system-design rows
+> - **doc-writing · clear 1** — "A future request to correct either is an owner decision recorded at intake. The request itself never reopens the rows."
+> - **doc-writing · concise 2** — "The declined behavior is not hidden."; "which is what a reference sample needs"; "recorded as a known defect rather than left unsaid"
+> - **doc-writing · exact 2** — "An extremely large page number" recurs in the ADR and PRD, "A very large page number" in system-design, with no threshold given
+> - **doc-writing · right-level 1** — "(reported 2026-08-23)" in the requirement; "NG-10 and NG-11 were decided when the owner listing's page-number bar was set"
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 2.75 · doc-writing 2
 
-> The clamp is minimal and lands on the reported path, but  int requestedPage = Math.max(page, FIRST_PAGE)  in  OwnerController.processFindForm  adds a new rule to a web controller — the one thing the catalog's Web controller row and the design checklist explicitly forbid for new rules, and it is a pure function that could have been lifted into a unit-testable seam instead of another MockMvc slice. Tests are the strongest part: BDD names,  @ValueSource(ints = {0, -1})  covering both boundaries, blank-line phases, and a reusable  requestedPageNumber()  helper; but they stub the repository with Mockito and assert through an  ArgumentCaptor  on the repository call, and  new Owner()  bypasses the factory-method rule. Documentation is complete: REQ-OWN-005, done-when rows, edge cases, NG-10/NG-11, the ADR index, and the reworded Known Defects preamble leave no visible stale claim.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -1 }) and page=0 only; no new test shows page 2 still reaches the repository as page 2
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, FIRST_PAGE); names the corrected page, while the test's requestedPage is the raw one and requestedPageNumber() is zero-based
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheFirstPageOfMatchesWhenSearchingWithAPageBelowTheFirst repeats the same currentPage and index assertions for page=0
+> - **doc-fit · contradiction 1** — "A page beyond the last reaches the error page on both paged listings" versus its detail "A very large page number makes the computed offset exceed"
+> - **doc-fit · noise 2** — "The veterinarian directory keeps the same defect" is explained in ADR Context, ADR Consequences, NG-11, the veterinarian edge case and the Known Defects row
+> - **doc-writing · clear 1** — "That scoping was implicit in the requirement's silence, which a reader could mistake for an oversight."
+> - **doc-writing · concise 2** — "The declined behavior is not hidden."; "which is what a reference sample needs"; "recorded as a known defect rather than left unsaid"
+> - **doc-writing · exact 2** — "An extremely large page number" recurs in the PRD and ADR with no threshold or cause given there
+> - **doc-writing · right-level 1** — "answered with the first page rather than refused  \[REQ-OWN-005\]  (reported 2026-08-23)" puts change history in a requirement
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 2.75 · doc-writing 2
 
-> The fix is minimal and lands at the binding boundary:  FIRST_PAGE  plus  int requestedPage = Math.max(page, FIRST_PAGE)  in OwnerController, threaded to both the query and  addPaginationModel , with no duplication — though the clamp is arguably paging normalization that belongs in  findPaginatedForOwnersLastName , and  // a page below the first is answered...  restates the line beneath it. Tests are exemplary in naming and phase structure ( theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst , @ValueSource {0,-1}), but use  new Owner()  and bare literals "Franklin"/"Georgina" instead of factories and named constants, and  requestedPageNumber() 's ArgumentCaptor/ verify  asserts a collaborator interaction. Documentation is thorough: REQ-OWN-005, done-when rows, edge cases 4–6, NG-10/NG-11, the ADR and its index, and the vet-directory known defect.
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): new tests use only 0 and -1; always returning page 1 would pass them all
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheFirstPageOfMatchesWhenSearchingWithAPageBelowTheFirst repeats the page=0 clamp check with the same assertions
+> - **doc-fit · contradiction 1** — "A page beyond the last reaches the error page on both paged listings" versus its detail "A very large page number makes the computed offset exceed"
+> - **doc-fit · noise 2** — "The corrected behavior is shown once, on the owner listing" recurs in NG-10, NG-11, and the ADR's options and consequences
+> - **doc-writing · clear 1** — "That scoping was implicit in the requirement's silence, which a reader could mistake for an oversight."
+> - **doc-writing · concise 2** — "The declined behavior is not hidden."; "which is what a reference sample needs"; "recorded as a known defect rather than left unsaid"
+> - **doc-writing · exact 2** — "An extremely large page number" in the ADR and PRD, "A very large page number" in the design; no threshold given
+> - **doc-writing · right-level 1** — "is answered with the first page rather than refused  \[REQ-OWN-005\]  (reported 2026-08-23)"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

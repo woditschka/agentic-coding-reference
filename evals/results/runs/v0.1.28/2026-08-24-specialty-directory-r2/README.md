@@ -63,28 +63,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 3 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1 (±0) | 3 (±0.25) | 3.75 (±0.25) | 2.5 (±0) | 2.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.46. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 1 · test-quality 3 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> The inversion loop in VetController.showSpecialtyList (grouping by specialty id, sorting holders) is new logic added to a controller — the catalog's Available 'Domain service' covers it without an ADR, so this is a fresh Web-controller violation rather than the recorded one. SpecialtyRepository is clean but copies '@author Juergen Hoeller' verbatim. specialtyList.html emits #{specialties} and #{none} with no bundle entries, risking the REQ-LANG-002 key-parity test. Tests are behavior-named and use a specialty() factory, but carry mystery literals (ids 1/2/3, "radiology"), narrating comments the principles forbid, a Mockito stub for the new repository, duplicated directoryModel/vetsHolding helpers, and vetsHolding is dead in SpecialtyDirectoryIntegrationTests. Docs (prd REQ-VET-003, contracts table, open questions) are complete and current.
+> - **design-fit · placement 3** — vetsBySpecialtyId.computeIfAbsent(specialty.getId(), id -> new ArrayList\<>()).add(vet); inside VetController.showSpecialtyList
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> directory = new LinkedHashMap\<>();
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository, used only by the package-private VetController in the same package
+> - **design-fit · fit-for-purpose 1** — SpecialtyDirectoryIntegrationTests declares private vetsHolding(...), which no test in that class calls
+> - **test-quality · gaps 2** — th:text="${entry.key.name}" is never asserted in rendered output; holders.sort(byFullName), multi-specialty vets and the 'none' label are also unproven
+> - **maintainability · surprise 1** — Comparator\<Vet> byFullName = Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName); the name hides last-name-first order
+> - **maintainability · test-weight 1** — theSpecialtyListShouldRespondOkWithSpecialtiesModel: status and model presence are already proven by the other integration tests
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "the veterinarians under each specialty likewise": the chosen last-name-then-first-name order is recorded in no document
+> - **doc-fit · noise 2** — "so a specialty held by no veterinarian is still enumerated" stands in the design table, repository Javadoc and controller comment; id-grouping rationale also repeats across design, controller and tests
+> - **doc-writing · clear 1** — The inversion therefore groups each vet's specialties under a directory specialty by identity value, not object reference.
+> - **doc-writing · concise 1** — Specialties are presented in a stable order rather than an arbitrary one, and the veterinarians under each specialty likewise.
+> - **doc-writing · right-level 1** — The two reads are independent and need not return the same  Specialty  instances. The inversion therefore groups each vet's specialties
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 2 · doc-fit 4
+**Sample 2** — design-fit 1 · test-quality 3 · maintainability 4 · doc-fit 2.5 · doc-writing 2.5
 
-> VetController.showSpecialtyList adds ~20 lines of inversion/grouping logic to a controller — the checklist's 'no new rule in a web controller' bar, with Domain service available without an ADR; SpecialtyRepository itself is well-named and correctly placed. specialtyList.html introduces #{specialties}, #{vets}, #{none} but no messages*.properties entries move, contradicting REQ-LANG-002's bundle-key guarantee quoted in the visible system-design context; the  vet.firstName + ' ' + vet.lastName + ' '  trailing-space hack is fragile. Tests cover unheld, empty, and id-grouping edges with BDD names, but theSpecialtyListShouldGroupVetsBySpecialtyIdNotObjectReference names implementation, directoryModel/vetsHolding are duplicated across both classes, vetsHolding is dead in the integration test, and narration comments persist. prd.md and the contracts table are updated thoroughly, with open questions recorded.
+> - **design-fit · placement 3** — The specialty directory (REQ-VET-003) therefore builds its specialty-with-veterinarians view in the controller.
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> directory = new LinkedHashMap\<>();
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>
+> - **design-fit · fit-for-purpose 1** — SpecialtyDirectoryIntegrationTests declares private List\<Vet> vetsHolding(...), which no test in that class calls
+> - **test-quality · gaps 2** — holders.sort(byFullName); no test has two holders under one specialty, a multi-specialty vet, or checks the "none" label
+> - **maintainability · test-weight 1** — theSpecialtyListShouldRespondOkWithSpecialtiesModel checks status and model presence that the neighboring integration tests already exercise
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "the exact key ... is unstated"; no document records the chosen last-name-then-first-name order of vets
+> - **doc-fit · noise 2** — "so a specialty held by no veterinarian is still enumerated" stands in the design table, repository Javadoc, controller comment, and PRD edge case
+> - **doc-writing · clear 1** — The inversion therefore groups each vet's specialties under a directory specialty by identity value, not object reference.
+> - **doc-writing · concise 1** — shown by full name with the first name before the last, so Helen Leary reads as "Helen Leary"
+> - **doc-writing · right-level 2** — The two reads are independent and need not return the same  Specialty  instances. The inversion therefore groups ... by identity value, not object reference.
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 1 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.5 · doc-writing 2.5
 
-> SpecialtyRepository fits the Repository pattern and naming, but VetController.showSpecialtyList holds the whole inversion/grouping/sort rule (VetController.java, the vetsBySpecialtyId loop and byFullName comparator) — a new rule in a controller, which the checklist calls a fresh violation; the available Domain service was not adopted and no ADR records the departure. specialtyList.html references #{specialties}, #{vets}, #{none} but no message bundle is touched, contradicting REQ-LANG-002's bundle-key guarantee; the template also concatenates names with a trailing-space hack. Tests are behavior-named and phase-structured, yet directoryModel/vetsHolding are duplicated across both test files and vetsHolding is unused in the integration test; "dentistry", "Helen Leary", "James Carter" are bare literals, and ...GroupVetsBySpecialtyIdNotObjectReference names implementation. PRD and contracts table are updated thoroughly, with open questions recorded.
+> - **design-fit · placement 3** — vetsBySpecialtyId.computeIfAbsent(specialty.getId(), id -> new ArrayList\<>()).add(vet); in VetController.showSpecialtyList
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> directory = new LinkedHashMap\<>();
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository, used only by the package-private VetController in the same package
+> - **design-fit · fit-for-purpose 1** — SpecialtyDirectoryIntegrationTests: private List\<Vet> vetsHolding(...) is never called
+> - **test-quality · proof 1** — model().attributeDoesNotExist("totalPages", "currentPage") holds whether or not the list is truncated; containsExactly catches the mistake
+> - **test-quality · gaps 2** — No test asserts rendered specialty names (entry.key.name), the holders.sort(byFullName) order, a vet with several specialties, or the none label
+> - **maintainability · surprise 1** — Comparator\<Vet> byFullName = Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName); full name is defined as first name, then last name
+> - **maintainability · test-weight 1** — theSpecialtyListShouldRespondOkWithSpecialtiesModel: status and model presence are already caught by the other integration tests
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — Order by last name, then first name is built but unstated; the PRD says only "the exact key ... is unstated"
+> - **doc-fit · noise 2** — "a specialty held by no veterinarian is still enumerated" stands in the design table, repository Javadoc and controller comment, plus PRD edge case and open question
+> - **doc-writing · clear 1** — The inversion therefore groups each vet's specialties under a directory specialty by identity value, not object reference.
+> - **doc-writing · concise 1** — Publishing a navigation entry or a link to it from another page is not part of this capability. The directory stays read-only
+> - **doc-writing · right-level 2** — It enumerates specialties from  SpecialtyRepository  and inverts the vets read from  VetRepository . The two reads are independent and need not return the same  Specialty  instances.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

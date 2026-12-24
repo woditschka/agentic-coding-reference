@@ -63,28 +63,56 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0) | 3.75 (±0) | 3.75 (±0.5) | 3.5 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.51. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.49. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.25
 
-> The grouping rule sits in an immutable  SpecialtyDirectory  record with defensive  List.copyOf  calls.  SpecialtyController  stays thin, and  SpecialtyRepository  follows the existing repository pattern. One piece of duplication costs design and maintainability: the  ORDER BY specialty.name  query and the in-memory  SPECIALTY_ORDER  sort both order specialties. The unit tests use BDD names, factories, hand-written doubles (the lambda repository and  FixedVetRepository ) and whole-object  containsExactly  comparisons. The controller tests check rendered text with  containsString , and  ">" + heldByNone + "\<"  depends on the markup. The identity-matching comment explains a non-obvious choice.  prd.md  and the  system-design.md  contracts table are both updated, and the two open questions are recorded.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage uses only two specialties, so a page size of five would still pass
+> - **test-quality · gaps 2** — findSpecialties() query is only replaced by  return () -> specialties; ; no test runs it, nor proves "none" is hidden for held specialties
+> - **maintainability · one-place 1** — ORDER BY specialty.name  in SpecialtyRepository repeats  SPECIALTY_ORDER = Comparator.comparing(Specialty::getName)  in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — content().string(containsString(">" + heldByNone + "\<"))
+> - **doc-fit · noise 1** — "Reachable by its address alone; no other page links to it" repeats the PRD paragraph, its done-when item and its open question
+> - **doc-writing · clear 1** — "The vets and the specialties are loaded separately (the vets through a cache), so the same specialty arrives as distinct instances, and entities define no value equality"
+> - **doc-writing · concise 1** — "Every specialty appears on one page, never split across pages."
+> - **doc-writing · exact 1** — "both in a stable order" in the SpecialtyDirectory row, where the code orders by name and by last name, then first name
+> - **doc-writing · right-level 1** — "It matches holders to specialties by identity; no persisted type defines value equality."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.75
 
-> The grouping rule sits in the immutable  SpecialtyDirectory  record rather than the controller.  SpecialtyController.showSpecialtyDirectory  only delegates, which matches the Web controller row. Ordering is defined twice, once in  findSpecialties  ( ORDER BY specialty.name ) and again in  SPECIALTY_ORDER , which is minor duplication.  SpecialtyDirectoryTests  has behavior-named, phase-separated unit tests with factories and whole-object  containsExactly  comparisons. It covers the unheld, multi-holder, ordering and separate-instance cases. The web tests use hand-written doubles ( FixedVetRepository , a lambda repository), but the  ">" + heldByNone + "\<"  markup match is brittle. The comment on  holds  explains a non-obvious identity match. The PRD requirement text, open questions and system-design contract rows all move with the change, and no stale claim remains.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowAnUnheldSpecialtyAsHeldByNone: containsString(">" + heldByNone + "\<") still passes if th:if is inverted and "none" lands on the held specialty
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is never run by a test; the double is "return () -> specialties"
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and "Comparator.comparing(Specialty::getName)" in SpecialtyDirectory both state the specialty order
+> - **maintainability · test-coupling 1** — containsString(">" + heldByNone + "\<") matches markup as text; SPECIALTY_DIRECTORY_VIEW copies the template name
+> - **doc-fit · missing 1** — "both in a stable order": the design never names the built order (name; last name, then first name), while the PRD calls it undecided
+> - **doc-fit · contradiction 1** — "returning every specialty in a stable order" versus "ORDER BY specialty.name", which has no tie-break
+> - **doc-fit · noise 1** — "reachable by its address alone" stands in the PRD paragraph, the PRD open question and the SpecialtyController Javadoc
+> - **doc-writing · concise 1** — "Every specialty appears on one page, never split across pages."
+> - **doc-writing · right-level 1** — "as the owner decided 2026-09-18" puts decision history in the requirements document
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> The design fits well. SpecialtyController only binds, delegates to SpecialtyDirectory.of and picks the view, so the grouping rule lives in an immutable record that can be unit-tested. SpecialtyRepository follows the VetRepository style. One redundancy: the query already orders by name ( ORDER BY specialty.name ), and SPECIALTY_ORDER sorts again. SpecialtyDirectoryTests are BDD-named and use factories with derived expectations and whole-object containsExactly. The controller test uses hand-written doubles (a lambda repository and FixedVetRepository) instead of a mock framework. Weak spots: the  ">" + heldByNone + "\<"  markup check is fragile, and the 'OnOnePage' test never checks pagination. The identity-match comment explains a real problem. The PRD, the edge cases, the open questions and the system-design contract rows were all updated together.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage checks only two specialties, so a page limit of five would still pass
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only replaced by the double  return () -> specialties; ; no test runs it
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and "Comparator.comparing(Specialty::getName)" in SpecialtyDirectory both state the specialty order
+> - **maintainability · test-coupling 1** — containsString(">" + heldByNone + "\<") matches rendered markup as text
+> - **doc-fit · missing 1** — "both in a stable order": the design never states the chosen order, by specialty name and by holder last name, then first name
+> - **doc-fit · noise 1** — "reachable by its address alone" stands in the PRD paragraph, the PRD open question and the SpecialtyController Javadoc
+> - **doc-writing · clear 1** — "It matches holders to specialties by identity; no persisted type defines value equality." Identity can be read as instance identity rather than id
+> - **doc-writing · concise 1** — "Every specialty appears on one page, never split across pages."
+> - **doc-writing · right-level 1** — "as the owner decided 2026-09-18" puts decision history in the requirements document
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

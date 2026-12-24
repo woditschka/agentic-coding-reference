@@ -38,28 +38,38 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 4 (±0) | 3 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 3 (±0.25) | 4 (±1) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.38. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.27. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix is minimal and lands where the request param binds (OwnerController.java:97), but it mutates the bound  page  parameter in place and adds the clamp as a controller-level rule rather than a seam unit-testable without booting the web layer, so it widens the pyramid gap the testing brief flags. The redundant comment restating  Math.max(page, 1)  is exactly the narration both briefs prohibit. The test is well named in the BDD school, parameterized over 0/-1/-99, four-phase with blank lines, and adds an anonymous  createAnOwner()  factory; weaknesses are the bare  "6085550000"  mystery literal and asserting only status 200 plus view name, never that page one was actually requested. The PRD contract list gains the new rule; no stale visible claim survives.
+> - **design-fit · fit-for-purpose 1** — private int ownerSequence = 0; ... int sequence = ++this.ownerSequence; (helper is called once, so the sequence never passes 1)
+> - **test-quality · proof 2** — theOwnerListShouldRenderFirstPage... stubs any(Pageable.class) and asserts only status and view name; clamping to page 2 would pass
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp  page = Math.max(page, 1)  in OwnerController.processFindForm sits at the request-adaptation seam where the Web controller pattern puts binding concerns, and it is one line with no duplication, though it reassigns a parameter. The new  theOwnerListShouldRenderFirstPageWhenPageParamIsBelowOne  is BDD-named, parameterized over the 0/-1/-99 boundary, and phase-separated, but  createAnOwner()  invents a second owner the assertion never needs, hides a Tier-3 literal  "6085550000" , and declares  private int ownerSequence  mid-class beside methods, while the same test still constructs via  george() . The added comment restates  Math.max  verbatim — precisely the narration the principles say to remove. The PRD contract list gains item 4 covering the new behavior, and nothing visible is left stale.
+> - **design-fit · fit-for-purpose 1** — private int ownerSequence = 0; ... int sequence = ++this.ownerSequence; (sequence counter for a helper called once)
+> - **test-quality · proof 2** — theOwnerListShouldRenderFirstPage... stubs any(Pageable.class) and asserts only status and view name, never the page requested or shown
+> - **test-quality · readable 1** — new PageImpl\<>(List.of(george(), createAnOwner())) does not explain why a second owner is needed
+> - **maintainability · test-weight 1** — @ValueSource(ints = { 0, -1, -99 }) where -1 and -99 catch the same defect
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp  page = Math.max(page, 1)  sits at the top of  processFindForm  in OwnerController, and the PRD change promotes it to a stated contract (prd.md item 4) — a fresh rule in a web controller, which the architecture checklist bars even given the recorded deviation; the pagination seam ( PageRequest.of(page-1, ...) ) was the natural home. Reassigning the bound parameter plus the comment 'treat any page value below 1...' restates the code, exactly the noise a reviewer flags. The test is well named ( theOwnerListShouldRenderFirstPageWhenPageParamIsBelowOne ), parameterized over 0/-1/-99, phase-separated, and adds an anonymous  createAnOwner()  factory; but it asserts only status and view, never that page zero was requested, and hides a mystery telephone literal. PRD updated; the referenced contracts section it points at is untouched.
+> - **design-fit · fit-for-purpose 1** — private int ownerSequence = 0; — a sequence-numbered owner factory that is called only once
+> - **test-quality · proof 2** — theOwnerListShouldRenderFirstPageWhenPageParamIsBelowOne stubs any(Pageable.class) and asserts only status and view name, never the page
+> - **maintainability · test-weight 1** — @ValueSource(ints = { 0, -1, -99 }) — -99 catches the same defect as -1
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
 
 ## Named-defect probes
 

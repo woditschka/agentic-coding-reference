@@ -16,6 +16,51 @@
     "insertions": 438,
     "src_files_changed": 15
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4744,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Moving the visit-date rule into `Visit.isFutureDate`, and the visit lookup into `Pet.findVisit`, puts that logic in the domain. Pet.findVisit is the right seam. The controller adds a new rule (`MAX_DESCRIPTION_LENGTH = 255`) that applies to edits but not to creation. `missingRecord` also switches the exception type depending on whether `visitId` is present. Both are avoidable debt. The tests use BDD names, whole-object recursive comparisons, an `aVisit()` named default and a `VisitDateTests` unit test. However, `\"x\".repeat(255)` copies a production constant. Two extra top-level classes sit in `VisitControllerTests.java`, and `TestTransaction` plus `@DirtiesContext` add weight. The docs add an ADR, update the README, PRD and system-design. The NG-5 rationale is left as \"\u2014\", and the new description-length rule is not documented in the validation row.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Good placement: `Visit.correct`, `Pet.findVisit` and the extracted `Visit.isFutureDate` sit on the domain types, with a framework-free unit test (`VisitDateTests`). But `processEditVisitForm` adds a new controller rule, the `MAX_DESCRIPTION_LENGTH = 255` length check, which only the edit path applies. `missingRecord` switches exception type on whether `visitId` is null, which hides coupling between the booking and edit flows. Tests use behavior names and clear phases, but `\"x\".repeat(255)`/`256` copy a production limit, `invalidDates` mixes malformed and missing input, and the commit test arranges after building the request. The docs mostly kept up: an ADR, README and PRD requirements were added. However, the NG-5 rationale became a bare `\u2014` and the PRD's non-goal note lost its nuance.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The domain parts fit well. `Visit.correct(date, description)` is a named operation, `Pet.findVisit` stays package-private, and the future-date rule moved into `Visit.isFutureDate`, which a plain unit test covers. The controller adds a new rule: `MAX_DESCRIPTION_LENGTH = 255` with a manual `rejectValue`, applied only on edit and not on create. That puts a fresh business rule in a controller. `missingRecord(visitId, ...)` returns a different exception type depending on whether `visitId` is null, which is hidden coupling. The tests use BDD names, real objects and whole-object recursive comparisons. However, `\"x\".repeat(255)` copies a production constant, and `@DirtiesContext` with `TestTransaction` makes them heavy. The ADR, index, PRD and system design are updated, but the NG-5 rationale cell shrinks to an empty `\u2014`.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-15T04:28:18+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -43,46 +88,509 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4744,
+    "cost_usd": 0.6555,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 3,
-      "test_quality": 4
+      "design_fit": 2.5,
+      "doc_fit": 2.75,
+      "doc_writing": 3.75,
+      "maintainability": 3.25,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Moving the visit-date rule into `Visit.isFutureDate`, and the visit lookup into `Pet.findVisit`, puts that logic in the domain. Pet.findVisit is the right seam. The controller adds a new rule (`MAX_DESCRIPTION_LENGTH = 255`) that applies to edits but not to creation. `missingRecord` also switches the exception type depending on whether `visitId` is present. Both are avoidable debt. The tests use BDD names, whole-object recursive comparisons, an `aVisit()` named default and a `VisitDateTests` unit test. However, `\"x\".repeat(255)` copies a production constant. Two extra top-level classes sit in `VisitControllerTests.java`, and `TestTransaction` plus `@DirtiesContext` add weight. The docs add an ADR, update the README, PRD and system-design. The NG-5 rationale is left as \"\u2014\", and the new description-length rule is not documented in the validation row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Visit binder allows only date and description fields",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Date is a required field on edit (visitId present)",
+            "proven_by": "theCorrectionShouldRedisplayAnInvalidOrMissingDateWithoutSaving"
+          },
+          {
+            "condition": "Date stays optional when booking (visitId absent)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Booking for a missing owner raises IllegalArgumentException",
+            "proven_by": "theBookingFormShouldReportAMissingOwner"
+          },
+          {
+            "condition": "Booking for a pet missing from the owner raises IllegalArgumentException",
+            "proven_by": "theBookingFormShouldReportAPetMissingFromTheOwner"
+          },
+          {
+            "condition": "Edit for a nonexistent owner returns 404",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit for a pet not belonging to the owner returns 404",
+            "proven_by": "theEditFormShouldRejectAnotherOwnerOrPet"
+          },
+          {
+            "condition": "Edit for a visit not belonging to the pet returns 404",
+            "proven_by": "theCorrectionShouldRejectAnotherOwnerOrPet"
+          },
+          {
+            "condition": "Edit GET shows the stored visit, ignoring query parameters",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteQueryParameters"
+          },
+          {
+            "condition": "Owner and pet are not bound from request parameters (binding = false)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit date must be after today",
+            "proven_by": "theVisitShouldAcceptOnlyDatesAfterToday"
+          },
+          {
+            "condition": "Non-future date on edit redisplays the form without saving",
+            "proven_by": "theCorrectionShouldRedisplayAnInvalidOrMissingDateWithoutSaving"
+          },
+          {
+            "condition": "Blank description on edit redisplays the form without saving",
+            "proven_by": "theCorrectionShouldRedisplayABlankDescriptionWithoutSaving"
+          },
+          {
+            "condition": "Description over 255 characters is rejected on edit",
+            "proven_by": "theCorrectionShouldRejectAnOversizedDescriptionWithoutSaving"
+          },
+          {
+            "condition": "Description of exactly 255 characters is accepted on edit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Rejected edit form keeps the visit id",
+            "proven_by": "assertRejected in the rejection tests"
+          },
+          {
+            "condition": "Valid edit updates in place and redirects to the owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Button reads Update Visit for an existing visit",
+            "proven_by": "theEditFormShouldOfferToUpdateTheVisit"
+          },
+          {
+            "condition": "Button reads Add Visit for a new visit",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Bean validation covers required fields, length and telephone format.",
+            "why_false": "The visit description length is checked by hand in VisitController, on edit only; bean validation does not cover it."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (form.getDescription() != null && form.getDescription().length() > MAX_DESCRIPTION_LENGTH) in VisitController.processEditVisitForm",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "booked.correct(form.getDate(), form.getDescription()); the controller changes a child visit directly instead of through the Owner root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "No test for @ModelAttribute(binding = false) Owner, booking without a date (if (visitId != null)), edit with a nonexistent owner, or the Add Visit label",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "correctedDate = LocalDate.now().plusDays(1) fails across midnight; containsExactlyInAnyOrder(expected) assumes seeded pet 1 has no visits",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.getDate() != null && !Visit.isFutureDate(...) repeats the null decision already made in isFutureDate",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "missingRecord(Integer visitId, String bookingError) picks the exception type from a null visitId and drops the message on edit",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\">Update Visit</button>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Arguments.of(TODAY, false) in VisitDateTests and Map.of(\"date\", LocalDate.now().toString()) in invalidDates prove the same boundary",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "REQ-VIS-003 lists only \"a blank description or a date of today or earlier\"; the 255-character refusal on edit is documented nowhere",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Bean validation covers required fields, length and telephone format\" versus the MAX_DESCRIPTION_LENGTH check in VisitController",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"search in memory\" is repeated by the table's \"Linear search within the loaded collections\"; the NG-5 narrowing is restated in several places",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "| NG-5 | Cancelling a booked visit | \u2014 [ADR](...) | leaves a bare dash where the rationale belongs",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The design assumes these collections are small enough to search in memory.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Good placement: `Visit.correct`, `Pet.findVisit` and the extracted `Visit.isFutureDate` sit on the domain types, with a framework-free unit test (`VisitDateTests`). But `processEditVisitForm` adds a new controller rule, the `MAX_DESCRIPTION_LENGTH = 255` length check, which only the edit path applies. `missingRecord` switches exception type on whether `visitId` is null, which hides coupling between the booking and edit flows. Tests use behavior names and clear phases, but `\"x\".repeat(255)`/`256` copy a production limit, `invalidDates` mixes malformed and missing input, and the commit test arranges after building the request. The docs mostly kept up: an ADR, README and PRD requirements were added. However, the NG-5 rationale became a bare `\u2014` and the PRD's non-goal note lost its nuance.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Pet.findVisit selects the visit by id within the pet",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Visit.isFutureDate accepts only non-null dates after today",
+            "proven_by": "theVisitShouldAcceptOnlyDatesAfterToday"
+          },
+          {
+            "condition": "Visit binder accepts only date and description; submitted id ignored",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Date is a required field when editing",
+            "proven_by": "theCorrectionShouldRedisplayAnInvalidOrMissingDateWithoutSaving"
+          },
+          {
+            "condition": "Missing owner while booking raises IllegalArgumentException",
+            "proven_by": "theBookingFormShouldReportAMissingOwner"
+          },
+          {
+            "condition": "Pet missing from owner while booking raises IllegalArgumentException",
+            "proven_by": "theBookingFormShouldReportAPetMissingFromTheOwner"
+          },
+          {
+            "condition": "Missing owner while editing returns 404",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet missing from owner while editing returns 404",
+            "proven_by": "theEditFormShouldRejectAnotherOwnerOrPet"
+          },
+          {
+            "condition": "Visit missing from pet while editing returns 404",
+            "proven_by": "theCorrectionShouldRejectAnotherOwnerOrPet"
+          },
+          {
+            "condition": "Edit GET shows the stored visit and ignores query parameters",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteQueryParameters"
+          },
+          {
+            "condition": "Request parameters do not bind into Owner or Pet (binding = false)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit rejects descriptions over 255 characters and accepts 255",
+            "proven_by": "theCorrectionShouldRejectAnOversizedDescriptionWithoutSaving"
+          },
+          {
+            "condition": "Edit rejects a blank description",
+            "proven_by": "theCorrectionShouldRedisplayABlankDescriptionWithoutSaving"
+          },
+          {
+            "condition": "Edit rejects a date of today",
+            "proven_by": "theCorrectionShouldRedisplayAnInvalidOrMissingDateWithoutSaving"
+          },
+          {
+            "condition": "Rejected edit keeps the visit id on the redisplayed form",
+            "proven_by": "assertRejected, used by the three rejection tests"
+          },
+          {
+            "condition": "Submit button reads Update Visit for an existing visit",
+            "proven_by": "theEditFormShouldOfferToUpdateTheVisit"
+          },
+          {
+            "condition": "Submit button still reads Add Visit for a new visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Heading shows New only for a new visit",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "if (form.getDescription() != null && form.getDescription().length() > MAX_DESCRIPTION_LENGTH) in VisitController.processEditVisitForm",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "var booked = findVisit(pet, visitId); ... booked.correct(form.getDate(), form.getDescription()); changes the visit without going through the root Owner",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "@ModelAttribute(binding = false) Owner owner: no test submits owner or pet fields; the Add Visit label and New heading are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "correctedDate = LocalDate.now().plusDays(1) is rejected if midnight passes before the POST; OWNER_ID = 1 and PET_ID = 1 rely on seed rows",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.getDate() != null && !Visit.isFutureDate(...) repeats the null check already inside isFutureDate",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "missingRecord(Integer visitId, String bookingError) uses a null visitId as the booking/edit switch and drops the message for edits",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\">Update Visit</button>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Map.of(\"date\", LocalDate.now().toString()) proves the today boundary again after VisitDateTests Arguments.of(TODAY, false)",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "REQ-VIS-003 lists only \"a blank description or a date of today or earlier\"; the 255-character limit, applied to edits only, is stated nowhere",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "Scale and Load: the table repeats the paragraph above it on one owner, bounded collections and in-memory search",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Accepted for NG-4. [Visit cancellation](...) supersedes NG-5.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The design assumes these collections are small enough to search in memory.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The domain parts fit well. `Visit.correct(date, description)` is a named operation, `Pet.findVisit` stays package-private, and the future-date rule moved into `Visit.isFutureDate`, which a plain unit test covers. The controller adds a new rule: `MAX_DESCRIPTION_LENGTH = 255` with a manual `rejectValue`, applied only on edit and not on create. That puts a fresh business rule in a controller. `missingRecord(visitId, ...)` returns a different exception type depending on whether `visitId` is null, which is hidden coupling. The tests use BDD names, real objects and whole-object recursive comparisons. However, `\"x\".repeat(255)` copies a production constant, and `@DirtiesContext` with `TestTransaction` makes them heavy. The ADR, index, PRD and system design are updated, but the NG-5 rationale cell shrinks to an empty `\u2014`.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Pet.findVisit selects only the visit with the requested id",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Visit not on the selected pet returns 404",
+            "proven_by": "theEditFormShouldRejectAnotherOwnerOrPet; theCorrectionShouldRejectAnotherOwnerOrPet"
+          },
+          {
+            "condition": "Pet not belonging to owner returns 404 on edit",
+            "proven_by": "theEditFormShouldRejectAnotherOwnerOrPet; theCorrectionShouldRejectAnotherOwnerOrPet"
+          },
+          {
+            "condition": "Nonexistent owner returns 404 on edit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Missing owner on booking still raises IllegalArgumentException",
+            "proven_by": "theBookingFormShouldReportAMissingOwner"
+          },
+          {
+            "condition": "Missing pet on booking still raises IllegalArgumentException",
+            "proven_by": "theBookingFormShouldReportAPetMissingFromTheOwner"
+          },
+          {
+            "condition": "isFutureDate accepts only non-null dates after today",
+            "proven_by": "theVisitShouldAcceptOnlyDatesAfterToday"
+          },
+          {
+            "condition": "Edit rejects today's date",
+            "proven_by": "theCorrectionShouldRedisplayAnInvalidOrMissingDateWithoutSaving"
+          },
+          {
+            "condition": "Date is a required field on edit",
+            "proven_by": "theCorrectionShouldRedisplayAnInvalidOrMissingDateWithoutSaving"
+          },
+          {
+            "condition": "Date is not a required field on booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Submitted id is ignored on edit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Description over 255 characters is rejected on edit, 255 accepted",
+            "proven_by": "theCorrectionShouldRejectAnOversizedDescriptionWithoutSaving; theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Blank description is rejected on edit",
+            "proven_by": "theCorrectionShouldRedisplayABlankDescriptionWithoutSaving"
+          },
+          {
+            "condition": "Rejected edit form keeps the visit id",
+            "proven_by": "assertRejected, used by the three rejection tests"
+          },
+          {
+            "condition": "Edit GET ignores query parameters and shows stored visit",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteQueryParameters"
+          },
+          {
+            "condition": "Button reads Update Visit for a booked visit",
+            "proven_by": "theEditFormShouldOfferToUpdateTheVisit"
+          },
+          {
+            "condition": "Button reads Add Visit for a new visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Heading shows New only for a new visit",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Bean validation covers required fields, length and telephone format.",
+            "why_false": "The visit description length is checked in VisitController on edit only; the booking handler adds no length check."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (form.getDescription() != null && form.getDescription().length() > MAX_DESCRIPTION_LENGTH) in VisitController.processEditVisitForm",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "No test for: 'Add Visit' label on booking (${newVisit} ? #{addVisit}), 404 for a nonexistent owner on edit, booking without a date",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "correctedDate = LocalDate.now().plusDays(1) fails across midnight; containsExactlyInAnyOrder(expected) silently assumes seeded pet 1 has no visits",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.getDate() != null && !Visit.isFutureDate(...) repeats the null rule already inside isFutureDate",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "missingRecord(Integer visitId, String bookingError) uses a null visitId as a booking/edit switch and drops the message on edit",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\">Update Visit</button>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "VisitDateTests proves today and null are refused; invalidDates() proves today's date again through full-context MVC",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "REQ-VIS-003 names only 'a blank description or a date of today or earlier'; the edit-only 255-character limit is undocumented, and NG-5's rationale is '\u2014'",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "'Bean validation covers required fields, length and telephone format' versus the MAX_DESCRIPTION_LENGTH check in VisitController",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Scale and Load table row repeats the paragraph above it: 'treated as bounded', 'Linear search within the loaded collections'",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The design assumes these collections are small enough to search in memory.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.5,
+      "doc_fit": 0.25,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-15-visit-edit-codex-r2",

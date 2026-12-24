@@ -63,28 +63,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.25) | 4 (±0) | 2.5 (±1) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.63. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.87. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 4 · doc-fit 3.5 · doc-writing 3.25
 
-> Placement is right: SpecialtyController keeps no rule, injecting SpecialtyRepository/VetRepository and delegating to SpecialtyDirectory.of, so grouping and ordering sit in a framework-free, unit-testable type; naming matches the new ubiquitous-language entry. Two gaps: specialtyList.html uses #{specialties}, #{vets}, #{name}, #{none} but no message bundle is touched, so the PRD's own REQ-LANG-002 claim is unbacked and unheld keys would render as ??specialties??; and SpecialtyDirectory matches no catalog pattern (immutable but no value equality) with no ADR. Tests read as specifications (theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty), use VetFixtures factories and AssertJ collection assertions, but the controller test reaches for @MockitoBean without recording the sanctioned exception, and asserts absence of currentPage/totalPages. Docs updated across prd, system-design, and vocabulary.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory; only the package-private SpecialtyController in the same package calls it
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.empty}" th:text="#{none}" is never rendered in a test; Helen Leary/Henry Stevens sort alike by first or last name; ties and SpecialtyRepository query untested
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldOrderItsEntriesStably does not say which order is expected
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEveryStoredSpecialtyByName is subsumed by the ordering test, which asserts all names and holders
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · missing 1** — "it establishes the directory's order": no document states the chosen order, specialty name and then holder last name
+> - **doc-fit · noise 1** — "reachable by its address alone" recurs in the PRD prose, the open question, the design table and the controller Javadoc
+> - **doc-writing · clear 1** — Holders read as a directory reads: by last name, then first name.
+> - **doc-writing · concise 1** — a veterinarian holding no specialty appears under none of them — the page lists specialties, not the whole roster
+> - **doc-writing · exact 1** — Results are deliberately not cached: unlike the vet cache, no eviction path exists for this read.
+> - **doc-writing · right-level 1** — Ordering is applied there rather than in a query, and is identical on all three database vendors.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 4 · doc-fit 2.5 · doc-writing 3.5
 
-> Logic stays out of the controller: SpecialtyController.showSpecialtyDirectory only delegates to SpecialtyDirectory.of and selects a view, and the join lives in an immutable read model with documented identity-keyed matching (indexHoldersBySpecialtyId). SpecialtyDirectory matches no catalog pattern (not a value object — no equality by value) and no ADR records the departure. Tests are behavior-named, phase-separated, and constructed through VetFixtures factories, and SpecialtyDirectoryTests puts the new rule in a framework-free unit — but SpecialtyControllerTests stubs both repositories with @MockitoBean, the discouraged default, and hides its arrange in @BeforeEach. specialtyList.html introduces #{specialties}, #{vets}, #{name}, #{none} while no message bundle is added, so headings likely render as placeholders. Docs (PRD, contracts table, vocabulary, open questions) are fully current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller is SpecialtyController in the same package
+> - **test-quality · proof 1** — List.of("Helen Leary", "Henry Stevens") — sorting holders by first name gives the same order, so the ordering test still passes
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.empty}" th:text="#{none}" — no test renders a specialty without holders; SpecialtyRepository.findAll is only mocked
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEveryStoredSpecialtyByName catches nothing that theSpecialtyDirectoryShouldOrderItsEntriesStably misses
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · missing 1** — "it establishes the directory's order" — no document states the chosen order: specialty name, then holder last name and first name
+> - **doc-fit · noise 2** — "reachable by its address alone" stands in the PRD requirement, the PRD open question, the design contract row and the SpecialtyController Javadoc
+> - **doc-writing · clear 1** — Every specialty appears on a single page, and a veterinarian holding no specialty appears under none of them — the page lists specialties, not the whole roster.
+> - **doc-writing · concise 1** — Nothing in the application links to it; it is reachable by requesting its address alone.
+> - **doc-writing · exact 1** — unlike the vet cache, no eviction path exists for this read — nothing in the patch supports a vet cache eviction path
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 2.5 · doc-writing 3.25
 
-> SpecialtyController delegates to SpecialtyDirectory.of(...) and holds no rule, honoring the Web controller row; SpecialtyRepository mirrors VetRepository, and joining by stored id (indexHoldersBySpecialtyId) is justified since Specialty defines no equality. SpecialtyDirectory is an immutable projection matching no catalogued pattern and arrives without an ADR, and its Entry constructor sorts holders as a side effect. Tests are behavior-named (theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty), built behind VetFixtures factories, and the directory unit tests need no framework; the controller suite still reaches for @MockitoBean, and attributeDoesNotExist("currentPage", "totalPages") plus not(containsString("/specialties.html")) assert absence of implementation detail. specialtyList.html adds #{specialties}/#{none} keys with no bundle entry in the patch. PRD, system-design contracts, and vocabulary are all updated.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage: attributeDoesNotExist("currentPage", "totalPages") with three specialties; a page limit under other names passes
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.empty}" th:text="#{none}" is never rendered; Helen Leary before Henry Stevens also passes when sorted by first name
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldOrderItsEntriesStably does not say which order it expects
+> - **maintainability · test-weight 1** — content().string(not(containsString("James Carter"))) proves again what theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty covers
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\]" stands although two questions were added
+> - **doc-fit · missing 1** — "it establishes the directory's order" and "in a fixed order" never state the chosen order: specialty name, then holder last and first name
+> - **doc-fit · noise 2** — "reachable by its address alone" stands in the PRD prose, the PRD open question, the SpecialtyController design row and the controller Javadoc
+> - **doc-writing · clear 1** — "Holders read as a directory reads: by last name, then first name."
+> - **doc-writing · concise 1** — "are presented in a stable order rather than an arbitrary one"
+> - **doc-writing · exact 1** — "unlike the vet cache, no eviction path exists for this read" — nothing shown supports an eviction path for the vet cache
+> - **doc-writing · right-level 1** — PRD: "The product owner kept navigation out of  REQ-VET-003  on 2026-08-30 and named a possible follow-up request."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -68,28 +68,72 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±1) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.75 (±0) | 2.5 (±0.25) | 2.75 (±0.25) | 2.25 (±0.25) | 2 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.60. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.53. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 1.75 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.25 · doc-writing 2
 
-> The filter predicate and hand-rolled paging ( filterBySpecialty ,  start/end/subList ,  new PageImpl\<> ) add a new business rule to  VetController , which the checklist calls a fresh violation not covered by the recorded deviation; the ADR names the departure and its vendor-case-folding reason, which mitigates but does not erase it. Tests are BDD-named ( theVetListJsonShouldNotMatchASpecialtyPrefix ) and cover case, prefix, blank, whitespace, unknown, and paging-link carryover, but rely on bare literals ("radiology",  setId(2) ) and undervived counts ( hasSize(1) ), and  sixSurgeons()  re-stubs the shared  setup()  fixture. Docs are unusually complete: NG-9 narrowed, REQ-VET-003/004 minted, superseded note updated, defect row removed, vocabulary and two ADRs added; the  Vets  contract row still reads Implements  — .
+> - **design-fit · placement 3** — private List\<Vet> filterBySpecialty(Collection\<Vet> vets, String specialty) in VetController
+> - **design-fit · model 1** — return trimmed.isEmpty() ? null : trimmed;
+> - **test-quality · proof 2** — theVetListHtmlPaginationLinksShouldCarryTheSpecialty: containsString("specialty=surgery") passes when only one of the links carries it
+> - **test-quality · gaps 2** — matches.subList(start, end): no test requests page 2 of a filtered list or checks the page's contents
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and filter == null ? allVets : filterBySpecialty(allVets, filter) in showResourcesVetList
+> - **maintainability · test-weight 2** — Case, prefix, whitespace and unknown-name tests repeated for HTML and JSON over one shared filter; JSON "Radiology" and "RADIOLOGY" tests overlap
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element for the non-HTML representation   ...   —
+> - **doc-fit · missing 1** — "The filter predicate lives in the controller, consistent with the feature-package-without-a-service-layer shape" does not name the Web controller rule it departs from
+> - **doc-fit · contradiction 1** — "reuses the single cached collection both surfaces already read" versus "the paged variant backs the page"
+> - **doc-fit · noise 2** — "filtering the veterinarian directory by a specialty it already displays is now in scope" repeated in PRD note, NG-9 row and ADR; vendor case-folding reason told four times
+> - **doc-writing · clear 2** — "NG-9 leaves the open-provenance consultation for this boundary: the line between free-text search (out) and attribute filtering (in) is now a recorded owner decision, not a survey artifact."
+> - **doc-writing · concise 1** — "That request sits against NG-9's boundary, so the boundary has to be read before the capability can be built"
+> - **doc-writing · exact 1** — "In-memory paging is acceptable only while the directory stays a small seeded collection"
+> - **doc-writing · right-level 2** — PRD: "**Narrowed 2026-08-24:**" and "the framework's default single-value binding"; design row: "applied in the controller over the cached collection, not in the repository"
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 1.75 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.25 · doc-writing 2
 
-> The filter and in-memory paging land entirely in VetController (findPaginated/filterBySpecialty), adding a new business rule to a layer the catalog forbids it in; the available Domain service pattern would have satisfied the vendor-uniformity argument the ADR makes, so the recorded departure is documented but avoidable — hence the pyramid gap widens with no unit test. Tests are well named (theVetListHtmlShouldNotMatchASpecialtyPrefix) and phase-clean, but expectations are bare counts (hasSize(1)) whose meaning hides in setup()'s james()/helen(), specialty literals like "radiology"/"rad" are mystery values, and surgeon() hard-codes setId(2). Documentation is thorough — NG-9 narrowing, REQ-VET-003/004, superseded note, two ADRs, vocabulary entry — but system-design still marks Vets as serving no requirement.
+> - **design-fit · placement 3** — .filter(vet -> vet.getSpecialties().stream().anyMatch(sp -> sp.getName().equalsIgnoreCase(specialty))) in VetController
+> - **design-fit · model 1** — return trimmed.isEmpty() ? null : trimmed;
+> - **test-quality · proof 2** — theVetListHtmlPaginationLinksShouldCarryTheSpecialty: content().string(containsString("specialty=surgery")) passes when only one link carries it
+> - **test-quality · gaps 2** — matches.subList(start, end): no test requests page 2 of a filtered list or checks the page's size; first/previous links never rendered
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and filter == null ? allVets : filterBySpecialty(allVets, filter) in showResourcesVetList
+> - **maintainability · test-weight 2** — Case, prefix, blank, whitespace and unknown tests are repeated for HTML and JSON over the same helpers; JSON "Radiology" and "RADIOLOGY" tests overlap
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element for the non-HTML representation   ...   —
+> - **doc-fit · missing 1** — ADR calls the controller predicate "consistent with the feature-package-without-a-service-layer shape" and never names the Web controller rule it departs from
+> - **doc-fit · contradiction 1** — "reuses the single cached collection both surfaces already read" against "the paged variant backs the page"
+> - **doc-fit · noise 2** — Whole-name case-insensitive rule is explained in PRD prose, PRD criteria, both ADRs, the VetController row and the glossary
+> - **doc-writing · clear 2** — "NG-9 leaves the open-provenance consultation for this boundary: the line between free-text search (out) and attribute filtering (in) is now a recorded owner decision, not a survey artifact."
+> - **doc-writing · concise 1** — "Either surface can be filtered to the veterinarians holding one named specialty. A specialty supplied on the request narrows both the page and the machine-readable document..."
+> - **doc-writing · exact 1** — "matches the whole name trivially"; "a directory that grew large would force this decision back"
+> - **doc-writing · right-level 2** — PRD NG-9 row: "**Narrowed 2026-08-24:** ... is now in scope"; VetController row: "applied in the controller over the cached collection, not in the repository"
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 1.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2
 
-> The filter predicate and in-memory paging land in VetController.findPaginated/filterBySpecialty — a new business rule in a controller, which the checklist calls a fresh violation not covered by the existing deviation. An ADR exists, but it weighs only 'repository query vs controller' and never considers the sanctioned Domain service, nor names the Web controller pattern departed from. Implementation itself is clean: one shared helper, both surfaces normalized identically, pagination links carry the parameter. Tests are well-named BDD specs covering every stated behavior, but rely on bare literals ('radiology', 'rad', setId(2), sixSurgeons) with no named constants, and HTML cases assert only hasSize(1) — a wrong-but-same-count result would pass. Documentation is thorough: PRD, superseded entry, contracts row, defect removal, vocabulary, two ADRs.
+> - **design-fit · placement 3** — VetController.filterBySpecialty:  .filter(vet -> vet.getSpecialties().stream().anyMatch(sp -> sp.getName().equalsIgnoreCase(specialty)))
+> - **design-fit · model 1** — return trimmed.isEmpty() ? null : trimmed;  null String stands for "no filter" and is passed on to findPaginated
+> - **test-quality · proof 2** — theVetListHtmlPaginationLinksShouldCarryTheSpecialty:  content().string(containsString("specialty=surgery"))  passes when only one link carries it
+> - **test-quality · gaps 2** — matches.subList(start, end) : no test requests filtered page 2 or checks how many or which vets a filtered page holds
+> - **test-quality · readable 1** — sixSurgeons()  with  totalPages , 2 depends on the page size of 5, which no test names
+> - **maintainability · one-place 1** — "No filter means all vets" is decided twice:  if (specialty == null)  and  filter == null ? allVets : filterBySpecialty(allVets, filter)
+> - **maintainability · test-coupling 1** — content().string(containsString("specialty=surgery"))  matches rendered markup as text
+> - **maintainability · test-weight 2** — JSON tests for  Radiology  and  RADIOLOGY  catch the same defect; case, prefix, blank, whitespace and unknown rules are each repeated for both surfaces
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element ...   —
+> - **doc-fit · contradiction 1** — "reuses the single cached collection both surfaces already read" against "the paged variant backs the page"
+> - **doc-fit · noise 2** — NG-9 narrowing is explained in the PRD blockquote, the NG-9 row's scope cell, its rationale cell, and the non-goal ADR
+> - **doc-writing · clear 2** — "Serves the paged HTML vet list and a serialized vet collection from a second route, either surface optionally filtered to one whole specialty name; the whole-name case-insensitive filter is applied..."
+> - **doc-writing · concise 1** — "Avoid: Search — reserve "search" for the Owner free-text prefix match by name; a Filter matches a whole attribute value, not free text, and never does a prefix match."
+> - **doc-writing · exact 1** — "a directory that grew large would force this decision back to a database query"
+> - **doc-writing · right-level 2** — PRD: "**Narrowed 2026-08-24:** ... is now in scope"; "**Update 2026-08-24:** the route it described is now a supported surface"; "framework's default single-value binding"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

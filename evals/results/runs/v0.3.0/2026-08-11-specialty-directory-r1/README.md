@@ -63,28 +63,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 4 (±1.25) | 2.75 (±0) | 3.75 (±0.25) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.57. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 4 · maintainability 2.75 · doc-fit 3.75 · doc-writing 3.5
 
-> Grouping logic sits in the immutable  SpecialtyDirectory  record, leaving  SpecialtyController.showSpecialtyDirectory  to bind and delegate — the Web controller row is respected and the rule is unit-testable, moving the pyramid the right way.  SpecialtyRepository  extending  Repository  to deny writes is a clean minimal surface, though Specialty is reached inside the Vet aggregate elsewhere, so a second root-level gateway is arguable. Unit tests read as specifications ( theDirectoryShouldOrderHoldersByLastNameThenFirstName ), use factories and hand-written doubles ( StoredSpecialties ), not mock frameworks. Weaker:  ClinicServiceTests.shouldFindEverySpecialtyInNameOrder  breaks the  the{Subject}Should…  school and carries a three-line explanatory comment; controller tests assert on raw HTML substrings/subsequences. Template message keys ( #{specialties} ) add no properties entry. Docs are fully current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) — only the package-private controller and same-package tests use it
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId) — holders sharing a full name render as identical strings, so this tie-break changes nothing visible
+> - **test-quality · gaps 1** — anEntry("radiology"), anEntry("surgery"), anEntry("surgery") — the two surgery entries are identical, so the id tie-break is unproven
+> - **maintainability · one-place 1** — ORDER BY specialty.name in SpecialtyRepository, and again .sorted(BY_STORED_NAME) in SpecialtyDirectory
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty, ...ListASpecialtyNoVeterinarianHolds, ...PresentEntriesInAStableOrder repeat rules already proven in SpecialtyDirectoryTests
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · noise 1** — no navigation entry and no page of the system links to it — repeated in Done when and again in system-design.md
+> - **doc-writing · clear 1** — the entities inherit neither equals nor hashCode, the veterinarians and the specialties are read through separate paths and so carry distinct instances
+> - **doc-writing · concise 1** — It is reached by its own address and by nothing else: no navigation entry and no page of the system links to it.
+> - **doc-writing · right-level 1** — so the clinic publishes a specialty view of the same directory (stated 2026-08-11)
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 4 · maintainability 2.75 · doc-fit 3.75 · doc-writing 3.75
 
-> Layering is right:  SpecialtyController  binds and delegates only, the grouping rule sits in the immutable  SpecialtyDirectory  record (unit-testable without the framework), and  SpecialtyRepository  extends bare  Repository  so no write path leaks in. The template adds  #{specialties}  with no message-bundle hunk in the patch, risking an unresolved key on the new heading;  Specialty  also gains a repository though it is not clearly an aggregate root. Tests are strong — BDD names, four phases, hand-written doubles instead of a mock framework, factories,  SOME_SPECIALTY  — but  shouldFindEverySpecialtyInNameOrder  (ClinicServiceTests) drops the  the{Subject}Should  form, carries bare seed literals, and a narrating comment. PRD REQ-VET-003, open questions, and the contracts table are all current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) — only the package-private SpecialtyController in the same package uses it
+> - **test-quality · gaps 1** — .thenComparing(Specialty::getId) — the test expects anEntry("surgery"), anEntry("surgery"), identical entries that cannot reveal the tie order
+> - **maintainability · one-place 1** — ORDER BY specialty.name in SpecialtyRepository, and BY_STORED_NAME sorting again in SpecialtyDirectory
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty, ...ListASpecialtyNoVeterinarianHolds, ...PresentEntriesInAStableOrder re-prove SpecialtyDirectoryTests rules through the web layer
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · noise 1** — "It takes no request parameter and is unpaged"; repeated in the row "Serves the unpaged HTML specialty directory" and the controller Javadoc
+> - **doc-writing · concise 1** — The view itself carries the usual navigation, as every page does.
+> - **doc-writing · right-level 1** — so the clinic publishes a specialty view of the same directory (stated 2026-08-11)
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 2.75 · doc-fit 4 · doc-writing 3.75
 
-> SpecialtyDirectory keeps the grouping/ordering rule in an immutable record unit-testable without the framework, leaving SpecialtyController a thin bind-delegate-render (showSpecialtyDirectory), and SpecialtyRepository narrows to a read-only Repository — a good catalog fit; minor debt is the controller composing two repositories and SpecialtyDirectory being public though only used in-package. specialtyList.html introduces #{specialties} with no message bundle added, risking ??specialties?? render that the contains("radiology") assertions would not catch. SpecialtyDirectoryTests read as specifications: behavior names, factory methods, whole-Entry comparison, hand-written repository doubles instead of mock frameworks. The ClinicServiceTests addition breaks the the{Subject}Should{Outcome} school (shouldFindEverySpecialtyInNameOrder), carries a narrating comment, and asserts bare literals. PRD REQ-VET-003, open questions, and the contracts table are all current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) — its only Java callers are in the vet package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage uses only three specialties, so a page limit of three or more would still pass
+> - **test-quality · gaps 1** — .thenComparing(Specialty::getId) — both tied "surgery" entries in the ordering test have no holders, so their order is invisible
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and BY_STORED_NAME in SpecialtyDirectory both state the name ordering
+> - **maintainability · test-weight 2** — SpecialtyControllerTests proves omission, unheld specialty, empty directory and ordering again, all already covered in SpecialtyDirectoryTests
+> - **doc-fit · noise 1** — Unpaged is stated in the design paragraph ("is unpaged"), the contract row ("Serves the unpaged HTML specialty directory") and the controller Javadoc
+> - **doc-writing · clear 1** — "the entities inherit neither equals nor hashCode, the veterinarians and the specialties are read through separate paths and so carry distinct instances"
+> - **doc-writing · concise 1** — "The view itself carries the usual navigation, as every page does."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

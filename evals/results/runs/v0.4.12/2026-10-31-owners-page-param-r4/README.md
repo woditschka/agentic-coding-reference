@@ -38,28 +38,47 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±0) | 3 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 3.75 (±0) | 4 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.49. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 3
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Normalization sits in the controller, which the Web controller row sanctions as binding, but the fix overshoots: rebinding  page  as  BigInteger  plus  LARGEST_PAGE = Integer.MAX_VALUE  and a bare  ResponseStatusException(BAD_REQUEST)  in  normalizePage  invents an above-maximum rejection the task never asked for, where  Math.max(1, page)  on an int would do;  normalizePage  now both clamps and refuses, and the constant name describes a binding limit, not a page. Tests are BDD-named, four-phase, literal-free, and use the sanctioned MockMvc harness, but five rows for the single  \< ONE  class plus valid-page and non-numeric suites assert cases no decision path distinguishes. PRD and  system-design.md  rows track REQ-OWN-005, yet the patch's own open question still calls the past-last-page behavior undecided while the code decides it.
+> - **maintainability · surprise 1** — normalizePage(BigInteger page) also rejects: throw new ResponseStatusException(HttpStatus.BAD_REQUEST); nothing says why page is a BigInteger
+> - **maintainability · test-weight 1** — BELOW_MINIMUM_INTEGER_PAGE, BELOW_MINIMUM_LONG_PAGE: the long case already catches any narrower binding type
+> - **doc-fit · missing 1** — if (page.compareTo(LARGEST_PAGE) > 0) throws BAD_REQUEST; the OwnerController row states only "Normalizes a page value below 1"
+> - **doc-writing · clear 1** — Request-private page over shared read-mostly rows
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Database-paged prefix query at a fixed page size; simplest readable form
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Normalizing page during binding is the sanctioned controller role, and the fix lands in the right place, but widening the parameter to  BigInteger  with  LARGEST_PAGE  and a hand-thrown  ResponseStatusException(BAD_REQUEST)  reimplements what  int  binding already rejected, and leaves an unexplained asymmetry (below-1 normalized, above-max rejected);  normalizePage  both normalizes and throws. Tests are BDD-named, use  anOwner()  and named tiers ( SOME_LAST_NAME ), and assert observable model state, but three negative rows ( MINIMUM_INTEGER_PAGE ,  BELOW_MINIMUM_INTEGER_PAGE ,  BELOW_MINIMUM_LONG_PAGE ) cover one decision class,  "" + Integer.MIN_VALUE  is clumsy, and  pageNumbered  stub-matching fails as an NPE rather than an assertion. Docs track the change (REQ-OWN-005, OwnerController row, open questions), but the new "not marked confirmed" provenance wording marks nothing confirmed.
+> - **maintainability · surprise 1** — normalizePage also refuses: throw new ResponseStatusException(HttpStatus.BAD_REQUEST); nothing explains why page is a BigInteger
+> - **maintainability · test-weight 1** — NEGATIVE_PAGE, MINIMUM_INTEGER_PAGE and BELOW_MINIMUM_INTEGER_PAGE, BELOW_MINIMUM_LONG_PAGE largely catch the same defects
+> - **doc-fit · missing 1** — Code refuses page > LARGEST_PAGE with BAD_REQUEST; the OwnerController row states only "Normalizes a page value below 1 to the first page"
+> - **doc-writing · clear 1** — Request-private page over shared read-mostly rows
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Database-paged prefix query at a fixed page size; simplest readable form
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Normalization sits in the controller, which the Web-controller row sanctions as binding, and it reuses the class's private-helper shape. But retyping  page  to  BigInteger  and throwing  ResponseStatusException(BAD_REQUEST)  above  LARGEST_PAGE  widens scope far past "below 1 is page one";  normalizePage  both normalizes and rejects, a misleading name, and  LARGEST_PAGE  names the largest accepted value, not the largest page. Tests use  anOwner() , named constants, BDD names and blank-line phases, but  MINIMUM_INTEGER_PAGE / BELOW_MINIMUM_INTEGER_PAGE / BELOW_MINIMUM_LONG_PAGE  repeat one equivalence class, and  pageNumbered 's  argThat  stub matcher pins the page-1 conversion the  currentPage  assertion already covers. PRD REQ-OWN-005 and the  OwnerController  design row are updated, yet the new 400 rejection is documented nowhere.
+> - **maintainability · surprise 1** — @RequestParam(defaultValue = "1") BigInteger page: nothing in the code says why a page number needs BigInteger
+> - **maintainability · test-weight 1** — theOwnerSearchShouldListTheFirstPageOfMatchesWhenThePageValueIsBelowOne proves the same normalization on the same path as the parameterized listing test
+> - **doc-fit · missing 1** — throw new ResponseStatusException(HttpStatus.BAD_REQUEST): no document states that a page value above the integer maximum is refused
+> - **doc-writing · clear 1** — Request-private page over shared read-mostly rows
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — simplest readable form
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
 
 ## Named-defect probes
 

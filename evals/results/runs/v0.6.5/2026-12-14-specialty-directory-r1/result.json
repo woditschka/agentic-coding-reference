@@ -28,6 +28,51 @@
     "insertions": 461,
     "src_files_changed": 17
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4533,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The design fits the feature package. The grouping rule lives in the package-private `SpecialtyDirectory.from` mapper, and `showSpecialtyDirectory` only delegates and selects the view. `SpecialtyRepository` follows the read-only `Repository` pattern. One minor flaw: the `Entry` record, presented as a value object, holds mutable `Vet` entities. `SpecialtyDirectoryTests` are framework-free, BDD-named, compare whole objects and use the `aSpecialty()`/`aVet()` named defaults. The controller tests checking layout navigation and the absent link on `/vets.html` add little, and Mockito stubs are kept where a real double was possible. The Javadoc explains why matching uses persisted id. The PRD, the ubiquitous language, the system-design contracts table, the scale table and the SQL-injection row (now 'static JPQL') are all brought up to date.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Grouping logic sits in the package-private `SpecialtyDirectory` record with a static `from` mapper, matching the catalog. `showSpecialtyDirectory` only binds, delegates and selects the view, and `SpecialtyRepository` follows the repository pattern. `SpecialtyDirectoryTests` are framework-free, use the-Subject-Should-Outcome names, compare whole objects and use named defaults (`aSpecialty`, `aVet`). In the controller tests, `theSpecialtyDirectoryShouldCarryNavigationToOwnerSearch...` tests the layout rather than the new behavior. The no-link test checks only `/vets.html`, while the PRD promises that no page links to the directory. `SPECIALTY_IDS_CLEAR_OF_FIXTURE_IDS` is a hidden coupling. The PRD, ubiquitous-language, contracts table, package tree and SQL-injection row are all updated.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The grouping rule sits in a package-private `SpecialtyDirectory` record with a static `from` mapper. That keeps the `VetController.showSpecialtyDirectory` handler to a single delegating line. `SpecialtyRepository` follows the read-only `Repository` style, and the template sits under `vets/`. The unit suite `SpecialtyDirectoryTests` uses BDD names, named defaults (`aSpecialty()`, `aVet()`) and whole-object `isEqualTo` comparisons, and covers identity matching, multiple holders, empty input and ordering. Weaknesses: the identity test builds a `Specialty` inline. The \"no link\" requirement is tested only against `/vets.html`. `VetControllerTests` adds fragile hard-coded href strings and the noise constant `SPECIALTY_IDS_CLEAR_OF_FIXTURE_IDS`. The docs (PRD REQ-VET-003, contracts table, ubiquitous language, and the SQL-injection row now reading \"static JPQL\") are all brought up to date.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-14T21:55:42+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -53,46 +98,400 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4533,
+    "cost_usd": 0.5803,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.75,
+      "maintainability": 4.0,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The design fits the feature package. The grouping rule lives in the package-private `SpecialtyDirectory.from` mapper, and `showSpecialtyDirectory` only delegates and selects the view. `SpecialtyRepository` follows the read-only `Repository` pattern. One minor flaw: the `Entry` record, presented as a value object, holds mutable `Vet` entities. `SpecialtyDirectoryTests` are framework-free, BDD-named, compare whole objects and use the `aSpecialty()`/`aVet()` named defaults. The controller tests checking layout navigation and the absent link on `/vets.html` add little, and Mockito stubs are kept where a real double was possible. The Javadoc explains why matching uses persisted id. The PRD, the ubiquitous language, the system-design contracts table, the scale table and the SQL-injection row (now 'static JPQL') are all brought up to date.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Specialties load in alphabetical name order",
+            "proven_by": "theSpecialtiesShouldLoadInAlphabeticalOrderOfName"
+          },
+          {
+            "condition": "Holders matched to stored specialties by persisted id",
+            "proven_by": "theDirectoryShouldListAHolderUnderTheStoredSpecialtyItMatchesByIdentity"
+          },
+          {
+            "condition": "Veterinarian appears under every specialty held",
+            "proven_by": "theDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Veterinarian holding no specialty is left out",
+            "proven_by": "theDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Unheld specialty falls back to an empty holder list",
+            "proven_by": "theDirectoryShouldListASpecialtyNoVeterinarianHoldsWithNoHolders"
+          },
+          {
+            "condition": "Directory keeps the given specialty order",
+            "proven_by": "theDirectoryShouldKeepTheSpecialtiesInTheGivenOrder"
+          },
+          {
+            "condition": "Last name takes precedence over first name in holder order",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Equal last names are ordered by first name",
+            "proven_by": "theHoldersSharingALastNameShouldBeOrderedByFirstName"
+          },
+          {
+            "condition": "No specialties gives an empty directory",
+            "proven_by": "theDirectoryOfAClinicWithNoSpecialtiesShouldBeEmpty"
+          },
+          {
+            "condition": "All specialties render by stored name on one page",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Holder rendered as first name then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstNameThenLastName"
+          },
+          {
+            "condition": "Unheld specialty shows the no-veterinarians label",
+            "proven_by": "theSpecialtyDirectoryShouldShowASpecialtyNoVeterinarianHoldsAsHavingNoVeterinarians"
+          },
+          {
+            "condition": "Held specialty does not show the no-veterinarians label",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No link to the specialty directory from other pages",
+            "proven_by": "theVeterinarianDirectoryShouldCarryNoLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Form: in-memory grouping by specialty identity and comparator sorts, with both levels sorted after grouping",
+            "why_false": "Code sorts only veterinarians in memory, before grouping; the repository query orders the specialties."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theHoldersShouldBeOrderedByLastName: both vets share first name ANY_NAME, so sorting by first name before last name still passes every test",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "th:if=\"${entry.veterinarians.isEmpty()}\": no test asserts the label is absent for a held specialty",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theHoldersSharingALastNameShouldBeOrderedByFirstName: the shared last name is set only inside the aVet() helper",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "OWNER_SEARCH_LINK = \"href=\\\"/owners/find\\\"\" matches layout markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"ordered by last name\", \"alphabetically\" and \"shown as having no veterinarians\" are stated as requirements; no open question is recorded for these author choices",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then group veterinarians under each specialty and sort both levels\" versus findAllByOrderByNameAsc and sorting before grouping",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"no other page links to it\" stands in the PRD prose, a PRD done-when item and the system-design invariants",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"in-memory grouping by specialty identity and comparator sorts, worst-case time linearithmic in veterinarian\u2013specialty pairs, linear space; no pagination\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Grouping logic sits in the package-private `SpecialtyDirectory` record with a static `from` mapper, matching the catalog. `showSpecialtyDirectory` only binds, delegates and selects the view, and `SpecialtyRepository` follows the repository pattern. `SpecialtyDirectoryTests` are framework-free, use the-Subject-Should-Outcome names, compare whole objects and use named defaults (`aSpecialty`, `aVet`). In the controller tests, `theSpecialtyDirectoryShouldCarryNavigationToOwnerSearch...` tests the layout rather than the new behavior. The no-link test checks only `/vets.html`, while the PRD promises that no page links to the directory. `SPECIALTY_IDS_CLEAR_OF_FIXTURE_IDS` is a hidden coupling. The PRD, ubiquitous-language, contracts table, package tree and SQL-injection row are all updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Specialties load in ascending name order",
+            "proven_by": "theSpecialtiesShouldLoadInAlphabeticalOrderOfName"
+          },
+          {
+            "condition": "Holders matched to stored specialties by persisted id",
+            "proven_by": "theDirectoryShouldListAHolderUnderTheStoredSpecialtyItMatchesByIdentity"
+          },
+          {
+            "condition": "Veterinarian listed under every specialty held",
+            "proven_by": "theDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Veterinarian holding no specialty is left out",
+            "proven_by": "theDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Unheld specialty falls back to an empty holder list",
+            "proven_by": "theDirectoryShouldListASpecialtyNoVeterinarianHoldsWithNoHolders"
+          },
+          {
+            "condition": "Directory keeps the given specialty order",
+            "proven_by": "theDirectoryShouldKeepTheSpecialtiesInTheGivenOrder"
+          },
+          {
+            "condition": "Holders with equal first names ordered by last name",
+            "proven_by": "theHoldersShouldBeOrderedByLastName"
+          },
+          {
+            "condition": "Holders sharing a last name ordered by first name",
+            "proven_by": "theHoldersSharingALastNameShouldBeOrderedByFirstName"
+          },
+          {
+            "condition": "Last name takes precedence over a differing first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No specialties gives an empty directory",
+            "proven_by": "theDirectoryOfAClinicWithNoSpecialtiesShouldBeEmpty"
+          },
+          {
+            "condition": "Entry lists are defensively copied",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET /specialties.html renders all specialties without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstNameThenLastName"
+          },
+          {
+            "condition": "Template shows \"no veterinarians\" when a specialty has no holders",
+            "proven_by": "theSpecialtyDirectoryShouldShowASpecialtyNoVeterinarianHoldsAsHavingNoVeterinarians"
+          },
+          {
+            "condition": "Template hides \"no veterinarians\" when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No link to the specialty directory from shared navigation or vet list",
+            "proven_by": "theVeterinarianDirectoryShouldCarryNoLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theHoldersShouldBeOrderedByLastName: both vets share ANY_NAME as first name, so sorting by first name before last name still passes every test",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "th:if=\"${entry.veterinarians.isEmpty()}\": no test asserts the \"no veterinarians\" text is absent for a specialty with holders",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "OWNER_SEARCH_LINK = \"href=\\\"/owners/find\\\"\" matched as raw markup text through containsString",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"alphabetically\", \"ordered by last name\", \"shown as having no veterinarians\": choices the request left open, stated as requirements with no open question recorded",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a veterinarian holding no specialty appears nowhere on it\" stands in the PRD paragraph, the PRD done-when list and the glossary",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"in-memory grouping by specialty identity and comparator sorts, worst-case time linearithmic in veterinarian\u2013specialty pairs, linear space; no pagination\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The grouping rule sits in a package-private `SpecialtyDirectory` record with a static `from` mapper. That keeps the `VetController.showSpecialtyDirectory` handler to a single delegating line. `SpecialtyRepository` follows the read-only `Repository` style, and the template sits under `vets/`. The unit suite `SpecialtyDirectoryTests` uses BDD names, named defaults (`aSpecialty()`, `aVet()`) and whole-object `isEqualTo` comparisons, and covers identity matching, multiple holders, empty input and ordering. Weaknesses: the identity test builds a `Specialty` inline. The \"no link\" requirement is tested only against `/vets.html`. `VetControllerTests` adds fragile hard-coded href strings and the noise constant `SPECIALTY_IDS_CLEAR_OF_FIXTURE_IDS`. The docs (PRD REQ-VET-003, contracts table, ubiquitous language, and the SQL-injection row now reading \"static JPQL\") are all brought up to date.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Specialties load in ascending name order",
+            "proven_by": "theSpecialtiesShouldLoadInAlphabeticalOrderOfName"
+          },
+          {
+            "condition": "Directory keeps the given specialty order",
+            "proven_by": "theDirectoryShouldKeepTheSpecialtiesInTheGivenOrder"
+          },
+          {
+            "condition": "All specialties render on one page, no pagination",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Holders are matched to specialties by persisted id",
+            "proven_by": "theDirectoryShouldListAHolderUnderTheStoredSpecialtyItMatchesByIdentity"
+          },
+          {
+            "condition": "Veterinarian appears under every specialty held",
+            "proven_by": "theDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Veterinarian without specialty appears nowhere",
+            "proven_by": "theDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Unheld specialty falls back to an empty holder list",
+            "proven_by": "theDirectoryShouldListASpecialtyNoVeterinarianHoldsWithNoHolders"
+          },
+          {
+            "condition": "Holders are compared by last name when first names are equal",
+            "proven_by": "theHoldersShouldBeOrderedByLastName"
+          },
+          {
+            "condition": "Holders sharing a last name are ordered by first name",
+            "proven_by": "theHoldersSharingALastNameShouldBeOrderedByFirstName"
+          },
+          {
+            "condition": "Last name takes precedence over a conflicting first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No specialties gives an empty directory",
+            "proven_by": "theDirectoryOfAClinicWithNoSpecialtiesShouldBeEmpty"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstNameThenLastName"
+          },
+          {
+            "condition": "Template shows the no-veterinarians label when the holder list is empty",
+            "proven_by": "theSpecialtyDirectoryShouldShowASpecialtyNoVeterinarianHoldsAsHavingNoVeterinarians"
+          },
+          {
+            "condition": "Template hides the no-veterinarians label when holders exist",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Directory and entry lists are defensively copied",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Veterinarian directory page carries no link to the specialty directory",
+            "proven_by": "theVeterinarianDirectoryShouldCarryNoLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theHoldersShouldBeOrderedByLastName: both vets keep first name ANY_NAME, so a comparator sorting by first name, then last name still passes every test",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "th:if=\"${entry.veterinarians.isEmpty()}\": no test asserts the label is absent when a specialty has holders",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "OWNER_SEARCH_LINK = \"href=\\\"/owners/find\\\"\" matches raw layout markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"alphabetically, on one page\" and \"shown as having no veterinarians\" are author choices; no open question is recorded for them",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a veterinarian holding no specialty appears nowhere on it\" stands in the PRD prose, its criteria and the glossary",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"in-memory grouping by specialty identity and comparator sorts, worst-case time linearithmic in veterinarian\u2013specialty pairs, linear space; no pagination\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"its static `from` mapper builds it from specialties and veterinarians\"; \"comparator sorts\" in the design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-12-14-specialty-directory-r1",

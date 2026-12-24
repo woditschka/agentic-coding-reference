@@ -68,28 +68,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0) | 3.5 (±0.25) | 4 (±0) | 2.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.70. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 3.25
 
-> Filtering lands in derived repository queries with the controller only normalizing blank to absent ( requestedSpecialty ), which the Web controller row explicitly calls binding, not a rule;  pageRequest  extraction keeps one level of abstraction. The template builds links by concatenating  @{/vets.html(page=...)} + ${specialtyQuery}  with manual  #uris.escapeQueryParam  rather than passing the parameter into the URL expression — workable but roundabout. Tests are behavior-named, phase-separated, assertion-rich, use the sanctioned MockMvcTester and real H2, and avoid copying the page-size constant. Two departures: fixtures are built through raw  INSERT  SQL, a second construction path instead of the entity entry point and a named default; and the full matching case table (case, prefix, blank, distinct) is repeated on both surfaces over one shared query. Documentation is thorough: ADR, PRD narrowing, REQ-VET-003/004, superseded successor, defect row retired, contracts, scale, security inputs, open questions.
+> - **test-quality · proof 2** — theVetDirectoryShouldPageTheFilteredList:  .isNotEmpty().allSatisfy(...)  passes if page 2 returns page 1;  ReturnEveryVeterinarian  only checks  contains(SEEDED_VETERINARIAN)
+> - **test-quality · gaps 2** — Only  secondPageLink  is asserted from page 1; first, previous and last links with  + ${specialtyQuery}  are never checked
+> - **maintainability · surprise 1** — th:with="specialtyQuery=${specialty} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''"  hand-builds the query beside  @{/vets.html(page=${i})}  without saying why
+> - **maintainability · test-coupling 1** — "href=\"/vets.html?page=" + SECOND_PAGE + "&amp;specialty="  matches raw markup, parameter order and escaping as text
+> - **maintainability · test-weight 1** — ShouldShowAnEmptyListWhenNoVeterinarianHoldsTheSpecialty  largely repeats the empty 200 result proven by  ShouldNotMatchTheBeginningOfASpecialtyName
+> - **doc-fit · noise 1** — Whole-name, case-insensitive, each-once rule stands in the  VetRepository  design row and both Javadocs, besides the PRD
+> - **doc-writing · clear 1** — "Searching for a pet, a visit, or a veterinarian, free-text veterinarian search included — only owners are searchable."
+> - **doc-writing · concise 1** — "The same holds for every other row: whether it was deliberately declined, deferred, or never considered remains part of the open consultation."
+> - **doc-writing · exact 1** — "paged for the HTML page; simplest readable form"
+> - **doc-writing · right-level 1** — "Both are uncached, since their key is request-supplied and the vet cache has no size bound"; "Six veterinarians and three specialties seeded"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 2.25
 
-> Filtering lands as derived repository queries ( findDistinctBySpecialtiesNameIgnoreCase ) with the controller only binding and normalizing blanks via  requestedSpecialty , which the Web controller row permits; package placement, naming and the Thymeleaf  @{/vets.html(page=...)}  rewrite all fit, and the uncached choice is justified in the Javadoc. Tests are behavior-named, phase-structured, framework-harness only and literal-free, but they build fixtures through raw  jdbc.sql("INSERT INTO vets ...")  instead of the type's entry point and a named default, and they replay the whole repository case table (case, prefix, empty, distinct) on both surfaces rather than one representative path per surface. The cache-versus-rollback coupling noted at  theUnfilteredVetDirectoryPageLinksShouldCarryNoSpecialty  is real but only commented. Docs move completely: ADR, PRD NG-9, REQ-VET-003/004, superseded entry, defect row, contracts, inputs, open questions.
+> - **test-quality · proof 2** — theMachineReadableVetListShouldReturnEveryVeterinarian... asserts only  .contains(SEEDED_VETERINARIAN) ; a truncated list containing Leary still passes
+> - **test-quality · gaps 2** — Only  secondPageLink  is asserted; the first, previous and last links'  + ${specialtyQuery}  can each be dropped with no test failing
+> - **maintainability · one-place 1** — + ${specialtyQuery}  is appended by hand to all five pagination links in vetList.html
+> - **maintainability · test-coupling 1** — "href=\"/vets.html?page=" + SECOND_PAGE + "&amp;specialty=" matches raw markup, parameter order and escaping as text
+> - **doc-fit · noise 1** — "the name is request-supplied and the vet cache has no size bound" stands in the Javadoc, is referenced by the second Javadoc, and repeats in system-design
+> - **doc-writing · clear 1** — "Searching for a pet, a visit, or a veterinarian, free-text veterinarian search included — only owners are searchable."
+> - **doc-writing · concise 1** — "The filter has no on-page control; it is reached through the address alone"
+> - **doc-writing · exact 1** — "paged for the HTML page; simplest readable form"
+> - **doc-writing · right-level 2** — "Both are uncached, since their key is request-supplied"; "Six veterinarians and three specialties seeded"; "Narrowed 2026-11-28" in the NG-9 row
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 2.25
 
-> Filtering lands in the repository as derived queries ( findDistinctBySpecialtiesNameIgnoreCase ), leaving the controller to bind and normalize — blank-as-absent via  requestedSpecialty(...)  is binding, not a business rule, so no new controller rule. The template's hand-rolled  specialtyQuery  concat with  #uris.escapeQueryParam  plus manual  + ${specialtyQuery}  on five links is a small hand-escaped seam where  @{...(specialty=...)}  would be the catalog-plain form. Tests are behavior-named, phase-separated, mock-free, and constant-driven, but build fixtures through raw  jdbc.sql("INSERT INTO vets ...")  helpers — a test-only construction path with no  aVet()  named default — and the JSON suite repeats the HTML suite's whole matching case table (case, prefix, no-match, blank, distinct). Documentation is thorough: narrowed NG-9, fresh REQ-VET-003/004, superseded entry, contracts rows, removed stale defect row, open questions.
+> - **test-quality · proof 2** — theMachineReadableVetListShouldReturnEveryVeterinarian...: extractingPath(LISTED_LAST_NAMES).asList().contains(SEEDED_VETERINARIAN) passes when other veterinarians are missing
+> - **test-quality · gaps 2** — Only contains(secondPageLink) from page one is asserted; first, previous, next and last links could each drop ${specialtyQuery} unnoticed
+> - **maintainability · surprise 1** — th:with="specialtyQuery=${specialty} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''" hand-builds a query fragment beside @{...} without explanation
+> - **maintainability · test-coupling 1** — String secondPageLink = "href=\"/vets.html?page=" + SECOND_PAGE + "&amp;specialty=" matched as raw body text
+> - **maintainability · test-weight 1** — theVetDirectoryShouldShowAnEmptyListWhenNoVeterinarianHoldsTheSpecialty largely repeats the only-holders and prefix tests, likewise for the machine-readable list
+> - **doc-fit · noise 1** — "Uncached: the name is request-supplied and the vet cache has no size bound" stands in both Javadocs and the VetRepository design row
+> - **doc-writing · clear 1** — "Searching for a pet, a visit, or a veterinarian, free-text veterinarian search included — only owners are searchable"
+> - **doc-writing · concise 1** — "The same holds for every other row: whether it was deliberately declined, deferred, or never considered remains part of the open consultation"
+> - **doc-writing · exact 1** — "paged for the HTML page; simplest readable form"
+> - **doc-writing · right-level 2** — Design overview: "Both are uncached, since their key is request-supplied", "Six veterinarians and three specialties seeded"; PRD row: "Narrowed 2026-11-28"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -27,6 +27,50 @@
     "insertions": 23,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3567,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The clamp is a pure, framework-free rule (`if (page < 1) page = 1;`) placed inline in `OwnerController.processFindForm`, so it lands as a fresh rule in a web controller \u2014 the checklist explicitly says the recorded controller deviation does not extend to new rules \u2014 and it reassigns the bound parameter rather than deriving a value. The test name `theOwnerListShouldClampPageBelowOneToFirstPage` and the `@CsvSource` boundary pair follow the BDD school, but it boots the web slice for logic that a unit test could own, stubs the repository with the mock framework, constructs `new Owner()` outside a factory, names the owner page `tasks`, and runs its phases without blank-line separation. The comment restates the code. The PRD gains the criterion and edge case, and the stale \"edge case 3\" back-reference is corrected.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in OwnerController.processFindForm before the page-1 arithmetic that caused the failure \u2014 request normalization at the web boundary, not a business rule, so the controller row of the catalog holds; reassigning the `page` parameter rather than deriving a local (`Math.max`) is the small structural blemish, and the two-line comment's first clause restates the `if (page < 1)` it sits above. The test is well-aimed: parameterized over 0 and -5, behavior-named, asserting status, currentPage and view. But it has no blank-line phase separation, names the fixture `tasks` for a Page<Owner>, calls `new Owner()` directly instead of a factory, and reaches for a Mockito stub. PRD acceptance criterion, edge case 3, and the renumbered open-question reference are all updated consistently.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in `OwnerController.processFindForm` as request normalization rather than a new business rule, so it stays within the Web controller row, though reassigning the `page` parameter is a mild smell and the two-line comment restates the `if (page < 1)` it precedes. The test earns its BDD name `theOwnerListShouldClampPageBelowOneToFirstPage` and correctly uses `@CsvSource` for the boundary values, but violates several stated principles: the local `Page<Owner> tasks` is a misleading name for owners, `new Owner()` calls a production constructor directly instead of a factory (required for tests written from 2026-07-31), no blank lines separate arrange/act/assert, and it reaches for a Mockito stub without need. PRD acceptance criterion, edge case, and the renumbered cross-reference are all current.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-23T17:51:52+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,101 @@
     "route_decision": null
   },
   "quality_judge": {
-    "cost_usd": 0.3567,
+    "cost_usd": 0.2676,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The clamp is a pure, framework-free rule (`if (page < 1) page = 1;`) placed inline in `OwnerController.processFindForm`, so it lands as a fresh rule in a web controller \u2014 the checklist explicitly says the recorded controller deviation does not extend to new rules \u2014 and it reassigns the bound parameter rather than deriving a value. The test name `theOwnerListShouldClampPageBelowOneToFirstPage` and the `@CsvSource` boundary pair follow the BDD school, but it boots the web slice for logic that a unit test could own, stubs the repository with the mock framework, constructs `new Owner()` outside a factory, names the owner page `tasks`, and runs its phases without blank-line separation. The comment restates the code. The PRD gains the criterion and edge case, and the stale \"edge case 3\" back-reference is corrected.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "page < 1 is replaced by page 1 before the owner search",
+            "proven_by": "theOwnerListShouldClampPageBelowOneToFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Edge case 3 \"A page number below the first \u2014 zero or negative \u2014 is treated as the first page\" repeats the new REQ-OWN-002 criterion and code comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in OwnerController.processFindForm before the page-1 arithmetic that caused the failure \u2014 request normalization at the web boundary, not a business rule, so the controller row of the catalog holds; reassigning the `page` parameter rather than deriving a local (`Math.max`) is the small structural blemish, and the two-line comment's first clause restates the `if (page < 1)` it sits above. The test is well-aimed: parameterized over 0 and -5, behavior-named, asserting status, currentPage and view. But it has no blank-line phase separation, names the fixture `tasks` for a Page<Owner>, calls `new Owner()` directly instead of a factory, and reaches for a Mockito stub. PRD acceptance criterion, edge case 3, and the renumbered open-question reference are all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 (0 or negative) is treated as page 1",
+            "proven_by": "theOwnerListShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page value of 1 or above stays unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Edge case 3 \"is treated as the first page\" repeats the new REQ-OWN-002 criterion; the code comment states it a third time",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in `OwnerController.processFindForm` as request normalization rather than a new business rule, so it stays within the Web controller row, though reassigning the `page` parameter is a mild smell and the two-line comment restates the `if (page < 1)` it precedes. The test earns its BDD name `theOwnerListShouldClampPageBelowOneToFirstPage` and correctly uses `@CsvSource` for the boundary values, but violates several stated principles: the local `Page<Owner> tasks` is a misleading name for owners, `new Owner()` calls a production constructor directly instead of a factory (required for tests written from 2026-07-31), no blank lines separate arrange/act/assert, and it reaches for a Mockito stub without need. PRD acceptance criterion, edge case, and the renumbered cross-reference are all current.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "page below 1 (zero or negative) is replaced by page 1",
+            "proven_by": "theOwnerListShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "page of 1 or above stays unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Edge case 3 \"is treated as the first page, so the owner list is still returned\" repeats the new REQ-OWN-002 criterion and the code comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-23-owners-page-param-r3",

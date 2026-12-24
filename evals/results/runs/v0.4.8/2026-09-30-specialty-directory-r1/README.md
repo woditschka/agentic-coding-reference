@@ -63,28 +63,56 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.5) | 3.75 (±0) | 4 (±0.25) | 2.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.76. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.52. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 2.25
 
-> Placement is idiomatic: SpecialtyController binds nothing and only delegates plus selects  vets/specialtyList , the pairing rule sits in the immutable  SpecialtyHolders  record (List.copyOf, requireNonNull), and SpecialtyRepository mirrors VetRepository's marker-interface style — no new controller rule, catalog-conformant naming. SpecialtyHoldersTests are exemplary: BDD names, factory methods (createASpecialty, holdersOf), unique generated ids, whole-object containsExactly assertions, hand-written doubles instead of a mock framework. Weaker at the web level: assertions match raw HTML ( containsString(">" + HELD_SPECIALTY_NAME + "\<") ) rather than model or xpath, static mutable Vet/Specialty fixtures are shared, and one test asserts the arrangement ( holder.getSpecialties()).doesNotContain(listed) ). SpecialtyRepository's javadoc rationale — uncached "so the specialty page lists specialties no veterinarian holds" — is misleading; caching is unrelated to unheld specialties. Docs fully tracked: REQ-VET-003, contracts rows, open questions.
+> - **test-quality · gaps 2** — computeIfAbsent(held.getId(), id -> new ArrayList\<>()).add(vet): no test gives one specialty two holders, so overwriting the earlier holder would pass
+> - **maintainability · test-coupling 1** — containsString(">" + HELD_SPECIALTY_NAME + "\<") ties the page tests to adjacent markup characters
+> - **maintainability · test-weight 1** — theSpecialtyHoldersShouldMatchAHeldSpecialtyToTheListedOneByIdentityNotInstance: createAVetHolding always copies specialties, so the other holder tests already catch instance matching
+> - **doc-fit · noise 1** — "every specialty, held or not" stands in the contracts table and the findAll Javadoc, and again as "including specialties nobody holds" in SpecialtyHolders
+> - **doc-writing · clear 1** — Request-private read of both whole sets per page load; veterinarians come from the shared, read-only vet cache
+> - **doc-writing · concise 1** — **Limits:** none recorded. The specialty page renders the whole specialty set unpaged.
+> - **doc-writing · exact 2** — its reads are not cached, so the specialty page lists specialties no veterinarian holds
+> - **doc-writing · right-level 1** — Simplest readable form: one pass over each veterinarian's specialties into an id-keyed map.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 2.25
 
-> SpecialtyController delegates immediately ( SpecialtyHolders.forEverySpecialty(...) ) and holds no rule; the pairing lives in an immutable record with  List.copyOf  and a construction-time null check, unit-testable without the framework — catalog-conformant Repository/Controller/Value-object placement and naming. SpecialtyHoldersTests reads as specification: behavior names, factories ( createAVetHolding ,  holdersOf ), derived expectations, no mock framework, id-vs-instance case covered. SpecialtyControllerTests uses the sanctioned MockMvc harness with hand-written doubles, but asserts on raw HTML ( containsString(">" + HELD_SPECIALTY_NAME + "\<") ) and shares static mutable entities ( HOLDER ,  HELD_SPECIALTY ); the ClinicServiceTests addition shadows the  specialties  field. Template reuses  #{specialties}  for heading and column header — minor noise. PRD REQ-VET-003, contracts table, invariants note, open questions, and a scale row all move; no visible claim left stale.
+> - **test-quality · proof 2** — theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage uses only two specialties, so a list cut to a page size of five still passes
+> - **test-quality · gaps 2** — No test proves "in the order the specialties are given", the List.copyOf copy, or that a holder renders in the right specialty's row
+> - **maintainability · test-coupling 1** — content().string(containsString(">" + HELD_SPECIALTY_NAME + "\<"))
+> - **maintainability · test-weight 1** — createAVetHolding always copies specialties, so theSpecialtyHoldersShouldMatchAHeldSpecialtyToTheListedOneByIdentityNotInstance catches the same mistake as the first test
+> - **doc-fit · noise 1** — "Serves the unpaged, read-only specialty page" is repeated by "The specialty page renders the whole specialty set unpaged" and the controller Javadoc
+> - **doc-writing · clear 1** — Linear in specialties plus held pairs, worst-case
+> - **doc-writing · concise 1** — **Hot paths:** none recorded.
+> - **doc-writing · exact 2** — its reads are not cached, so the specialty page lists specialties no veterinarian holds
+> - **doc-writing · right-level 1** — Simplest readable form: one pass over each veterinarian's specialties into an id-keyed map
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.25
 
-> Placement is idiomatic: the pairing logic sits in an immutable record (SpecialtyHolders.forEverySpecialty, List.copyOf in the compact constructor) so the controller only reads two repositories and selects a view, and the rule is unit-testable without booting the framework — the pyramid direction the principles ask for. Mild debt: the controller sequences two reads itself where an application service is the catalogued seam, and requireNonNull(holders) yields a messageless NPE unlike the specialty check. Tests use factories, BDD names and hand-written repository doubles rather than a mock framework. But SpecialtyControllerTests shares static mutable Vet/Specialty fixtures (HOLDER, HELD_SPECIALTY), asserts on raw markup (containsString(">"+name+"\<")), and repeats one assertion across ten locales; theSpecialtyHolders...ByIdentityNotInstance names the mechanism and asserts its own arrangement. PRD and contracts table are fully current.
+> - **test-quality · proof 1** — theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage uses only two specialties, so a page size of five would still pass
+> - **test-quality · gaps 2** — "in the order the specialties are given" is tested with containsExactlyInAnyOrder; List.copyOf(holders) and the holder's rendered row are also unproven
+> - **maintainability · test-coupling 1** — content().string(containsString(">" + HELD_SPECIALTY_NAME + "\<"))
+> - **maintainability · test-weight 1** — ByIdentityNotInstance test repeats the others: createAVetHolding always adds aSeparatelyLoadedCopyOf(specialty), so every pairing test catches instance matching
+> - **doc-fit · contradiction 1** — "its reads are not cached, so the specialty page lists specialties no veterinarian holds"; the code lists them through getOrDefault(..., List.of())
+> - **doc-fit · noise 1** — "The specialty page renders the whole specialty set unpaged." repeats the SpecialtyController contract row, the requirement and the controller Javadoc
+> - **doc-writing · clear 1** — "Request-private read of both whole sets per page load; veterinarians come from the shared, read-only vet cache"
+> - **doc-writing · concise 1** — "Hot paths: none recorded."
+> - **doc-writing · exact 1** — "Simplest readable form"
+> - **doc-writing · right-level 1** — "one pass over each veterinarian's specialties into an id-keyed map" in the design overview; "as decided 2026-09-30" in the requirements
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -27,6 +27,50 @@
     "insertions": 403,
     "src_files_changed": 5
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.9673,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Filtering lands in the right seams: derived queries `findBySpecialtiesNameIgnoreCase` on VetRepository with documented cache-exclusion, controller only binds/delegates, Thymeleaf `@{/vets.html(page=...,specialty=...)}` replaces string-concatenated URLs. Minor debt: the `specialty == null ? findAll : findBy...` ternary is duplicated in both handlers, and `// The pagination links carry the specialty...` narrates the line below it. Tests are BDD-named (`theVetListShouldKeepTheSpecialtyOnItsPaginationLinks`), use named constants (RADIOLOGY, MORE_THAN_ONE_PAGE_OF_VETS) and factory helpers (`linda()`, `specialty(id,name)`), and cover blank, unmatched, partial, and case variants; but several carry prose comments the principles ban, `EntityUtils.getById(..., 3)` is a mystery literal, and `not(containsString(\"<form\"))` asserts markup absence rather than behavior. Documentation is complete: ADR, index row, NG-9 narrowing, REQ-VET-003, superseded note, contracts table, threat model, and the retired known-defect row.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Filtering lands in the repository as derived queries (`findBySpecialtiesNameIgnoreCase`), leaving `VetController` thin \u2014 right layer, right seams. The cost is in `vetList.html`, where the same `${filtered} ? @{...(page=X,specialty=...)} : @{...(page=X)}` ternary is copy-pasted five times; Thymeleaf omits null link parameters, so one unconditional form would do, and the duplication is avoidable structural noise. Tests are BDD-named and phase-structured, but the controller's `vetsHolding` stub reimplements the matching rule, so `theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase` and `theVetListShouldNotMatchAPartialSpecialtyName` assert the stub, not production; `EntityUtils.getById(..., 3)` is a mystery value, and several narration comments restate the code. Documentation is thorough: ADR, narrowed NG-9, fresh REQ-VET-003, superseded note, contracts, threat row, retired defect.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Filtering lands in the repository as derived queries (`findBySpecialtiesNameIgnoreCase`), keeping the rule out of SQL strings and matching the existing Repository pattern; the controller only binds and delegates, though `blankToNull` plus the null-ternary select is a small new rule in a controller the catalog already flags. Docs are thorough: ADR, NG-9 narrowing, fresh REQ-VET-003 with REQ-VET-002 left withdrawn, contracts table, threat row, cache open question, and the removed known-defect row \u2014 no visible stale claim. Tests are behavior-named with named constants and factories, but `vetsHolding` re-implements case-insensitive whole-name matching, so `theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase` and `...NotMatchAPartialSpecialtyName` largely assert the stub; several narration comments violate the no-prose rule. The template repeats a `filtered ? ... : ...` ternary five times where `@{...(specialty=${specialty})}` already omits nulls.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-15T21:57:25+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,604 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.9673,
+    "cost_usd": 0.6122,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 3.75,
+      "doc_fit": 2.0,
+      "doc_writing": 2.25,
+      "maintainability": 2.0,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Filtering lands in the right seams: derived queries `findBySpecialtiesNameIgnoreCase` on VetRepository with documented cache-exclusion, controller only binds/delegates, Thymeleaf `@{/vets.html(page=...,specialty=...)}` replaces string-concatenated URLs. Minor debt: the `specialty == null ? findAll : findBy...` ternary is duplicated in both handlers, and `// The pagination links carry the specialty...` narrates the line below it. Tests are BDD-named (`theVetListShouldKeepTheSpecialtyOnItsPaginationLinks`), use named constants (RADIOLOGY, MORE_THAN_ONE_PAGE_OF_VETS) and factory helpers (`linda()`, `specialty(id,name)`), and cover blank, unmatched, partial, and case variants; but several carry prose comments the principles ban, `EntityUtils.getById(..., 3)` is a mystery literal, and `not(containsString(\"<form\"))` asserts markup absence rather than behavior. Documentation is complete: ADR, index row, NG-9 narrowing, REQ-VET-003, superseded note, contracts table, threat model, and the retired known-defect row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML list uses the specialty query when a specialty is given",
+            "proven_by": "theVetListShouldShowOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "HTML list stays unfiltered when the parameter is absent",
+            "proven_by": "theUnfilteredVetListShouldLeaveTheSpecialtyOffItsPaginationLinks"
+          },
+          {
+            "condition": "JSON list uses the specialty query when a specialty is given",
+            "proven_by": "theVetJsonShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON list stays unfiltered when the parameter is absent",
+            "proven_by": "theVetJsonShouldReturnEveryVetWhenNoSpecialtyIsGiven"
+          },
+          {
+            "condition": "Blank specialty counts as absent on HTML",
+            "proven_by": "theVetListShouldIgnoreABlankSpecialty"
+          },
+          {
+            "condition": "Blank specialty counts as absent on JSON",
+            "proven_by": "theVetJsonShouldIgnoreABlankSpecialty"
+          },
+          {
+            "condition": "Surrounding whitespace is stripped from a non-blank specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Paged query matches the whole name ignoring case",
+            "proven_by": "theVetSearchShouldMatchTheWholeSpecialtyNameIgnoringLetterCase"
+          },
+          {
+            "condition": "Paged query rejects a partial name",
+            "proven_by": "theVetSearchShouldNotMatchAPartOfASpecialtyName"
+          },
+          {
+            "condition": "Unpaged query returns vets holding the specialty",
+            "proven_by": "theUnpagedVetSearchShouldReturnEveryVetHoldingTheSpecialty"
+          },
+          {
+            "condition": "Unpaged query, behind JSON, ignores letter case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unmatched specialty yields an empty HTML list with 200",
+            "proven_by": "theUnmatchedSpecialtyShouldYieldAnEmptyVetList"
+          },
+          {
+            "condition": "Unmatched specialty yields an empty JSON list with 200",
+            "proven_by": "theVetJsonShouldBeEmptyForASpecialtyNoVetHolds"
+          },
+          {
+            "condition": "At least one page-2 link carries the specialty",
+            "proven_by": "theVetListShouldKeepTheSpecialtyOnItsPaginationLinks"
+          },
+          {
+            "condition": "First and previous links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Number, next and last links each carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unfiltered pagination links omit the specialty",
+            "proven_by": "theUnfilteredVetListShouldLeaveTheSpecialtyOffItsPaginationLinks"
+          },
+          {
+            "condition": "Specialty is URL-encoded in links",
+            "proven_by": "theVetListShouldEncodeTheSpecialtyOnItsPaginationLinks"
+          },
+          {
+            "condition": "Requested page number is applied to the filtered query",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.75,
+        "doc_fit": 3.25,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds four open questions to that list and leaves the count unchanged."
+          },
+          {
+            "statement": "Every individual requirement remains provisional",
+            "why_false": "The paragraph added directly above says REQ-VET-003 was stated by the owner and not derived from observed behavior."
+          },
+          {
+            "statement": "A filter over an attribute a listing already shows no longer needs an owner decision",
+            "why_false": "The PRD narrows NG-9 only for filtering the veterinarian directory by specialty, not for any listing or attribute."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "VetController.blankToNull: \"Reads a missing, empty, or whitespace-only specialty as no filter at all\"",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; null then means \"no filter\" in findPaginated, the JSON handler and the template",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetListShouldKeepTheSpecialtyOnItsPaginationLinks: one containsString(\"/vets.html?page=2&amp;specialty=radiology\") passes if any of number, next or last link keeps it",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "First/previous links with a specialty never render in a test; JSON letter case, filtered page 2 and stripping of padded values are unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}\" repeated in five links; the null-or-query choice also stands in two controller methods",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "blankToNull also strips padding from non-blank values, which its name does not say",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5; copies the controller's constant, and links are matched as raw markup \"page=2&amp;specialty=radiology\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase and theVetListShouldNotMatchAPartialSpecialtyName re-prove ClinicServiceTests rules through a stub using equalsIgnoreCase",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"ten further questions stay open \u2014 see [Open Questions]\" left standing while four questions are added",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "blankToNull strips surrounding whitespace before matching; the PRD states only \"Matching takes the whole specialty name and disregards letter case\"",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR: \"A filter over an attribute a listing already shows no longer needs an owner decision\"; PRD NG-9 admits only the veterinarian directory by specialty",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The NG-9 narrowing of 2026-08-15 is told in the PRD preamble, the Non-Goals preamble and the NG-9 row, besides the ADR",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"That request reads against NG-9, and the owner decided the row rather than letting the request settle it by implication.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"That requirement is a fresh one, not a successor: `REQ-VET-002` stays withdrawn and its id is not reused.\" follows \"No successor\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The behavior is identical on all three vendors.\" No test or source in the patch backs this claim",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD requirement: \"named `specialty` in the request\"; criterion: \"it lists every veterinarian as it did before\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Filtering lands in the repository as derived queries (`findBySpecialtiesNameIgnoreCase`), leaving `VetController` thin \u2014 right layer, right seams. The cost is in `vetList.html`, where the same `${filtered} ? @{...(page=X,specialty=...)} : @{...(page=X)}` ternary is copy-pasted five times; Thymeleaf omits null link parameters, so one unconditional form would do, and the duplication is avoidable structural noise. Tests are BDD-named and phase-structured, but the controller's `vetsHolding` stub reimplements the matching rule, so `theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase` and `theVetListShouldNotMatchAPartialSpecialtyName` assert the stub, not production; `EntityUtils.getById(..., 3)` is a mystery value, and several narration comments restate the code. Documentation is thorough: ADR, narrowed NG-9, fresh REQ-VET-003, superseded note, contracts, threat row, retired defect.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Missing specialty on /vets.html uses the unfiltered paged query",
+            "proven_by": "theUnfilteredVetListShouldLeaveTheSpecialtyOffItsPaginationLinks"
+          },
+          {
+            "condition": "Missing specialty on /vets returns every vet",
+            "proven_by": "theVetJsonShouldReturnEveryVetWhenNoSpecialtyIsGiven"
+          },
+          {
+            "condition": "Whitespace-only specialty on /vets.html behaves as absent",
+            "proven_by": "theVetListShouldIgnoreABlankSpecialty"
+          },
+          {
+            "condition": "Whitespace-only specialty on /vets behaves as absent",
+            "proven_by": "theVetJsonShouldIgnoreABlankSpecialty"
+          },
+          {
+            "condition": "Whitespace around a real specialty name is stripped before matching",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Given specialty on /vets.html lists only its holders",
+            "proven_by": "theVetListShouldShowOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Given specialty on /vets returns only its holders",
+            "proven_by": "theVetJsonShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Paged query ignores letter case",
+            "proven_by": "theVetSearchShouldMatchTheWholeSpecialtyNameIgnoringLetterCase"
+          },
+          {
+            "condition": "Unpaged query behind /vets ignores letter case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Paged query matches the whole name, not a prefix",
+            "proven_by": "theVetSearchShouldNotMatchAPartOfASpecialtyName"
+          },
+          {
+            "condition": "Unpaged query matches the whole name, not a prefix",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unmatched specialty yields an empty list with status 200",
+            "proven_by": "theUnmatchedSpecialtyShouldYieldAnEmptyVetList, theVetJsonShouldBeEmptyForASpecialtyNoVetHolds"
+          },
+          {
+            "condition": "Requested page number is applied to the filtered query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "At least one forward pagination link carries the specialty",
+            "proven_by": "theVetListShouldKeepTheSpecialtyOnItsPaginationLinks"
+          },
+          {
+            "condition": "First and previous links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Next, last and numbered links each carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unfiltered forward pagination links omit the specialty",
+            "proven_by": "theUnfilteredVetListShouldLeaveTheSpecialtyOffItsPaginationLinks"
+          },
+          {
+            "condition": "Specialty is URL-encoded in pagination links",
+            "proven_by": "theVetListShouldEncodeTheSpecialtyOnItsPaginationLinks"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.0,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "PRD preamble: \"ten further questions stay open\"",
+            "why_false": "The patch adds four open questions to the same document and leaves the count unchanged."
+          },
+          {
+            "statement": "ADR: \"A filter over an attribute a listing already shows no longer needs an owner decision\"",
+            "why_false": "The PRD's NG-9 row and preamble narrow only the veterinarian directory's specialty filter, not filters on any listing."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private String blankToNull(String specialty) in VetController, deciding that a blank specialty means no filter",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; then \"specialty == null ? vetRepository.findAll(pageable)\"",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theVetListShouldKeepTheSpecialtyOnItsPaginationLinks: one containsString(\"/vets.html?page=2&amp;specialty=radiology\") passes if only one of several links keeps the filter",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "Collection<Vet> findBySpecialtiesNameIgnoreCase(String name): only tested with exact \"radiology\"; JSON case-insensitivity, whitespace stripping and filtered page number are unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null check repeated in both handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "blankToNull also strips surrounding whitespace from real values, which its name does not say",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(not(containsString(\"Helen Leary\"))) where model attribute listVets was available; PAGE_SIZE = 5 copied from the controller",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase and theVetListShouldNotMatchAPartialSpecialtyName re-prove query rules against the test's own vetsHolding stub",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"ten further questions stay open\" left standing while four open questions are added",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"@return the stripped specialty\": the PRD covers only empty or whitespace-only values, not stripping around a real name",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR: \"A filter over an attribute a listing already shows no longer needs an owner decision\"; PRD NG-9 admits only the veterinarian specialty filter",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The filtered reads are not cached\" also stands in the VetRepository row, open question 5 and both repository Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"That request reads against NG-9, and the owner decided the row rather than letting the request settle it by implication.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"That requirement is a fresh one, not a successor: `REQ-VET-002` stays withdrawn and its id is not reused\" follows \"No successor\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The behavior is identical on all three vendors.\" has nothing behind it in the patch",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Change history in the PRD: \"Narrowed 2026-08-15:\", \"A third has since been narrowed\", \"lists every veterinarian as it did before\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 1.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Filtering lands in the repository as derived queries (`findBySpecialtiesNameIgnoreCase`), keeping the rule out of SQL strings and matching the existing Repository pattern; the controller only binds and delegates, though `blankToNull` plus the null-ternary select is a small new rule in a controller the catalog already flags. Docs are thorough: ADR, NG-9 narrowing, fresh REQ-VET-003 with REQ-VET-002 left withdrawn, contracts table, threat row, cache open question, and the removed known-defect row \u2014 no visible stale claim. Tests are behavior-named with named constants and factories, but `vetsHolding` re-implements case-insensitive whole-name matching, so `theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase` and `...NotMatchAPartialSpecialtyName` largely assert the stub; several narration comments violate the no-prose rule. The template repeats a `filtered ? ... : ...` ternary five times where `@{...(specialty=${specialty})}` already omits nulls.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML: specialty present selects the filtered paged query",
+            "proven_by": "theVetListShouldShowOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "HTML: specialty absent uses findAll",
+            "proven_by": "theUnfilteredVetListShouldLeaveTheSpecialtyOffItsPaginationLinks"
+          },
+          {
+            "condition": "HTML: whitespace-only specialty means no filter",
+            "proven_by": "theVetListShouldIgnoreABlankSpecialty"
+          },
+          {
+            "condition": "JSON: specialty present selects the filtered query",
+            "proven_by": "theVetJsonShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON: specialty absent returns every vet",
+            "proven_by": "theVetJsonShouldReturnEveryVetWhenNoSpecialtyIsGiven"
+          },
+          {
+            "condition": "JSON: whitespace-only specialty means no filter",
+            "proven_by": "theVetJsonShouldIgnoreABlankSpecialty"
+          },
+          {
+            "condition": "Surrounding whitespace is stripped from a non-blank specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Paged query matches the name ignoring letter case",
+            "proven_by": "theVetSearchShouldMatchTheWholeSpecialtyNameIgnoringLetterCase"
+          },
+          {
+            "condition": "Paged query rejects a partial name",
+            "proven_by": "theVetSearchShouldNotMatchAPartOfASpecialtyName"
+          },
+          {
+            "condition": "Unpaged query returns only vets holding the specialty",
+            "proven_by": "theUnpagedVetSearchShouldReturnEveryVetHoldingTheSpecialty"
+          },
+          {
+            "condition": "Unpaged query matches the name ignoring letter case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Requested page number is applied to the filtered list",
+            "proven_by": "none"
+          },
+          {
+            "condition": "At least one forward pagination link carries the specialty",
+            "proven_by": "theVetListShouldKeepTheSpecialtyOnItsPaginationLinks"
+          },
+          {
+            "condition": "First and previous links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Next and last links each carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unfiltered pagination links omit the specialty",
+            "proven_by": "theUnfilteredVetListShouldLeaveTheSpecialtyOffItsPaginationLinks"
+          },
+          {
+            "condition": "Specialty is URL-encoded in pagination links",
+            "proven_by": "theVetListShouldEncodeTheSpecialtyOnItsPaginationLinks"
+          }
+        ],
+        "design_fit": 3.75,
+        "doc_fit": 2.0,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The change adds four open questions to that list and leaves the count unchanged."
+          },
+          {
+            "statement": "ADR: Filtering a directory by an attribute that directory already lists is in scope",
+            "why_false": "The NG-9 row and preamble admit only filtering the veterinarian directory by specialty."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; \u2014 the rule that blank means no filter sits in VetController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "private String blankToNull(String specialty) \u2014 null stands for 'no filter' through handlers, findPaginated and template",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetListShouldKeepTheSpecialtyOnItsPaginationLinks: one containsString for page=2 passes if the next, last, first or previous link drops the specialty",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "findBySpecialtiesNameIgnoreCase(radiology) \u2014 the unpaged query is never tested with another letter case; no test requests page 2 of a filtered list",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "containsExactlyInAnyOrder(\"Leary\", \"Stevens\") relies on seeded rows the test neither creates nor names as seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null check repeated in both handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "blankToNull also strips surrounding whitespace from non-blank values, which its name does not say",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"/vets.html?page=2&amp;specialty=radiology\"); PAGE_SIZE = 5 copied; vet names matched in HTML though listVets is available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase and theVetListShouldNotMatchAPartialSpecialtyName re-prove the query rule against a stub reimplementing it",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "ten further questions stay open \u2014 see [Open Questions]",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "String stripped = specialty.strip(); \u2014 no document states that surrounding whitespace in a specialty is ignored",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR: \"Filtering a directory by an attribute that directory already lists is in scope\"; NG-9: \"filtering the veterinarian directory by a specialty\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The filtered reads are not cached\" also stands in the VetRepository row, open gap 5 and both repository Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "NG-9 leaves the open-provenance consultation as a narrowed row.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "That requirement is a fresh one, not a successor: `REQ-VET-002` stays withdrawn and its id is not reused.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The behavior is identical on all three vendors. \u2014 nothing in the patch supports this claim",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Narrowed 2026-08-15: filtering the veterinarian directory by a specialty it already lists is in scope \u2014 change history in the non-goal table",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.0,
+        "test_quality": 2.25
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 1.25,
+      "doc_writing": 1.0,
+      "maintainability": 0.25,
+      "test_quality": 0.25
     }
   },
   "run": "2026-08-15-vets-specialty-filter-r1",

@@ -69,28 +69,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.25) | 2.25 (±0.25) | 3.75 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.94. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.5 · doc-writing 3.5
 
-> The design fits the existing structure. Specialty matching lives in derived  VetRepository  queries ( findDistinctBySpecialtiesNameIgnoreCase ), and the controller only normalizes the parameter, which counts as binding. The template repeats a filtered/unfiltered ternary on every pagination link, which adds verbosity. Test names mostly follow the  the{Subject}Should{Outcome}  school, but one does not ( aVetHoldingSeveralSpecialtiesShouldAppearOnceUnderEachOfThem ). The new tests carry mystery literals ( "Leary" ,  "Stevens" ,  "Douglas" ,  PageRequest.of(1, 1), 3 ,  value(2) ) and a narrating comment on  LINKS_AT_MIDDLE_PAGE . Constants are declared mid-class. Documentation is thorough: the NG-9 row, preamble and ADR,  REQ-VET-004  with  REQ-VET-002  kept retired, contracts, threat model, the removed known-defect row, and the glossary are all updated.
+> - **design-fit · model 1** — // A blank specialty names no filter; null stands for the unfiltered list.
+> - **test-quality · proof 1** — theDirectoryShouldTreatABlankSpecialtyAsNoFilter: not(containsString("specialty=")) holds because the one-page stub renders no pagination links
+> - **test-quality · gaps 2** — eq(RADIOLOGY), any(Pageable.class): filtered page number, first/previous/next/last link targets, cache bypass and JSON space stripping are unproven
+> - **test-quality · readable 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seed data that the test neither shows nor mentions
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null branch repeated in both handlers
+> - **maintainability · surprise 1** — private static String normalize(String specialty): the name hides that blank becomes null, meaning unfiltered
+> - **maintainability · test-coupling 1** — countOccurrencesOf(body, "&amp;specialty=radiology")).isEqualTo(LINKS_AT_MIDDLE_PAGE) depends on parameter order, escaping and link count
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "A specialty named with leading or trailing spaces matches as it would without them" is the author's choice, not recorded as an open question
+> - **doc-fit · noise 1** — "specialty-filtered reads bypass the cache" stands in the Contracts row, the cache-entries row and the repository Javadoc
+> - **doc-writing · clear 1** — "Either list can be narrowed by a specialty filter named in its address, showing only the veterinarians who hold that specialty"
+> - **doc-writing · concise 1** — "A blank or space-only filter binds as absent, and a filter value binds stripped of surrounding spaces"
+> - **doc-writing · right-level 1** — "The filter enters links only as a link-expression parameter, which URL-encodes it, never through expression preprocessing"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.75
 
-> Filtering lives in Spring Data derived queries (VetRepository.findDistinctBySpecialtiesNameIgnoreCase), so the controller only normalizes the parameter. The catalog treats that as binding, not a business rule, which suits the web-controller pattern. The template repeats a  ${filtered} ? @{...} : @{...}  ternary on five links, which is avoidable duplication. Tests use BDD names, though one is  aVetHolding... , and cover case, prefix, blank and unheld values, encoding and pagination. They still carry bare literals ("Leary", "Stevens", PageRequest.of(1,1), 3), class constants declared mid-file, and a narrating comment on LINKS_AT_MIDDLE_PAGE. The docs move consistently across the NG-9 row and preamble, a new ADR and index entry, REQ-VET-003/004, the Superseded note, the system-design contracts, overview, threat model and known defects, and the glossary.
+> - **design-fit · model 1** — // A blank specialty names no filter; null stands for the unfiltered list.
+> - **test-quality · gaps 2** — Filtered tests stub any(Pageable.class) and count only "&amp;specialty=radiology"; the requested page and the filtered links' page numbers are unproven
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seed data the test neither creates nor names
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} is repeated in five pagination links
+> - **maintainability · surprise 1** — private static String normalize(String specialty) turns blank into null and strips; the name needs its comment
+> - **maintainability · test-coupling 1** — StringUtils.countOccurrencesOf(body, "&amp;specialty=radiology")
+> - **maintainability · test-weight 1** — theVetListShouldStayOkAndEmptyForAnUnheldSpecialty stubs an empty list and exercises the same branch as the filtered-specialty test
+> - **doc-fit · missing 1** — "A specialty named with leading or trailing spaces matches as it would without them" is an unrequested choice, not recorded as an open question
+> - **doc-fit · noise 1** — "specialty-filtered reads bypass the cache" stands in the VetRepository row, the cache entries row and the repository Javadoc
+> - **doc-writing · clear 1** — The filter enters links only as a link-expression parameter, which URL-encodes it, never through expression preprocessing
+> - **doc-writing · concise 1** — ADR Decision restates the verbatim quote: "Filtering the veterinarian directory by an attribute it shows is in scope."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.5
 
-> Design fit is good.  normalize  in VetController strips and blanks the parameter, which the catalog counts as binding. Matching is delegated to derived repository queries ( findDistinctBySpecialtiesNameIgnoreCase ), and filtered reads skip the cache, with the reason written down. The weak spot is the template: the  ${filtered} ? @{...specialty} : @{...}  ternary is copied into five links. Tests are mostly behavior-named, but  aVetHoldingSeveralSpecialtiesShouldAppearOnceUnderEachOfThem  breaks the naming pattern. They also use bare seed names ("Leary", "Stevens", "Douglas") and narrate with comments ( // page 2 of 3... ). Docs are thorough: an ADR, the narrowed NG-9 row, the new REQ-VET-003 and REQ-VET-004, the superseded entry, the removed known defect, and contract and glossary rows all match the patch.
+> - **design-fit · model 1** — // A blank specialty names no filter; null stands for the unfiltered list.
+> - **test-quality · gaps 2** — eq(RADIOLOGY), any(Pageable.class) and countOccurrencesOf(body, "&amp;specialty=radiology"): neither the requested page nor the filtered links' page targets are checked
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seeded rows the test neither creates nor names
+> - **maintainability · one-place 2** — th:href="${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" repeated in five links
+> - **maintainability · surprise 1** — private static String normalize(String specialty): the name hides that blank becomes null, which only the comment explains
+> - **maintainability · test-coupling 1** — countOccurrencesOf(body, "&amp;specialty=radiology")).isEqualTo(LINKS_AT_MIDDLE_PAGE)
+> - **maintainability · test-weight 1** — theDirectoryShouldStayOkWithNoVetsForAnUnheldSpecialty repeats the filtered-query delegation already caught by theDirectoryShouldListOnlyVetsHoldingTheFilteredSpecialty
+> - **doc-fit · stale 1** — CacheConfiguration    Enables caching and declares the veterinarian cache through the JCache API   ...   REQ-VET-001
+> - **doc-fit · noise 1** — "specialty-filtered reads bypass the cache", repeated as "Specialty-filtered reads bypass it" and in the repository Javadoc
+> - **doc-writing · clear 1** — The request alone cannot reopen the row, so the owner decided it (2026-12-18).
+> - **doc-writing · concise 1** — A blank or space-only filter binds as absent, and a filter value binds stripped of surrounding spaces
+> - **doc-writing · right-level 1** — NG-9's veterinarian clause is narrowed (2026-12-18), and again "Narrowed 2026-12-18" in the NG-9 row
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

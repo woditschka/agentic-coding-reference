@@ -69,28 +69,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±1) | 2.5 (±0.25) | 3.25 (±1) | 2.5 (±0.25) | 2.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.64. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 3 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.25 · doc-writing 2.5
 
-> The design follows the existing seams.  normalizeSpecialty  is request normalization, which the catalog counts as binding. Filtering is done by derived  findBySpecialtiesNameIgnoreCase  queries. The filtered queries are deliberately left un-cached, and system-design.md records why. Minor debt: the null-or-findAll branching is repeated in both endpoints, and null serves as the 'absent' sentinel. The VetRepositoryTests are behavior-named and real-data. The controller tests are weaker. They repeat the repository's case table (case-insensitivity, the 'radiol' prefix) against Mockito stubs, so those tests could not fail on a matching bug. They also carry bare literals, an ArgumentCaptor interaction check, and a narrating comment. One doc problem: the PRD's new open question calls trimming unspecified, yet the controller strips input and tests assert it.
+> - **design-fit · model 2** — return specialty.isBlank() ? null : specialty.strip(); null is then checked in findPaginated, showResourcesVetList and the template
+> - **test-quality · proof 1** — theVetPageShouldMatchTheSpecialtyRegardlessOfCase stubs the repository with "RADIOLOGY", so it passes when matching is case-sensitive
+> - **test-quality · gaps 2** — theVetPageShouldCarryTheSpecialtyInItsPaginationLinks renders only page 1; the first and previous links could drop the filter unnoticed
+> - **test-quality · readable 1** — theVetPageShouldTreatAnEmptyOrWhitespaceOnlySpecialtyAsAbsent expects hasSize(2), a value that comes from setup outside the test
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList repeat the filter-or-all choice
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" needs its comment to be understood
+> - **maintainability · test-coupling 1** — StringUtils.countOccurrencesOf(html, "specialty=radiology") compared with paginationLinksRendered = 3
+> - **maintainability · test-weight 2** — theVetPageShouldMatchTheSpecialtyRegardlessOfCase and theVetListJsonShouldMatchTheSpecialtyRegardlessOfCase repeat the stubbed filter tests; the case rule is proven in VetRepositoryTests
+> - **doc-fit · stale 1** — Spring Data repository for veterinarians; results are cached
+> - **doc-fit · missing 1** — "trimming of a non-empty value is left unspecified"; no document says the code strips the value
+> - **doc-fit · contradiction 1** — No successor: the surface is supported under the fresh  REQ-VET-003
+> - **doc-fit · noise 2** — Whole-name, case-insensitive matching is explained in PRD prose, PRD criteria, the VetRepository row, the glossary and both Javadocs
+> - **doc-writing · clear 1** — A veterinarian holding more than one specialty is listed under each of those specialty names.
+> - **doc-writing · concise 1** — Without a filter, both surfaces behave as the unfiltered directory.
+> - **doc-writing · right-level 2** — deliberately **not**  @Cacheable : arbitrary filter values would otherwise become unbounded cache keys; also "6 seeded veterinarians holding 3 specialties"
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.5 · doc-writing 2.5
 
-> The change sits in the right layers.  normalizeSpecialty  in VetController is request binding, which the Web controller row allows. VetRepository adds derived  findBySpecialtiesNameIgnoreCase  queries and deliberately leaves them out of the cache. The null-or-filter branching is repeated in  findPaginated  and  showResourcesVetList . The tests use BDD names, and VetRepositoryTests checks real matching semantics. However, the controller case-insensitivity tests stub  "RADIOLOGY"  directly, so no plausible controller change would fail them. The  ArgumentCaptor  assertion and the narrating comment break the principles, and bare literals ( "radiol" ,  hasSize(2) ) remain. The docs are thoroughly updated: ADR, NG-9, REQ-VET-003, glossary, and removal of the stale known-defect entry. But the new open question says trimming is unspecified, while  strip()  and its tests already implement it.
+> - **design-fit · model 2** — return specialty.isBlank() ? null : specialty.strip(); null is then tested in findPaginated, showResourcesVetList and vetList.html
+> - **test-quality · proof 2** — theVetPageShouldMatchTheSpecialtyRegardlessOfCase stubs eq("RADIOLOGY") to return helen; no repository test checks case on the paged query
+> - **test-quality · gaps 2** — "At currentPage 1 of totalPages 2 the template renders three links: page 2, next, last"; first and previous links never tested with a filter
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList both decide filtered versus unfiltered
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" needs the comment "Thymeleaf 3.1 renders a null link parameter as an empty value"
+> - **maintainability · test-coupling 1** — StringUtils.countOccurrencesOf(html, "specialty=radiology") compared with paginationLinksRendered = 3
+> - **maintainability · test-weight 1** — theVetListJsonShouldMatchTheSpecialtyRegardlessOfCase catches the same defect as theVetListJsonShouldReturnOnlyVetsHoldingTheSpecialty
+> - **doc-fit · missing 1** — "trimming of a non-empty value is left unspecified"; no document says the code strips the value
+> - **doc-fit · contradiction 1** — "results are cached. Supports whole-name, case-insensitive filtering" versus "The filtered query methods are deliberately not @Cacheable"
+> - **doc-fit · noise 2** — "free-text veterinarian search stays out of scope" stands in the ADR's Context, Options, Decision and quote, and again in the glossary
+> - **doc-writing · clear 1** — "No successor: the surface is supported under the fresh  REQ-VET-003 , and this id is not reused."
+> - **doc-writing · concise 1** — ADR Decision states the narrowing, then repeats it: "The owner's decision, quoted from the intake record"
+> - **doc-writing · right-level 2** — "deliberately not @Cacheable: arbitrary filter values would otherwise become unbounded cache keys"; "6 seeded veterinarians holding 3 specialties"; PRD row "Narrowed 2026-12-19"
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.5 · doc-writing 2.25
 
-> The filter sits in the right layers. VetController.normalizeSpecialty only normalizes a request parameter, which counts as binding. VetRepository uses derived findBySpecialtiesNameIgnoreCase queries and deliberately leaves out @Cacheable. However, the null-vs-filter branch is copied into findPaginated and showResourcesVetList. VetRepositoryTests are real-data specifications. The VetControllerTests are weaker: their case-insensitive and 'radiol' prefix tests stub the repository, so they repeat the collaborator's case table and prove nothing about matching. They also use an ArgumentCaptor interaction assertion, a narrating comment ('At currentPage 1 ... three links') and bare literals like "radiology" and 1L. The docs are thorough: the ADR, NG-9 row, REQ-VET-003 and Known Defects row are updated. But a new PRD open question says trimming is unspecified, while the code strip()s the value and the tests assert it.
+> - **design-fit · model 1** — return specialty.isBlank() ? null : specialty.strip();
+> - **test-quality · proof 1** — theVetPageShouldMatchTheSpecialtyRegardlessOfCase stubs findBySpecialtiesNameIgnoreCase(eq("RADIOLOGY")), so matching is never exercised; the repository test catches it
+> - **test-quality · gaps 2** — "At currentPage 1 of totalPages 2 the template renders three links: page 2, next, last." First and previous links are never checked for the filter
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList repeat the filtered-or-all choice
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" needs its comment on Thymeleaf null handling to be understood
+> - **maintainability · test-coupling 1** — StringUtils.countOccurrencesOf(html, "specialty=radiology")).isEqualTo(paginationLinksRendered)
+> - **maintainability · test-weight 1** — theVetPageShouldMatchTheSpecialtyRegardlessOfCase and its JSON twin catch only what the HoldingTheSpecialty tests already catch
+> - **doc-fit · missing 1** — "trimming of a non-empty value is left unspecified"; no document states that the code strips it
+> - **doc-fit · contradiction 1** — "The specialty filter is a derived query with paging over the same table" while /vets uses the unpaged Collection query
+> - **doc-fit · noise 2** — Whole-name, case-insensitive matching is explained in PRD prose, PRD criteria, the glossary, the VetRepository row and two Javadocs
+> - **doc-writing · clear 1** — "No successor: the surface is supported under the fresh  REQ-VET-003 , and this id is not reused."
+> - **doc-writing · concise 1** — "Without a filter, both surfaces behave as the unfiltered directory."
+> - **doc-writing · exact 1** — "so the match holds on every vendor" has no evidence beyond the default test database
+> - **doc-writing · right-level 2** — "deliberately **not**  @Cacheable : arbitrary filter values would otherwise become unbounded cache keys"; "6 seeded veterinarians holding 3 specialties"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

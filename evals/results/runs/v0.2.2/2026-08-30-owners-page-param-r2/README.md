@@ -37,28 +37,47 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0) | 3.75 (±0.25) | 5 (±1) | 3.75 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.39. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.42. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 5 · doc-writing 3.5
 
-> The clamp is minimal and well-placed for a one-line defect:  FIRST_PAGE  is named,  pageToShow  is derived once and threaded to both  findPaginatedForOwnersLastName  and  addPaginationModel . But it adds a new rule to a controller, which the catalog's Web controller row bars and whose existing deviation explicitly does not extend; the same clamp in a pagination seam would also have covered  VetController , now documented as divergent. The explanatory comment narrates more than needed. Tests are BDD-named and cover 0 and -5, but the second test verifies a repository interaction via  ArgumentCaptor  — implementation detail — and both construct  new Owner()  directly instead of a factory, with the copied misnomer  Page\<Owner> tasks . Documentation is exemplary: PRD requirement, done-when row, open question, and system-design constant note all move.
+> - **test-quality · proof 1** — theOwnerSearchShouldClampPageBelowOneToFirstPage asserts only status and view name, never which page; the second test catches a wrong page
+> - **test-quality · gaps 2** — int pageToShow = Math.max(page, FIRST_PAGE); no test requests a page above 1, so always showing page 1 would pass
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = "1"), which repeats the first-page value as a literal
+> - **maintainability · test-weight 1** — Both new tests request page 0 with identical stubbing; @ValueSource(ints = { 0, -5 }) repeats the case the captor test covers
+> - **doc-writing · clear 1** — "an extreme one reaches the error page or an arbitrary page of matches"
+> - **doc-writing · exact 1** — "the page number arrives from a hand-edited URL or a stale link" is a claim with nothing behind it
+> - **doc-writing · right-level 1** — " OwnerController  names its first-page bound as a constant and clamps a lower requested page to it."
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The clamp sits at the web boundary where request normalization belongs, uses a named FIRST_PAGE constant, and leaves findPaginatedForOwnersLastName untouched; only the borderline question of whether a PRD-stated page rule belongs in a controller (Web controller row) keeps it from 5. Tests are BDD-named and phase-separated, but theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne asserts two concerns and reaches for ArgumentCaptor/verify on the repository, pinning which Pageable was passed rather than observable behavior;  Page\<Owner> tasks  is a misleading name and  new Owner()  calls a production constructor directly against the factory-method rule. The explanatory comment is justified by the why. Both prd.md REQ-OWN-002 and system-design.md's constants note were updated, including the VetController contrast.
+> - **test-quality · proof 1** — theOwnerSearchShouldClampPageBelowOneToFirstPage asserts only status and view name, never which page was queried
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): no test requests a page above 1, so always showing the first page would pass
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") int page beside private static final int FIRST_PAGE = 1
+> - **maintainability · test-weight 1** — @ValueSource(ints = { 0, -5 }): the page 0 case catches the same missing clamp as the second test's param("page", "0")
+> - **doc-writing · exact 1** — but an extreme one reaches the error page or an arbitrary page of matches
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The clamp sits in the controller's request-adaptation seam with a named FIRST_PAGE constant and a single pageToShow threaded through both call sites — minimal, no duplication, though the pagination helper was the lower seam available. Docs are thorough: prd.md gains a REQ-OWN-002 clause and Done-when row, system-design.md records the new constant and VetController's absent bound, and the upper-bound gap is logged as an open question. Tests are behavior-named per the BDD school, but theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne asserts via ArgumentCaptor on the Pageable handed to the repository — implementation detail owned by another unit — and both tests use the mystery name  tasks  and construct  new Owner()  directly instead of a factory.
+> - **test-quality · proof 1** — theOwnerSearchShouldClampPageBelowOneToFirstPage asserts only status and view name, never which page; the second test catches a wrong page
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): no test requests a page above 1, so always showing page 1 would pass
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page as its own literal
+> - **doc-fit · noise 1** — The clamp rule stands in the PRD paragraph, the PRD criterion, the system design and the code comment
+> - **doc-writing · exact 1** — "an extreme one reaches the error page or an arbitrary page of matches" gives no threshold for "extreme"
+> - **doc-writing · right-level 1** — " OwnerController  names its first-page bound as a constant and clamps a lower requested page to it" is code-level detail in a design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

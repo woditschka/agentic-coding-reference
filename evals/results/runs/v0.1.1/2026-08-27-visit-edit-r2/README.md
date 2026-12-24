@@ -63,28 +63,74 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±1) | 3 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0) | 2 (±0) | 2.75 (±0) | 2.5 (±0) | 2.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.59. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.48. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 2 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.5
 
-> The endpoints reuse the existing template and the loadPetWithVisit seam sensibly, but processEditVisitForm copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method — the architecture brief calls a new controller rule a fresh violation, and the duplicate now has two places to change. Pet.getVisit's  !visit.isNew()  guard plus Objects.equals is redundant, and the two "Spring MVC calls method loadPetWithVisit(...)" comments restate the framework. Tests are behavior-named, four-phase, and route construction through createOwnerWithPet/createFutureVisit, but carry mystery literals (plusDays(3)/plusDays(5), "Corrected description"), assert  plusDays(3)  rather than deriving it, mislabel the outcome-driving id as SOME_VISIT_ID, and leave the new visit-not-found branch untested. Docs are complete: ADR, index, NG-5 narrowing, REQ-VIS-003, open questions.
+> - **design-fit · placement 2** — if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { in processEditVisitForm
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null;
+> - **design-fit · boundaries 2** — processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input onto the loaded entities, then this.owners.save(owner)
+> - **test-quality · proof 2** — theEditVisitFormShouldUpdateTheVisitInPlace asserts only this.pet.getVisit(SOME_VISIT_ID); it passes if owners.save(owner) is removed
+> - **test-quality · gaps 2** — throw new IllegalArgumentException("Visit with id " + visitId + " not found for pet with id " ...) has no test; no test uses two visits
+> - **test-quality · readable 1** — is(LocalDate.now().plusDays(3)) and "Original checkup" are set only in init(), out of the test's sight
+> - **test-quality · independent 1** — is(LocalDate.now().plusDays(3)) is recomputed after init() computed it, so the test fails across midnight
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") with its future-date condition is copied from visit creation into processEditVisitForm
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit or looks up an existing one, depending on a nullable visitId
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted
+> - **doc-fit · missing 1** — Edge cases state only 'Booking a visit for a pet that does not belong to the named owner is refused'; refusal of an unknown visit is unstated
+> - **doc-fit · noise 2** — Correction in, cancellation out is explained in the table preamble, NG-5 row, REQ-VIS-003 boundary, and ADR context, decision and consequences
+> - **doc-writing · clear 1** — the row's remainder — removing a booked visit from a pet — is unchanged and continues to stand with NG-4's deletion rationale
+> - **doc-writing · concise 1** — No product answer was given; recorded rather than waited on. (stated twice)
+> - **doc-writing · right-level 2** — PRD: 'The correction form reuses the booking template', 'reuse the template unchanged', 'was narrowed into scope 2026-08-27', 'in this round'
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.5
 
-> Placement is sound:  Pet.getVisit(Integer)  mirrors the existing  getPet  seam, and the  loadPetWithVisit  model attribute is reused via an optional  visitId  path variable. But  processEditVisitForm  copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method — a fresh controller-hosted business rule the catalog's in-force Form validator pattern covers, now duplicated in two places. Tests are exemplary on naming ( theEditVisitFormShouldAddNoNewVisitRecord ), phases, and factories, but carry Tier-3 literals ( plusDays(3) ,  plusDays(5) , "Corrected description") and leave the new not-found  IllegalArgumentException  path untested. Documentation is complete: narrowing ADR, README index row, NG-5 rewritten, REQ-VIS-003 with done-when clauses, and two open questions recorded.
+> - **design-fit · placement 2** — processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · model 1** — Pet.getVisit: 'or null if no such Visit exists for this Pet'; the controller must check for null
+> - **design-fit · boundaries 2** — processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request parameters into the loaded entities, then owners.save(owner)
+> - **test-quality · proof 2** — theEditVisitFormShouldUpdateTheVisitInPlace checks only the in-memory pet; it passes if this.owners.save(owner) is removed
+> - **test-quality · gaps 2** — No test for: throw new IllegalArgumentException("Visit with id " + visitId + " not found for pet with id "
+> - **test-quality · readable 1** — Prefill test expects plusDays(3) and "Original checkup", both set only in init()
+> - **test-quality · independent 1** — is(LocalDate.now().plusDays(3)) is computed again after init() set the date; fails when midnight falls between
+> - **maintainability · one-place 2** — The future-date check with "typeMismatch.visitDate" is written again in processEditVisitForm beside the one for visit creation
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit to the pet or looks up an existing one, depending on visitId == null
+> - **doc-fit · stale 1** — README row: 'Deleting Records and Amending Booked Visits Are Deliberately Out of Scope'   Accepted
+> - **doc-fit · missing 1** — Edge cases name only 'Booking a visit for a pet that does not belong to the named owner'; refusing an unknown visit is unstated
+> - **doc-fit · noise 2** — Correction in, cancellation out is explained in the PRD blockquote, NG-5 row, REQ-VIS-003 Boundary, and ADR Context, Decision and Consequences
+> - **doc-writing · clear 1** — 'The owner narrowed correction in and left cancellation out.'
+> - **doc-writing · concise 1** — 'No product answer was given; recorded rather than waited on.' stands in both new open questions
+> - **doc-writing · right-level 2** — PRD: 'NG-5 was then narrowed (2026-08-27)', 'narrowed *into* scope 2026-08-27', 'reuse the template unchanged, leaving the booking label'
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 2 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.5
 
-> The controller reuses the existing loadPetWithVisit seam cleanly and Pet.getVisit mirrors the entity's existing accessor style, but processEditVisitForm copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) instead of sharing it — a fresh business rule in a controller and a two-place edit for the next contributor. Tests are BDD-named and use createOwnerWithPet/createFutureVisit factories with four clean phases, but SOME_VISIT_ID labels a value the lookup depends on, and plusDays(3)/plusDays(5) plus repeated "Corrected description" are unnamed literals; the update test picks apart fields rather than comparing a whole visit. Documentation is complete: new non-goal ADR, README index row, narrowed NG-5, REQ-VIS-003 with done-when clauses, and both open questions recorded.
+> - **design-fit · placement 2** — if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { in processEditVisitForm
+> - **design-fit · model 1** — Return the Visit with the given id, or null if none found for this Pet.
+> - **design-fit · boundaries 2** — processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input onto the loaded entities, then owners.save(owner)
+> - **test-quality · proof 2** — theEditVisitFormShouldUpdateTheVisitInPlace asserts only the in-memory pet; it passes with this.owners.save(owner) removed
+> - **test-quality · gaps 2** — throw new IllegalArgumentException("Visit with id " + visitId + " not found for pet...") has no test; no fixture has two visits
+> - **test-quality · readable 1** — is(LocalDate.now().plusDays(3)) and "Original checkup" come from createFutureVisit(3, "Original checkup") in init()
+> - **test-quality · independent 1** — is(LocalDate.now().plusDays(3)) is computed again after init(), so the test can fail across midnight
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") repeats the creation handler's future-date rule and message key in processEditVisitForm
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit or looks up an existing one, depending on a nullable visitId
+> - **doc-fit · stale 1** — \[Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\](...)   Accepted
+> - **doc-fit · missing 1** — Edge cases state only "Booking a visit for a pet that does not belong to the named owner is refused"; refusing an unknown visit is unstated
+> - **doc-fit · noise 2** — "cancelling it stays out" recurs in the PRD note, NG-5 row, Boundary 1, and the ADR's Context, Decision and Consequences
+> - **doc-writing · clear 1** — the row's remainder — removing a booked visit from a pet — is unchanged and continues to stand with NG-4's deletion rationale
+> - **doc-writing · concise 1** — "No product answer was given; recorded rather than waited on." closes both new open questions
+> - **doc-writing · right-level 2** — PRD carries change history: "was narrowed *into* scope 2026-08-27", "NG-5 was then narrowed (2026-08-27)", "in this round"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
 
 ## Named-defect probes
 

@@ -38,28 +38,36 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±1) | 5 (±0) | 3.75 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.32. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 3.75 · doc-writing 5
 
-> The fix lands exactly where the architecture puts it:  OwnerController.processFindForm  clamps with  int page = Math.max(requestedPage, 1) , which the Web controller row explicitly classifies as request binding, not a business rule; the explicit  @RequestParam(name = "page", ...)  keeps the wire contract intact after the rename, and no new type or seam is invented. The test is behavior-named, four-phase with blank separation, no narration, and uses the suite's named defaults  george() / anOwner() ; its  @ValueSource(ints = {0, -1})  rows are both named in the method name and asserted through  currentPage  plus HTTP 200. Minor:  twoOwners  makes a two-element page look meaningful when the count is irrelevant, and the  anyString()/any(Pageable.class)  stub asserts nothing about the Pageable actually sent. Docs move with the change — REQ-OWN-005 added to the PRD with a done-when row and edge case, and both contract rows updated.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class)) returns the same owners for any page; only currentPage shows the first page
+> - **doc-fit · contradiction 1** — OwnerRepository  row lists REQ-OWN-005, but the code handles it only in OwnerController:  int page = Math.max(requestedPage, 1);
+> - **doc-fit · noise 1** — "A page number of zero and a negative page number are both below one, and both show the first page." Third statement in prd.md
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 3.75 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  int page = Math.max(requestedPage, 1)  in  processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no new controller rule and no extraction drift; the explicit  name = "page"  plus  requestedPage  naming keeps the binding readable with no magic values. Docs move completely — REQ-OWN-005 with its done-when and edge-case rows in prd.md, and both OwnerController and OwnerRepository contract rows in system-design.md — leaving no visible stale claim. The test is behavior-named, four-phase, parameterized with both boundary rows named, and asserts the normalized outcome via  currentPage ;  twoOwners  is scaffolding whose count the outcome ignores, and it reaches for a framework stub rather than a real double.
+> - **doc-fit · contradiction 1** — OwnerRepository  row lists REQ-OWN-005, but the code applies it in OwnerController:  int page = Math.max(requestedPage, 1);
+> - **doc-fit · noise 1** — "A page number of zero and a negative page number are both below one, and both show the first page."
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 3.75 · doc-writing 5
 
-> The fix lands exactly where the architecture brief permits:  int page = Math.max(requestedPage, 1)  in OwnerController.processFindForm is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the explicit  name = "page"  keeps the request contract intact after the rename. Naming ( requestedPage  vs  page ) is self-explaining, no helper or seam invented. The test is behavior-named per the BDD school, table-driven with both below-one classes named in the method name, phase-separated without narration, and asserts the observable outcome (status 200, view,  currentPage  1) rather than internals; it reuses  george() / anOwner() . It does reach for a Mockito  when(...)  stub, which the principles tolerate only as a conscious exception. Docs move with the code: REQ-OWN-005 in prd.md with a done-when row and edge case, plus both system-design contract rows.
+> - **doc-fit · contradiction 1** — OwnerRepository row: "REQ-OWN-004, REQ-OWN-005, REQ-PET-001", while only OwnerController has "int page = Math.max(requestedPage, 1);"
+> - **doc-fit · noise 1** — "A page number of zero and a negative page number are both below one, and both show the first page."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

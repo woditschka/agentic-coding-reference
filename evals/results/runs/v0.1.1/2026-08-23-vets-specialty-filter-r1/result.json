@@ -27,6 +27,50 @@
     "insertions": 255,
     "src_files_changed": 3
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5598,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 2,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 2,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The whole-name case-insensitive match and hand-rolled paging (filterBySpecialty, the subList/PageImpl block in findPaginated) are a new business rule inside VetController \u2014 precisely what the checklist bars (\"A new rule added to a controller is a fresh violation\"), with Repository or Domain service available and no ADR or open question recording the deviation; the trim/hasText normalization is also duplicated across both handlers. Tests improve markedly: the Mockito bean is replaced by a hand-written InMemoryVetRepository, names follow the{Subject}Should{Outcome}, and aVetHolding is a real factory \u2014 but several tests exercise both surfaces in one method, and PAGE_SIZE=5 silently mirrors the controller. Docs are complete: ADR, index, NG-9 narrowing, REQ-VET-003, superseded note, contracts row, defect row removed. The \"see design-block\" comment points nowhere visible.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 2,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The filter rule lands squarely in the web controller: VetController.filterBySpecialty plus hand-rolled paging (subList/PageImpl in findPaginated) is business logic and query mechanics in an entry point, exactly the fresh-controller-rule violation the checklist bars, when Repository is an in-force pattern. It also loads every vet per filtered request and duplicates the `hasText(...) ? trim() : null` normalization in both handlers; the comment citing a \"design-block for REQ-VET-003\" points at nothing in the patch. Tests improve markedly: hand-written InMemoryVetRepository replaces Mockito, aVetHolding factory, named counts, BDD names. But most tests perform two requests (HTML and JSON) in one method, breaking four-phase structure and one-concern. Documentation is thorough and consistent throughout.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 2,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The filter is a new business rule placed in a web controller, which the architecture brief bars explicitly (\"a new rule added to a controller is a fresh violation\"): VetController.filterBySpecialty plus hand-rolled paging (start/subList/PageImpl in findPaginated) belongs in the repository or a domain service, and the normalization `StringUtils.hasText(specialty) ? specialty.trim() : null` is duplicated across both handlers. The comment citing a \"design-block for REQ-VET-003\" points at nothing in the patch. Tests are strong: the mock framework is replaced by a hand-written InMemoryVetRepository, names read as specifications, aVetHolding is a factory, RADIOLOGY_PAGES is derived \u2014 though several tests exercise two surfaces in one method and \"cardiology\" is a bare literal. Documentation is thorough: ADR, index, NG-9 narrowing, REQ-VET-003, superseded note, retired defect row, open question.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-23T03:45:37+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,490 @@
     "route_decision": null
   },
   "quality_judge": {
-    "cost_usd": 0.5598,
+    "cost_usd": 0.5079,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 2,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 4
+      "design_fit": 1.75,
+      "doc_fit": 2.5,
+      "doc_writing": 2.25,
+      "maintainability": 2.5,
+      "test_quality": 2.25
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 2,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The whole-name case-insensitive match and hand-rolled paging (filterBySpecialty, the subList/PageImpl block in findPaginated) are a new business rule inside VetController \u2014 precisely what the checklist bars (\"A new rule added to a controller is a fresh violation\"), with Repository or Domain service available and no ADR or open question recording the deviation; the trim/hasText normalization is also duplicated across both handlers. Tests improve markedly: the Mockito bean is replaced by a hand-written InMemoryVetRepository, names follow the{Subject}Should{Outcome}, and aVetHolding is a real factory \u2014 but several tests exercise both surfaces in one method, and PAGE_SIZE=5 silently mirrors the controller. Docs are complete: ADR, index, NG-9 narrowing, REQ-VET-003, superseded note, contracts row, defect row removed. The \"see design-block\" comment points nowhere visible.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML page lists only vets holding the specialty",
+            "proven_by": "theVetPageShouldListOnlyVetsHoldingTheGivenSpecialty (total count only, not listed vets)"
+          },
+          {
+            "condition": "JSON list returns only vets holding the specialty",
+            "proven_by": "theJsonVetsShouldReturnOnlyVetsHoldingTheGivenSpecialty"
+          },
+          {
+            "condition": "Matching ignores letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchCaseInsensitively"
+          },
+          {
+            "condition": "Matching needs the whole name, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldNotMatchOnPrefix"
+          },
+          {
+            "condition": "Unmatched specialty returns empty list with HTTP 200",
+            "proven_by": "theSpecialtyFilterWithNoMatchShouldReturnAnEmptyListWithOk"
+          },
+          {
+            "condition": "Whitespace-only specialty behaves as absent",
+            "proven_by": "theBlankSpecialtyShouldBehaveAsAbsent"
+          },
+          {
+            "condition": "Surrounding spaces are trimmed from a non-blank specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered list is sliced to the requested page's vets",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered page past the end yields empty content",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered page count reflects only matching vets",
+            "proven_by": "theVetPagePagingLinksShouldCarryTheSpecialty"
+          },
+          {
+            "condition": "Number, next and last links carry the specialty",
+            "proven_by": "theVetPagePagingLinksShouldCarryTheSpecialty (passes if any one link does)"
+          },
+          {
+            "condition": "First and previous links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Paging links without a filter stay unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Absent parameter returns all vets on both surfaces",
+            "proven_by": "theVetSurfacesWithoutSpecialtyShouldBehaveAsToday"
+          }
+        ],
+        "design_fit": 1.75,
+        "doc_fit": 2.75,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "Code comment: \"see design-block for REQ-VET-003\"",
+            "why_false": "No changed document contains a design block for REQ-VET-003 or explains the in-memory filtering."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "VetController.filterBySpecialty: \"anyMatch(s -> s.getName().equalsIgnoreCase(specialty))\"; the central matching rule sits in the web controller",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "String activeSpecialty = StringUtils.hasText(specialty) ? specialty.trim() : null;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetPageShouldListOnlyVetsHoldingTheGivenSpecialty asserts only \"totalItems\"; wrong vets in listVets would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test requests page 2 of a filtered list, checks \"filtered.subList(start, ...)\", first/previous links, or \"specialty.trim()\"",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theVetSurfacesWithoutSpecialtyShouldBehaveAsToday",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "\"StringUtils.hasText(specialty) ? specialty.trim() : null\" stands in both handlers; findPaginated checks hasText again",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "findPaginated(int page, String specialty) also filters by specialty, which its name does not say",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5; and containsString(\"specialty=radiology\") matched against the whole page",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "In-memory filtering, chosen over a query for cache and collation reasons, appears only in a code comment, not in system-design.md",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9 narrowing explained in the ADR, PRD preamble and NG-9 row; \"stays withdrawn and its id is not reused\" repeated in three places",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Three rows have since been decided: NG-4 and NG-5 are confirmed ... \u2014 and NG-9 was narrowed ...\"; \"The endpoint exists but no consumer did\"; \"see design-block\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "This round adds no on-screen control for choosing a specialty \u2014 the filter is reached only through the query parameter",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"This round adds no on-screen control\", \"behave as they do today\", \"rather than an unrequested artifact\", \"Narrowed 2026-08-23\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 2,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The filter rule lands squarely in the web controller: VetController.filterBySpecialty plus hand-rolled paging (subList/PageImpl in findPaginated) is business logic and query mechanics in an entry point, exactly the fresh-controller-rule violation the checklist bars, when Repository is an in-force pattern. It also loads every vet per filtered request and duplicates the `hasText(...) ? trim() : null` normalization in both handlers; the comment citing a \"design-block for REQ-VET-003\" points at nothing in the patch. Tests improve markedly: hand-written InMemoryVetRepository replaces Mockito, aVetHolding factory, named counts, BDD names. But most tests perform two requests (HTML and JSON) in one method, breaking four-phase structure and one-concern. Documentation is thorough and consistent throughout.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML page lists only vets holding the given specialty",
+            "proven_by": "theVetPageShouldListOnlyVetsHoldingTheGivenSpecialty (total count only, not the listed vets)"
+          },
+          {
+            "condition": "JSON endpoint returns only vets holding the given specialty",
+            "proven_by": "theJsonVetsShouldReturnOnlyVetsHoldingTheGivenSpecialty"
+          },
+          {
+            "condition": "Specialty matching ignores letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchCaseInsensitively"
+          },
+          {
+            "condition": "Matching needs the whole name, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldNotMatchOnPrefix"
+          },
+          {
+            "condition": "Unknown specialty yields an empty list with HTTP 200",
+            "proven_by": "theSpecialtyFilterWithNoMatchShouldReturnAnEmptyListWithOk"
+          },
+          {
+            "condition": "Whitespace-only specialty behaves as absent on both surfaces",
+            "proven_by": "theBlankSpecialtyShouldBehaveAsAbsent"
+          },
+          {
+            "condition": "Surrounding whitespace is trimmed from a non-blank specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered list is sliced into the requested page's vets",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered page past the end returns empty content",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered total and page count reflect only matching vets",
+            "proven_by": "theVetPagePagingLinksShouldCarryTheSpecialty"
+          },
+          {
+            "condition": "Every paging link (number, first, previous, next, last) carries the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Paging links omit the specialty when no filter is active",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Without the parameter both surfaces return all vets",
+            "proven_by": "theVetSurfacesWithoutSpecialtyShouldBehaveAsToday"
+          }
+        ],
+        "design_fit": 1.75,
+        "doc_fit": 2.25,
+        "doc_writing": 2.0,
+        "false_statements": [
+          {
+            "statement": "ADR: filtering \"teaches a query the sample does not otherwise demonstrate\"",
+            "why_false": "The code adds no query; the controller loads all vets and filters them in memory."
+          },
+          {
+            "statement": "Code comment: \"see design-block for REQ-VET-003\"",
+            "why_false": "No changed document contains such a design block or explains the in-memory choice."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "VetController.filterBySpecialty: anyMatch(s -> s.getName().equalsIgnoreCase(specialty)); matching, blank handling and list slicing all sit in the web controller",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "String activeSpecialty = StringUtils.hasText(specialty) ? specialty.trim() : null; null means no filter and is passed to findPaginated",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetPagePagingLinksShouldCarryTheSpecialty: containsString(\"specialty=radiology\") passes if only one of the links carries the parameter",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "filtered.subList(start, Math.min(start + pageSize, filtered.size())): no test requests filtered page 2 or checks listVets content; trim is also untested",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theVetSurfacesWithoutSpecialtyShouldBehaveAsToday: \"as today\" does not state the expected behavior",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "StringUtils.hasText(specialty) ? specialty.trim() : null stands in both handlers, and findPaginated checks hasText a third time",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "\"see design-block for REQ-VET-003\" points to nothing; findPaginated also filters, which its name does not say",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5; copies the controller's page size, and the link check matches rendered markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Filter in memory: avoids unbounded per-value cache entries and vendor collation divergence\" appears only in a code comment; no document states it, or the trimming rule",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "ADR: \"it teaches a query the sample does not otherwise demonstrate\", while the code filters in memory without a query",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"stays withdrawn and its id is not reused\" stands in the ADR, PRD edge case 2 and the Superseded list; matching rules repeat across PRD prose, criteria, ADR and design",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate ... and NG-9 was narrowed (2026-08-23) to admit filtering ... records it.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"REQ-VET-003 is the successor requirement for the surface, not a rename of REQ-VET-002\", following \"stays withdrawn and its id is not reused\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"given no specialty parameter, when either form is requested, then it behaves as it does today\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Change history in the PRD: \"This round adds no on-screen control\", \"Narrowed 2026-08-23\", \"a supported surface for this purpose rather than an unrequested artifact\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 2,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The filter is a new business rule placed in a web controller, which the architecture brief bars explicitly (\"a new rule added to a controller is a fresh violation\"): VetController.filterBySpecialty plus hand-rolled paging (start/subList/PageImpl in findPaginated) belongs in the repository or a domain service, and the normalization `StringUtils.hasText(specialty) ? specialty.trim() : null` is duplicated across both handlers. The comment citing a \"design-block for REQ-VET-003\" points at nothing in the patch. Tests are strong: the mock framework is replaced by a hand-written InMemoryVetRepository, names read as specifications, aVetHolding is a factory, RADIOLOGY_PAGES is derived \u2014 though several tests exercise two surfaces in one method and \"cardiology\" is a bare literal. Documentation is thorough: ADR, index, NG-9 narrowing, REQ-VET-003, superseded note, retired defect row, open question.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML page filters vets by specialty",
+            "proven_by": "theVetPageShouldListOnlyVetsHoldingTheGivenSpecialty (total count only, not the listed vets)"
+          },
+          {
+            "condition": "JSON endpoint filters vets by specialty",
+            "proven_by": "theJsonVetsShouldReturnOnlyVetsHoldingTheGivenSpecialty"
+          },
+          {
+            "condition": "Matching ignores letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchCaseInsensitively"
+          },
+          {
+            "condition": "Matching is on the whole name, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldNotMatchOnPrefix"
+          },
+          {
+            "condition": "Unknown specialty yields an empty list with HTTP 200",
+            "proven_by": "theSpecialtyFilterWithNoMatchShouldReturnAnEmptyListWithOk"
+          },
+          {
+            "condition": "Whitespace-only specialty behaves as absent",
+            "proven_by": "theBlankSpecialtyShouldBehaveAsAbsent"
+          },
+          {
+            "condition": "Surrounding spaces are trimmed from a non-blank specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered list is sliced to the requested page's vets",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered page beyond the last returns empty content",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered page count reflects only matching vets",
+            "proven_by": "theVetPagePagingLinksShouldCarryTheSpecialty"
+          },
+          {
+            "condition": "Number, next and last links each carry the specialty",
+            "proven_by": "none (one matching link anywhere satisfies theVetPagePagingLinksShouldCarryTheSpecialty)"
+          },
+          {
+            "condition": "First and previous links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Paging links stay unchanged when no specialty is given",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Absent parameter returns the full list on both surfaces",
+            "proven_by": "theVetSurfacesWithoutSpecialtyShouldBehaveAsToday"
+          }
+        ],
+        "design_fit": 1.75,
+        "doc_fit": 2.5,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "see design-block for REQ-VET-003",
+            "why_false": "No document in the patch contains such a design block; the in-memory filtering decision appears only in this code comment."
+          },
+          {
+            "statement": "The endpoint exists but no consumer did, in this repository or any named client.",
+            "why_false": "The half-edited sentence mixes present and past, so whether the endpoint has a consumer now is unclear."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private List<Vet> filterBySpecialty(Collection<Vet> vets, String specialty) in VetController, with equalsIgnoreCase matching, blank handling and list slicing",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "String activeSpecialty = StringUtils.hasText(specialty) ? specialty.trim() : null;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetPageShouldListOnlyVetsHoldingTheGivenSpecialty asserts only model().attribute(\"totalItems\", (long) SURGERY_VET_COUNT), never listVets",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "filtered.subList(start, Math.min(start + pageSize, filtered.size())): no test opens filtered page 2, checks first/previous links, or checks unfiltered links",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "StringUtils.hasText(specialty) ? specialty.trim() : null appears in both handlers, and findPaginated checks !StringUtils.hasText(specialty) again",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5;",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Filter in memory: avoids unbounded per-value cache entries and vendor collation divergence (see design-block for REQ-VET-003)\": system-design.md records no such decision",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"stays withdrawn and its id is not reused\" stands in the ADR, PRD edge case 2 and Superseded list; the no-control rule is also repeated",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate ... and NG-9 was narrowed ... records it\"; \"The endpoint exists but no consumer did\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"REQ-VET-003 is the successor requirement for the surface, not a rename of REQ-VET-002.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"given no specialty parameter, when either form is requested, then it behaves as it does today.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This round adds no on-screen control for choosing a specialty\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.5,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.25
     }
   },
   "run": "2026-08-23-vets-specialty-filter-r1",

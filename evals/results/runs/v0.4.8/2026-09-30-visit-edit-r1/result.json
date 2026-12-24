@@ -27,6 +27,50 @@
     "insertions": 348,
     "src_files_changed": 15
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 1.1078,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Reuse is strong: loadPetWithVisit gains an optional visitId, the inlined date check becomes shared rejectDateNotInFuture, and Pet.getVisit mirrors the existing null-returning lookup. But rejectMissingDate adds a fresh validation rule inside VisitController where the in-force Form validator pattern belongs, and it makes correction stricter than creation (blank date passes /visits/new), against the task's 'validates like visit creation'. That fourth controller-resident rule leaves the principles' three-rule enumeration and system-design's recorded deviation stale, while every other doc moves: new ADR, README row, narrowed NG-5, REQ-VIS-003 with done-when and edge cases, open questions, contract and binder/security rows. PetTests is exemplary; the controller tests lean on verify(owners, never()).save and raw-HTML containsString prefill assertions.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Reuse is good: `getVisit` sits on the aggregate child owner, the edit path shares `loadPetWithVisit` via an optional `visitId`, and `rejectDateNotInFuture` is extracted rather than copied. But `rejectMissingDate` is a new validation rule placed in `VisitController`, where the Form validator pattern is in force and the checklist says the existing deviation does not extend to new rules; it also makes edit validate unlike creation, which the request asked for. Tests are strong \u2014 `PetTests` is a clean unit with factories, BDD names and named constants; `theVisitCorrectionShouldUpdateTheVisitInPlaceAndShowTheOwnerRecord` proves the no-extra-visit rule \u2014 though the GET test matches raw HTML `value=\"...\"` strings. Docs move widely (ADR, PRD REQ-VIS-003, design table); the principles' controller-rule deviation list stays stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Reuse of the `visit` model attribute, the aggregate lookup `Pet.getVisit(Integer)`, and the tightened binder all fit existing seams. But `rejectMissingDate` in `VisitController` is a new rule constraining domain state, added to a controller the catalog's *Web controller* row already excludes, with the *Form validator* pattern available and no ADR recorded \u2014 a fresh violation, and it leaves create (blank date accepted) and edit (rejected) asymmetric despite the request saying edit validates like creation. Tests are strong: BDD names, `createPetWithBookedVisit`, tiered constants, parameterized invalid cases; weakened by asserting rendered HTML `containsString(\"value=\\\"...\\\"\")` instead of the model, and `new Owner()` in the touched `init()`. Docs are complete: ADR, index, NG-5 narrowing, REQ-VIS-003, contracts, threat and scale rows, open questions.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-30T22:01:47+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,452 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 1.1078,
+    "cost_usd": 0.6153,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 2.25,
+      "doc_fit": 2.75,
+      "doc_writing": 3.5,
+      "maintainability": 3.25,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Reuse is strong: loadPetWithVisit gains an optional visitId, the inlined date check becomes shared rejectDateNotInFuture, and Pet.getVisit mirrors the existing null-returning lookup. But rejectMissingDate adds a fresh validation rule inside VisitController where the in-force Form validator pattern belongs, and it makes correction stricter than creation (blank date passes /visits/new), against the task's 'validates like visit creation'. That fourth controller-resident rule leaves the principles' three-rule enumeration and system-design's recorded deviation stale, while every other doc moves: new ADR, README row, narrowed NG-5, REQ-VIS-003 with done-when and edge cases, open questions, contract and binder/security rows. PetTests is exemplary; the controller tests lean on verify(owners, never()).save and raw-HTML containsString prefill assertions.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Binder accepts only the date and description fields",
+            "proven_by": "theVisitCorrectionShouldIgnoreFieldsOutsideDateAndDescription"
+          },
+          {
+            "condition": "visitId present: existing visit is loaded instead of a new one",
+            "proven_by": "theVisitCorrectionShouldUpdateTheVisitInPlaceAndShowTheOwnerRecord"
+          },
+          {
+            "condition": "Visit unknown or belonging to another pet is refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedForAVisitNotBelongingToThePet"
+          },
+          {
+            "condition": "Pet.getVisit matches by id, returns null when none matches",
+            "proven_by": "thePetShouldFindItsVisitById, thePetShouldFindNoVisitForAnUnknownId"
+          },
+          {
+            "condition": "Pet.getVisit skips unsaved visits",
+            "proven_by": "thePetShouldNeverFindAnUnsavedVisit"
+          },
+          {
+            "condition": "Blank date is refused on correction",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Date of today or earlier is refused on correction",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Blank description is refused on correction",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Errors redisplay the form without saving; otherwise save and redirect",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid, theVisitCorrectionShouldUpdateTheVisitInPlaceAndShowTheOwnerRecord"
+          },
+          {
+            "condition": "Submit button reads addVisit for new visits, updateVisit for existing ones",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "A booked visit's date and description can be corrected later, under the same rules as booking.",
+            "why_false": "Correction calls rejectMissingDate and refuses a blank date; processNewVisitForm calls only rejectDateNotInFuture, which skips a null date."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectMissingDate(Visit visit, BindingResult result) \u2014 new rule in VisitController: \"a correction must never erase a booked visit's date\"",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Return the Visit with the given id, or null if this Pet has none.",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "return existingVisit; \u2014 the stored visit is the form-binding target, so rejected input is written into it before validation",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"text=${visit['new']} ? #{addVisit} : #{updateVisit}\" \u2014 no test checks either button label",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "result.rejectValue(\"date\", \"typeMismatch.visitDate\"); stands in both rejectMissingDate and rejectDateNotInFuture",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either looks up an existing visit or creates and attaches a new one, depending on visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"value=\\\"\" + BOOKED_DESCRIPTION + \"\\\"\") \u2014 markup matched as text although the visit model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldFindNoVisitForAnUnknownId is proven again by the UNKNOWN_ID case of theVisitCorrectionShouldBeRefusedForAVisitNotBelongingToThePet",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"can be corrected later, under the same rules as booking\" versus rejectMissingDate, called only in processEditVisitForm",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"NG-5 was narrowed to cancellation alone on 2026-09-30\" is repeated in the NG-5 row, the old ADR's status and the new ADR",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Rejected: the owner decided the row, and the request is not relying on a reading of it.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD NG-5 row: \"Confirmed deliberate 2026-08-08 and narrowed 2026-09-30\" \u2014 change history outside the decision record",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Reuse is good: `getVisit` sits on the aggregate child owner, the edit path shares `loadPetWithVisit` via an optional `visitId`, and `rejectDateNotInFuture` is extracted rather than copied. But `rejectMissingDate` is a new validation rule placed in `VisitController`, where the Form validator pattern is in force and the checklist says the existing deviation does not extend to new rules; it also makes edit validate unlike creation, which the request asked for. Tests are strong \u2014 `PetTests` is a clean unit with factories, BDD names and named constants; `theVisitCorrectionShouldUpdateTheVisitInPlaceAndShowTheOwnerRecord` proves the no-extra-visit rule \u2014 though the GET test matches raw HTML `value=\"...\"` strings. Docs move widely (ADR, PRD REQ-VIS-003, design table); the principles' controller-rule deviation list stays stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Binder allows only date and description",
+            "proven_by": "theVisitCorrectionShouldIgnoreFieldsOutsideDateAndDescription"
+          },
+          {
+            "condition": "visitId present: load the existing visit instead of adding a new one",
+            "proven_by": "theVisitCorrectionShouldUpdateTheVisitInPlaceAndShowTheOwnerRecord"
+          },
+          {
+            "condition": "visitId absent: a new visit is still created for booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit unknown or belonging to another pet is refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedForAVisitNotBelongingToThePet"
+          },
+          {
+            "condition": "Pet not belonging to the owner is refused on correction",
+            "proven_by": "theVisitCorrectionShouldBeRefusedForAPetNotBelongingToTheOwner"
+          },
+          {
+            "condition": "Pet.getVisit matches by id, otherwise returns null",
+            "proven_by": "thePetShouldFindItsVisitById, thePetShouldFindNoVisitForAnUnknownId"
+          },
+          {
+            "condition": "Pet.getVisit skips unsaved visits",
+            "proven_by": "thePetShouldNeverFindAnUnsavedVisit"
+          },
+          {
+            "condition": "Correction with a missing date is rejected",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Correction dated today or earlier is rejected",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Correction with a blank description is rejected",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Correction errors redisplay the form without saving",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Edit form is prefilled with current date and description",
+            "proven_by": "theVisitEditFormShouldShowTheVisitsCurrentDateAndDescription"
+          },
+          {
+            "condition": "Submit button reads Add Visit for new, Update Visit for existing",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "A booked visit's date and description can be corrected later, under the same rules as booking.",
+            "why_false": "Correction calls rejectMissingDate; booking calls only rejectDateNotInFuture, which lets a null date through."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "a correction must never erase a booked visit's date. private void rejectMissingDate(Visit visit, BindingResult result)",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Return the Visit with the given id, or null if this Pet has none.",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "return existingVisit; (the loaded entity becomes the form-binding target, changed before validation)",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"text=${visit['new']} ? #{addVisit} : #{updateVisit}\" has no test for either label",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "result.rejectValue(\"date\", \"typeMismatch.visitDate\"); stated in both rejectMissingDate and rejectDateNotInFuture",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either loads an existing visit or adds a new one to the pet, depending on visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(allOf(containsString(\"value=\\\"\" + BOOKED_DATE + \"\\\"\"), ...",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldFindNoVisitForAnUnknownId, proven again by unknownOrForeignVisits with UNKNOWN_ID",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"under the same rules as booking\" versus rejectMissingDate, called only in processEditVisitForm",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"a correction must carry a date later than today\" repeats in the acceptance criteria, edge case 5 and the open question",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "the owner decided the row, and the request is not relying on a reading of it",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "allows only the date and description fields, so a visit correction cannot move a visit to another pet",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-5 was narrowed to cancellation alone on 2026-09-30 \u2014 its ADR records the narrowing",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Reuse of the `visit` model attribute, the aggregate lookup `Pet.getVisit(Integer)`, and the tightened binder all fit existing seams. But `rejectMissingDate` in `VisitController` is a new rule constraining domain state, added to a controller the catalog's *Web controller* row already excludes, with the *Form validator* pattern available and no ADR recorded \u2014 a fresh violation, and it leaves create (blank date accepted) and edit (rejected) asymmetric despite the request saying edit validates like creation. Tests are strong: BDD names, `createPetWithBookedVisit`, tiered constants, parameterized invalid cases; weakened by asserting rendered HTML `containsString(\"value=\\\"...\\\"\")` instead of the model, and `new Owner()` in the touched `init()`. Docs are complete: ADR, index, NG-5 narrowing, REQ-VIS-003, contracts, threat and scale rows, open questions.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Binder allows only date and description fields",
+            "proven_by": "theVisitCorrectionShouldIgnoreFieldsOutsideDateAndDescription"
+          },
+          {
+            "condition": "visitId present: load the existing visit instead of adding a new one",
+            "proven_by": "theVisitCorrectionShouldUpdateTheVisitInPlaceAndShowTheOwnerRecord"
+          },
+          {
+            "condition": "Visit unknown or belonging to another pet: throw IllegalArgumentException",
+            "proven_by": "theVisitCorrectionShouldBeRefusedForAVisitNotBelongingToThePet"
+          },
+          {
+            "condition": "Pet.getVisit matches by id",
+            "proven_by": "thePetShouldFindItsVisitById"
+          },
+          {
+            "condition": "Pet.getVisit returns null for an unknown id",
+            "proven_by": "thePetShouldFindNoVisitForAnUnknownId"
+          },
+          {
+            "condition": "Pet.getVisit skips unsaved visits",
+            "proven_by": "thePetShouldNeverFindAnUnsavedVisit"
+          },
+          {
+            "condition": "Correction with a missing date is rejected",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Correction with a date of today or earlier is rejected",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Correction with a blank description is rejected",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Validation errors redisplay the form without saving",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenDescriptionOrDateIsInvalid"
+          },
+          {
+            "condition": "Button label is Add Visit for new, Update Visit for booked visits",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "A booked visit's date and description can be corrected later, under the same rules as booking.",
+            "why_false": "Correction calls rejectMissingDate; booking calls only rejectDateNotInFuture, which lets a null date through."
+          },
+          {
+            "statement": "ADR index: Deleting Records and Amending Booked Visits Are Deliberately Out of Scope | Accepted",
+            "why_false": "Amending a booked visit is now in scope; the ADR's own status says narrowed, the index row does not."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectMissingDate(Visit visit, BindingResult result) \u2014 \"a correction must never erase a booked visit's date\", a new rule in VisitController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Return the Visit with the given id, or null if this Pet has none.",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "return existingVisit; \u2014 request parameters bind directly onto the loaded booked visit before validation",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"text=${visit['new']} ? #{addVisit} : #{updateVisit}\" \u2014 no test asserts either button label",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "result.rejectValue(\"date\", \"typeMismatch.visitDate\"); stated in both rejectMissingDate and rejectDateNotInFuture",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either returns a booked visit or adds a new one to the pet, depending on an optional visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"value=\\\"\" + BOOKED_DATE + \"\\\"\") matches markup as text although the visit model attribute is available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldFindNoVisitForAnUnknownId is proven again by unknownOrForeignVisits with UNKNOWN_ID in the controller tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "| 2026-08-08 | [Deleting Records and Amending Booked Visits Are Deliberately Out of Scope](...) | Accepted |",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"under the same rules as booking\" versus rejectMissingDate, called only in processEditVisitForm",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "NG-5 narrowing with its date stands in the PRD table intro, the NG-5 row, the old ADR status and the new ADR",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Rejected: the owner decided the row, and the request is not relying on a reading of it.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Its NG-4 decision stands unchanged.\" repeats \"Deleting a visit stays out under NG-4, which this decision does not touch.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"NG-5 was narrowed to cancellation alone on 2026-09-30\" \u2014 change history outside a decision record",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.25,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-09-30-visit-edit-r1",

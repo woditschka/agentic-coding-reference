@@ -38,28 +38,37 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±2) | 5 (±0) | 4 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.58. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.33. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 4 · doc-writing 4
 
-> The fix normalizes the bound request parameter at the controller edge ( int pageNumber = Math.max(page, 1); ), which reads as request adaptation rather than a new business rule, so the Web-controller row is respected; a tighter seam would clamp inside  findPaginatedForOwnersLastName  so both the query and  addPaginationModel  converge on one source, and leaving the raw  page  in scope invites future misuse. The test name  theOwnerListingShouldShowTheFirstPageWhenThePageIsNotPositive  is a proper BDD behavior name and the  @ValueSource(ints = {0, -3})  covers the boundary, but  new Owner()  calls a production constructor directly instead of a factory, and the two-line narration comment above it restates code. Docs move in step: PRD requirement, done-when rows, edge case, open question, and the  OwnerController  contract row are all current.
+> - **test-quality · proof 2** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(twoOwners) — any queried page passes, though the name promises the first page
+> - **doc-fit · noise 1** — A page of zero and any negative page are treated alike, each yielding the first page of owners. (repeats the requirement prose and its criterion)
+> - **doc-writing · clear 1** — Asking that listing for a page before the first is answered with the first page of owners, not with a failure
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 4 · doc-writing 4
 
-> The fix belongs where it lands:  OwnerController.processFindForm  normalizes the bound request value with  int pageNumber = Math.max(page, 1)  and threads it to both the query and  addPaginationModel , so the model and result agree — request adaptation, not a new business rule, and no duplication. Docs move with it: the PRD gains REQ-OWNERSPAGEPARAM-001 with done-when clauses, an edge case, and a scoping open question, and the  OwnerController  contract row is updated; nothing visible is left stale, though the requirement ID departs from the  REQ-OWN-###  scheme. The test is behavior-named and parameterized, but stubs  owners  via a mock framework, calls  new Owner()  instead of a factory, carries a narrating comment, and leaves  0 / -3  as bare literals.
+> - **test-quality · proof 2** — findByLastNameStartingWith(anyString(), any(Pageable.class)) accepts any page, so querying a wrong page still passes "ShouldShowTheFirstPage"
+> - **doc-fit · noise 1** — "each yielding the first page of owners" repeats the PRD paragraph and the first done-when criterion
+> - **doc-writing · clear 1** — "Asking that listing for a page before the first is answered with the first page of owners, not with a failure"
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 4
 
-> The fix is minimal and sits at the binding seam:  int pageNumber = Math.max(page, 1)  in  processFindForm , threaded to both  findPaginatedForOwnersLastName  and  addPaginationModel  so query and model agree. It is defensible as request adaptation, though it adds a stated rule (REQ-OWNERSPAGEPARAM-001) to a controller and is exercisable only through the web slice, widening the pyramid gap; the requirement ID also departs from the REQ-OWN-NNN vocabulary. The test name  theOwnerListingShouldShowTheFirstPageWhenThePageIsNotPositive  follows the BDD school and the ValueSource {0, -3} covers both boundaries, but  new Owner()  calls a production constructor directly instead of a factory and is an unnamed irrelevant value, and the two-line setup comment is narration. PRD done-when, edge case, open question, and the OwnerController contract row all move; no visible claim is left stale.
+> - **doc-fit · noise 1** — A page of zero and any negative page are treated alike, each yielding the first page of owners.
+> - **doc-writing · clear 1** — Asking that listing for a page before the first is answered with the first page of owners, not with a failure
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

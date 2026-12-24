@@ -64,28 +64,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 3 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 2.75 (±1) | 3.5 (±0) | 4 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.77. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 3.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Derivation sits in an immutable package-private record with a static creator (SpecialtyDirectory.of), leaving VetController to bind and delegate — right layer, no new controller rule; the extra route on VetController and  of  instead of the catalog's from/to mapper naming are minor. SpecialtyDirectoryTests reads as specification: behavior names, whole-Entry containsExactly, VetFixtures named defaults. But VET_PAGE_SIZE=5 copies a production page size — the hidden-coupling rule names exactly this; theSpecialtyDirectoryShouldOfferNoFormAndNoPagination and ...BeLinkedFromNoNavigationEntry assert template strings no plausible change breaks; the web tests repeat the unit's case table (ordering, none, omission). specialtyList.html adds #{specialties} and #{none} with no message-bundle hunk, so the bundle-sync guarantee behind REQ-LANG-002 is left unmet; @MockitoBean and helper placement mid-class add noise.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller, VetController, is in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldShowASpecialtyHeldByNoVetAsNone: containsString("none") matches anywhere on the page, not in the dentistry row
+> - **test-quality · gaps 1** — th:if="${entry.vetNames.isEmpty()}": no test proves 'none' stays hidden for a held specialty; findAllByOrderByName is only mocked
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldShowASpecialtyHeldByNoVetAsNone also asserts not(containsString("James Carter")), which the name omits and only setup explains
+> - **maintainability · one-place 1** — findAllByOrderByName() and .sorted(Comparator.comparing(Specialty::getName)) both state the specialty order
+> - **maintainability · test-coupling 1** — private static final int VET_PAGE_SIZE = 5; copies the production page size
+> - **maintainability · test-weight 1** — theDirectoryShouldListAVetUnderHisSpecialtyByFirstNameThenLastName asserts the same entry as theDirectoryShouldMatchSpecialtiesByIdentifierNotByInstance
+> - **doc-fit · contradiction 1** — "then one in-memory grouping by specialty identifier" versus vets.stream().filter(...) run once per specialty
+> - **doc-fit · noise 1** — "a veterinarian holding no specialty appears nowhere on it" stands in the PRD prose, its done-when list and the glossary
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: none recorded."
+> - **doc-writing · exact 1** — "simplest readable form"; "presented in a stable order rather than an arbitrary one" does not name the order
+> - **doc-writing · right-level 1** — SpecialtyDirectory row: "each specialty's stored name with its veterinarians' names... Built by a static pure creator from the specialties and the veterinarians"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 3.25
 
-> Grouping logic sits in an immutable package-private record with a static creator (SpecialtyDirectory.of, lines 55-73), keeping VetController a binder-delegate-select controller (VetController.java:46-51) — right layer, no new controller rule. Nits: SpecialtyRepository is public with no out-of-package caller (minimal surface), and Specialty is a lookup value, not an aggregate root. Tests read as specifications, use AssertJ whole-object containsExactly, and introduce proper named defaults (VetFixtures.aSpecialty/aVet). But VET_PAGE_SIZE = 5 copies a production page size, the hidden coupling the principles name explicitly, with a narrating comment; the controller tests re-assert the record's own grouping cases via raw HTML substrings ("\<form", "none"). specialtyList.html introduces #{specialties} and #{none} with no bundle update visible. Docs: PRD REQ-VET-003, contracts rows, vocabulary, and open question all current.
+> - **test-quality · proof 1** — .andExpect(content().string(containsString("none"))) matches the word anywhere on the page, not in the dentistry row
+> - **test-quality · gaps 2** — findAllByOrderByName() is only mocked, never run against stored data; th:if="${entry.vetNames.isEmpty()}" is unproven for a held specialty
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldShowASpecialtyHeldByNoVetAsNone also asserts James Carter is absent; its deciding data sits in setup()
+> - **maintainability · one-place 1** — Name order stated twice: findAllByOrderByName() and .sorted(Comparator.comparing(Specialty::getName))
+> - **maintainability · test-coupling 1** — private static final int VET_PAGE_SIZE = 5; copies the production page size; not(containsString("\<form")) matches markup as text
+> - **maintainability · test-weight 1** — theDirectoryShouldMatchSpecialtiesByIdentifierNotByInstance repeats the assertion of theDirectoryShouldListAVetUnderHisSpecialtyByFirstNameThenLastName and catches its mistakes
+> - **doc-fit · noise 1** — "a veterinarian holding no specialty appears nowhere on it" stands in the PRD prose, its criterion, and the glossary entry
+> - **doc-writing · clear 1** — Shared read-mostly; one request reads both lists whole
+> - **doc-writing · concise 1** — are presented in a stable order rather than an arbitrary one
+> - **doc-writing · exact 1** — one in-memory grouping by specialty identifier; simplest readable form
+> - **doc-writing · right-level 1** — Built by a static pure creator from the specialties and the veterinarians
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.25
 
-> SpecialtyDirectory is an immutable record with a static pure creator and ID-based matching, so the controller only binds and delegates (VetController.showSpecialtyDirectory) — correct layering, though mounting /specialties.html on VetController stretches the 'Controller prefixed by the surface it serves' naming row. Unit tests read as specifications (theDirectoryShouldStillListASpecialtyNoVetHolds), compare whole Entry objects, and VetFixtures supplies parameterless named defaults; but VET_PAGE_SIZE = 5 copies a production page size — the hidden-coupling case the principles name explicitly — its javadoc restates the code, the @MockitoBean field sits mid-class among helpers, and vetNamed(first,last) is a parameterized test factory. specialtyList.html introduces #{specialties} and #{none} with no message-bundle additions, which the key-sync test would catch. PRD, design contracts, and vocabulary are all updated with no stale claim left.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowASpecialtyHeldByNoVetAsNone: containsString("none") is not tied to dentistry; an inverted th:if puts it on radiology and still passes
+> - **test-quality · gaps 1** — findAllByOrderByName() is only mocked; no test runs it against stored specialties
+> - **maintainability · one-place 1** — findAllByOrderByName() and .sorted(Comparator.comparing(Specialty::getName)) both state the specialty order
+> - **maintainability · test-coupling 1** — private static final int VET_PAGE_SIZE = 5; copies the production page size
+> - **maintainability · test-weight 1** — theDirectoryShouldListAVetUnderHisSpecialtyByFirstNameThenLastName asserts the same entry as theDirectoryShouldMatchSpecialtiesByIdentifierNotByInstance
+> - **doc-fit · noise 1** — "a veterinarian holding no specialty appears nowhere on it" stands in the PRD paragraph, its criterion and the glossary entry
+> - **doc-writing · clear 1** — "Specialties match by identifier because the veterinarians' specialty instances are not the listed ones."
+> - **doc-writing · concise 1** — "Hot paths: none recorded." "Limits: none recorded."
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one"; "simplest readable form"
+> - **doc-writing · right-level 1** — "Built by a static pure creator from the specialties and the veterinarians" in the design contracts table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
 
 ## Scope coverage
 

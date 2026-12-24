@@ -38,28 +38,33 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±1) | 4 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.37. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.26. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix is minimal and lands in the right place:  FIRST_PAGE  plus  int pageNumber = Math.max(page, FIRST_PAGE)  normalizes once and both downstream calls ( findPaginatedForOwnersLastName(pageNumber, ...) ,  addPaginationModel(pageNumber, ...) ) use it, with no duplication. It does add a normalization rule to a controller — the catalog's Web controller row bars new rules, and a tiny pure clamp would have been unit-testable, so the test stays a slice test that widens the pyramid gap.  theOwnerListingShouldTreatPageBelowOneAsTheFirstPage  is a proper BDD behavior name, parameterized over 0 and -3, phase-separated, fluent; but  new Owner()  calls a production constructor directly instead of an anonymous factory, which the post-2026-07-31 rule forbids. The two-line why-comment partly restates  Math.max . No visible documentation goes stale.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1  is added while  @RequestParam(defaultValue = "1") int page  still states the first page as its own literal
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix stays in the layer that owns request binding:  OwnerController.java:99  clamps with  Math.max(page, FIRST_PAGE)  and threads  pageNumber  to both call sites (lines 113, 127), no duplication, matching the surrounding style. It is arguably one more rule inside a controller the Pattern Catalog already flags, and the clamp is pure logic that a formatter or small unit could expose — testing it through MockMvc widens the pyramid gap the principles describe. The test name  theOwnerListingShouldTreatPageBelowOneAsTheFirstPage  is a true behavior name,  @ValueSource(ints = {0, -3})  covers boundary and beyond, and phases are blank-line separated; but  new Owner()  bypasses the factory rule for new tests, and  attribute("currentPage", 1)  restates a bare literal. No documentation moves.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so the requested page is never checked
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = "1") int page
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp sits in the web adapter where the request param is bound, uses a named FIRST_PAGE constant, and threads pageNumber through both the query and addPaginationModel — a minimal, well-placed fix, though normalizing inside findPaginatedForOwnersLastName would avoid leaving both page and pageNumber live in the same scope for a future editor to confuse. The test name theOwnerListingShouldTreatPageBelowOneAsTheFirstPage reads as a specification, the ValueSource covers 0 and -3, phases are unnarrated, and asserting currentPage==1 pins the behavior rather than the implementation; but new Owner() and new PageImpl\<>(...) construct production types directly instead of going behind factories, which the post-2026-07-31 rule requires. The controller comment's second clause restates the code. No visible documentation is made stale.
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = "1") int page
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

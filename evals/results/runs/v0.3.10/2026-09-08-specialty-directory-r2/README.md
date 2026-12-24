@@ -63,28 +63,63 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±1) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0) | 4 (±0.25) | 3.5 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.53. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 4 · doc-fit 3.5 · doc-writing 3.25
 
-> SpecialtyController is package-private, takes both repositories by constructor, and holds no rule — it delegates to SpecialtyDirectory.of, an immutable record whose pairing logic is unit-testable without the framework, exactly the layering the brief asks for; naming follows the Controller/Repository rules and the new ubiquitous-language terms. Tests are behavior-named (theSpecialtyDirectoryShouldListASpecialtyHeldByNobodyWithNoVeterinarian), route construction through VetFixtures, use hand-written InMemorySpecialtyRepository/InMemoryVetRepository instead of a mock framework, and cover empty, multi-hold, and ordering edges with fluent AssertJ. Main gap: specialtyList.html uses #{specialties}, #{vets}, #{none} while no message bundle change appears in the patch, and sibling vet templates hardcode those labels — a likely ??key?? render and a style split. Docs (prd NG-10, REQ-VET-003, contracts table) are fully current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; public interface SpecialtyRepository — no caller outside the vet package is named
+> - **test-quality · proof 1** — flatExtracting(SpecialtyEntry::veterinarians).containsExactly(holder, holder) passes if both occurrences sit under one specialty
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.isEmpty()}" th:text="#{none}"; .thenComparing(Vet::getFirstName); .thenComparing(Specialty::getId) all unproven
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName repeats the containsExactly(RADIOLOGY, SURGERY) assertion of the stable-order test
+> - **doc-fit · stale 1** — That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence.
+> - **doc-fit · contradiction 1** — Avoid: Specialty list, Specialty page. — versus return "vets/specialtyList";
+> - **doc-fit · noise 1** — Separate reads give separate instances: explained in system-design.md, the SpecialtyDirectory comment and the SpecialtyDirectoryTests comment
+> - **doc-writing · clear 1** — pairs the two reads by specialty identifier; the persisted types equate by object identity, and separate reads return separate instances
+> - **doc-writing · concise 1** — It is the inverse view of the Veterinarian directory, which presents Veterinarians with their Specialties.
+> - **doc-writing · exact 1** — Specialties appear in a stable name-based order, as do the veterinarians within a specialty.
+> - **doc-writing · right-level 1** — Specialty directory (designed 2026-09-08 for  REQ-VET-003 ) ... the persisted types equate by object identity
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.25
 
-> Pairing logic sits in SpecialtyDirectory.of() as an immutable record with a pure static factory, so the controller only binds and selects a view (SpecialtyController.java:36-40) — the pyramid moves the right way, and SpecialtyRepository/naming follow the catalog. Tests use hand-written record doubles instead of a mock framework, a shared VetFixtures factory, named constants and BDD names. Weaker spots: the controller assertions are raw containsString/not(containsString("page=")) and not(containsString("href=...")) proxies that could pass vacuously, and the fixture Vets are mutable objects shared across beans. specialtyList.html:7-18 introduces #{specialties}, #{name}, #{vets}, #{none} but the patch adds no message keys, risking ??key_en?? output the tests would not catch; the new vocabulary also marks "Specialty list" as avoid while the view is vets/specialtyList.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — only callers are in the vet package
+> - **test-quality · proof 1** — flatExtracting(SpecialtyEntry::veterinarians).containsExactly(holder, holder) — flattening loses which specialty each holder stands under
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.isEmpty()}" th:text="#{none}" is unproven, as are thenComparing(Vet::getFirstName) and both identifier tie-breaks
+> - **maintainability · test-coupling 1** — not(containsString("href=\"" + DIRECTORY_PATH + "\"")) and not(containsString(PAGING_PARAMETER)) match raw markup text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName asserts containsExactly(RADIOLOGY, SURGERY), repeated by the stable-order test
+> - **doc-fit · stale 1** — That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence.
+> - **doc-fit · contradiction 1** — "appear on the specialty directory with nothing under it" versus template th:text="#{none}"
+> - **doc-fit · noise 1** — Separate reads giving separate instances is explained in system-design.md, the SpecialtyDirectory comment and the SpecialtyDirectoryTests comment
+> - **doc-writing · clear 1** — pairs the two reads by specialty identifier; the persisted types equate by object identity, and separate reads return separate instances
+> - **doc-writing · concise 1** — It is the inverse view of the Veterinarian directory, which presents Veterinarians with their Specialties.
+> - **doc-writing · exact 1** — Specialties appear in a stable name-based order, as do the veterinarians within a specialty.
+> - **doc-writing · right-level 1** — its menu argument matches no menu item
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 4 · doc-fit 3.5 · doc-writing 3.25
 
-> Placement is idiomatic: SpecialtyController binds and delegates only, the pairing rule sits in the immutable SpecialtyDirectory record (defensive List.copyOf, stable comparators), and SpecialtyRepository follows the one-per-root repository pattern with correct naming — no business rule added to a controller. Tests use BDD names, VetFixtures factories, hand-written InMemorySpecialtyRepository/InMemoryVetRepository rather than a mock framework, and add genuine unit tests below the web layer. Weaker spots: theSpecialtyDirectoryShouldOfferNoNavigationEntryToItself asserts an absent href in layout markup it does not own, and the controller tests share one static @TestConfiguration fixture with no per-test arrange. specialtyList.html leans on message keys (#{vets}, #{none}) the patch never adds, and concatenates a trailing space into th:text. Docs move everywhere the change touches: NG-10, REQ-VET-003 with done-when and edge cases, two open questions, the contracts table, and both directory terms.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<SpecialtyDirectory.SpecialtyEntry> entries), used only by the package-private SpecialtyController in the same package
+> - **test-quality · proof 1** — flatExtracting(SpecialtyEntry::veterinarians).containsExactly(holder, holder) also passes when both occurrences stand under one specialty
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.isEmpty()}" th:text="#{none}"; .thenComparing(Vet::getFirstName); .thenComparing(Vet::getId); .thenComparing(Specialty::getId) are all unproven
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName asserts containsExactly(RADIOLOGY, SURGERY), which the stable-order test asserts again
+> - **doc-fit · stale 1** — That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence.
+> - **doc-fit · contradiction 1** — "appear on the specialty directory with nothing under it? Taken as yes" versus template th:text="#{none}"
+> - **doc-fit · noise 1** — "separate reads return separate instances" stands in system-design.md, the SpecialtyDirectory comment and the SpecialtyDirectoryTests comment
+> - **doc-writing · clear 1** — Keyed by identifier rather than by Specialty: the specialties read here and the ones the veterinarians hold come from separate reads, and a persisted type equates
+> - **doc-writing · concise 1** — It is the inverse view of the Veterinarian directory, which presents Veterinarians with their Specialties.
+> - **doc-writing · exact 1** — Specialties appear in a stable name-based order, as do the veterinarians within a specialty.
+> - **doc-writing · right-level 1** — The page carries no navigation entry, and its menu argument matches no menu item ( NG-10 ).
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -28,6 +28,7 @@ from typing import NamedTuple
 
 import java_patch
 from java_patch import AddedTest, FileChange, RuleCounts
+from judge_verdict import FACET_QUESTIONS
 from timing_page import record_problems, stored_record, timing_section
 
 EVALS = Path(__file__).resolve().parent
@@ -259,7 +260,7 @@ def checkpoint_ladder(facts: LadderFacts) -> list[tuple[str, bool]]:
 
 # The judge facet roster in render order; the runner and the rubric contract
 # test import it from here.
-JUDGE_FACETS = ("design_fit", "test_quality", "maintainability", "doc_fit")
+JUDGE_FACETS = tuple(FACET_QUESTIONS)
 
 
 @dataclass(frozen=True)
@@ -3476,6 +3477,12 @@ def reviewer_approvals(out_dir: Path) -> tuple[Approval, ...]:
 # The lookbehind lets a run of backslashes be read once, never from each of
 # its places.
 _TAG_OPENING = re.compile(r"(?<!\\)(\\*)<")
+_LINK_BRACKET = re.compile(r"(?<!\\)(\\*)([\[\]])")
+
+
+def _quote_safe(text: str) -> str:
+    """Make quoted judge text safe in a page: no tag opens, and no link or image goes live."""
+    return _LINK_BRACKET.sub(r"\1\1\\\2", html_safe(text))
 
 
 def html_safe(text: str) -> str:
@@ -3829,6 +3836,7 @@ class _PageFacts:
     oracle: dict[str, object]
     pipeline: dict[str, object]
     judge: dict[str, object]
+    earlier_judges: list[dict[str, object]]
     diff: dict[str, object]
     tests: dict[str, object]
     kind: str
@@ -3870,6 +3878,11 @@ def _page_facts(folder: RunFolder) -> _PageFacts:
         oracle=oracle,
         pipeline=pipeline,
         judge=_table(result, "quality_judge"),
+        earlier_judges=[
+            judge
+            for judge in _list(result.get("earlier_quality_judges"))
+            if isinstance(judge, dict)
+        ],
         diff=diff,
         tests=tests,
         kind=kind,
@@ -4017,8 +4030,8 @@ def _checkpoint_lines(facts: _PageFacts) -> list[str]:
 def _judge_samples(
     judge: dict[str, object],
 ) -> tuple[list[dict[str, object]], list[tuple[int, dict[str, object]]]]:
-    """Return the parsed samples and the rationale-bearing ones numbered by position."""
-    # Rationale-bearing samples keep their position in the parsed list, so a
+    """Return the parsed samples and the reason-bearing ones numbered by position."""
+    # Reason-bearing samples keep their position in the parsed list, so a
     # sample number on the page indexes result.json directly.
     parsed = [
         sample for sample in _list(judge.get("samples")) if isinstance(sample, dict)
@@ -4026,9 +4039,25 @@ def _judge_samples(
     numbered = [
         (number, sample)
         for number, sample in enumerate(parsed, 1)
-        if str(sample.get("rationale", "")).strip()
+        if str(sample.get("rationale", "")).strip() or "findings" in sample
     ]
     return parsed, numbered
+
+
+def _findings(sample: dict[str, object]) -> list[dict[str, object]]:
+    """Return the defects one sample found."""
+    return [f for f in _list(sample.get("findings")) if isinstance(f, dict)]
+
+
+def _finding_line(finding: dict[str, object]) -> str:
+    """Render one defect: its facet, question and rating, then the judge's evidence."""
+    facet, question = (
+        _quote_safe(str(finding.get(key, "?"))).replace("_", "-")
+        for key in ("facet", "question")
+    )
+    rating = _quote_safe(_score_cell(finding.get("rating", "?")))
+    evidence = _quote_safe(str(finding.get("evidence", "")))
+    return f"> - **{facet} · {question} {rating}** — {evidence}"
 
 
 def _sample_lines(samples: list[tuple[int, dict[str, object]]]) -> list[str]:
@@ -4036,7 +4065,7 @@ def _sample_lines(samples: list[tuple[int, dict[str, object]]]) -> list[str]:
     lines = [
         "",
         "<details>",
-        "<summary>Per-sample rationales (judge-authored, untrusted text)</summary>",
+        "<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>",
     ]
     for number, sample in samples:
         scores = " · ".join(
@@ -4049,9 +4078,32 @@ def _sample_lines(samples: list[tuple[int, dict[str, object]]]) -> list[str]:
             "",
             f"**Sample {number}** — {scores}",
             "",
-            "> " + html_safe(str(sample.get("rationale", ""))),
         ]
+        if rationale := str(sample.get("rationale", "")).strip():
+            lines.append("> " + _quote_safe(rationale))
+        findings = [_finding_line(finding) for finding in _findings(sample)]
+        if "findings" in sample:
+            lines += findings or ["> No defect found."]
     lines += ["", "</details>"]
+    return lines
+
+
+def _earlier_judge_lines(earlier: list[dict[str, object]]) -> list[str]:
+    """Name the scores a later judge replaced, which no comparison with the current ones reads."""
+    if not earlier:
+        return []
+    lines = ["", "Replaced scores, on another scale (samples: `result.json`):", ""]
+    for judge in earlier:
+        median = _table(judge, "median")
+        scores = " · ".join(
+            f"{scrub(facet).replace('_', '-')} {_quote_safe(_score_cell(median[facet]))}"
+            for facet in JUDGE_FACETS
+            if facet in median
+        )
+        lines.append(
+            f"- `{scrub(str(judge.get('rubric', '?')))}`"
+            f" · `{scrub(str(judge.get('model', '?')))}`: {scores}"
+        )
     return lines
 
 
@@ -4089,7 +4141,7 @@ def _judge_lines(judge: dict[str, object]) -> list[str]:
         f" · `{scrub(str(judge.get('model', '?')))}`"
         f" · {judge_spend}. Advisory context, never part"
         " of the quality bar"
-        + ("; rationales below." if samples else "; rationales: `result.json`."),
+        + ("; findings below." if samples else "; samples: `result.json`."),
     ]
     if samples:
         lines += _sample_lines(samples)
@@ -4324,6 +4376,7 @@ def render_run_page(folder: RunFolder) -> str:
         *_verdict_lines(folder, facts),
         *_checkpoint_lines(facts),
         *_judge_lines(facts.judge),
+        *_earlier_judge_lines(facts.earlier_judges),
         *_run_defect_lines(folder.manifest, folder.patch),
         *_run_scope_lines(folder),
         *_figure_lines(folder, facts),
@@ -4448,20 +4501,22 @@ TOOLS_READING = (
     " diff and the test names. Names are pattern-matched from the Java patch;"
     " a form the pattern misses leaves a cell empty.",
     "**Judge** shows the blind judge's medians for design-fit · test-quality ·"
-    " maintainability · doc-fit. The column appears only where one judge model"
+    " maintainability · doc-fit · doc-writing. The column appears only where one judge model"
     " has scored every tool's runs of the task. The judge is a Claude model, a"
     " caveat for its reading of the other tools' runs.",
 )
 JUDGE_HEADING = "### What the judge scored"
 JUDGE_LEAD = (
     "A separate model reads each change, is not told which tool made it, and"
-    " scores it from 1 to 5 against the project's own rules."
+    " answers the same questions about defects for each. The answers give a score"
+    " from 1 to 5."
 )
 _JUDGE_ROWS = {
     "design_fit": "**Design** fits the architecture",
-    "test_quality": "**Tests** follow the test rules",
+    "test_quality": "**Tests** would catch a mistake",
     "maintainability": "**Maintainability**",
     "doc_fit": "**Docs** match the change",
+    "doc_writing": "**Writing** is clear and concise",
 }
 GLANCE_LEAD = (
     "What it takes each tool to build a feature, and whether it builds the"
@@ -4904,10 +4959,10 @@ def _glance_lines(
 
 
 def _one_judge(runs: list[Run]) -> bool:
-    """Tell whether one judge model scored every run."""
+    """Tell whether one judge model scored every run under one rubric."""
     return (
         all(r.judge_median is not None for r in runs)
-        and len({r.judge_model for r in runs}) == 1
+        and len({(r.judge_model, r.judge_rubric) for r in runs}) == 1
     )
 
 
@@ -4960,7 +5015,7 @@ def _judge_lines_by_tool(by_tool: Mapping[str, list[BuiltRun]]) -> list[str]:
         "",
         "- **Scores:** average of the task averages, with the lowest and highest"
         " run in brackets. Each run's score is the median of three readings, which"
-        " often differ by a point, so a one-point gap is small.",
+        " can differ by a point, so a small gap says little.",
         f"- {_judge_bullet(runs[0].judge_model or UNRECORDED, runs)}",
         "",
     ]

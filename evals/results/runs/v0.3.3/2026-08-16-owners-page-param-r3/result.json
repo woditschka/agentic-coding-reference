@@ -27,6 +27,50 @@
     "insertions": 71,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4341,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and in the right layer: `Math.max(page, 1)` into `pageToShow` is request adaptation, not a new business rule, and it is applied to both the repository query and the pagination model. Two warts: the comment `// a page below the first is read as the first page` restates `Math.max`, and the new requirement id `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00n` vocabulary. Tests are behavior-named, blank-line phased, and use `ANY_NEGATIVE_PAGE`, but they construct `new Owner()` and `PageImpl` directly instead of a factory, repeat three near-identical bodies that a parameterized test would collapse, and assert via Mockito `ArgumentCaptor`/`verify` on the repository call. Docs: PRD requirement, done-when, edge cases, open questions, and the system-design contract row and invariant note all move; no visible stale claim.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is a two-line clamp (`int pageToShow = Math.max(page, 1)`) applied at both use sites in `processFindForm`, which reads as request adaptation rather than a business rule, so the Web controller row holds; it matches surrounding style and adds no duplication. Both docs move: prd.md gains REQ-OWNERSPAGEPARAM-001 with done-when and edge cases, system-design.md updates the Implements column and the invariants paragraph \u2014 no visible stale claim, though the requirement ID breaks the REQ-OWN-00X vocabulary. Tests are behavior-named and phase-structured, but repeat near-identical arrange blocks three times, call `new Owner()` instead of a factory, and reach for Mockito's ArgumentCaptor. The `// a page below the first is read as the first page` comment restates the code.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is a minimal clamp at the web boundary (`int pageToShow = Math.max(page, 1);`), which reads as request normalization rather than a new business rule, and it matches the file's existing comment style \u2014 though it introduces two call sites (`findPaginatedForOwnersLastName(pageToShow, ...)` and `addPaginationModel(pageToShow, ...)`) that a future edit could desynchronize, and the comment restates the code. Tests follow the BDD naming school and are phase-separated, with `ANY_NEGATIVE_PAGE` naming its tier, but `new Owner()` calls a production constructor directly, `\"Franklin\"` is a bare literal, and the three near-identical tests beg for a parameterized case. Docs are thorough: PRD requirement, done-when rows, edge cases, open questions, and both system-design touchpoints are current.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-16T02:06:40+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,218 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4341,
+    "cost_usd": 0.5369,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 3.0,
+      "doc_writing": 3.75,
+      "maintainability": 4.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and in the right layer: `Math.max(page, 1)` into `pageToShow` is request adaptation, not a new business rule, and it is applied to both the repository query and the pagination model. Two warts: the comment `// a page below the first is read as the first page` restates `Math.max`, and the new requirement id `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00n` vocabulary. Tests are behavior-named, blank-line phased, and use `ANY_NEGATIVE_PAGE`, but they construct `new Owner()` and `PageImpl` directly instead of a factory, repeat three near-identical bodies that a parameterized test would collapse, and assert via Mockito `ArgumentCaptor`/`verify` on the repository call. Docs: PRD requirement, done-when, edge cases, open questions, and the system-design contract row and invariant note all move; no visible stale claim.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page 0 is read as page 1 in query and view model",
+            "proven_by": "theOwnerListingShouldReturnFirstPageWhenPageIsZero"
+          },
+          {
+            "condition": "Negative page is read as page 1 in query and view model",
+            "proven_by": "theOwnerListingShouldReturnFirstPageWhenPageIsNegative"
+          },
+          {
+            "condition": "Page below first with a last-name search is read as page 1",
+            "proven_by": "theOwnerListingByLastNameShouldReturnFirstPageWhenPageIsBelowFirst"
+          },
+          {
+            "condition": "Page above 1 passes through unchanged to query and view model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "int pageToShow = Math.max(page, 1); no test requests page 2 or higher, so always showing page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingByLastNameShouldReturnFirstPageWhenPageIsBelowFirst repeats the page=0 test; the clamp does not depend on last name",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page below the first is read as the first page\" stands in PRD prose, acceptance criteria, edge cases 4 and 5, and the design",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "settles only values below the first page, which is what was asked for",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "for both the repository query and the view model; the vet listing does not",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is a two-line clamp (`int pageToShow = Math.max(page, 1)`) applied at both use sites in `processFindForm`, which reads as request adaptation rather than a business rule, so the Web controller row holds; it matches surrounding style and adds no duplication. Both docs move: prd.md gains REQ-OWNERSPAGEPARAM-001 with done-when and edge cases, system-design.md updates the Implements column and the invariants paragraph \u2014 no visible stale claim, though the requirement ID breaks the REQ-OWN-00X vocabulary. Tests are behavior-named and phase-structured, but repeat near-identical arrange blocks three times, call `new Owner()` instead of a factory, and reach for Mockito's ArgumentCaptor. The `// a page below the first is read as the first page` comment restates the code.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page 0 is read as page 1 for query and view model",
+            "proven_by": "theOwnerListingShouldReturnFirstPageWhenPageIsZero"
+          },
+          {
+            "condition": "Negative page is read as page 1 for query and view model",
+            "proven_by": "theOwnerListingShouldReturnFirstPageWhenPageIsNegative"
+          },
+          {
+            "condition": "Page below first with a last name is read as page 1",
+            "proven_by": "theOwnerListingByLastNameShouldReturnFirstPageWhenPageIsBelowFirst"
+          },
+          {
+            "condition": "Page above 1 passes through unchanged to query and view model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.0,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "The page index the controller asked the repository for.",
+            "why_false": "The helper pageRequestFor returns the whole Pageable, not the page index; callers extract the index with getPageNumber()."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "int pageToShow = Math.max(page, 1); no test requests a page above 1, so always showing page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingByLastNameShouldReturnFirstPageWhenPageIsBelowFirst repeats the page=0 test; the clamp does not depend on last name",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page below the first is read as the first page\" stands in PRD prose, a done-when criterion, and edge cases 4 and 5",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "Which page is fetched is the controller's contract with the repository, and a stubbed repository returns the same page whatever it is asked for, so",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "whatever its distance below \u2014 zero and any negative value alike",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The page index the controller asked the repository for.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "The 2026-08-16 report named the owner listing only.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is a minimal clamp at the web boundary (`int pageToShow = Math.max(page, 1);`), which reads as request normalization rather than a new business rule, and it matches the file's existing comment style \u2014 though it introduces two call sites (`findPaginatedForOwnersLastName(pageToShow, ...)` and `addPaginationModel(pageToShow, ...)`) that a future edit could desynchronize, and the comment restates the code. Tests follow the BDD naming school and are phase-separated, with `ANY_NEGATIVE_PAGE` naming its tier, but `new Owner()` calls a production constructor directly, `\"Franklin\"` is a bare literal, and the three near-identical tests beg for a parameterized case. Docs are thorough: PRD requirement, done-when rows, edge cases, open questions, and both system-design touchpoints are current.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page of zero is read as page 1 for query and view model",
+            "proven_by": "theOwnerListingShouldReturnFirstPageWhenPageIsZero"
+          },
+          {
+            "condition": "Negative page is read as page 1 for query and view model",
+            "proven_by": "theOwnerListingShouldReturnFirstPageWhenPageIsNegative"
+          },
+          {
+            "condition": "Page below first with a last name still searches that name, first page",
+            "proven_by": "theOwnerListingByLastNameShouldReturnFirstPageWhenPageIsBelowFirst"
+          },
+          {
+            "condition": "Page above 1 passes through unchanged to query and view model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`int pageToShow = Math.max(page, 1);` new tests use only 0 and -3; always showing page 1 would pass them all",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingByLastNameShouldReturnFirstPageWhenPageIsBelowFirst repeats the page=0 check; the clamp does not depend on last name",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page below the first is read as the first page\" stands in the PRD paragraph, acceptance criteria, edge cases 4 and 5, and system design",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"whatever its distance below \u2014 zero and any negative value alike\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The 2026-08-16 report named the owner listing only.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.5,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-16-owners-page-param-r3",

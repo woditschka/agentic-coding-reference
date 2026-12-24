@@ -63,28 +63,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0) | 3.75 (±0) | 3.5 (±1.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.55. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.25
 
-> Grouping and ordering live in an immutable record ( SpecialtyDirectory.of ,  List.copyOf  in both canonical constructors) rather than the controller, which only delegates and selects a view — catalog-conformant naming and layering;  holderNames()  puts display formatting in the domain type and  held.getId().equals(...)  risks NPE on unsaved entities. Tests use BDD names, shared factories ( SpecialtyTestData.createVet ), and hand-written in-memory repositories instead of a mock framework, but carry mystery literals that drive outcomes ( createVet(4, "Rita", "Carter", surgery) , bare ids), assert template internals ( "\<span>none\</span>" ,  not(containsString("fa-step-forward")) ), and  theExistingPagesShouldCarryNoLinkToTheSpecialtyDirectory  walks  src/main/resources/templates  with loops and try/catch inside a  @WebMvcTest . PRD requirement, edge cases, open questions, contracts table, and all locale bundles are current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>; only the vet package uses it
+> - **test-quality · proof 2** — not(containsString("fa-step-forward")) with two specialties; a paged directory would show no controls and still pass
+> - **test-quality · gaps 1** — th:if="${#lists.isEmpty(listing.holders)}": no test proves none is absent for a specialty with holders
+> - **test-quality · readable 1** — not(containsString("fa-step-forward")): the icon class is not explained as the pagination marker
+> - **maintainability · test-coupling 1** — containsString("\<span>none\</span>") fails on any harmless change of element or attribute
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowASpecialtyHeldByNoVeterinarianAsHeldByNone repeats the empty holder lists already asserted in ShouldListEverySpecialtyByStoredNameOnOnePage
+> - **doc-fit · contradiction 1** — "Worst-case time linear in veterinarian–specialty pairs" versus holdersOf scanning all vets' specialties for each specialty
+> - **doc-fit · noise 1** — "reachable by its address alone" stands in the requirement paragraph, again as an acceptance criterion, and in the open questions
+> - **doc-writing · clear 1** — "One query for all specialties plus the cached veterinarian collection, grouped in memory by specialty identity. Worst-case time linear in..." packed into one table cell
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: unrecorded."
+> - **doc-writing · exact 1** — "Simplest readable form, no index or cache added"
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copies seed counts into the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Grouping and ordering live in the immutable  SpecialtyDirectory  record (List.copyOf in both canonical constructors), leaving  SpecialtyController.showSpecialtyDirectory  as pure bind-delegate-select, so no new rule lands in a controller; naming matches the catalog. Minor friction:  Listing.holderNames()  builds display strings inside the domain value object, which the Type formatter/view layer owns, and a repository is added for a lookup entity reachable via Vet. Tests use hand-written in-memory repositories, shared factories ( createVet ,  createSpecialty ) and BDD names, and push the new rule into unit tests. Deductions: bare ids and  "James", "Carter"  literals, markup-coupled assertions ( "\<span>none\</span>" ,  "fa-step-forward" ), and  theExistingPagesShouldCarryNoLinkToTheSpecialtyDirectory  walking a hard-coded relative template path with try/catch logic. PRD requirement, edge cases, open questions, contracts table and a Scale and Load row all move together.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — every caller in the patch is in the same package
+> - **test-quality · proof 2** — not(containsString("fa-step-forward")) with only two specialties; a page-size limit would show no controls and still pass
+> - **test-quality · gaps 2** — th:if="${#lists.isEmpty(listing.holders)}" — no test proves "none" is absent for a held specialty
+> - **maintainability · test-coupling 1** — containsString("\<span>none\</span>")
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowASpecialtyHeldByNoVeterinarianAsHeldByNone repeats the empty-holder listing already asserted by the every-specialty and ordering tests
+> - **doc-fit · missing 1** — "The domain vocabulary these requirements use ... is defined in ubiquitous-language.md" — the new term "specialty directory" is not added there
+> - **doc-fit · contradiction 2** — "Worst-case time linear in veterinarian–specialty pairs" versus holdersOf(specialty, vets) scanning all vets for each specialty
+> - **doc-fit · noise 1** — "reachable by its address alone" stands in the requirement text, again as a done-when criterion, and again in the open question
+> - **doc-writing · clear 1** — One query for all specialties plus the cached veterinarian collection, grouped in memory by specialty identity. Worst-case time linear in veterinarian–specialty pairs plus the sorts; space linear
+> - **doc-writing · concise 1** — Simplest readable form, no index or cache added
+> - **doc-writing · right-level 1** — the seed holds three specialties and six veterinarians
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.25
 
-> Grouping and ordering live in the immutable  SpecialtyDirectory  record (List.copyOf in both canonical constructors), leaving  SpecialtyController.showSpecialtyDirectory  to bind nothing and select a view — correct layering, catalog-conforming names, no business rule added to the controller. Two mild frictions:  SpecialtyRepository  is a gateway for a lookup child of the Vet aggregate rather than a root, and  Listing.holderNames()  puts display formatting ( getFirstName() + " " + getLastName() ) in the domain value where a formatter belongs. Tests are BDD-named, construct through  SpecialtyTestData  factories, and use a hand-written in-memory repository rather than a mock framework; but bare literals persist ( createVet(1, "James", "Carter") ,  "fa-step-forward" ,  "\<span>none\</span>" ), the template-walking test with try/catch sits oddly in a  @WebMvcTest  class, and the integration test asserts two concerns. PRD REQ-VET-003, contracts table, and a Scale and Load row leave no visible stale claim.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>; public record SpecialtyDirectory: only callers in the patch are in the vet package
+> - **test-quality · proof 2** — not(containsString("fa-step-forward")) with only two specialties in the fixture; a page-size limit would still pass
+> - **test-quality · gaps 1** — th:if="${#lists.isEmpty(listing.holders)}": no test shows "none" is absent for a held specialty
+> - **test-quality · readable 1** — containsString("\<span>none\</span>"): the unheld specialty that decides this is only in the InMemoryRepositories bean
+> - **maintainability · test-coupling 1** — containsString("\<span>none\</span>") and not(containsString("fa-step-forward"))
+> - **maintainability · test-weight 1** — assertThat(radiology.holderNames()).contains(HOLDER_FULL_NAME) proves the name format again, after the unit and controller tests
+> - **doc-fit · missing 1** — PRD says domain vocabulary is defined in ubiquitous-language.md; the new term "specialty directory" is not added there
+> - **doc-fit · contradiction 1** — "Worst-case time linear in veterinarian–specialty pairs" versus holdersOf(specialty, vets) scanning all vets per specialty
+> - **doc-fit · noise 1** — "reachable by its address alone, with no navigation entry" repeated in the requirement, a Done-when item and an open question
+> - **doc-writing · clear 1** — "Worst-case time linear in veterinarian–specialty pairs plus the sorts; space linear in those pairs."
+> - **doc-writing · concise 1** — "Hot paths: none recorded." "Limits: unrecorded."
+> - **doc-writing · exact 1** — "Simplest readable form, no index or cache added"
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copied into the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

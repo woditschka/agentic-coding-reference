@@ -27,6 +27,50 @@
     "insertions": 367,
     "src_files_changed": 5
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.7388,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Matching lives in `VetRepository` JPQL with case folded in-query; the controller only normalizes blank to absent (`specialtyFilter`), which the Web controller row calls binding, so no new rule lands in the controller. Deduction: the exists-subquery predicate is copy-pasted across three query strings, so changing the match means editing three literals. Template switches pagination to `@{/vets.html(page=\u2026)}` plus `#uris.escapeQueryParam`, avoiding preprocessing. Tests are behavior-named and cover case, prefix, no-match, multi-specialty, blank, and link carrying; but `new Specialty()` plus `setName` in ClinicServiceTests bypasses the factory-method rule binding tests from 2026-07-31, and `theSpecialtyFilterShouldListAVetOnce\u2026` mixes act into arrange with no phase break. Docs move everywhere the patch touches: NG-9 narrowed, REQ-VET-003/004 minted, withdrawn ID preserved, defect row retired, two ADRs indexed, threat and scale rows added; no visible stale claim survives.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Matching lives in `VetRepository.findAllBySpecialtyName` as parameterized JPQL with `lower()` on both sides, leaving `VetController` only binding/normalization (`specialtyFilter`, blank\u2192absent), which the Web controller row permits; no new types, naming consistent. The exists-clause is copy-pasted three times across the paged and unpaged `@Query` blocks, so a semantics change touches three strings, and `${narrowing}` string concatenation is repeated across five links. Tests are BDD-named, parameterized, use named constants and a derived unfiltered-response comparison, but `new Specialty(); setName(...)` in ClinicServiceTests bypasses the factory-method rule, and `totalPages == RADIOLOGISTS.size()` conflates item count with page count. Docs are thorough (PRD, two ADRs, superseded entry, defect row removed), yet system-design claims page links carry the specialty \"as a link-expression parameter, URL-encoded by Thymeleaf\" while vetList.html actually concatenates `#uris.escapeQueryParam` output.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Matching lives in `VetRepository` JPQL with `lower()` on both sides, and blank-to-absent normalization sits in `VetController.specialtyFilter` \u2014 binding, not a rule, so the Web-controller row holds; no new type, no naming drift. Deductions: the template builds `narrowing=${...} ? '&specialty=' + #uris.escapeQueryParam(...)` and concatenates it onto `@{/vets.html(page=...)}` five times instead of passing `specialty` as a link parameter, duplicated per link; the where-clause is repeated three times in the repository. system-design claims the name is \"a link-expression parameter\", which the template contradicts. Tests are well-named and cover case, prefix, empty match, blank, and page-link carry, but `new Specialty(); setName(...)` bypasses the factory rule, and several tests assert paged and unpaged concerns together.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-10-25T11:59:26+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,470 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.7388,
+    "cost_usd": 0.7045,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 2.5,
+      "doc_writing": 3.25,
+      "maintainability": 2.25,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Matching lives in `VetRepository` JPQL with case folded in-query; the controller only normalizes blank to absent (`specialtyFilter`), which the Web controller row calls binding, so no new rule lands in the controller. Deduction: the exists-subquery predicate is copy-pasted across three query strings, so changing the match means editing three literals. Template switches pagination to `@{/vets.html(page=\u2026)}` plus `#uris.escapeQueryParam`, avoiding preprocessing. Tests are behavior-named and cover case, prefix, no-match, multi-specialty, blank, and link carrying; but `new Specialty()` plus `setName` in ClinicServiceTests bypasses the factory-method rule binding tests from 2026-07-31, and `theSpecialtyFilterShouldListAVetOnce\u2026` mixes act into arrange with no phase break. Docs move everywhere the patch touches: NG-9 narrowed, REQ-VET-003/004 minted, withdrawn ID preserved, defect row retired, two ADRs indexed, threat and scale rows added; no visible stale claim survives.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Empty or whitespace-only specialty is treated as absent on both routes",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenEmptyOrWhitespaceOnly"
+          },
+          {
+            "condition": "Directory with specialty calls the filtered paged query",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Directory applies the page number and page size to the filtered list",
+            "proven_by": "theVetDirectoryShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "JSON endpoint with specialty calls the filtered unpaged query",
+            "proven_by": "theVetListResourceShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Without specialty the directory uses the unfiltered read",
+            "proven_by": "theUnfilteredVetDirectoryPaginationLinksShouldCarryNoSpecialtyParameter"
+          },
+          {
+            "condition": "Query matches the specialty name ignoring case",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Query matches the whole name only, not a prefix or extension",
+            "proven_by": "theSpecialtyFilterShouldNeverMatchAPrefixOrExtension"
+          },
+          {
+            "condition": "A vet with several matching specialties is listed and counted once",
+            "proven_by": "theSpecialtyFilterShouldListAVetOnceWhenSeveralOfItsSpecialtiesMatch"
+          },
+          {
+            "condition": "Count query counts the filtered set only",
+            "proven_by": "theSpecialtyFilterShouldPageOverTheFilteredSetOnly"
+          },
+          {
+            "condition": "Filtered results are ordered by vet id",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Unknown specialty yields HTTP 200 with an empty list",
+            "proven_by": "theVetDirectoryShouldBeEmptyWhenNoVetHoldsTheSpecialty, theVetListResourceShouldBeEmptyWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Pagination links carry the specialty when a filter is set",
+            "proven_by": "theVetDirectoryPaginationLinksShouldCarryTheSpecialtyFilter"
+          },
+          {
+            "condition": "Pagination links omit the specialty when no filter is set",
+            "proven_by": "theUnfilteredVetDirectoryPaginationLinksShouldCarryNoSpecialtyParameter"
+          },
+          {
+            "condition": "Specialty is URL-escaped in links when it holds reserved characters",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads are not cached",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "The directory's page links carry the Specialty as a link-expression parameter, never through expression preprocessing.",
+            "why_false": "The template concatenates a hand-built '&specialty=' string after the link expression; only page is a link-expression parameter."
+          },
+          {
+            "statement": "The name is passed as a link-expression parameter, URL-encoded by Thymeleaf",
+            "why_false": "Encoding comes from an explicit #uris.escapeQueryParam call in th:with, not from a link-expression parameter."
+          },
+          {
+            "statement": "the vet cache has no size limit and holds only keys the application chooses",
+            "why_false": "The cached findAll(Pageable) is keyed by the page number, which the caller sends as a request parameter."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "'&specialty=' + ${#uris.escapeQueryParam(specialty)} \u2014 link tests use only \"radiology\"; no test uses a space or '&', and none proves filtered reads stay uncached",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "where exists (select s from v.specialties s where lower(s.name) = lower(:specialty)) \u2014 written three times in VetRepository",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"narrowing=${specialty != null} ? '&specialty=' + ... \u2014 name hides a raw query-string suffix appended after each link expression",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5; copies the controller's pageSize and is matched through eq(PageRequest.of(1, PAGE_SIZE))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty catches nothing beyond theSpecialtyFilterShouldNeverMatchAPrefixOrExtension",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"carry the Specialty as a link-expression parameter\" versus template \"@{/vets.html(page=${i})} + ${narrowing}\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Filtered reads are not cached\" recurs in the contracts paragraph, VetRepository row, Scale intro, Scale table, threat table, ADR and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "unfiltered reads are cached, and paged and unpaged reads narrowed to one Specialty are not",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Free-text veterinarian search stays declined; restated in the ADR's options, decision and consequences",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Every vet read is bounded\" rests only on \"Unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "That is binding under the *Web controller* row of `architecture-principles.md`. \u2014 a justification inside the design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Matching lives in `VetRepository.findAllBySpecialtyName` as parameterized JPQL with `lower()` on both sides, leaving `VetController` only binding/normalization (`specialtyFilter`, blank\u2192absent), which the Web controller row permits; no new types, naming consistent. The exists-clause is copy-pasted three times across the paged and unpaged `@Query` blocks, so a semantics change touches three strings, and `${narrowing}` string concatenation is repeated across five links. Tests are BDD-named, parameterized, use named constants and a derived unfiltered-response comparison, but `new Specialty(); setName(...)` in ClinicServiceTests bypasses the factory-method rule, and `totalPages == RADIOLOGISTS.size()` conflates item count with page count. Docs are thorough (PRD, two ADRs, superseded entry, defect row removed), yet system-design claims page links carry the specialty \"as a link-expression parameter, URL-encoded by Thymeleaf\" while vetList.html actually concatenates `#uris.escapeQueryParam` output.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Empty or whitespace-only specialty is treated as absent",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenEmptyOrWhitespaceOnly (only the /vets rows would fail)"
+          },
+          {
+            "condition": "HTML directory uses the filtered query when specialty is present",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON list uses the filtered query when specialty is present",
+            "proven_by": "theVetListResourceShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Absent specialty keeps the unfiltered directory and plain links",
+            "proven_by": "theUnfilteredVetDirectoryPaginationLinksShouldCarryNoSpecialtyParameter"
+          },
+          {
+            "condition": "Whole-name match, not prefix or extension",
+            "proven_by": "theSpecialtyFilterShouldNeverMatchAPrefixOrExtension"
+          },
+          {
+            "condition": "Match ignores letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Vet appears once when several specialties match",
+            "proven_by": "theSpecialtyFilterShouldListAVetOnceWhenSeveralOfItsSpecialtiesMatch"
+          },
+          {
+            "condition": "Count query counts only the filtered set",
+            "proven_by": "theSpecialtyFilterShouldPageOverTheFilteredSetOnly"
+          },
+          {
+            "condition": "Count query counts a multiply matching vet once",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered results are ordered by vet id",
+            "proven_by": "theSpecialtyFilterShouldPageOverTheFilteredSetOnly"
+          },
+          {
+            "condition": "Unknown specialty yields 200 with an empty list",
+            "proven_by": "theVetDirectoryShouldBeEmptyWhenNoVetHoldsTheSpecialty, theVetListResourceShouldBeEmptyWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Pagination links carry the specialty when present",
+            "proven_by": "theVetDirectoryPaginationLinksShouldCarryTheSpecialtyFilter"
+          },
+          {
+            "condition": "Specialty value is URL-escaped in pagination links",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads are not cached",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "The directory's page links carry the Specialty as a link-expression parameter",
+            "why_false": "The template concatenates a hand-built '&specialty=' string after the link expression, which carries only page."
+          },
+          {
+            "statement": "The name is passed as a link-expression parameter, URL-encoded by Thymeleaf",
+            "why_false": "The template escapes it explicitly with #uris.escapeQueryParam and appends it outside the link expression."
+          },
+          {
+            "statement": "The vet cache has no size limit and holds only keys the application chooses",
+            "why_false": "The cached findAll(Pageable) is keyed by the page number, which the caller supplies in the request."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theSpecialtyFilterShouldBeIgnoredWhenEmptyOrWhitespaceOnly: for /vets.html an unstubbed null Page falls through Optional.map to findAll; only the /vets rows catch it",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "${#uris.escapeQueryParam(specialty)}: link tests use only \"radiology\", so escaping is unproven; uncached filtered reads are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"where exists (select s from v.specialties s where lower(s.name) = lower(:specialty))\" stands three times in VetRepository",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"narrowing=${specialty != null} ? '&specialty=' + ...\" is a query fragment that works only after an existing ?page parameter",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\"/vets.html?page=1&amp;specialty=radiology\") fixes parameter order and escaping; PAGE_SIZE = 5 copies the production constant",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty catches nothing beyond the \"radiology2\" case of the prefix/extension test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The name is passed as a link-expression parameter\" versus template \"@{/vets.html(page=${i})} + ${narrowing}\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Filtered vet reads are not cached\" recurs in the contracts paragraph, VetRepository row, Scale intro, Scale table, threat row, ADR and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"unfiltered reads are cached, and paged and unpaged reads narrowed to one Specialty are not\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This section records each data path's realistic size, growth, access pattern, and chosen form.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Every vet read is bounded.\" beside \"Unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"That is binding under the *Web controller* row of `architecture-principles.md`.\" is a justification in the design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Matching lives in `VetRepository` JPQL with `lower()` on both sides, and blank-to-absent normalization sits in `VetController.specialtyFilter` \u2014 binding, not a rule, so the Web-controller row holds; no new type, no naming drift. Deductions: the template builds `narrowing=${...} ? '&specialty=' + #uris.escapeQueryParam(...)` and concatenates it onto `@{/vets.html(page=...)}` five times instead of passing `specialty` as a link parameter, duplicated per link; the where-clause is repeated three times in the repository. system-design claims the name is \"a link-expression parameter\", which the template contradicts. Tests are well-named and cover case, prefix, empty match, blank, and page-link carry, but `new Specialty(); setName(...)` bypasses the factory rule, and several tests assert paged and unpaged concerns together.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Empty or whitespace-only specialty is treated as absent",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenEmptyOrWhitespaceOnly (only the /vets rows can fail)"
+          },
+          {
+            "condition": "HTML list uses the filtered paged query when a specialty is given",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "HTML list without specialty uses the unfiltered paged read",
+            "proven_by": "theUnfilteredVetDirectoryPaginationLinksShouldCarryNoSpecialtyParameter"
+          },
+          {
+            "condition": "JSON list uses the filtered query when a specialty is given",
+            "proven_by": "theVetListResourceShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Query matches the whole name, ignoring case",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Query rejects prefixes and extensions of a name",
+            "proven_by": "theSpecialtyFilterShouldNeverMatchAPrefixOrExtension"
+          },
+          {
+            "condition": "Vet with several matching specialties is listed and counted once",
+            "proven_by": "theSpecialtyFilterShouldListAVetOnceWhenSeveralOfItsSpecialtiesMatch"
+          },
+          {
+            "condition": "Page totals count only the filtered set",
+            "proven_by": "theSpecialtyFilterShouldPageOverTheFilteredSetOnly"
+          },
+          {
+            "condition": "Pagination links append the specialty when present",
+            "proven_by": "theVetDirectoryPaginationLinksShouldCarryTheSpecialtyFilter"
+          },
+          {
+            "condition": "Pagination links omit the specialty when absent",
+            "proven_by": "theUnfilteredVetDirectoryPaginationLinksShouldCarryNoSpecialtyParameter"
+          },
+          {
+            "condition": "Specialty value is query-escaped in pagination links",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads are not cached",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The directory's page links carry the Specialty as a link-expression parameter",
+            "why_false": "The template concatenates a hand-built '&specialty=' string after the link expression; only page is a link-expression parameter."
+          },
+          {
+            "statement": "The name is passed as a link-expression parameter, URL-encoded by Thymeleaf",
+            "why_false": "The template escapes it explicitly with #uris.escapeQueryParam and appends it by string concatenation."
+          },
+          {
+            "statement": "the vet cache has no size limit and holds only keys the application chooses",
+            "why_false": "Cached findAll(Pageable) is keyed by the page number, which the caller chooses through the page request parameter."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "\"/vets.html, '   '\": the unstubbed Page mock returns null, so Optional.map falls back to findAll; only the /vets rows catch broken blank handling",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "#uris.escapeQueryParam(specialty): link tests use only \"radiology\", so removing the escaping breaks no test; uncached filtered reads are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "where exists (select s from v.specialties s where lower(s.name) = lower(:specialty)) stands three times in VetRepository, including the countQuery",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"narrowing=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''\" is a hand-built URL fragment appended to link expressions",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5; copies the controller's pageSize, and stubs match the exact PageRequest",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty catches nothing beyond the \"radiology2\" case of theSpecialtyFilterShouldNeverMatchAPrefixOrExtension",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The name is passed as a link-expression parameter, URL-encoded by Thymeleaf\" versus template \"@{/vets.html(page=${i})} + ${narrowing}\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Filtered reads are not cached\" is repeated in the ADR, Contracts paragraph, VetRepository row, Scale and Load, threat table and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"narrowed to the veterinarians holding one named Specialty, named in the address rather than chosen through a page control\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Every vet read is bounded.\" while the table below says \"Unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Narrowed 2026-10-25: filtering the veterinarian directory by an attribute it already shows is in scope\" puts change history in the PRD's NG-9 row",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-10-25-vets-specialty-filter-r3",

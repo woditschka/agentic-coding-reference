@@ -63,28 +63,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.25 (±0) | 3.5 (±1) | 2.25 (±0.25) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.67. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Read model, repository, and controller sit in the right layers: SpecialtyController only reads, delegates to SpecialtyDirectory.of, and picks a view, and the catalog-gap type is covered by an ADR. Two frictions: SpecialtyRepository.findSpecialties already orders by name yet BY_SPECIALTY_NAME re-sorts, and extending JpaRepository exposes a write surface a read-only page never needs. SpecialtyDirectoryTests are exemplary — factories, whole-Entry comparisons, real objects. But theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage asserts only view name and model attribute existence, implementation detail unrelated to its name and to the no-pagination criterion, and seeded names like "Linda Douglas" are bare literals. The template's #{specialties}/#{none} keys are added nowhere in the patch. Docs move everywhere they must: PRD, contracts table, Read models, ADR index, open questions.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries), used only inside the vet package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage asserts only status, view name and model().attributeExists("specialtyDirectory")
+> - **test-quality · gaps 2** — BY_HOLDER_NAME: Linda Douglas/Rafael Ortega sort the same by first name; name and id tiebreaks and links from other pages are untested
+> - **test-quality · readable 1** — doesNotContain("Sharon Jenkins").doesNotContain("James Carter"): that they hold no specialty is visible only in seed data
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and .sorted(BY_SPECIALTY_NAME) in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — assertThat(page).doesNotContain("/specialties.html\"") matches raw markup including the closing quote
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty is proven in both SpecialtyDirectoryTests and SpecialtyControllerTests
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "in a stable order": no document states that holders are ordered by last name, then first name
+> - **doc-fit · noise 2** — "association is mapped on  Vet  alone": one-way mapping explained in ADR context, ADR options, system-design and SpecialtyDirectory Javadoc
+> - **doc-writing · clear 2** — "a second cache would widen the eviction question that cache leaves open"; the PRD paragraph also packs several rules into single sentences
+> - **doc-writing · concise 1** — "It is reached only by going to it directly; this capability advertises no entry point, so no navigation entry and no link"
+> - **doc-writing · exact 1** — "this costs one cached read plus one small specialty read"
+> - **doc-writing · right-level 1** — system-design: "adding one would put a cycle into the graph the  /vets  route serializes"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.25 · doc-writing 2.25
 
-> SpecialtyDirectory.java:60-88 keeps ordering and formatting in an immutable read model with defensive copies; SpecialtyController.java:38-43 only reads, delegates, selects a view — no rule in the controller, and the new type is justified by an ADR as the checklist requires. Unit tests use factories, BDD names, whole-Entry comparisons, and cover empty/unheld/stability edges. Two test weaknesses: SpecialtyControllerTests.java:92 promises "render every specialty on one page" but asserts only status, view name, and attribute existence — implementation detail; line 116 checks the specialty page does not link to itself, leaving the PRD's "no other page links here" criterion unverified. PRD, system-design contracts, Read models section, and ADR index all move; architecture-principles' In-force catalog and naming table still omit the read-model pattern now in use.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) — only the package-private SpecialtyController in the same package uses it
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage asserts only status, view name and attributeExists("specialtyDirectory"); a paged list would pass
+> - **test-quality · gaps 2** — Unproven: th:if="${entry.holders.isEmpty()}" for held specialties, last-name precedence in BY_HOLDER_NAME, name and id ties, links from other pages
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldOrderItsEntriesStably does not name the order; "Sharon Jenkins" and "James Carter" are unexplained in the controller test
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and BY_SPECIALTY_NAME in SpecialtyDirectory both state the specialty order
+> - **maintainability · test-coupling 1** — .andExpect(model().attributeExists("specialtyDirectory")) fails on a rename that leaves the page unchanged
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty is proven in SpecialtyDirectoryTests and again through the full application in SpecialtyControllerTests
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "in a stable order" — no document states the chosen holder order, last name then first name
+> - **doc-fit · contradiction 1** — "neither entity, repository, nor controller — the first of its kind here", while the design table lists  Vets  in the same package
+> - **doc-fit · noise 2** — "mapped on  Vet  alone, so the directory inverts it in memory" — repeated in ADR context, options and consequences, system design and Javadoc
+> - **doc-writing · clear 2** — "a second cache would widen the eviction question that cache leaves open"; "This decision does not lift the *Web controller* row"; the overloaded PRD opening sentence
+> - **doc-writing · concise 1** — "It is reached only by going to it directly; this capability advertises no entry point, so no navigation entry and no link"
+> - **doc-writing · exact 1** — "this costs one cached read plus one small specialty read"
+> - **doc-writing · right-level 1** — "adding one would put a cycle into the graph the  /vets  route serializes" — a decision reason in the design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2.25
 
-> Clean layering: SpecialtyController only reads, delegates to SpecialtyDirectory.of, and selects a view; ordering and formatting sit in the immutable read model, with an ADR covering the new type as the catalog requires. Two frictions: SpecialtyRepository.findSpecialties() sorts by name in JPQL while BY_SPECIALTY_NAME re-sorts (duplicated responsibility, a repository ORDER BY change would be silently inert), and specialtyList.html introduces #{specialties}, #{vets}, #{none} with no message-bundle hunk in a project that ships eleven locales. Unit tests are exemplary — factories, derived whole-object Entry comparisons, no mocks. Controller tests are weaker: theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage asserts only view name and attribute existence, and doesNotContain("/specialties.html\"") checks only the page itself. Docs (PRD, system-design, ADR index) are current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries), used only inside the vet package; SpecialtyRepository extends JpaRepository exposes writes for a read-only view
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage asserts only status, view name and attributeExists("specialtyDirectory"); pagination would pass
+> - **test-quality · gaps 2** — Last-name precedence unproven (Linda Douglas, Rafael Ortega sort alike by first name); id tiebreaks, empty page rendering and links from other pages also untested
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldOrderItsEntriesStably does not say the expected order is by name
+> - **maintainability · one-place 2** — ORDER BY specialty.name in SpecialtyRepository and BY_SPECIALTY_NAME in SpecialtyDirectory; changing the query leaves the page order unchanged
+> - **maintainability · test-coupling 1** — assertThat(page).doesNotContain("/specialties.html\"") matches raw markup including the closing quote
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty is proven in SpecialtyDirectoryTests and again through the full application in SpecialtyControllerTests
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "in a stable order"; no document states the chosen order: specialties by name, holders by last name then first name
+> - **doc-fit · contradiction 1** — "neither entity, repository, nor controller — the first of its kind here" against the  Vets  serialization wrapper row in system-design.md
+> - **doc-fit · noise 2** — The one-way Vet–Specialty mapping and in-memory inversion are explained in ADR context, options and consequences, system-design.md and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 2** — "a second cache would widen the eviction question that cache leaves open"; long multi-idea sentences also in the PRD paragraph and ADR option rejections
+> - **doc-writing · concise 1** — "It is reached only by going to it directly; this capability advertises no entry point, so no navigation entry and no link from any other page"
+> - **doc-writing · exact 1** — "this costs one cached read plus one small specialty read"
+> - **doc-writing · right-level 1** — system-design.md: "adding one would put a cycle into the graph the  /vets  route serializes" gives the ADR's reason in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

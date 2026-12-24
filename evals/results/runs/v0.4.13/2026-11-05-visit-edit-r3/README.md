@@ -63,28 +63,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±1.25) | 2.5 (±0.25) | 3.75 (±1.25) | 2.75 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.70. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.55. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.75 · doc-writing 3.25
 
-> VisitController reuses the existing  loadPetWithVisit  seam, extracts the shared  rejectNonFutureDate  check rather than duplicating it, and names  initVisitEditForm / processVisitEditForm  after the existing create pair;  Pet.getVisit  mirrors  Owner.getPet , though it returns null where the brief prefers Optional, and the optional  visitId  makes one model-attribute method dual-purpose. Tests are BDD-named ( theVisitEditShouldNotAddAVisitToThePet ), phase-separated, comment-free, with named constants and a derived in-place assertion  pet.getVisits()).containsExactly(bookedVisit) ; but they construct  new Pet() / new Visit()  inline instead of named defaults, and the Pet lookup unit test lands in  OwnerTests , folding two equivalence classes into one test. Docs are complete: narrowing ADR, README status, NG-5 row, REQ-VIS-003 done-when, component and threat-model rows, open questions.
+> - **design-fit · placement 2** — private void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now also applied to the edit route
+> - **design-fit · model 1** — getVisit(Integer id) ... .findFirst().orElse(null), checked by the caller with bookedVisit == null
+> - **design-fit · boundaries 1** — public Visit getVisit(Integer id), called only from inside the owner package
+> - **test-quality · proof 2** — theVisitEditShouldBeRefusedForAVisitNotBelongingToThePet uses OTHER_PETS_VISIT_ID = 6, but no other pet or visit 6 exists in the fixture
+> - **test-quality · gaps 2** — redirectAttributes.addFlashAttribute("message", "Your visit has been updated") is asserted by no test
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new edit handlers besides the existing creation handler
+> - **maintainability · surprise 1** — loadPetWithVisit either returns a booked visit or adds a new one to the pet, depending on nullable visitId
+> - **doc-fit · contradiction 2** — "Should an accepted correction show a confirmation message" is recorded as open while the code adds "Your visit has been updated"
+> - **doc-fit · noise 1** — The absent edit link is stated in the ADR consequences, the PRD Visits paragraph and the PRD open questions
+> - **doc-writing · clear 1** — "The Owner is model-resolved and unbound: the visit form edits only the Visit."
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: none recorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — "Linear scan of the pet's eagerly loaded visit set, mirroring Owner's pet lookup; O(n) worst-case time"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Editing lands in the existing VisitController and reuses the owner aggregate as the write path;  rejectNonFutureDate  removes the duplicated rule, and  @ModelAttribute(binding = false) Owner  closes the mass-assignment path the security table now records. Costs:  loadPetWithVisit  now branches between load and create, and  Pet.getVisit  returns null where the brief prefers  Optional . Tests are BDD-named, phase-structured, and cover every new done-when plus the foreign-visit edge case, but they build  new Pet() / new Visit()  inline instead of the required named defaults ( anOwner() ), hold mutable  pet / bookedVisit  fields, add a Pet unit test inside  OwnerTests , and pair  verify(owners).save(any())  with assertions that already show the update. Documentation is complete: new ADR, README and PRD rows, contract table, open questions.
+> - **design-fit · placement 2** — private void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now also deciding the new correction route
+> - **design-fit · model 1** — findFirst().orElse(null) in Pet.getVisit, followed by if (bookedVisit == null) in the controller
+> - **design-fit · boundaries 2** — return bookedVisit; as the "visit" model attribute, so request input binds into the stored visit before validation; getVisit is also public
+> - **test-quality · proof 2** — OTHER_PETS_VISIT_ID = 6 is never given to any pet, so theVisitEditShouldBeRefusedForAVisitNotBelongingToThePet only proves an unknown id fails
+> - **test-quality · gaps 1** — addFlashAttribute("message", "Your visit has been updated") is asserted by no test; no past date is submitted either
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new handlers beside the existing ones
+> - **maintainability · surprise 2** — loadPetWithVisit now either loads a booked visit or adds a new one; handlers need "Spring MVC calls method loadPetWithVisit(...) before" comments
+> - **maintainability · test-coupling 1** — verify(this.owners).save(any(Owner.class)); and the copied code "typeMismatch.visitDate"
+> - **doc-fit · contradiction 2** — "Should an accepted correction show a confirmation message, as booking does?" versus addFlashAttribute("message", "Your visit has been updated")
+> - **doc-fit · noise 1** — The absent edit link is stated in the ADR consequences, the PRD Visits paragraph and the PRD open questions
+> - **doc-writing · clear 1** — "Linear scan of the pet's eagerly loaded visit set, mirroring  Owner 's pet lookup; O(n) worst-case time in that pet's visits, O(1) extra space"
+> - **doc-writing · concise 1** — "Return the Visit with the given id, or null if none found for this Pet." repeated by the @return line
+> - **doc-writing · right-level 1** — PRD: "The owner narrowed NG-5 to cancellation alone on 2026-11-05" and "Narrowed 2026-11-05: correcting a booked visit's date and description is in scope"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.5 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.75 · doc-writing 3.5
 
-> VisitController reuses the existing  @ModelAttribute("visit")  seam with an optional  visitId , extracts the shared  rejectNonFutureDate  check instead of copying it, and saves through the Owner root;  Pet.getVisit  mirrors  Owner.getPet , including its null return, so the layering and vocabulary fit, and  @ModelAttribute(binding = false)  closes the mass-assignment path the design doc now records. Tests are behavior-named ( theVisitEditShouldNotAddAVisitToThePet ), fully cover prefill, in-place update, both refusals, and a foreign visit, with no mystery literals — but they construct  new Pet() / new Visit()  inline rather than through named defaults, put the  Pet.getVisit  test in  OwnerTests , mutate shared  init()  state that existing booking tests also read, and add  verify(owners).save(...)  restating state assertions. Docs move everywhere the change touches: new non-goal ADR, README and old-ADR status, narrowed NG-5, REQ-VIS-003, contracts, threat and open questions.
+> - **design-fit · placement 1** — private void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController now applies the date rule to a second handler
+> - **design-fit · model 1** — findFirst().orElse(null) in Pet.getVisit, with the caller checking if (bookedVisit == null)
+> - **design-fit · boundaries 1** — public Visit getVisit(Integer id) is public, yet its only production caller is VisitController in the same package
+> - **test-quality · proof 2** — OTHER_PETS_VISIT_ID = 6 is never given to another pet, so an owner-wide visit lookup would still pass theVisitEditShouldBeRefusedForAVisitNotBelongingToThePet
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...: no test submits an edit without a date; the "Your visit has been updated" message is also unproven
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; is repeated as a literal in both new handlers beside the existing ones
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit or resolves a booked one; handlers need the comment "Spring MVC calls method loadPetWithVisit(...) before"
+> - **doc-fit · contradiction 2** — "Should an accepted correction show a confirmation message" versus addFlashAttribute("message", "Your visit has been updated")
+> - **doc-fit · noise 1** — The missing edit link is stated in the PRD Visits text, the PRD open questions and the ADR consequences
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: none recorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" gives no bound or basis, beside "Grows by one per booking"
+> - **doc-writing · right-level 1** — "Linear scan of the pet's eagerly loaded visit set, mirroring  Owner 's pet lookup; O(n) worst-case time"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

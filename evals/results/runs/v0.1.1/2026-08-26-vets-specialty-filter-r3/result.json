@@ -27,6 +27,50 @@
     "insertions": 236,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6313,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Matching is pushed into VetRepository.findBySpecialtiesNameIgnoreCase rather than the controller, which keeps the rule out of the web layer; the controller only normalizes binding (filterSpecialty), mirroring blank owner search. Minor debt: the null/filter branch is duplicated in showVetList and showResourcesVetList, and reordering addPaginationModel's parameters is gratuitous churn. Tests are behavior-named and use factories, but theVetListPageShouldFilterBySpecialtyCaseInsensitively and theVetListPageShouldNotMatchSpecialtyPrefix assert against the hand-rolled holdingSpecialty stub, so the derived query's actual case-insensitive, non-prefix semantics are never exercised; literals \"RaDiOlOgY\", \"rad\", hasSize(3) are mystery values, and the blank-specialty tests each perform two acts. Documentation is complete: ADR, narrowed NG-9, REQ-VET-003, superseded note, contracts table, and retired defect row.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Derived repository queries (VetRepository.findBySpecialtiesNameIgnoreCase) put matching at the right seam, and the template switches to proper Thymeleaf URL building; but the blank-value rule lands as new controller logic (filterSpecialty), and reordering addPaginationModel(page, model, paginated) is churn with no benefit. filterSpecialty normalizes rather than filters \u2014 a misleading name \u2014 and the two-sentence comment above model.addAttribute(\"specialty\", filter) restates the code. Tests are BDD-named and broad, but holdingSpecialty() reimplements equalsIgnoreCase in the stub, so theVetListPageShouldFilterBySpecialtyCaseInsensitively and ...ShouldNotMatchSpecialtyPrefix assert the fake, not production; blank-value tests bundle two act/assert cycles, and \"RaDiOlOgY\"/hasSize(3) are unnamed literals. Docs: ADR, NG-9, REQ-VET-003, superseded entry, contracts table, and the retired defect row all move together.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Filtering lands in the repository as a derived query (VetRepository.findBySpecialtiesNameIgnoreCase), mirroring owner search; the controller only normalizes and delegates, though the blank-is-absent rule and the null-branch are duplicated across showVetList and showResourcesVetList, the addPaginationModel parameter reorder is churn, and the 'Thread the specialty through the model' comment restates the code. Tests are behavior-named and cover both surfaces, but holdingSpecialty() re-implements the matching contract in the test, so theVetListPageShouldNotMatchSpecialtyPrefix and the case-insensitive test verify the stub rather than the query; literals like 'radiology', hasSize(3) and id 3 are unnamed Tier-3 values; two tests perform two act/assert cycles. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 kept withdrawn, defect row retired, open questions recorded.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-26T17:37:35+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,486 @@
     "route_decision": null
   },
   "quality_judge": {
-    "cost_usd": 0.6313,
+    "cost_usd": 0.5149,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 3.5,
+      "doc_fit": 2.75,
+      "doc_writing": 3.25,
+      "maintainability": 3.25,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Matching is pushed into VetRepository.findBySpecialtiesNameIgnoreCase rather than the controller, which keeps the rule out of the web layer; the controller only normalizes binding (filterSpecialty), mirroring blank owner search. Minor debt: the null/filter branch is duplicated in showVetList and showResourcesVetList, and reordering addPaginationModel's parameters is gratuitous churn. Tests are behavior-named and use factories, but theVetListPageShouldFilterBySpecialtyCaseInsensitively and theVetListPageShouldNotMatchSpecialtyPrefix assert against the hand-rolled holdingSpecialty stub, so the derived query's actual case-insensitive, non-prefix semantics are never exercised; literals \"RaDiOlOgY\", \"rad\", hasSize(3) are mystery values, and the blank-specialty tests each perform two acts. Documentation is complete: ADR, narrowed NG-9, REQ-VET-003, superseded note, contracts table, and retired defect row.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "HTML page: a named specialty selects the filtered paged query",
+            "proven_by": "theVetListPageShouldFilterBySpecialtyCaseInsensitively"
+          },
+          {
+            "condition": "HTML page: no specialty parameter keeps the unfiltered paged query",
+            "proven_by": "theVetListPageShouldTreatBlankSpecialtyAsNoFilter (blank only; the absent side is not asserted by a new test)"
+          },
+          {
+            "condition": "JSON: a named specialty selects the filtered query",
+            "proven_by": "theVetsJsonEndpointShouldFilterBySpecialty"
+          },
+          {
+            "condition": "JSON: an absent specialty returns every vet",
+            "proven_by": "theVetsJsonEndpointShouldReturnAllVetsWhenSpecialtyAbsent"
+          },
+          {
+            "condition": "Empty or whitespace-only specialty means no filter",
+            "proven_by": "theVetListPageShouldTreatBlankSpecialtyAsNoFilter, theVetsJsonEndpointShouldReturnAllVetsWhenSpecialtyBlank"
+          },
+          {
+            "condition": "Surrounding whitespace is stripped from a non-blank specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query matches specialty name ignoring case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query matches the whole name, not a prefix",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query pages the filtered vets",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Numbered page link carries the specialty",
+            "proven_by": "theVetListPageShouldCarrySpecialtyAcrossPagination"
+          },
+          {
+            "condition": "First, previous, next and last links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Links omit the specialty when no filter applies",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "REQ-VET-002 was \"Reinstated 2026-08-26 as a supported surface under REQ-VET-003\".",
+            "why_false": "The next sentence says REQ-VET-002 stays withdrawn; only the endpoint was reinstated, under a fresh id."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "VetController.filterSpecialty: \"return stripped.isEmpty() ? null : stripped;\" places the blank-means-no-filter rule in the web controller",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "\"@return the trimmed specialty, or null when no filter should apply\" \u2014 a null sentinel steers both query branches",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetListPageShouldNotMatchSpecialtyPrefix asserts the test's own holdingSpecialty fake (\"equalsIgnoreCase(name)\"), so real query matching is never exercised",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test runs findBySpecialtiesNameIgnoreCase against a database; padded names, first/previous/next/last links and unfiltered links are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"new PageImpl<>(List.of(helen()), PageRequest.of(0, 5), 7)\" \u2014 one vet with an unexplained total of 7",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "The null-means-unfiltered choice is repeated: \"if (specialty == null)\" in findVetsPaginated and \"if (filter == null)\" in showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"private String filterSpecialty(String specialty)\" filters nothing; it normalizes the request parameter",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(containsString(\"?page=2&amp;specialty=radiology\")) fixes parameter order and HTML escaping as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetListPageShouldNotMatchSpecialtyPrefix and theVetListPageShouldReturnEmptyWhenSpecialtyMatchesNoVet take the same controller path to an empty fake result",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md VetController row gains REQ-VET-003 but still reads \"Serves the paged HTML vet list and a serialized vet collection\", with no specialty parameter",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Reinstated 2026-08-26 as a supported surface\" beside \"The id REQ-VET-002 stays withdrawn and is not reused\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The JSON route now being supported under REQ-VET-003 stands in the requirement prose, edge case 2, the Superseded list and system-design's Settled paragraph",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"given a named specialty differing from a held specialty only by letter case... then it matches; given a name that is only the beginning...\" packs several criteria together",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"This narrowing is a recorded owner decision, per the Non-Goals table's convention\" repeats the Context's \"The owner has decided the narrowing\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md: \"now serves REQ-VET-003, so its former Known-Defects row is retired\" is change history in a design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Derived repository queries (VetRepository.findBySpecialtiesNameIgnoreCase) put matching at the right seam, and the template switches to proper Thymeleaf URL building; but the blank-value rule lands as new controller logic (filterSpecialty), and reordering addPaginationModel(page, model, paginated) is churn with no benefit. filterSpecialty normalizes rather than filters \u2014 a misleading name \u2014 and the two-sentence comment above model.addAttribute(\"specialty\", filter) restates the code. Tests are BDD-named and broad, but holdingSpecialty() reimplements equalsIgnoreCase in the stub, so theVetListPageShouldFilterBySpecialtyCaseInsensitively and ...ShouldNotMatchSpecialtyPrefix assert the fake, not production; blank-value tests bundle two act/assert cycles, and \"RaDiOlOgY\"/hasSize(3) are unnamed literals. Docs: ADR, NG-9, REQ-VET-003, superseded entry, contracts table, and the retired defect row all move together.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "HTML: absent specialty uses the unfiltered paged query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "HTML: empty or whitespace-only specialty means no filter",
+            "proven_by": "theVetListPageShouldTreatBlankSpecialtyAsNoFilter"
+          },
+          {
+            "condition": "HTML: named specialty routes to the filtered paged query",
+            "proven_by": "theVetListPageShouldFilterBySpecialtyCaseInsensitively"
+          },
+          {
+            "condition": "JSON: absent specialty returns all vets",
+            "proven_by": "theVetsJsonEndpointShouldReturnAllVetsWhenSpecialtyAbsent"
+          },
+          {
+            "condition": "JSON: empty or whitespace-only specialty means no filter",
+            "proven_by": "theVetsJsonEndpointShouldReturnAllVetsWhenSpecialtyBlank"
+          },
+          {
+            "condition": "JSON: named specialty routes to the filtered collection query",
+            "proven_by": "theVetsJsonEndpointShouldFilterBySpecialty"
+          },
+          {
+            "condition": "Surrounding whitespace is stripped from a non-blank specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Paged repository query matches whole name, ignoring case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Collection repository query matches whole name, ignoring case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Requested page is applied to the filtered query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A forward pagination link to page 2 carries the specialty",
+            "proven_by": "theVetListPageShouldCarrySpecialtyAcrossPagination"
+          },
+          {
+            "condition": "First and previous links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links omit specialty when no filter applies",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.5,
+        "doc_fit": 2.75,
+        "doc_writing": 3.25,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "private String filterSpecialty(String specialty) in VetController decides that a blank name means no filter",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "addPaginationModel(int page, Model model, Page<Vet> paginated): parameters reordered with no need in the task",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetListPageShouldNotMatchSpecialtyPrefix asserts on the test's own fake: specialty.getName().equalsIgnoreCase(name)",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "String stripped = specialty.strip(); no test sends a padded name, a later filtered page, or checks unfiltered links",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "if (specialty == null) in findVetsPaginated and if (filter == null) in showResourcesVetList repeat the filter-or-all choice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "filterSpecialty only normalizes the parameter and filters nothing; its name suggests otherwise",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"?page=2&amp;specialty=radiology\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetListPageShouldNotMatchSpecialtyPrefix and theVetListPageShouldReturnEmptyWhenSpecialtyMatchesNoVet exercise the same controller path and assertion",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "VetController contract row still reads \"Serves the paged HTML vet list and a serialized vet collection\"; the design never states the specialty parameter",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a supported surface under REQ-VET-003\" is explained in the requirement text, edge case 2, the Superseded list and system-design's Settled paragraph",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "given the machine-readable list, when it is requested naming a specialty, then only [...]; when requested naming a specialty no veterinarian holds, then [...]; when requested naming nothing",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "This narrowing is a recorded owner decision, per the Non-Goals table's convention that narrowing a row later carries its own non-goal ADR.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Free-text search over veterinarian records is genuine new surface",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "The machine-readable veterinarian route now serves `REQ-VET-003`, so its former Known-Defects row is retired.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Filtering lands in the repository as a derived query (VetRepository.findBySpecialtiesNameIgnoreCase), mirroring owner search; the controller only normalizes and delegates, though the blank-is-absent rule and the null-branch are duplicated across showVetList and showResourcesVetList, the addPaginationModel parameter reorder is churn, and the 'Thread the specialty through the model' comment restates the code. Tests are behavior-named and cover both surfaces, but holdingSpecialty() re-implements the matching contract in the test, so theVetListPageShouldNotMatchSpecialtyPrefix and the case-insensitive test verify the stub rather than the query; literals like 'radiology', hasSize(3) and id 3 are unnamed Tier-3 values; two tests perform two act/assert cycles. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 kept withdrawn, defect row retired, open questions recorded.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Repository query matches specialty name case-insensitively",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query matches the whole name, not a prefix",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query pages the filtered vets with correct totals",
+            "proven_by": "none"
+          },
+          {
+            "condition": "HTML page calls the filtered query when a specialty is named",
+            "proven_by": "theVetListPageShouldFilterBySpecialtyCaseInsensitively"
+          },
+          {
+            "condition": "HTML page passes the requested page number to the filtered query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "HTML page shows an empty list when no vet matches",
+            "proven_by": "theVetListPageShouldReturnEmptyWhenSpecialtyMatchesNoVet"
+          },
+          {
+            "condition": "HTML page treats an empty or blank specialty as no filter",
+            "proven_by": "theVetListPageShouldTreatBlankSpecialtyAsNoFilter"
+          },
+          {
+            "condition": "JSON endpoint calls the filtered query when a specialty is named",
+            "proven_by": "theVetsJsonEndpointShouldFilterBySpecialty"
+          },
+          {
+            "condition": "JSON endpoint returns an empty list when no vet matches",
+            "proven_by": "theVetsJsonEndpointShouldReturnEmptyListWhenSpecialtyMatchesNoVet"
+          },
+          {
+            "condition": "JSON endpoint returns all vets when specialty is absent",
+            "proven_by": "theVetsJsonEndpointShouldReturnAllVetsWhenSpecialtyAbsent"
+          },
+          {
+            "condition": "JSON endpoint returns all vets when specialty is empty or blank",
+            "proven_by": "theVetsJsonEndpointShouldReturnAllVetsWhenSpecialtyBlank"
+          },
+          {
+            "condition": "Whitespace around a non-blank specialty is stripped before matching",
+            "proven_by": "none"
+          },
+          {
+            "condition": "At least one pagination link to page 2 carries the specialty",
+            "proven_by": "theVetListPageShouldCarrySpecialtyAcrossPagination"
+          },
+          {
+            "condition": "First and previous links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links omit the specialty when no filter applies",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.75,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "private String filterSpecialty(String specialty) in VetController decides that a blank specialty means no filter",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; null then means 'no filter' in both handlers and the template",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "anyMatch(specialty -> specialty.getName().equalsIgnoreCase(name)): the case and prefix tests exercise this fake, not the repository query",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "findBySpecialtiesNameIgnoreCase is only mocked; no test runs the real query, its paging, padded names, or unfiltered links",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "if (specialty == null) in findVetsPaginated and if (filter == null) in showResourcesVetList repeat the filter-or-all choice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "filterSpecialty(String specialty) filters nothing; it normalizes the request parameter",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(containsString(\"?page=2&amp;specialty=radiology\")) matches escaped markup and parameter order",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetListPageShouldNotMatchSpecialtyPrefix and theVetListPageShouldReturnEmptyWhenSpecialtyMatchesNoVet both check only an empty result from the fake",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design VetController row: 'Serves the paged HTML vet list and a serialized vet collection' omits the specialty parameter; stripping of padded names is undocumented",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "The JSON route's supported status under REQ-VET-003 is restated in the PRD paragraph, edge case 2, Superseded list and system-design Settled note",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "given the machine-readable list, when it is requested naming a specialty, then only...; when requested naming a specialty no veterinarian holds, then...; when requested naming nothing",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "This narrowing is a recorded owner decision, per the Non-Goals table's convention that narrowing a row later carries its own non-goal ADR.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design: 'The machine-readable veterinarian route now serves REQ-VET-003, so its former Known-Defects row is retired.'",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 0.25,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-08-26-vets-specialty-filter-r3",

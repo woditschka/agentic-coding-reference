@@ -62,28 +62,60 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.25) | 3.75 (±1) | 2.5 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Placement is right: grouping lives in the immutable  SpecialtyDirectory  record (value-object pattern, package-private),  VetController.showSpecialtyDirectory  only binds, delegates and selects a view, and  SpecialtyRepository  follows the Repository naming rule. Two concerns:  SpecialtyDirectory.of  matches holders via  vet.getSpecialties().contains(specialty) , which depends on entity identity equality across two separate read transactions (vets served from the vet cache), so the page can silently render every specialty as held by none — hidden coupling an id/name comparison would avoid; and the domain record stores pre-concatenated display strings ( getFirstName() + " " + getLastName() ), pulling response shaping below the web layer. Tests are behavior-named, four-phase, hand-written doubles, whole-object assertions; the mutable shared  Clinic  fixture, duplicated  createAVet / createASpecialty  factories across both classes, and the hard-coded "held by none" literal are the rough edges. Docs move thoroughly: REQ-VET-003, contracts rows, invariants note, and all ten message bundles.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (only the same-package VetController uses it)
+> - **test-quality · proof 1** — Page test ShouldListEverySpecialtyWithTheVeterinariansHoldingIt: one specialty, separate containsString("radiology") and containsString("Helen Leary"), no association checked
+> - **test-quality · gaps 2** — .filter(vet -> vet.getSpecialties().contains(specialty)): every test shares one Specialty instance; none covers separately loaded instances or the real repository
+> - **maintainability · test-coupling 1** — containsString("von niemandem vertreten") and containsString("held by none") copy message bundle text
+> - **maintainability · test-weight 2** — ShowEachVeterinarianByFirstNameThenLastName, ListAVeterinarianUnderEachSpecialtyTheyHold and KeepASpecialtyHeldByNoVeterinarian repeat what the first and ordering unit tests catch
+> - **doc-fit · contradiction 2** — "one in-memory grouping pass with sorting; time O(V·k + S log S + V log V)" versus orderedVets.stream().filter(...) run per specialty
+> - **doc-fit · noise 2** — Address-only access stated in PRD Context, requirement paragraph, Done when, open question, and design: "reached by its address only"
+> - **doc-writing · clear 1** — "Two full reads and one in-memory grouping pass with sorting; time O(V·k + S log S + V log V) worst-case for S specialties..."
+> - **doc-writing · concise 1** — "The veterinarian directory answers which specialties a veterinarian holds; staff also ask the inverse, which veterinarians hold a specialty."
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copies seed data counts into the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Grouping lives in an immutable value object ( SpecialtyDirectory.java:30-56 ,  List.copyOf , static  of ), the controller only binds and delegates ( VetController.java:46-51 ), and  SpecialtyRepository  follows the repository row — right layer, no duplication. Two deductions: the filter  vet.getSpecialties().contains(specialty)  leans on entity equality, and  VetRepository  results are cached (system-design.md:103), so a cached  Vet  holding a different  Specialty  instance would silently render every specialty as held by none; and full-name assembly ( SpecialtyDirectory.java:51 ) is response shaping the catalog places in the web layer. Unit tests are exemplary: behavior names, factories, whole-object comparison. Weaker spots: the filesystem template walk ( SpecialtyDirectoryPageTests.java:124-135 ), mutable shared  Clinic  fixture,  doesNotContain("page=")  proxy, and hard-coded bundle strings. Docs track every visible claim: REQ-VET-003, contracts rows, scale table, all locale bundles.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — only the package-private VetController in the same package uses it
+> - **test-quality · proof 1** — Page test theSpecialtyDirectoryShouldListEverySpecialtyWithTheVeterinariansHoldingIt checks one specialty and containsString only; the unit test catches wrong grouping
+> - **test-quality · gaps 2** — .filter(vet -> vet.getSpecialties().contains(specialty)) — tests share one instance; no test uses separately loaded specialties or the real SpecialtyRepository
+> - **test-quality · independent 1** — clinic.stock(...) mutates a singleton Clinic bean shared by all page tests and never reset
+> - **maintainability · test-coupling 1** — containsString("von niemandem vertreten") and containsString("held by none") copy message bundle texts into page assertions
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName and ...UnderEachSpecialtyTheyHold repeat what the first unit test's exact equality already catches
+> - **doc-fit · contradiction 2** — "one in-memory grouping pass with sorting; time O(V·k + S log S + V log V)" versus orderedVets.stream().filter(...) run per specialty
+> - **doc-fit · noise 2** — Reached by address only, no link: stated in PRD context, requirement prose, Done when, open question, and design invariants
+> - **doc-writing · clear 1** — "Two full reads and one in-memory grouping pass with sorting; time O(V·k + S log S + V log V) worst-case for S specialties, V veterinarians..."
+> - **doc-writing · concise 1** — "The veterinarian directory answers which specialties a veterinarian holds; staff also ask the inverse, which veterinarians hold a specialty."
+> - **doc-writing · right-level 1** — "as decided 2026-10-24; the owner named an entry point as a possible follow-up request" — decision history in the requirements document
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Grouping lives in an immutable value object ( SpecialtyDirectory.of ) rather than the controller, matching the catalog's value-object/repository/web-controller split;  VetController.showSpecialtyDirectory  only binds, delegates, selects a view. Deductions: the record stores pre-formatted display strings ( vet.getFirstName() + " " + vet.getLastName() ), pulling presentation into the domain, and the nested  orderedVets.stream().filter(...contains(specialty))  is O(S*V). Unit tests are exemplary — behavior names, four phases, factories, named constants, whole-object  isEqualTo(directoryOf(...)) , hand-written repository doubles in  Clinic . But  createASpecialty / createAVet  are duplicated across both test classes against the shared-vocabulary rule,  theOtherPagesShouldCarryNoLinkToTheSpecialtyDirectory  greps templates via  Files.walk  with a throwing predicate, and  doesNotContain("page=")  is a weak pagination proxy. Docs: REQ-VET-003, contracts rows, scale table, and ten message bundles all current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (only the same-package VetController uses it)
+> - **test-quality · proof 1** — Page test ListEverySpecialtyWithTheVeterinariansHoldingIt: one specialty, containsString("radiology") and containsString("Helen Leary"), never their association
+> - **test-quality · gaps 2** — .filter(vet -> vet.getSpecialties().contains(specialty)): tests share one Specialty instance and stub both repositories; separately loaded instances are never tested
+> - **maintainability · test-coupling 1** — containsString("held by none") and containsString("von niemandem vertreten") copy message bundle values
+> - **maintainability · test-weight 1** — ShouldShowEachVeterinarianByFirstNameThenLastName and ShouldListAVeterinarianUnderEachSpecialtyTheyHold repeat what the first directory test already asserts
+> - **doc-fit · contradiction 2** — "one in-memory grouping pass with sorting; time O(V·k + S log S + V log V)" versus orderedVets.stream().filter(...) run per specialty
+> - **doc-fit · noise 2** — "reached by its own address only" stands in PRD context, requirement prose, done-when, open question, and system-design invariants
+> - **doc-writing · clear 1** — "Two full reads and one in-memory grouping pass with sorting; time O(V·k + S log S + V log V) worst-case for S specialties, V veterinarians..."
+> - **doc-writing · concise 1** — "The veterinarian directory answers which specialties a veterinarian holds; staff also ask the inverse, which veterinarians hold a specialty."
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copies seed data counts into the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

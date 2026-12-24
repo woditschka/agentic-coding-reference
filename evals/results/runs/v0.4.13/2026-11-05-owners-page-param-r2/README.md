@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 4 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.46. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.30. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The fix lands exactly where the brief puts it:  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no deviation is widened and no new type is needed. The test is behavior-named ( theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages ), table-driven over both sub-1 classes, phase-separated without narration, and asserts the observable outcome (status 200, view,  currentPage  1) rather than the stub interaction. It loses a point for the framework stub where a hand-written double or real repository would fit, and for copying the suite's misleading  Page\<Owner> tasks  name into new code. Docs move in step:  [REQ-OWN-005] , its done-when row, edge case 4, and the  OwnerController  contract row all land; no visible claim is left stale.
+> - **doc-fit · noise 1** — A page number of zero and a negative page number are both below 1, and both show the first page.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The fix lands exactly where the architecture brief puts it:  OwnerController.processFindForm  clamps with  int page = Math.max(requestedPage, 1) , and the Web controller row names normalizing a request parameter to its permitted range as binding, not a business rule — no new type, no layer drift, and  name = "page"  keeps the wire contract after the rename. Docs move with it:  [REQ-OWN-005]  gains prose, a done-when row, and edge case 4, and the  OwnerController  contract row lists the new requirement; no stale claim is visible. The test is behavior-named, four-phase, parameterized over both below-1 classes, asserts the observable  currentPage  1, and reuses  george() / anOwner() ;  Page\<Owner> tasks  is a misleading copied name, and the  when(...)  stub is tolerated rather than preferred.
+> - **doc-fit · noise 1** — A page number of zero and a negative page number are both below 1, and both show the first page.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The fix lands exactly where the architecture brief puts it: the Web controller row names normalizing a request parameter to its permitted range as binding, not a business rule, so  int page = Math.max(requestedPage, 1);  in OwnerController.processFindForm is the right layer, and adding the explicit  name = "page"  alongside the renamed binding keeps the HTTP surface unchanged. The test is behavior-named ( theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages ), table-driven with both boundary classes, and asserts the clamp through observable output ( model().attribute("currentPage", 1) ) rather than interaction. Against that, the arranged page is named  tasks  while holding owners — a misleading name copied from the surrounding suite — and the stub reaches for the mock framework that the principles merely tolerate. Docs move in step: REQ-OWN-005 with a done-when row, edge case 4, and the OwnerController contract row; no visible claim is left stale.
+> - **doc-fit · noise 1** — prd.md edge case 4 repeats the REQ-OWN-005 prose and its Done-when line: "both below 1, and both show the first page"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

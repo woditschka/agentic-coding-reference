@@ -67,28 +67,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±1.25) | 2.25 (±0.25) | 2.75 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.75. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3.5 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Filtering lands in the right layers: a derived repository query ( findDistinctBySpecialtiesNameIgnoreCase , two overloads, cache deliberately skipped) with the controller only binding and normalizing a blank value, which the Web controller row permits. Structure is slightly ragged: the  StringUtils.hasText(...) ? ... : null  expression is duplicated in both handlers,  findVets  uses  this.vetRepository  while  findPaginated  does not, and the two helpers nearly mirror each other. Tests name behavior well and cover case-insensitivity, prefix non-match, empty result, blank values, and pagination carry, but  theSpecialtyFilterShouldPassTheNameToTheRepository...  asserts interactions via  verify / never ,  dentists.iterator().next()  picks a collection apart, and the pagination test leans on  carriedSpecialty = "&amp;specialty=large%20animal\"" , a  split(...).hasSize(7)  count, and a dangling  // 4 arrows . Seed literals  "Leary" ,  "Stevens"  are unnamed Tier-3 values, and the new JUnit params imports precede the  api  imports, breaking import order. Documentation is complete: narrowed NG-9 with ADR and index row, REQ-VET-003/004 minted with REQ-VET-002 left withdrawn, the known-defect row retired, contracts, security inputs/outputs, and open questions all updated.
+> - **design-fit · model 1** — String activeSpecialty = StringUtils.hasText(specialty) ? specialty : null; null then selects the query in findPaginated and findVets
+> - **test-quality · proof 1** — theVetSpecialtyFilterShouldListAMultiSpecialtyVetOnceWithEverySpecialty: filtering on 'dentistry' joins one row, so hasSize(1) holds without Distinct
+> - **test-quality · gaps 1** — findDistinctBySpecialtiesNameIgnoreCase(eq("large animal"), any(Pageable.class)): no test checks that the requested page reaches the filtered query
+> - **test-quality · readable 1** — int linksOnPageTwoOfThree = 6; followed by a dangling '// 4 arrows' comment after the assertion
+> - **maintainability · one-place 1** — StringUtils.hasText(specialty) ? specialty : null stands in both showVetList and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyFilter=${specialty != null ? {specialty} : {}}" needs the comment 'an empty list omits it'
+> - **maintainability · test-coupling 2** — verify(this.vets).findDistinctBySpecialtiesNameIgnoreCase(shoutedRadiology); verify(this.vets, never()) twice; PAGE_SIZE = 5 copied from the controller
+> - **doc-fit · contradiction 1** — 'Serialized vet collection, whole or narrowed ... Request-private' against 'Only the unfiltered reads are cached'
+> - **doc-fit · noise 2** — Uncached filtered reads explained in the VetRepository row, the Limits bullet and both Javadocs; deferred visible control stated four times across ADR and PRD
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation; the Non-Goals preamble names it decided.
+> - **doc-writing · exact 1** — One unpaged query; simplest readable form while the list stays bounded
+> - **doc-writing · right-level 1** — PRD edge case 2: '~~Known defect...~~ Resolved 2026-10-24: the owner reinstated the machine-readable form'
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Filtering lands where the catalog puts it: derived finders on  VetRepository  (whole-name, ignore-case, distinct), with the blank-to-null coercion in  VetController  as binding, not a new controller rule, and the uncached filtered reads justified in the Javadoc and the new Scale and Load row. Minor debt:  StringUtils.hasText(...) ? ... : null  is repeated at both mappings instead of one normalizer. Tests are behavior-named and cover case, prefix, empty-result, blank, and paging, but  theVetDirectoryPaginationLinksShouldCarryTheSpecialty  asserts on an escaped HTML literal plus  html.split(...).hasSize(6 + 1)  with a dangling  // 4 arrows  comment contradicting  linksOnPageTwoOfThree = 6 ;  ClinicServiceTests  uses bare literals ("radiology", "Leary",  PageRequest.of(0, 1) ) and  theSpecialtyFilterShouldPassTheNameToTheRepository...  verifies interactions. Docs are fully current: ADR, PRD NG-9 narrowing, REQ-VET-003/004, superseded note, defect row removed.
+> - **design-fit · model 1** — String activeSpecialty = StringUtils.hasText(specialty) ? specialty : null; passed on to findPaginated(page, activeSpecialty)
+> - **test-quality · proof 1** — theVetSpecialtyFilterShouldListAMultiSpecialtyVetOnceWithEverySpecialty: 'dentistry' matches one joined row, so 'once' holds even without Distinct
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq("large animal"), any(Pageable.class)): no test proves the requested page reaches the filtered query
+> - **test-quality · readable 1** — int linksOnPageTwoOfThree = 6; ... // 4 arrows (dangling comment after the assertion, count only partly explained)
+> - **maintainability · one-place 1** — StringUtils.hasText(specialty) ? specialty : null, written in both showVetList and showResourcesVetList
+> - **maintainability · surprise 1** — \<!-- A list-valued link parameter renders once per element, so an empty list omits it. --> with ${specialty != null ? {specialty} : {}}
+> - **maintainability · test-coupling 2** — verify(this.vets, never()).findDistinctBySpecialtiesNameIgnoreCase(...); html.split("specialty=large%20animal", -1); private static final int PAGE_SIZE = 5
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldPassTheNameToTheRepositoryWithoutChangingItsCase repeats the delegation already proven by the two radiology controller tests
+> - **doc-fit · contradiction 1** — 'Request-private' for whole directory reads, against 'Only the unfiltered reads are cached' and the shared vets cache
+> - **doc-fit · noise 2** — Uncached filtered reads explained in both Javadocs, the VetRepository row and Limits; the missing page control explained twice each in ADR and PRD
+> - **doc-writing · clear 1** — Its entries are keyed by the unfiltered reads' arguments; narrowed reads bypass it, so no entry is keyed on a specialty name.
+> - **doc-writing · concise 1** — No page control offers the narrowing yet. It is reached by address alone, and moving between pages keeps it in place.
+> - **doc-writing · exact 1** — One unpaged query; simplest readable form while the list stays bounded
+> - **doc-writing · right-level 1** — ~~**Known defect.** A second route returns the same list...~~ **Resolved 2026-10-24:** the owner reinstated the machine-readable form
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.75 · doc-writing 3.5
 
-> Filtering lands in VetRepository.findDistinctBySpecialtiesNameIgnoreCase; the controller only binds and normalizes, which the catalog's Web controller row permits, so no new rule leaks upward. Avoidable variance remains:  StringUtils.hasText(specialty) ? specialty : null  is repeated in both handlers, and findPaginated/findVets duplicate the same null branch. Tests cover case-insensitivity, prefix non-match, empty result, blank values and link carry with good BDD names and real H2 data, but theSpecialtyFilterShouldPassTheNameToTheRepositoryWithoutChangingItsCase asserts interactions, the pagination test matches raw HTML ("&amp;specialty=large%20animal\"") and counts split segments under a dangling  // 4 arrows  comment, and dentists.iterator().next() bypasses collection assertions. Documentation moves fully: NG-9 ADR plus index, REQ-VET-003/004, superseded REQ-VET-002 note, contracts table, removed defect row, new open questions.
+> - **design-fit · model 1** — String activeSpecialty = StringUtils.hasText(specialty) ? specialty : null;
+> - **test-quality · proof 1** — theVetSpecialtyFilterShouldCountPagesOverTheNarrowedList: assertThat(firstPage.getContent()).hasSize(1) checks a count, not which vet is returned
+> - **test-quality · gaps 2** — Paged findDistinctBySpecialtiesNameIgnoreCase is only called with exact "radiology"; case, prefix, requested page number and cache bypass are unproven
+> - **test-quality · readable 1** — Stray trailing comment "// 4 arrows" and carriedSpecialty = "&amp;specialty=large%20animal\"" with an unexplained closing quote
+> - **test-quality · independent 1** — findDistinctBySpecialtiesNameIgnoreCase("dentistry") then hasSize(1) relies on seed data the test neither creates nor names
+> - **maintainability · one-place 1** — StringUtils.hasText(specialty) ? specialty : null stands in both showVetList and showResourcesVetList
+> - **maintainability · surprise 1** — \<!-- A list-valued link parameter renders once per element, so an empty list omits it. -->
+> - **maintainability · test-coupling 2** — verify(this.vets, never()).findDistinctBySpecialtiesNameIgnoreCase(...); PAGE_SIZE = 5 copied; html.split("specialty=large%20animal", -1)
+> - **maintainability · test-weight 1** — theVetResourceShouldListEveryVetWithoutASpecialty repeats the unfiltered JSON result already checked by theSpecialtyFilterShouldBeIgnoredWhenBlank
+> - **doc-fit · contradiction 1** — "HTML vet directory, whole or narrowed ... Request-private" against "Only the unfiltered reads are cached"
+> - **doc-fit · noise 2** — Cache bypass is explained in the VetRepository row, the Limits bullet and both Javadocs: "Deliberately not cached: the key is caller-supplied"
+> - **doc-writing · clear 1** — One unpaged query; simplest readable form while the list stays bounded
+> - **doc-writing · concise 1** — No page control offers the narrowing yet. It is reached by address alone, and moving between pages keeps it in place.
+> - **doc-writing · right-level 1** — Database-side narrowing: an inner join on the specialty, whole name compared case-insensitively, distinct veterinarians
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

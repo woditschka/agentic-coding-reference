@@ -16,6 +16,51 @@
     "insertions": 78,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3117,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 5,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix is `int currentPage = Math.max(1, page);` in `OwnerController.processFindForm`, and `currentPage` is passed to both `findPaginatedForOwnersLastName` and `addPaginationModel`. The architecture principles allow controllers to normalize a request parameter. The change is small, well placed, and clearly named. The test is named `theOwnerListShouldShowTheFirstPageForPageNumbersBelowOne`, covers the 0, -1 and `Integer.MIN_VALUE` rows, and derives its expected result from a real first-page request. However, the arrange step also makes `andExpect` assertions, so phases mix. It boots a full `@SpringBootTest` context instead of extending the web-level `OwnerControllerTests`. The view name is a local string literal. The PRD adds REQ-OWN-005 with done-when criteria, and the `system-design.md` traceability row is updated, so no visible documentation is stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix clamps the page in the controller with `int currentPage = Math.max(1, page);` and passes `currentPage` to both `findPaginatedForOwnersLastName` and `addPaginationModel`. The principles count normalizing a request parameter as binding, so this is the right layer and adds no business rule. The new test is behavior-named (`theOwnerListShouldShowTheFirstPageForPageNumbersBelowOne`), uses no mocks and compares the whole list of owner IDs with the page-1 result. Weaknesses: it boots a full `@SpringBootTest` in a new class rather than using the existing owner controller suite. The `-1` and `Integer.MIN_VALUE` rows repeat the same equivalence class as `0`. The arrange phase sends a second HTTP request, and the helper uses an unchecked cast. Docs: the PRD adds REQ-OWN-005 with its acceptance criterion, and the system-design trace row lists it.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is `int currentPage = Math.max(1, page);` in `OwnerController.processFindForm`, and it is used for both the lookup and the pagination model. The catalog counts parameter-range normalization as controller binding, so this is the right layer and adds no new business rule. The test name follows the theXShouldY pattern, and the parameterized rows include `Integer.MIN_VALUE`. It checks the full first-page result against a real fetch through MockMvc. Weaknesses: the arrange phase carries its own `andExpect` assertions, the `isNotEmpty` guard sits among the real assertions, the view and model names are bare literals, and `listedOwnerIds` uses an unchecked cast. Documentation is complete: `prd.md` adds REQ-OWN-005 with a done-when criterion, and the `system-design.md` row now traces it.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-19T03:54:10+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -42,46 +87,129 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3117,
+    "cost_usd": 0.3137,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 5,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix is `int currentPage = Math.max(1, page);` in `OwnerController.processFindForm`, and `currentPage` is passed to both `findPaginatedForOwnersLastName` and `addPaginationModel`. The architecture principles allow controllers to normalize a request parameter. The change is small, well placed, and clearly named. The test is named `theOwnerListShouldShowTheFirstPageForPageNumbersBelowOne`, covers the 0, -1 and `Integer.MIN_VALUE` rows, and derives its expected result from a real first-page request. However, the arrange step also makes `andExpect` assertions, so phases mix. It boots a full `@SpringBootTest` context instead of extending the web-level `OwnerControllerTests`. The view name is a local string literal. The PRD adds REQ-OWN-005 with done-when criteria, and the `system-design.md` traceability row is updated, so no visible documentation is stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to page 1 for the owner query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForPageNumbersBelowOne"
+          },
+          {
+            "condition": "Clamped page is passed to the model as currentPage",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForPageNumbersBelowOne"
+          },
+          {
+            "condition": "Page value above 1 stays unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@SpringBootTest with get(\"/owners\"): relies on seeded owners the test neither creates nor names; a single owner would not render the list",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix clamps the page in the controller with `int currentPage = Math.max(1, page);` and passes `currentPage` to both `findPaginatedForOwnersLastName` and `addPaginationModel`. The principles count normalizing a request parameter as binding, so this is the right layer and adds no business rule. The new test is behavior-named (`theOwnerListShouldShowTheFirstPageForPageNumbersBelowOne`), uses no mocks and compares the whole list of owner IDs with the page-1 result. Weaknesses: it boots a full `@SpringBootTest` in a new class rather than using the existing owner controller suite. The `-1` and `Integer.MIN_VALUE` rows repeat the same equivalence class as `0`. The arrange phase sends a second HTTP request, and the helper uses an unchecked cast. Docs: the PRD adds REQ-OWN-005 with its acceptance criterion, and the system-design trace row lists it.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page values below 1 are treated as page 1 for the query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForPageNumbersBelowOne"
+          },
+          {
+            "condition": "Page values below 1 show currentPage as 1 in the model",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForPageNumbersBelowOne"
+          },
+          {
+            "condition": "Page values above 1 pass through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "assertThat(firstPageOwnerIds).isNotEmpty(); relies on seeded owners the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is `int currentPage = Math.max(1, page);` in `OwnerController.processFindForm`, and it is used for both the lookup and the pagination model. The catalog counts parameter-range normalization as controller binding, so this is the right layer and adds no new business rule. The test name follows the theXShouldY pattern, and the parameterized rows include `Integer.MIN_VALUE`. It checks the full first-page result against a real fetch through MockMvc. Weaknesses: the arrange phase carries its own `andExpect` assertions, the `isNotEmpty` guard sits among the real assertions, the view and model names are bare literals, and `listedOwnerIds` uses an unchecked cast. Documentation is complete: `prd.md` adds REQ-OWN-005 with a done-when criterion, and the `system-design.md` row now traces it.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1 for the owner query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForPageNumbersBelowOne"
+          },
+          {
+            "condition": "Page value below 1 shows page 1 as current in the model",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForPageNumbersBelowOne"
+          },
+          {
+            "condition": "Page value above 1 passes through unchanged to query and model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1, Integer.MIN_VALUE }): no page above 1 is requested, so always returning page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThat(firstPageOwnerIds).isNotEmpty(); relies on seeded owners the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "then the first page opens successfully",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 1.25
     }
   },
   "run": "2026-12-19-owners-page-param-codex-r3",

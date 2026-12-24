@@ -36,28 +36,37 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 4 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.38. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.30. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix lands where the paging already lives:  processFindForm  clamps once via  int clampedPage = Math.max(page, FIRST_PAGE)  and both call sites use it, which is request normalization the *Web controller* row sanctions rather than a new business rule, so no doc claim in evidence goes stale. Two nits:  PageRequest.of(page - FIRST_PAGE, pageSize)  overloads a page-number constant as an offset base, and the unclamped  page  stays live in scope as a footgun — clamping at the seam ( findPaginatedForOwnersLastName ) would close it. The test is well named ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), parameterized over 0/-1/-100, uses new factories  anAnonymousOwner / aPageOfSeveralOwners , and asserts  currentPage  — behavior, not detail; the Mockito  when  stub is tolerated-only but consistent with the class.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class)) accepts any page index, so fetching the wrong page still passes
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): only 0, -1, -100 are tested; no visible test shows a page above 1 is preserved
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") int page stands beside the new FIRST_PAGE = 1
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix stays in the web layer where page-parameter normalization belongs, mirrors the existing  defaultValue = "1"  binding, and introduces no duplication;  Math.max(page, FIRST_PAGE)  plus  PageRequest.of(page - FIRST_PAGE, ...)  is minimal, though reusing FIRST_PAGE as an offset subtrahend conflates two meanings, and leaving both  page  and  clampedPage  live in  processFindForm  lets a future edit silently reintroduce the bug. The test is a genuine specification:  theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage  follows the BDD school, is parameterized over 0/-1/-100, hides construction behind the new  anAnonymousOwner() / aPageOfSeveralOwners()  factories, and asserts  currentPage  rather than only status. It still boots MockMvc for a rule that could have been unit-tested, widening the pyramid gap, and stubs the repository with the mock framework. No visible documentation is made stale.
+> - **test-quality · gaps 2** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so the changed  page - FIRST_PAGE  index is unproven
+> - **maintainability · one-place 1** — FIRST_PAGE = 1  is added while  @RequestParam(defaultValue = "1") int page  still states the first page literally
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix stays in the web controller where the paging parameter is bound, adds no new business rule, and normalizes once ( int clampedPage = Math.max(page, FIRST_PAGE); ) rather than scattering guards; clamping inside  findPaginatedForOwnersLastName  would have been tighter, and the unclamped  page  staying in scope alongside  clampedPage  is a mild trap for the next editor.  page - FIRST_PAGE  reuses a page-number constant as an offset adjustment, which slightly overloads it. The test is behavior-named ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), parameterized over 0/-1/-100, constructs through  aPageOfSeveralOwners() / anAnonymousOwner() , has no phase comments, and asserts the meaningful outcome ( currentPage  == FIRST_PAGE, not just HTTP 200); it does reach for a mock-framework stub, tolerated but not preferred. No documented claim in evidence goes stale.
+> - **test-quality · proof 2** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so fetching the wrong page still passes
+> - **test-quality · gaps 1** — @ValueSource(ints = { 0, -1, -100 }) covers only the clamped side; no page above 1 is shown to stay unchanged
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") int page repeats the value of the new FIRST_PAGE = 1
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

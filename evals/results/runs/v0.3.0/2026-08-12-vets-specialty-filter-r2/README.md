@@ -68,28 +68,61 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0.5) | 2.5 (±0) | 3.75 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The filter lands as a derived query on VetRepository (findBySpecialtiesNameIgnoreCase, both overloads) with the controller only binding and delegating, matching the catalog's Web controller row; the uncached choice is justified against the unbounded vets cache in a dedicated ADR. Design loses a point because the blank-check rule is repeated three times in VetController (showVetList, findPaginated, findVets) with a duplicated comment instead of one normalization. Tests are behavior-named (theVetDirectoryShouldNotMatchASpecialtyNamePrefix), constant-driven, and cover empty/whitespace/no-match/prefix/multi-specialty plus href encoding; they still reach for Mockito stubs and assert on raw HTML substrings. Documentation is complete: NG-9 narrowed, REQ-VET-003/004 minted, REQ-VET-002 premise updated, the pending-removal defect row deleted, contracts and ADR index refreshed.
+> - **design-fit · model 1** — model.addAttribute("specialty", StringUtils.hasText(specialty) ? specialty : null);
+> - **test-quality · gaps 2** — eq(RADIOLOGY), any(Pageable.class) — no filtered request for page 2; first and previous links carrying specialty are never rendered in a test
+> - **maintainability · one-place 2** — StringUtils.hasText(specialty) decides the blank rule in showVetList, findPaginated and findVets, with the same comment copied twice
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/vets.html?page=2&amp;specialty=radiology\""))
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty in VetRepositoryTests asserts the same result as the mixed-case test
+> - **doc-fit · contradiction 1** — "so a request naming no specialty is served exactly as before" versus test-pinned link "page=2&amp;specialty="
+> - **doc-fit · noise 1** — Reason for uncached reads stands in the ADR and the VetRepository comment, and the uncached fact again in system-design.md
+> - **doc-writing · clear 1** — It also puts a selection rule in a controller, which the pattern catalog admits no rule into.
+> - **doc-writing · concise 1** — The row had to be decided before the capability could be specified.
+> - **doc-writing · right-level 1** — given no specialty at all, when either form is opened, then it behaves as it did before filtering existed.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Filtering lands on VetRepository as derived queries (findBySpecialtiesNameIgnoreCase) with the controller only binding and delegating, matching the Web controller and Repository rows; the uncached-read decision is reasoned in an ADR. Minor debt: the blank-value check is duplicated in findPaginated and findVets with duplicated narrating comments, and the null-normalization comment restates the code. Tests are behavior-named per the BDD school (theVetDirectoryShouldNotMatchASpecialtyNamePrefix), use named constants over literals, and add a real-database VetRepositoryTests plus an href-encoding case; they still lean on Mockito stubs and hasProperty field-picking rather than whole-object comparison, and unfiltered pagination now emits a bare specialty= (asserted, not fixed). Documentation is complete: NG-9 narrowing, REQ-VET-003/004, superseded note, contracts rows, defect row removal, open questions.
+> - **design-fit · placement 1** — // a blank specialty signifies the whole directory, as no specialty at all does (decided in VetController)
+> - **test-quality · proof 2** — containsString("href=\"/vets.html?page=2&amp;specialty=radiology\"") matches number, next or last link; two may drop the specialty unnoticed
+> - **test-quality · gaps 2** — eq(RADIOLOGY), any(Pageable.class): requested filtered page never checked; first and previous links never rendered; unpaged query's case-insensitivity untested
+> - **maintainability · one-place 2** — StringUtils.hasText(specialty) decides the blank rule in showVetList, findPaginated and findVets, with the same comment copied twice
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/vets.html?page=2&amp;specialty=\"")) pins parameter order and the empty parameter as raw markup
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty repeats the mixed-case repository test's assertion with exact-case input
+> - **doc-fit · contradiction 1** — "a request naming no specialty is served exactly as before" versus unfiltered links now rendering  &specialty=
+> - **doc-fit · noise 1** — REQ-VET-002 address reinstated as REQ-VET-003: told in the Superseded list, the answered open question and the non-goal ADR
+> - **doc-writing · clear 1** — "It also puts a selection rule in a controller, which the pattern catalog admits no rule into."; "the request itself never reopens the row"
+> - **doc-writing · concise 1** — "The row had to be decided before the capability could be specified."
+> - **doc-writing · right-level 1** — "when either form is opened, then it behaves as it did before filtering existed" states change history in a requirement
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Filtering lands in VetRepository as derived queries (findBySpecialtiesNameIgnoreCase, paged and whole), keeping selection out of the controller per the Web controller row; the uncached choice is justified in an ADR against the unbounded 'vets' cache. Cost: the blank-check (StringUtils.hasText) is repeated three times across showVetList, findPaginated and findVets, with the same explanatory comment duplicated verbatim — avoidable copy-paste. Tests are behavior-named, use named constants over literals, cover prefix, case, blank/whitespace, empty-result and href-encoding boundaries, and VetRepositoryTests proves matching against real seed data. Deductions: new controller tests still stub via the mock framework, and hasProperty("lastName", ...) picks fields rather than comparing whole objects. Documentation is complete: NG-9 narrowed, REQ-VET-003/004 minted, superseded note, open questions, contracts rows, and the retired defect row all move.
+> - **design-fit · placement 1** — VetController: "a blank specialty signifies the whole directory" with if (StringUtils.hasText(specialty)) deciding which query runs
+> - **test-quality · proof 2** — containsString("href=\"/vets.html?page=2&amp;specialty=radiology\"") is satisfied by the number, next or last link, so two of them can drop the specialty unnoticed
+> - **test-quality · gaps 2** — Collection findBySpecialtiesNameIgnoreCase is tested only with exact "radiology"; JSON case-insensitivity, first/previous links and the requested filtered page are unproven
+> - **maintainability · one-place 2** — StringUtils.hasText(specialty) stands in showVetList, findPaginated and findVets, with the same comment copied twice
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=2&amp;specialty=\"") pins parameter order and the empty parameter as raw markup text
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty repeats the mixed-case repository test, which has the same assertion and catches the same defects
+> - **doc-fit · contradiction 1** — "a request naming no specialty is served exactly as before", yet unfiltered pagination links now end in "&specialty="
+> - **doc-fit · noise 1** — The uncached filtered reads are explained in the ADR, the VetRepository comment and the system-design invariants paragraph
+> - **doc-writing · clear 1** — "It also puts a selection rule in a controller, which the pattern catalog admits no rule into"; "the request itself never reopens the row"
+> - **doc-writing · concise 1** — "The address it named carries a requirement again from 2026-08-11, stated afresh as REQ-VET-003" repeats the Superseded entry
+> - **doc-writing · right-level 1** — PRD criterion: "then it behaves as it did before filtering existed" states change history instead of the behavior
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

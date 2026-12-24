@@ -16,6 +16,51 @@
     "insertions": 340,
     "src_files_changed": 5
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5607,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The match rule sits on the domain type as a package-private method, `Vet.hasSpecialty` (equalsIgnoreCase over specialties), which is the right layer. VetController stays thin, but it does in-memory paging with PageImpl and keeps `pageSize = 5` as a local value, a small debt. The tests swap Mockito for a hand-written @TestBean double and use BDD names. Their weak points: the assertPages helper asserts after acts outside the four-phase shape, the hard-coded `numberedAndDirectionalLinksPerDestination = 3`, and plumbing constants like `HTML`, `JSON` and `PAGE`. The template's string-built `pagePrefix` with '&amp;page=' is brittle. The docs are thorough: ADR, index row, REQ-VET-003, Superseded entry, known-defect removal and system-design. The PRD also drops an unrelated provisional-status blockquote and replaces the NG-9 rationale with a bare link.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The whole-name, case-insensitive match is a package-private `Vet.hasSpecialty`, so the domain owns that rule and its case table is unit-tested in `VetTests`. Scanning candidates (`vetsWithSpecialty`) and paging in memory (`pageOfMatches` with `PageImpl`) stay in `VetController`, which nudges a predicate over candidates into the controller. `@TestBean` with a hand-written `VetRepository` replaces Mockito, and the test names follow `the{Subject}Should{Outcome}`. Weak spots: the encoded literal `surgery%20%26%20care` is not derived from `SURGERY`, the count `3` is a magic number, `assertPages` adds indirection, and the HTML/JSON route constants are vague. The template builds `pagePrefix` by string concatenation, which is fragile. On docs, the ADR, index, REQ-VET-003, Superseded entry, contracts and known defects are all updated. However, the NG-9 rationale text and the PRD's provisional-status preamble were dropped.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The match predicate sits on the entity, as Vet.hasSpecialty should. But VetController.vetsWithSpecialty filters the candidates, and pageOfMatches pages them by hand with skip/limit/PageImpl. That puts a predicate over candidates in a bean, where the Logic Placement table says it does not belong, and pageSize stays a local. Tests swap Mockito for a hand-written @TestBean double and use BDD names. They derive the page size from behavior and use a table-driven VetTests row set. The CSV rows hold bare literals, and the stub re-implements paging. In the template, the pagePrefix string concatenation with '&amp;page=' is fragile. The docs are thorough: ADR, index, NG-9, REQ-VET-003, Superseded, Contracts, Known Defects and Implementation Order. But the PRD hunk also deletes the unrelated confirmation blockquote and rewrites historical prose.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-15T02:27:02+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -44,46 +89,399 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.5607,
+    "cost_usd": 0.6307,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 4.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.75,
+      "maintainability": 3.5,
+      "test_quality": 3.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The match rule sits on the domain type as a package-private method, `Vet.hasSpecialty` (equalsIgnoreCase over specialties), which is the right layer. VetController stays thin, but it does in-memory paging with PageImpl and keeps `pageSize = 5` as a local value, a small debt. The tests swap Mockito for a hand-written @TestBean double and use BDD names. Their weak points: the assertPages helper asserts after acts outside the four-phase shape, the hard-coded `numberedAndDirectionalLinksPerDestination = 3`, and plumbing constants like `HTML`, `JSON` and `PAGE`. The template's string-built `pagePrefix` with '&amp;page=' is brittle. The docs are thorough: ADR, index row, REQ-VET-003, Superseded entry, known-defect removal and system-design. The PRD also drops an unrelated provisional-status blockquote and replaces the NG-9 rationale with a bare link.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Vet.hasSpecialty matches the whole specialty name, ignoring case",
+            "proven_by": "theVetShouldMatchOnlyWholeNamesOfHeldSpecialtiesIgnoringCase"
+          },
+          {
+            "condition": "Vet without specialties matches no name",
+            "proven_by": "theVetWithoutSpecialtiesShouldMatchNoName"
+          },
+          {
+            "condition": "Surrounding whitespace in a non-blank specialty value is not trimmed",
+            "proven_by": "theVetShouldMatchOnlyWholeNamesOfHeldSpecialtiesIgnoringCase"
+          },
+          {
+            "condition": "HTML: absent, empty or blank specialty pages through all vets",
+            "proven_by": "theWebDirectoryShouldPageAllVetsForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "HTML: non-blank specialty shows only matching vets, paged after filtering",
+            "proven_by": "theWebDirectoryShouldPageThroughOnlyMatchingVetsInOrder"
+          },
+          {
+            "condition": "HTML: unknown specialty gives an empty list and status 200",
+            "proven_by": "theWebDirectoryShouldShowAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "HTML: page beyond the last is empty and keeps the filtered total",
+            "proven_by": "theWebDirectoryShouldKeepTheFilteredTotalBeyondTheLastPage"
+          },
+          {
+            "condition": "JSON: absent, empty or blank specialty returns all vets",
+            "proven_by": "theJsonDirectoryShouldIncludeAllVetsForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "JSON: non-blank specialty returns every match in one response",
+            "proven_by": "theJsonDirectoryShouldReturnEveryMatchingVetAcrossPages"
+          },
+          {
+            "condition": "JSON: unknown specialty gives an empty list and status 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Page links carry the encoded specialty when filtered",
+            "proven_by": "thePageLinksShouldRetainTheEncodedSpecialtyInBothDirections"
+          },
+          {
+            "condition": "Page links omit the specialty when unfiltered",
+            "proven_by": "theWebDirectoryShouldPageAllVetsForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "Rewritten hasPrevious and hasNext suppress links on first and last page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page size stays five",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "var content = matches.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList(); (selection over all vets and page slicing in VetController)",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"hasPrevious=${currentPage > 1}, hasNext=${currentPage < totalPages} \u2014 no test checks suppressed links on the first or last page",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "LAST_PAGE = \"3\" depends on eleven specialists and a page size of five that the test never states",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "if (specialty.isBlank()) in showVetList and specialty.isBlank() ? this.vetRepository.findAll() : vetsWithSpecialty(specialty) in showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "pagePrefix=${specialty == null} ? @{/vets.html} + '?page=' : @{/vets.html(specialty=${specialty})} + '&amp;page='",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var pageLink = \"href=\\\"/vets.html?specialty=surgery%20%26%20care&amp;page=\"; with countOccurrencesOf(html, backwardLink) equal to 3",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"' surgery ', false\" is decided and tested, but no document states or records as open that surrounding whitespace is not trimmed",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The whole name must match, ignoring case.\" recurs as \"A prefix alone does not match a longer specialty name.\" and in the Vet contract row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A whole specialty name identifies the group readers want.\" leaves the whole-name matching rule implicit in the ADR decision",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Each request keeps its own results.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The whole-name, case-insensitive match is a package-private `Vet.hasSpecialty`, so the domain owns that rule and its case table is unit-tested in `VetTests`. Scanning candidates (`vetsWithSpecialty`) and paging in memory (`pageOfMatches` with `PageImpl`) stay in `VetController`, which nudges a predicate over candidates into the controller. `@TestBean` with a hand-written `VetRepository` replaces Mockito, and the test names follow `the{Subject}Should{Outcome}`. Weak spots: the encoded literal `surgery%20%26%20care` is not derived from `SURGERY`, the count `3` is a magic number, `assertPages` adds indirection, and the HTML/JSON route constants are vague. The template builds `pagePrefix` by string concatenation, which is fragile. On docs, the ADR, index, REQ-VET-003, Superseded entry, contracts and known defects are all updated. However, the NG-9 rationale text and the PRD's provisional-status preamble were dropped.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML: blank or absent specialty uses the unfiltered paged query",
+            "proven_by": "theWebDirectoryShouldPageAllVetsForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "HTML: non-blank specialty shows only matching vets",
+            "proven_by": "theWebDirectoryShouldPageThroughOnlyMatchingVetsInOrder"
+          },
+          {
+            "condition": "JSON: blank or absent specialty returns every vet",
+            "proven_by": "theJsonDirectoryShouldIncludeAllVetsForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "JSON: non-blank specialty returns all matches unpaged",
+            "proven_by": "theJsonDirectoryShouldReturnEveryMatchingVetAcrossPages"
+          },
+          {
+            "condition": "Specialty matches on whole name, ignoring case, untrimmed",
+            "proven_by": "theVetShouldMatchOnlyWholeNamesOfHeldSpecialtiesIgnoringCase"
+          },
+          {
+            "condition": "Vet without specialties never matches",
+            "proven_by": "theVetWithoutSpecialtiesShouldMatchNoName"
+          },
+          {
+            "condition": "Filtered matches are sliced by page offset and size",
+            "proven_by": "theWebDirectoryShouldPageThroughOnlyMatchingVetsInOrder"
+          },
+          {
+            "condition": "Filtered total is kept beyond the last page",
+            "proven_by": "theWebDirectoryShouldKeepTheFilteredTotalBeyondTheLastPage"
+          },
+          {
+            "condition": "HTML: unknown specialty yields an empty list with status 200",
+            "proven_by": "theWebDirectoryShouldShowAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "JSON: unknown specialty yields an empty list with status 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Template: page links carry the encoded specialty when filtered",
+            "proven_by": "thePageLinksShouldRetainTheEncodedSpecialtyInBothDirections"
+          },
+          {
+            "condition": "Template: page links omit the specialty when unfiltered",
+            "proven_by": "theWebDirectoryShouldPageAllVetsForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "Template: hasPrevious and hasNext true render directional links",
+            "proven_by": "thePageLinksShouldRetainTheEncodedSpecialtyInBothDirections"
+          },
+          {
+            "condition": "Template: hasPrevious or hasNext false renders inactive icons on boundary pages",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template: otherPage false renders the current page number without a link",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "th:unless=\"${hasPrevious}\", th:unless=\"${hasNext}\": rewritten conditions; no test checks the inactive side on the first or last page",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "LAST_PAGE = \"3\" holds only because 11 specialists meet an unstated page size of 5; the constants sit far from the tests",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "if (specialty.isBlank()) in showVetList and specialty.isBlank() ? this.vetRepository.findAll() : ... in showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "pagePrefix=${specialty == null} ? @{/vets.html} + '?page=' : @{/vets.html(specialty=${specialty})} + '&amp;page='",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var pageLink = \"href=\\\"/vets.html?specialty=surgery%20%26%20care&amp;page=\"; with countOccurrencesOf(html, backwardLink) equal to 3",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Test row \"' surgery ', false\" decides surrounding whitespace is not trimmed; no requirement or open question records that choice",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Both representations use the same cached collection for specialty filtering\", repeated by the table's \"Scan the cached directory\" and the VetController contract row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Each request keeps its own results.\" and \"defines the veterinarian boundary in NG-9\" leave the reader guessing what is meant",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The match predicate sits on the entity, as Vet.hasSpecialty should. But VetController.vetsWithSpecialty filters the candidates, and pageOfMatches pages them by hand with skip/limit/PageImpl. That puts a predicate over candidates in a bean, where the Logic Placement table says it does not belong, and pageSize stays a local. Tests swap Mockito for a hand-written @TestBean double and use BDD names. They derive the page size from behavior and use a table-driven VetTests row set. The CSV rows hold bare literals, and the stub re-implements paging. In the template, the pagePrefix string concatenation with '&amp;page=' is fragile. The docs are thorough: ADR, index, NG-9, REQ-VET-003, Superseded, Contracts, Known Defects and Implementation Order. But the PRD hunk also deletes the unrelated confirmation blockquote and rewrites historical prose.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML: blank, empty or absent specialty falls back to the unfiltered page",
+            "proven_by": "theWebDirectoryShouldPageAllVetsForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "JSON: blank, empty or absent specialty returns every vet",
+            "proven_by": "theJsonDirectoryShouldIncludeAllVetsForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "Vet.hasSpecialty matches the whole name, ignoring case, among all held specialties",
+            "proven_by": "theVetShouldMatchOnlyWholeNamesOfHeldSpecialtiesIgnoringCase"
+          },
+          {
+            "condition": "Vet without specialties matches no name",
+            "proven_by": "theVetWithoutSpecialtiesShouldMatchNoName"
+          },
+          {
+            "condition": "JSON returns all matching vets, unpaged",
+            "proven_by": "theJsonDirectoryShouldReturnEveryMatchingVetAcrossPages"
+          },
+          {
+            "condition": "JSON unknown specialty yields an empty list with status 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "HTML filters before slicing pages by offset and limit",
+            "proven_by": "theWebDirectoryShouldPageThroughOnlyMatchingVetsInOrder"
+          },
+          {
+            "condition": "HTML unknown specialty yields an empty list with status 200",
+            "proven_by": "theWebDirectoryShouldShowAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "HTML page beyond the last is empty and keeps the filtered total",
+            "proven_by": "theWebDirectoryShouldKeepTheFilteredTotalBeyondTheLastPage"
+          },
+          {
+            "condition": "Template: page links carry the encoded specialty when it is set",
+            "proven_by": "thePageLinksShouldRetainTheEncodedSpecialtyInBothDirections"
+          },
+          {
+            "condition": "Template: page links omit the specialty when it is null",
+            "proven_by": "theWebDirectoryShouldPageAllVetsForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "Template: hasPrevious and hasNext false disable the directional links",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template: first differs from previous, and next differs from last",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "matches.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList(); selection over vets and page slicing sit in VetController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "Links are checked only on filteredPage(SECOND_PAGE) of three: first equals previous, next equals last, and disabled links are never checked",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "LAST_SPECIALIST_ID = 12 and LAST_PAGE = \"3\" fit together only through the unstated page size of five",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "if (specialty.isBlank()) in showVetList and specialty.isBlank() ? this.vetRepository.findAll() : vetsWithSpecialty(specialty) in showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "pagePrefix=${specialty == null} ? @{/vets.html} + '?page=' : @{/vets.html(specialty=${specialty})} + '&amp;page='",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var pageLink = \"href=\\\"/vets.html?specialty=surgery%20%26%20care&amp;page=\"; counted as raw markup, exactly three per destination",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"' surgery ', false\" decides that padded names do not match; no document states it or records it as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Both representations accept a specialty filter in the address\" recurs in the design's overview, contracts, scale section and inputs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "One REQ-VET-003 bullet packs matching, case, web paging and the unpaged JSON response into five sentences",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Each request keeps its own results.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-15-vets-specialty-filter-codex-r1",

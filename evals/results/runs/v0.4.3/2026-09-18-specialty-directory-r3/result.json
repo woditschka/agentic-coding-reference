@@ -27,6 +27,50 @@
     "insertions": 392,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4756,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The inversion logic sits in `SpecialtyDirectory`, an immutable record that does no I/O and can be unit-tested. `SpecialtyController.showSpecialtyDirectory` only delegates and selects the view, and `SpecialtyRepository` follows the existing repository style. Two points cost design-fit: `Listing` holds mutable `Vet` entities, and the template uses `#{specialties}` with no message-bundle change visible in the patch. `SpecialtyDirectoryTests` uses BDD names, factories, whole-object `containsExactly` comparisons, and covers edge cases. `SpecialtyControllerTests` is weaker: it relies on seeded data and bare `containsString` checks, which never show that Helen Leary appears under radiology. The docs are thorough: the PRD adds REQ-VET-003 and open questions, and system-design updates the package tree, contracts, and invariants.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The inversion logic lives in the immutable value object SpecialtyDirectory (List.copyOf in both record constructors), and it is unit-testable without the framework. SpecialtyController only binds, delegates and returns the view. The one-per-root SpecialtyRepository and the package-private types follow the catalog and naming rules. The SpecialtyDirectoryTests are good: they use BDD names, factories (createASpecialty, createAVet, createAListing), whole-object containsExactly checks, and they cover both edge cases and matching by id. The SpecialtyControllerTests are weaker. Their containsString checks on seeded data barely constrain the page, and they never check that a vet with no specialty is left out. The template joins first and last names with inline concatenation instead of a named accessor. The PRD, the contracts table, the invariants and the open questions (order, entry point) are all updated consistently.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The inversion logic is in a small immutable `SpecialtyDirectory` value object, so the rule can be tested without booting the web layer. `SpecialtyController.showSpecialtyDirectory` stays thin: it asks two repositories for data, delegates, and returns the view. The new `SpecialtyRepository` follows the style of the existing repositories. The unit tests use BDD names, factory methods, and whole-object `containsExactly` comparisons, and they cover a vet holding several specialties, a vet holding none, a specialty nobody holds, and matching by id. The controller tests are weaker. They depend on seeded data from outside the test, and `containsString(\"Helen Leary\")` never checks that she appears under radiology. `Listing` also exposes mutable `Vet` entities. The docs are current: `prd.md` adds REQ-VET-003 and records the open questions, and the rows and package tree in `system-design.md` are updated.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-18T04:01:45+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,303 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4756,
+    "cost_usd": 0.4371,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 4.0,
+      "doc_fit": 2.75,
+      "doc_writing": 4.0,
+      "maintainability": 5.0,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The inversion logic sits in `SpecialtyDirectory`, an immutable record that does no I/O and can be unit-tested. `SpecialtyController.showSpecialtyDirectory` only delegates and selects the view, and `SpecialtyRepository` follows the existing repository style. Two points cost design-fit: `Listing` holds mutable `Vet` entities, and the template uses `#{specialties}` with no message-bundle change visible in the patch. `SpecialtyDirectoryTests` uses BDD names, factories, whole-object `containsExactly` comparisons, and covers edge cases. `SpecialtyControllerTests` is weaker: it relies on seeded data and bare `containsString` checks, which never show that Helen Leary appears under radiology. The docs are thorough: the PRD adds REQ-VET-003 and open questions, and system-design updates the package tree, contracts, and invariants.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage"
+          },
+          {
+            "condition": "Repository returns every specialty, rendered by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage"
+          },
+          {
+            "condition": "Specialties are ordered by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties render unpaged however many exist",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Veterinarian is listed under every specialty held",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Veterinarian holding no specialty is listed under none",
+            "proven_by": "theSpecialtyDirectoryShouldListNoVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty nobody holds is still listed, with no veterinarians",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Held and listed specialties are matched by id, not by instance",
+            "proven_by": "theSpecialtyDirectoryShouldMatchAHeldSpecialtyToTheListedOneByItsId"
+          },
+          {
+            "condition": "Veterinarian is rendered as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHoldingVeterinarianByFullName"
+          },
+          {
+            "condition": "Comma separates several veterinarians, with none after the last",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "public interface SpecialtyRepository extends Repository<Specialty, Integer> (its only caller is the package-private SpecialtyController in the same package)",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage: containsString on three seeded names still passes if the page were paginated by five",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "ORDER BY specialty.name decides the displayed order, and no test asserts it; the separator (iter.last ? '' : ', ') is also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "`REQ-VET-003` leaves the order unstated; neither document records that the code chose ORDER BY specialty.name",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a veterinarian holding no specialty appears under none\" stands in the PRD prose, a done-when item, the SpecialtyDirectory contract row and the Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "a veterinarian holding several appears under each, one holding none under none",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "a reader reaches it by its address alone. No navigation entry or link from another page leads to it.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The inversion logic lives in the immutable value object SpecialtyDirectory (List.copyOf in both record constructors), and it is unit-testable without the framework. SpecialtyController only binds, delegates and returns the view. The one-per-root SpecialtyRepository and the package-private types follow the catalog and naming rules. The SpecialtyDirectoryTests are good: they use BDD names, factories (createASpecialty, createAVet, createAListing), whole-object containsExactly checks, and they cover both edge cases and matching by id. The SpecialtyControllerTests are weaker. Their containsString checks on seeded data barely constrain the page, and they never check that a vet with no specialty is left out. The template joins first and last names with inline concatenation instead of a named accessor. The PRD, the contracts table, the invariants and the open questions (order, entry point) are all updated consistently.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Vet is listed under a specialty when a held specialty's id matches",
+            "proven_by": "theSpecialtyDirectoryShouldMatchAHeldSpecialtyToTheListedOneByItsId"
+          },
+          {
+            "condition": "Vet holding several specialties is listed under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet holding no specialty is listed under none",
+            "proven_by": "theSpecialtyDirectoryShouldListNoVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Unheld specialty still gets a listing with no veterinarians",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "GET /specialties.html renders all stored specialty names on one page",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage"
+          },
+          {
+            "condition": "Repository query orders specialties by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query returns specialties that no veterinarian holds",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHoldingVeterinarianByFullName"
+          },
+          {
+            "condition": "Template separates several veterinarians by comma, none after the last",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template places each veterinarian in the row of the specialty held",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Directory and listing defensively copy their lists",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "public interface SpecialtyRepository extends Repository<Specialty, Integer> (its only caller is the package-private SpecialtyController in the same package)",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEachHoldingVeterinarianByFullName only checks containsString(\"Helen Leary\") anywhere on the page, not each holder or the specialty row",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "No test proves \"ORDER BY specialty.name\", the \"iter.last ? '' : ', '\" separator, or that the query returns an unheld specialty",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": ".andExpect(view().name(SPECIALTY_DIRECTORY_VIEW)) copies the internal template name although the rendered content is already checked",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"REQ-VET-003 leaves the order unstated\"; neither document says the built page orders specialties by name",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Every specialty appears on one page, with no paging\" recurs in the first criterion, edge case 3, the SpecialtyController row and its Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"a veterinarian holding several appears under each, one holding none under none\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The inversion logic is in a small immutable `SpecialtyDirectory` value object, so the rule can be tested without booting the web layer. `SpecialtyController.showSpecialtyDirectory` stays thin: it asks two repositories for data, delegates, and returns the view. The new `SpecialtyRepository` follows the style of the existing repositories. The unit tests use BDD names, factory methods, and whole-object `containsExactly` comparisons, and they cover a vet holding several specialties, a vet holding none, a specialty nobody holds, and matching by id. The controller tests are weaker. They depend on seeded data from outside the test, and `containsString(\"Helen Leary\")` never checks that she appears under radiology. `Listing` also exposes mutable `Vet` entities. The docs are current: `prd.md` adds REQ-VET-003 and records the open questions, and the rows and package tree in `system-design.md` are updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage"
+          },
+          {
+            "condition": "Repository returns every stored specialty, and the page shows stored names",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage"
+          },
+          {
+            "condition": "Specialties are ordered by name in the repository query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A held specialty matches the listed specialty by id",
+            "proven_by": "theSpecialtyDirectoryShouldMatchAHeldSpecialtyToTheListedOneByItsId"
+          },
+          {
+            "condition": "A vet holding several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "A vet holding no specialty appears under none",
+            "proven_by": "theSpecialtyDirectoryShouldListNoVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "A specialty nobody holds is listed with no veterinarians",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Template renders first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHoldingVeterinarianByFullName"
+          },
+          {
+            "condition": "Template separates several holders with a comma, none after the last",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "public interface SpecialtyRepository extends Repository<Specialty, Integer> \u2014 its only caller is the package-private SpecialtyController in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEachHoldingVeterinarianByFullName: containsString(SEEDED_RADIOLOGIST_FULL_NAME) checks one name anywhere on the page, not each holder under its specialty",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "ORDER BY specialty.name and (iter.last ? '' : ', ') have no test that fails when they break",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "`REQ-VET-003` leaves the order unstated \u2014 neither this question nor the SpecialtyRepository row records that the code orders specialties by name",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"one holding none under none\" repeats in the PRD prose, PRD criterion, SpecialtyDirectory contract row and class Javadoc; the one-page rule repeats likewise",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "a veterinarian holding several appears under each, one holding none under none",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 3.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.25,
+      "maintainability": 1.0,
+      "test_quality": 1.25
     }
   },
   "run": "2026-09-18-specialty-directory-r3",

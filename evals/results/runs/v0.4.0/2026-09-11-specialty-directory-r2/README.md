@@ -63,28 +63,48 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 3 (±1) | 3.75 (±0) | 2.75 (±1) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.55. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3.75 · doc-fit 2.75 · doc-writing 4
 
-> The inclusion, ordering and match-by-identifier rules sit in  SpecialtyListing.of / holds , which are framework-free, and the unit test covers them.  showSpecialtyList  stays a thin controller method and  SpecialtyRepository  is a minimal package-private interface. Weaknesses:  SpecialtyListing  fits no catalog pattern cleanly. Its public  equals / hashCode  mainly serve tests, and it wraps mutable  Vet  entities.  SpecialtyListingTests  uses BDD names, anonymous factories ( aSpecialty ,  aVetHolding ), whole-object  containsExactly  assertions and a hand-written repository lambda. The controller tests rely on loose  containsString  checks, and  HIGHLIGHTED_NAV_ENTRY  asserts layout markup. The PRD and system-design rows are updated thoroughly. However, the PRD header still says "ten further questions stay open" after the patch adds two new open questions.
+> - **design-fit · boundaries 1** — public static SpecialtyListing of(Collection\<Specialty> specialties, Collection\<Vet> vets) — called only by VetController in the same package
+> - **test-quality · gaps 2** — th:if="${#lists.isEmpty(listed.vets)}" has no test that a held specialty omits 'none'; SpecialtyRepository.findAll and the runtime hints are also unproven
+> - **maintainability · test-coupling 1** — HIGHLIGHTED_NAV_ENTRY = "nav-link active"; OWNER_SEARCH_LINK = "href=\"/owners/find\""
+> - **maintainability · test-weight 1** — theSpecialtyListingShouldOmitVeterinariansHoldingNoSpecialty proves again the holdingNone case of theSpecialtyListingShouldListAVeterinarianUnderEachSpecialtyTheyHold
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · noise 2** — "By identifier, never by instance" is explained in system-design.md, SpecialtyListing, SpecialtyListingTests and VetControllerTests
+> - **doc-writing · concise 1** — then all of them appear on one page, undivided
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 3.75 · doc-fit 2.75 · doc-writing 4
 
-> The inclusion, ordering and match-by-identifier rules live in SpecialtyListing, which is framework-free and has its own unit tests. That moves the test pyramid in the right direction. VetController.showSpecialtyList only binds, delegates and returns a view, and SpecialtyRepository is thin. Minor debt: SpecialtyListing is public only because of the runtime hints, and its equals/hashCode have no production caller. SpecialtyListingTests has BDD names, anonymous factories (aSpecialty, aVetHolding) and whole-object containsExactly checks. The controller tests use a hand-written lambda double for SpecialtyRepository. Weak spots: HTML substring checks such as PAGE_SELECTOR_QUERY and HIGHLIGHTED_NAV_ENTRY are brittle, and james()/helen() keep bare ids. The PRD, the contracts table, the invariants and the open questions are all updated consistently.
+> - **test-quality · gaps 1** — th:if="${#lists.isEmpty(listed.vets)}": no test asserts that a held specialty does not show "none"
+> - **maintainability · test-coupling 1** — HIGHLIGHTED_NAV_ENTRY = "nav-link active"; OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as raw page text
+> - **maintainability · test-weight 1** — theSpecialtyListingShouldOmitVeterinariansHoldingNoSpecialty proves at web level the exclusion SpecialtyListingTests already proves with holdingNone
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\]" stands although two questions were added
+> - **doc-fit · noise 2** — "by identifier, never by instance" explained in system-design.md, the holds comment, the aSeparateInstanceOf comment and the FixedSpecialties comment
+> - **doc-writing · concise 1** — "The owner did not state them, and a later slice can amend either."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 3.75 · doc-writing 4
 
-> SpecialtyListing.of holds the inclusion, ordering and match-by-identifier rules outside the controller, and showSpecialtyList only binds, delegates and selects the view. That fits the Web controller row and the pyramid guidance. equals/hashCode on SpecialtyListing is unused in production and relies on entity identity, so it adds surface. SpecialtyListingTests follow the principles: BDD names, anonymous factories and whole-object containsExactly. The controller tests use a hand-written SpecialtyRepository lambda instead of Mockito. The one-page test only checks that 'page=' is absent, and the nav test asserts on layout CSS ('nav-link active'). The PRD and system-design contracts are updated, but the PRD provenance line still says 'ten further questions stay open' after this patch adds two.
+> - **test-quality · gaps 2** — SpecialtyRepository is only stubbed by a lambda; no test covers its stored read, "none" staying hidden for held specialties, or the native hints
+> - **maintainability · test-coupling 1** — HIGHLIGHTED_NAV_ENTRY = "nav-link active"; OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as raw markup text
+> - **maintainability · test-weight 1** — theSpecialtyListingShouldOmitVeterinariansHoldingNoSpecialty re-proves at web level the rule SpecialtyListingTests proves with holdingNone
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\]" stands although two questions were added
+> - **doc-fit · noise 1** — Separate-loading explanation stands in SpecialtyListing.holds, aSeparateInstanceOf and FixedSpecialties: "so they never share instances"
+> - **doc-writing · right-level 1** — PRD: "were chosen during scoping on 2026-09-11. The owner did not state them, and a later slice can amend either."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

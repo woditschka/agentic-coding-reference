@@ -39,28 +39,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.31. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.30. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix sits in the right place.  int currentPage = Math.max(1, page);  clamps the parameter in  OwnerController.processFindForm , and the catalog counts normalizing a parameter as binding, not a business rule. The value is then used for both the query and the pagination model, with no duplication. The tests follow  the{Subject}Should{Outcome} , separate the phases with blank lines, give their values names ( firstPageIndex ,  allLastNames ) and reuse  george()  and  anOwner() . The parameterized test (0,  Integer.MIN_VALUE ) names its rows. Points off:  argThat  page-index matching on a Mockito stub checks the argument through the stub, and  totalOwners = 7  is an arbitrary value. The PRD adds REQ-OWN-005 with a done-when line, and the system-design trace row is updated, so no visible claim is left stale.
+> No defect found.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix is  int currentPage = Math.max(1, page);  in  OwnerController.processFindForm . The principles count normalizing a request parameter as controller binding, so this is the right layer. It is a minimal change and reuses the existing helpers. The parameterized test  theOwnerListShouldShowTheFirstPageForZeroAndTheLowestNegativePage  follows the naming school, separates its phases with blank lines, names its values and asserts observable model attributes. The page-2 test guards against clamping every page to 1. Deductions: both tests stub the repository with Mockito  argThat  instead of using a real or hand-written double, and  totalOwners = 7  is an arbitrary value with an explanatory name. The PRD adds REQ-OWN-005 with a Done-when line, and the system-design table traces it to  OwnerController . No stale claim remains.
+> No defect found.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix is one clamp in OwnerController.processFindForm,  int currentPage = Math.max(1, page); , used for both the lookup and the pagination model. It sits at the web boundary, which the catalog allows because normalizing a request parameter counts as binding. There is no duplication. The tests follow the naming convention and keep Arrange/Act/Assert separate. Values are named ( firstPageIndex ,  allLastNames ,  totalOwners ) and the whole owner list is compared. The page-2 test guards against clamping every page to 1. The tests still lean on Mockito  argThat  stubs (tolerated, not preferred), and the  @ValueSource  uses bare literals  0  and  Integer.MIN_VALUE . The prd.md change adds REQ-OWN-005 with a 'Done when' criterion, and the OwnerController traceability row in system-design.md is updated to match.
+> No defect found.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

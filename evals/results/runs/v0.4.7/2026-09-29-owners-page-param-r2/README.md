@@ -38,28 +38,33 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.31. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The clamp lands in  processFindForm  via  int currentPage = Math.max(page, FIRST_PAGE)  and flows into both  findPaginatedForOwnersLastName  and  addPaginationModel , which is exactly where the architecture brief puts parameter normalization ("binding, not a business rule"); no new rule leaks into the controller and the named  FIRST_PAGE  constant removes the literal. The comment earns its place by explaining the  page - 1  underflow rather than restating code. The test is behavior-named, parameterized over 0/-1/Integer.MIN_VALUE, uses  anyOwner()  and named constants, and asserts status/view/ currentPage ; the trailing  ArgumentCaptor / verify  block adds a second assert phase and a mock-framework interaction check that  model().attribute("currentPage", FIRST_PAGE)  already covers. Docs move in step: REQ-OWN-005, its done-when row, the  OwnerController  Implements column, and an open question about vet paging.
+> - **doc-writing · right-level 1** — then the first page of the list is shown instead of the error page
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 3.75
 
-> The clamp sits exactly where the catalog puts it:  Math.max(page, FIRST_PAGE)  in  processFindForm  is parameter normalization, explicitly 'binding, not a business rule', so no new controller rule and no layer drift; the named  FIRST_PAGE  replaces a literal and the overflow note earns its keep by explaining why clamping precedes  page - 1 . The test name  theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage  reads as a specification, the ValueSource covers 0, -1 and MIN_VALUE, and  anyOwner() / FIRST_PAGE_INDEX  keep every value tiered. It loses a point for the trailing  ArgumentCaptor / verify  block: it appends a second assert phase and pins the repository interaction when  model().attribute("currentPage", FIRST_PAGE)  already proves the behavior. Docs move in step — REQ-OWN-005, its done-when row, the traceability row, and an open question for the vet listing.
+> - **doc-writing · clear 1** — A request for a page before the first is read as a request for the first page
+> - **doc-writing · right-level 1** — then the first page of the list is shown instead of the error page
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The clamp sits exactly where the architecture brief puts it:  int currentPage = Math.max(page, FIRST_PAGE)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and both downstream call sites are switched consistently. The named  FIRST_PAGE  constant and the overflow note earn their place. Docs move fully —  REQ-OWN-005  with an anchor, a done-when row, a new open question, and the  OwnerController  contract row's Implements list. The test name reads as a specification, covers 0/-1/Integer.MIN_VALUE, and names both constants; it loses a point for the trailing  ArgumentCaptor / verify  block, which asserts the repository interaction (implementation detail already implied by the  currentPage  model assertion) and blurs the act/assert phase split.
+> - **doc-writing · right-level 1** — then the first page of the list is shown instead of the error page
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

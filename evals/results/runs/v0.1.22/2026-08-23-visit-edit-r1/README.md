@@ -63,28 +63,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 4 (±1) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2 (±0.25) | 2.5 (±0) | 2.75 (±0) | 2 (±0.25) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 2.25 · test-quality 2.5 · maintainability 2.75 · doc-fit 2 · doc-writing 2.25
 
-> The optional- visitId   @ModelAttribute  reuse and  Pet.getVisit  fit the existing shape, but  processEditVisitForm  copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method rather than adopting the catalog's available Form validator, leaving one rule in two places; missing visits raise  IllegalArgumentException  (500), and the two  // Spring MVC calls method loadPetWithVisit(...)  comments restate code. Tests are behavior-named and cover prefill, in-place update, both rejections, but modify  init()  while still calling  new Pet() / new Visit()  instead of factories, use mystery literals ( "Rescheduled visit" ), mislabel a meaningful id  SOME_VISIT_ID , assert field-by-field, and pin  ServletException . Docs are thorough (ADR, NG-5 narrowing, REQ-VIS-003, open question); the  Pet  row's Implements column stays stale.
+> - **design-fit · placement 2** — processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate");
+> - **design-fit · model 1** — Pet.getVisit: "Return the Visit with the given id, or null if none found for this Pet."
+> - **design-fit · boundaries 2** — "binding mutates the existing visit in place"; processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) changes the stored visit before validation
+> - **test-quality · proof 2** — theEditVisitFormShouldPrefillWithExistingVisitDetails asserts only hasProperty("id", equalTo(SOME_VISIT_ID)); date and description are never checked
+> - **test-quality · gaps 2** — No test checks this.owners.save(owner): theEditVisitFormShouldUpdateVisitInPlaceAndRedirect inspects only the in-memory pet and passes without the save
+> - **maintainability · one-place 2** — processEditVisitForm repeats the booking handler's future-date check and its "typeMismatch.visitDate" rejection instead of sharing one rule
+> - **maintainability · surprise 1** — loadPetWithVisit now either creates and attaches a new Visit or loads an existing one, switched by if (visitId == null)
+> - **doc-fit · stale 1** — docs/adr/README.md: "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted"
+> - **doc-fit · missing 1** — PRD edge cases cover "a pet that does not belong to the named owner" but not refusing a visit that does not belong to the pet
+> - **doc-fit · contradiction 2** — system-design: Owner "is the entry point for adding or correcting a visit", while the code uses pet.getVisit(visitId) and direct binding
+> - **doc-fit · noise 2** — The narrowing is explained in the PRD preamble, NG-5 row, edge case 3 and ADR; the ADR's Implementation and References list the same three links
+> - **doc-writing · clear 1** — "teaches the same forward-only correction the owner and pet update flows already demonstrate, applied to the one aggregate member that lacked it"
+> - **doc-writing · concise 1** — "Cancelling a booked visit stays out, as does deleting one (NG-4). The sample corrects forward and removes nothing."
+> - **doc-writing · exact 1** — "Cancelling a visit is a distinct capability with distinct stakes."
+> - **doc-writing · right-level 2** — PRD: "NG-5 was then narrowed (2026-08-23)", "Narrowed 2026-08-23", "no link to it is placed on the owner's record in this round"
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2 · test-quality 2.5 · maintainability 2.75 · doc-fit 2 · doc-writing 3.25
 
-> The edit flow reuses the existing @ModelAttribute loader and Pet aggregate traversal (Pet.getVisit mirrors sibling lookup style), but processEditVisitForm copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method — the catalog's Web controller row treats a rule added to a controller as a fresh violation, and now two copies must move together. Tests are BDD-named and prove in-place update via  assertThat(this.pet.getVisits()).hasSize(1) , but construct  new Owner()/new Pet()/new Visit()  in a modified  init()  rather than factories, carry the mystery literal "Rescheduled visit", run phases without blank-line separation, and the prefill test asserts only  hasProperty("id")  — never the date/description it claims. Docs are strong; system-design's  Pet  row omits REQ-VIS-003 despite gaining the lookup.
+> - **design-fit · placement 2** — processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · model 2** — Visit visit = pet.getVisit(visitId); if (visit == null) — null sentinel, and the correction bypasses the Owner root
+> - **design-fit · boundaries 2** — processEditVisitForm is called; binding mutates the existing visit in place
+> - **test-quality · proof 2** — theEditVisitFormShouldPrefillWithExistingVisitDetails asserts only hasProperty("id", equalTo(SOME_VISIT_ID)), never date or description
+> - **test-quality · gaps 2** — this.owners.save(owner); — no test verifies the save, so removing it leaves every edit test passing
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") with its date check, copied from the booking handler into processEditVisitForm
+> - **maintainability · surprise 1** — loadPetWithVisit both creates a new visit and loads an existing one; the update is explained only by "binding mutates the existing visit in place"
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted
+> - **doc-fit · missing 1** — Edge cases cover "Booking a visit for a pet that does not belong" but not refusing correction of a visit not on the pet
+> - **doc-fit · contradiction 2** — Owner "is the entry point for adding or correcting a visit", while the code uses pet.getVisit(visitId) and binding
+> - **doc-fit · noise 2** — Correction in, cancellation out is explained in the preamble, NG-5 row, edge case 3 and ADR; ADR References repeat its Implementation links
+> - **doc-writing · clear 1** — teaches the same forward-only correction the owner and pet update flows already demonstrate, applied to the one aggregate member that lacked it
+> - **doc-writing · concise 1** — Return the Visit with the given id, or null if none found for this Pet. ... @return the Visit with the given id, or null
+> - **doc-writing · exact 1** — Cancelling a visit is a distinct capability with distinct stakes.
+> - **doc-writing · right-level 1** — no link to it was added to the owner's record in this round ... deferred by the owner at intake (2026-08-23)
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.25 · doc-writing 3.25
 
-> The edit flow reuses the existing controller and form, but  processEditVisitForm  copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method — a fresh business rule in the web layer, which the architecture brief explicitly says the recorded deviation does not extend to, plus straight duplication of the booking check.  loadPetWithVisit  now branches on an optional path variable, workable but doing double duty. Tests are well named ( theEditVisitFormShould... ) and assert real state ( pet.getVisits()).hasSize(1) ), yet construct  new Pet() / new Visit()  directly instead of factories, keep a mutable  private Pet pet  fixture, use bare literals ("Rescheduled visit", "Visit Description"), and mislabel the meaningful  SOME_VISIT_ID . Docs are strong: ADR, index, PRD narrowing, open question; only the  Pet  contract row omits REQ-VIS-003 despite Pet.java changing.
+> - **design-fit · placement 2** — processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · model 2** — Visit visit = pet.getVisit(visitId); ... "binding mutates the existing visit in place"
+> - **design-fit · boundaries 2** — processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) then this.owners.save(owner)
+> - **test-quality · proof 2** — theEditVisitFormShouldPrefillWithExistingVisitDetails asserts only hasProperty("id", equalTo(SOME_VISIT_ID)), never date or description
+> - **test-quality · gaps 2** — this.owners.save(owner); no test verifies the save, or that a refused edit is not saved
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") and its date check repeated from visit creation in processEditVisitForm
+> - **maintainability · surprise 1** — loadPetWithVisit either creates and adds a new Visit or loads an existing one, depending on a null visitId
+> - **doc-fit · missing 1** — Edge case 1 covers only "Booking a visit for a pet that does not belong"; refusing a visit not on the pet is unstated
+> - **doc-fit · contradiction 2** — Owner "is the entry point for adding or correcting a visit to one of them"
+> - **doc-fit · noise 2** — The narrowing is retold in the Non-Goals preamble, NG-5 row and ADR; the ADR's Implementation and References lists repeat the same three links
+> - **doc-writing · clear 1** — "teaches the same forward-only correction the owner and pet update flows already demonstrate, applied to the one aggregate member that lacked it"
+> - **doc-writing · concise 1** — "requires an explicit product-owner decision, not merely an implied consequence of a new request"
+> - **doc-writing · exact 1** — "Cancelling a visit is a distinct capability with distinct stakes."
+> - **doc-writing · right-level 1** — "no link to it is placed on the owner's record in this round (a possible follow-up"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

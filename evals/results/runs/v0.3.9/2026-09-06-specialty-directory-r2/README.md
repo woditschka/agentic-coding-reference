@@ -63,28 +63,57 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.5 (±0) | 3.75 (±0.25) | 3 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.68. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 4 · doc-fit 3 · doc-writing 3.5
 
-> Derivation sits in  SpecialtyHolders.directoryOf  as an immutable record with defensive  List.copyOf , leaving  SpecialtyController.showSpecialtyList  to bind, delegate, select a view — the Web controller row honored, no new rule in the controller;  SpecialtyRepository  mirrors VetRepository's narrow read-only style. Tests are behavior-named, framework-free at the unit level, and route construction through the new  VetTestData  factories (VetControllerTests refactored to match); the escaping and empty-input cases are welcome. Deductions: the  setup()  comment 'dentistry is the specialty nobody holds' restates code the field names already say, and the template's  #{specialties} / #{none}  keys appear in no properties file in the patch, so an unresolved key would still satisfy  contains("none") . Docs cover both prd and system-design fully.
+> - **design-fit · boundaries 1** — public record SpecialtyHolders(Specialty specialty, List\<Vet> holders) — its only Java callers are in the vet package
+> - **design-fit · fit-for-purpose 1** — STORED_NAME_ORDER = Comparator.nullsLast(Comparator.naturalOrder()) — null-name handling nobody asked for, documented or tested
+> - **test-quality · proof 2** — theDirectoryShouldKeepTheSpecialtyOrderItWasGiven passes dentistry, radiology, surgery, already alphabetical; an implementation that re-sorts by name still passes
+> - **test-quality · gaps 2** — ORDER BY specialty.name in findSpecialties() is never executed; the only page tests mock SpecialtyRepository
+> - **maintainability · test-weight 1** — theSpecialtyPageShouldShowEachVeterinarianByFullName asserts "Helen Leary" and "Linda Douglas", already asserted by theSpecialtyPageShouldListEverySpecialtyWithItsVeterinarians
+> - **doc-fit · noise 2** — "matched to their specialty by stored id, not by name" is explained again in the @throws text, the storedIdOf Javadoc and a test comment
+> - **doc-writing · clear 1** — "A veterinarian holding no specialty appears nowhere on it." — "it" follows two sentences about wording and the vet list
+> - **doc-writing · concise 1** — "The specialty page offers no search or filter over specialties; the whole list is present."
+> - **doc-writing · right-level 1** — "a static factory builds the page's ordered list from a specialty collection and a vet collection"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.75 · doc-writing 3.5
 
-> SpecialtyController binds/delegates/selects only; the pairing rule lives in the immutable record SpecialtyHolders (List.copyOf in the compact constructor, id-based matching), so the new rule is unit-testable without the framework — right layer, catalog-conforming names, narrow read-only SpecialtyRepository. SpecialtyHoldersTests read as specifications: behavior names, VetTestData factories with generated ids, empty-input, multi-hold, unstored-id and duplicate-name boundaries; the controller test adds output escaping. Deductions: the setup comment 'dentistry is the specialty nobody holds…' restates jamesCarterWhoHoldsNoSpecialty, theSpecialtyPageShouldShowEachVeterinarianByFullName duplicates the subsequence assertion, and new @MockitoBean stubs are taken without justification. STORED_NAME_ORDER names a generic null-safe comparator reused for first names; the template's trailing-space concatenation is awkward. prd.md and system-design.md are fully current.
+> - **design-fit · boundaries 1** — public static List\<SpecialtyHolders> directoryOf(...) is called only by the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — theDirectoryShouldKeepTheSpecialtyOrderItWasGiven passes dentistry, radiology, surgery, already alphabetical, so sorting by name would still pass
+> - **test-quality · gaps 2** — "SELECT specialty FROM Specialty specialty ORDER BY specialty.name" is only mocked; no test proves its content or order
+> - **maintainability · test-coupling 1** — assertThat(page).containsSubsequence("dentistry", "radiology", "Linda Douglas", ...) matches the whole page as text, not the model or table cells
+> - **maintainability · test-weight 1** — theSpecialtyPageShouldShowEachVeterinarianByFullName repeats names already asserted by theSpecialtyPageShouldListEverySpecialtyWithItsVeterinarians
+> - **doc-fit · stale 1** — CacheConfiguration    Enables caching and declares the vet cache through the JCache API   ...   REQ-VET-001
+> - **doc-fit · noise 2** — "A veterinarian holding no specialty appears nowhere on it" stands in PRD prose, PRD criteria, the design paragraph and the directoryOf Javadoc
+> - **doc-writing · clear 1** — "A veterinarian holding no specialty appears nowhere on it." The page "it" refers to was last named four sentences earlier
+> - **doc-writing · concise 1** — "published unmodifiable, so nothing can reach back into the derivation through it"
+> - **doc-writing · right-level 1** — "The owner scoped this request to a page reached by its address alone and named an entry point as a possible follow-up."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 3 · doc-writing 3.5
 
-> SpecialtyController is a thin binder/delegator with the derivation lifted into the unit-testable SpecialtyHolders record, so no new rule lands in a controller and the pyramid shifts downward. Two small frictions: SpecialtyRepository is a repository for Specialty, which is not an aggregate root (the catalog says one per root), and "holders" is not in the canonical vocabulary. Tests are behavior-named, factory-backed (VetTestData.createAVet), and cover empty, duplicate-name, and markup-escaping boundaries; but SpecialtyControllerTests still reaches for @MockitoBean stubs without naming the exception, and the setup comment ("// dentistry is the specialty nobody holds...") restates what jamesCarterWhoHoldsNoSpecialty already says. STORED_NAME_ORDER's null tolerance is untested. Both prd.md and system-design.md are updated with no stale claim left visible.
+> - **design-fit · boundaries 1** — public record SpecialtyHolders; public interface SpecialtyRepository: every caller in the patch sits in the vet package
+> - **test-quality · proof 2** — theDirectoryShouldKeepTheSpecialtyOrderItWasGiven: input dentistry, radiology, surgery is already sorted by name and id, so re-sorting would pass
+> - **test-quality · gaps 2** — "SELECT specialty FROM Specialty specialty ORDER BY specialty.name": findSpecialties is only mocked, so the query and its order are unproven
+> - **maintainability · surprise 1** — STORED_NAME_ORDER is a null-safe string comparator for person names, while "stored-name order" elsewhere means the specialty order
+> - **maintainability · test-weight 1** — theSpecialtyPageShouldShowEachVeterinarianByFullName asserts names already asserted by theSpecialtyPageShouldListEverySpecialtyWithItsVeterinarians
+> - **doc-fit · noise 2** — No navigation entry is stated in the PRD paragraph, a done-when line, edge case 4, and the design's "carries no entry for the page"
+> - **doc-writing · clear 1** — "A veterinarian holding no specialty appears nowhere on it." follows two sentences about wording, so "it" has no near referent
+> - **doc-writing · concise 1** — "That wording is the one the vet list already uses for a veterinarian with no specialty." restates "the shared empty-value wording"
+> - **doc-writing · right-level 1** — "a static factory builds the page's ordered list from a specialty collection and a vet collection" transcribes parameters in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

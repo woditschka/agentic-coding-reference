@@ -63,28 +63,66 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.25) | 2.25 (±0.25) | 3.5 (±0) | 2.5 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.68. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.52. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 2.25 · doc-fit 3.5 · doc-writing 2.25
 
-> Grouping and ordering sit in an immutable record (SpecialtyHolders.directory) rather than the controller, which stays select-and-render; SpecialtyRepository declares reads only. The type name fights the vocabulary the same patch edits — ubiquitous-language.md now lists Holder under Avoid, then records the collision it created. Unit tests are behavior-named, factory-built, and cover empty/multi/duplicate-name cases, but assert through index access (directory.get(0).holders().get(0)) and pick apart getFirstName/getLastName instead of comparing whole objects; the pagination test asserts on another page's markup (fa-step-forward). specialtyList.html references #{specialties} yet no messages file is touched, so the header likely renders as a missing-key marker; the span concatenation with a trailing space is crude. Docs are thorough and consistent throughout.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (used only inside the vet package)
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEachHolderByFirstAndLastName: assertThat(holder.getFirstName()).isEqualTo("Helen") only reads back the fixture's own values
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only ever mocked; no test runs it against stored data
+> - **maintainability · one-place 2** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(BY_SPECIALTY_NAME)" in SpecialtyHolders both state the specialty order
+> - **maintainability · surprise 1** — record SpecialtyHolders(Specialty specialty, List\<Vet> holders): one entry, plural name, built on a term the glossary says to avoid
+> - **maintainability · test-coupling 1** — PAGER_NEXT_CONTROL_ICON = "fa-step-forward" matches icon markup copied from the vet list template
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHolderByFirstAndLastName repeats what the controller test theSpecialtyDirectoryShouldShowEachHolderByFirstAndLastName proves
+> - **doc-fit · stale 1** — "ten further questions stay open" stands although three open questions were added
+> - **doc-fit · contradiction 1** — "a serialized vet collection from a third route" against "a serialized veterinarian collection on a second vet route"
+> - **doc-fit · noise 1** — "the persisted types inherit identity equality from BaseEntity" stands in the design, the Javadoc and, in substance, a test comment
+> - **doc-writing · clear 2** — "nothing links to it, and it carries the navigation every page carries without adding an entry for itself"
+> - **doc-writing · concise 1** — "Recorded after the survey, not during it."
+> - **doc-writing · right-level 2** — Glossary: "until 2026-08-18, a prose noun for a veterinarian"; design: "the last name, first name, and identifier of every veterinarian"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 3 · maintainability 2.25 · doc-fit 3.5 · doc-writing 2.5
 
-> Grouping and ordering sit in  SpecialtyHolders.directory , leaving  VetController.showSpecialtyDirectory  to select data and a view — the Web controller row is respected, and the record is immutable with  List.copyOf  in the compact constructor.  SpecialtyRepository  declares reads only. Two frictions: the patch itself adds  Holder  to ubiquitous-language's Avoid list, then ships  SpecialtyHolders ; and the template's  #{specialties} / #{vets}  keys arrive with no message-bundle change, while the new PRD bullet claims every label is present in each language — a claim the visible evidence does not support. Tests are BDD-named, unit-level, and factory-backed, but  directory.get(0).holders().get(0)  and the field-by-field  getFirstName / getLastName  assertions break the collection-assertion and whole-object rules; the new repository is a Mockito stub.
+> - **design-fit · boundaries 1** — public record SpecialtyHolders(Specialty specialty, List\<Vet> holders); its only caller is the package-private VetController in the same package
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only ever mocked: given(this.specialties.findSpecialties())
+> - **maintainability · one-place 2** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(BY_SPECIALTY_NAME)" in SpecialtyHolders; changing the query order has no effect
+> - **maintainability · surprise 1** — SpecialtyHolders names one directory entry with the term the glossary tells contributors to avoid: "Avoid: ... Holder"
+> - **maintainability · test-coupling 1** — PAGER_NEXT_CONTROL_ICON = "fa-step-forward" and PAGE_LINK_QUERY_PARAMETER = "?page=" copied from another template's markup
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHolderByFirstAndLastName only reads back entity getters; the matching test and the controller test catch the same defects
+> - **doc-fit · stale 1** — "ten further questions stay open" left standing while three open questions are added
+> - **doc-fit · contradiction 1** — "a serialized vet collection from a third route" versus "a serialized veterinarian collection on a second vet route"
+> - **doc-fit · noise 1** — "Matching a veterinarian to a specialty runs on the identifier" with its identity-equality reason, repeated in the Javadoc and a test comment
+> - **doc-writing · clear 1** — "The directory's order is the specialty name, then the last name, first name, and identifier of every veterinarian holding it."
+> - **doc-writing · concise 1** — "Recorded after the survey, not during it."
+> - **doc-writing · right-level 2** — Glossary: "until 2026-08-18, a prose noun for a veterinarian"; design overview: "the persisted types inherit identity equality from  BaseEntity  and define none by value"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 2.5 · doc-fit 3.5 · doc-writing 3.5
 
-> Grouping and ordering live in the immutable SpecialtyHolders record (directory/groupBySpecialtyId), leaving VetController.showSpecialtyDirectory to bind, delegate and select a view; collaborators are constructor-injected. Adding a Repository for Specialty, a lookup value inside the Vet aggregate rather than a root, stretches the catalog's one-per-root rule. Tests are unit-level, framework-free and behavior-named, but specialty(1,"radiology")/vet(2,...) leave bare id literals as mystery values, theSpecialtyDirectoryShouldListEachHolderByFirstAndLastName picks apart Vet's own getters via holders().get(0) instead of a collection assertion, and the specialty/vet factories are duplicated in VetControllerTests. specialtyList.html uses #{specialties}/#{name}/#{vets} yet no message properties are added, so the new PRD bullet claiming every label exists in each language is unbacked. Docs otherwise move thoroughly.
+> - **design-fit · boundaries 1** — public record SpecialtyHolders(Specialty specialty, List\<Vet> holders); its only caller is the package-private VetController in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEachHolderByFirstAndLastName in SpecialtyHoldersTests only reads back entity getters; the controller test catches a wrong name format
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only mocked; no test checks veterinarians render in the right specialty's row
+> - **maintainability · one-place 2** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(BY_SPECIALTY_NAME)" in SpecialtyHolders; changing the query order has no effect
+> - **maintainability · surprise 1** — SpecialtyHolders: a plural name for one specialty entry, using the term the glossary lists under Avoid
+> - **maintainability · test-coupling 1** — PAGER_NEXT_CONTROL_ICON = "fa-step-forward"; paging absence is matched as copied markup text in the rendered page
+> - **doc-fit · stale 1** — "ten further questions stay open" remains although three open questions were added
+> - **doc-fit · contradiction 1** — "a serialized vet collection from a third route" versus "a serialized veterinarian collection on a second vet route"
+> - **doc-fit · noise 1** — "the persisted types inherit identity equality from BaseEntity": matching rationale stands in the design, the Javadoc and a test comment
+> - **doc-writing · clear 1** — "nothing links to it, and it carries the navigation every page carries without adding an entry for itself"
+> - **doc-writing · concise 1** — "Recorded after the survey, not during it."
+> - **doc-writing · right-level 1** — Glossary: "until 2026-08-18, a prose noun for a veterinarian"; design overview: "the persisted types inherit identity equality from BaseEntity and define none by value"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

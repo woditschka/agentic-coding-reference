@@ -27,6 +27,50 @@
     "insertions": 37,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4027,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp is minimal and readable, but it lands in the controller entry point (`int requestedPage = Math.max(page, FIRST_PAGE);`) rather than at the cause site, `findPaginatedForOwnersLastName`, where `page - 1` produces the negative PageRequest; the raw `page` parameter stays in scope as a footgun for future edits. `FIRST_PAGE` with its 1-based/0-based javadoc is a good touch. Tests use proper BDD names (`theOwnerListingShouldShowFirstPageWhenPageIsBelowOne`) and a `@ValueSource(ints = {0, -1})` boundary sweep, but violate stated principles: `new Owner()` calls a production constructor instead of a factory, `\"Franklin\"` and the expected `currentPage` `1` are unnamed literals, and the second test largely duplicates the parameterized one. No visible documentation is made stale.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits at the web boundary where request normalization belongs, threads one `requestedPage` through both `findPaginatedForOwnersLastName` and `addPaginationModel`, and adds no duplication; pushing `Math.max` into `findPaginatedForOwnersLastName` would have given a smaller, caller-proof seam, and the rule remains untestable without booting the framework, widening the pyramid gap. Tests are BDD-named (`theOwnerListingShouldShowFirstPageWhenPageIsBelowOne`), parameterized over 0 and -1, phase-separated without narration, and assert observable behavior (`model().attribute(\"currentPage\", 1)`). They violate two stated principles: `new Owner()` is a direct production constructor rather than a factory, and `\"Franklin\"` is an unnamed literal. `requestedPage` names the clamped value, not the request's. No visible documentation goes stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The clamp lands in the right place: `int requestedPage = Math.max(page, FIRST_PAGE)` sits at the top of `processFindForm` so both `findPaginatedForOwnersLastName` and `addPaginationModel` see the corrected value, with no duplication and a named `FIRST_PAGE` constant. It remains a listing rule expressed in a controller and testable only through MockMvc, widening the documented pyramid gap. Tests follow the BDD school (`theOwnerListingShouldShowFirstPageWhenPageIsBelowOne`), parameterize 0 and -1, and assert `currentPage`, but `new PageImpl<>(List.of(george(), new Owner()))` calls a production constructor directly and the bare `\"Franklin\"` literal is a mystery value. `requestedPage` names the clamped value while the raw request lives in `page` \u2014 an inversion a reviewer would flag. No visible doc claim goes stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 1,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-08-12T20:35:33+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,175 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4027,
+    "cost_usd": 0.293,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp is minimal and readable, but it lands in the controller entry point (`int requestedPage = Math.max(page, FIRST_PAGE);`) rather than at the cause site, `findPaginatedForOwnersLastName`, where `page - 1` produces the negative PageRequest; the raw `page` parameter stays in scope as a footgun for future edits. `FIRST_PAGE` with its 1-based/0-based javadoc is a good touch. Tests use proper BDD names (`theOwnerListingShouldShowFirstPageWhenPageIsBelowOne`) and a `@ValueSource(ints = {0, -1})` boundary sweep, but violate stated principles: `new Owner()` calls a production constructor instead of a factory, `\"Franklin\"` and the expected `currentPage` `1` are unnamed literals, and the second test largely duplicates the parameterized one. No visible documentation is made stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to 1 before the repository query",
+            "proven_by": "theOwnerListingShouldShowFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page value below 1 yields currentPage 1 in the listing model",
+            "proven_by": "theOwnerListingShouldShowFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page value below 1 combined with a last name filter shows first page",
+            "proven_by": "theLastNameSearchShouldShowFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or more passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theLastNameSearchShouldShowFirstPageWhenPageIsBelowOne repeats the page=0 check through the same Math.max line",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The lowest page number the listing accepts.\" Lower values are accepted too and shown as the first page.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits at the web boundary where request normalization belongs, threads one `requestedPage` through both `findPaginatedForOwnersLastName` and `addPaginationModel`, and adds no duplication; pushing `Math.max` into `findPaginatedForOwnersLastName` would have given a smaller, caller-proof seam, and the rule remains untestable without booting the framework, widening the pyramid gap. Tests are BDD-named (`theOwnerListingShouldShowFirstPageWhenPageIsBelowOne`), parameterized over 0 and -1, phase-separated without narration, and assert observable behavior (`model().attribute(\"currentPage\", 1)`). They violate two stated principles: `new Owner()` is a direct production constructor rather than a factory, and `\"Franklin\"` is an unnamed literal. `requestedPage` names the clamped value, not the request's. No visible documentation goes stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page for the query",
+            "proven_by": "theOwnerListingShouldShowFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 is shown as currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldShowFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 with a last name filter shows the first page",
+            "proven_by": "theLastNameSearchShouldShowFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "existing /owners?page=1 test covers 1; none visible in the patch above 1"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "The lowest page number the listing accepts.",
+            "why_false": "The listing now accepts values below 1 and shows the first page for them."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theLastNameSearchShouldShowFirstPageWhenPageIsBelowOne exercises the same clamp as theOwnerListingShouldShowFirstPageWhenPageIsBelowOne",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "The lowest page number the listing accepts.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The clamp lands in the right place: `int requestedPage = Math.max(page, FIRST_PAGE)` sits at the top of `processFindForm` so both `findPaginatedForOwnersLastName` and `addPaginationModel` see the corrected value, with no duplication and a named `FIRST_PAGE` constant. It remains a listing rule expressed in a controller and testable only through MockMvc, widening the documented pyramid gap. Tests follow the BDD school (`theOwnerListingShouldShowFirstPageWhenPageIsBelowOne`), parameterize 0 and -1, and assert `currentPage`, but `new PageImpl<>(List.of(george(), new Owner()))` calls a production constructor directly and the bare `\"Franklin\"` literal is a mystery value. `requestedPage` names the clamped value while the raw request lives in `page` \u2014 an inversion a reviewer would flag. No visible doc claim goes stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is queried as the first page, not failing",
+            "proven_by": "theOwnerListingShouldShowFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 is shown as currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldShowFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 combined with a last name filter shows first page",
+            "proven_by": "theLastNameSearchShouldShowFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page above 1 passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [
+          {
+            "statement": "The lowest page number the listing accepts.",
+            "why_false": "The listing accepts lower values too and shows the first page for them; it refuses none."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "int requestedPage = Math.max(page, FIRST_PAGE); names the corrected page, while page holds what was requested",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theLastNameSearchShouldShowFirstPageWhenPageIsBelowOne exercises the same clamp with page 0 as the parameterized listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The lowest page number the listing accepts\" versus \"show the first page rather than failing the request\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 1,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.5,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-12-owners-page-param-r3",

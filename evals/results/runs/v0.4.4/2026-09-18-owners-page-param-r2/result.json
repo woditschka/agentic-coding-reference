@@ -27,6 +27,50 @@
     "insertions": 39,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3597,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix sits in the right layer. `Math.max(requestedPage, 1)` in `OwnerController.processFindForm` normalizes the request parameter, which the Web controller row explicitly counts as binding, not a business rule. The test follows the BDD naming scheme (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), is parameterized over 0 and -1, uses named values (`firstPage`, `firstPageIndex` derived from `firstPage`, `emptySearch`) and adds factories (`anOwner`, `aPageOfSeveralOwners`). However, its `verify(...argThat(pageable.getPageNumber()...))` checks how the controller calls the repository, which leans toward implementation detail. The inline comment `// pages are 1-based...` mostly restates the code. On docs, the PRD gains REQ-OWN-005 with a done-when line and edge case 4, and the system-design OwnerController row now traces to REQ-OWN-005.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix sits in the right layer. `Math.max(requestedPage, 1)` in `OwnerController.processFindForm` is parameter normalization, which the Web controller row explicitly counts as binding, not a business rule. Renaming the parameter to `requestedPage` with `name = \"page\"` keeps the URL contract. The comment \"pages are 1-based; a page below 1 means the first page\" mostly restates the code. The parameterized test has a BDD name (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), blank-line phases, a derived `firstPageIndex` and a named `emptySearch`. It adds an `anOwner()` factory. However, it relies on a Mockito stub and an `argThat` interaction check on the repository's pageable, which leans toward asserting implementation detail. The PRD gains REQ-OWN-005 with acceptance criteria and an edge case, and system-design traces it to OwnerController, so no stale claim remains.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix sits in the right place. `OwnerController.processFindForm` clamps the page with `Math.max(requestedPage, 1)`, and the Web controller row explicitly counts parameter normalization as binding, not a business rule. The test is parameterized with `@ValueSource(ints = {0, -1})`, uses a BDD name (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), derives `firstPageIndex` from `firstPage`, and adds `anOwner()` and `aPageOfSeveralOwners()` factories. It still relies on Mockito `given`/`verify(argThat(...))`, which the principles tolerate but do not encourage, and verifying the pageable leans slightly toward checking interactions. The inline comment `// pages are 1-based...` partly repeats what the code says. The docs stay current: the PRD adds REQ-OWN-005 with a done-when line and an edge case, and system-design maps REQ-OWN-005 to OwnerController.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-18T01:09:21+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,127 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3597,
+    "cost_usd": 0.3008,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix sits in the right layer. `Math.max(requestedPage, 1)` in `OwnerController.processFindForm` normalizes the request parameter, which the Web controller row explicitly counts as binding, not a business rule. The test follows the BDD naming scheme (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), is parameterized over 0 and -1, uses named values (`firstPage`, `firstPageIndex` derived from `firstPage`, `emptySearch`) and adds factories (`anOwner`, `aPageOfSeveralOwners`). However, its `verify(...argThat(pageable.getPageNumber()...))` checks how the controller calls the repository, which leans toward implementation detail. The inline comment `// pages are 1-based...` mostly restates the code. On docs, the PRD gains REQ-OWN-005 with a done-when line and edge case 4, and the system-design OwnerController row now traces to REQ-OWN-005.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 (0, -1) is served as page 1",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter still binds under the name \"page\"",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 combined with a non-empty last name search",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"A page number below 1 is served as the first page for every search\" repeats the REQ-OWN-005 prose and its Done-when entry",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix sits in the right layer. `Math.max(requestedPage, 1)` in `OwnerController.processFindForm` is parameter normalization, which the Web controller row explicitly counts as binding, not a business rule. Renaming the parameter to `requestedPage` with `name = \"page\"` keeps the URL contract. The comment \"pages are 1-based; a page below 1 means the first page\" mostly restates the code. The parameterized test has a BDD name (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), blank-line phases, a derived `firstPageIndex` and a named `emptySearch`. It adds an `anOwner()` factory. However, it relies on a Mockito stub and an `argThat` interaction check on the repository's pageable, which leans toward asserting implementation detail. The PRD gains REQ-OWN-005 with acceptance criteria and an edge case, and system-design traces it to OwnerController, so no stale claim remains.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to page 1",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page value of 1 or more is passed through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds explicitly to requestedPage",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(eq(emptySearch), argThat(pageable -> pageable.getPageNumber() == firstPageIndex));",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "A page number below 1 is served as the first page for every search (also in the REQ-OWN-005 prose and its done-when line)",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix sits in the right place. `OwnerController.processFindForm` clamps the page with `Math.max(requestedPage, 1)`, and the Web controller row explicitly counts parameter normalization as binding, not a business rule. The test is parameterized with `@ValueSource(ints = {0, -1})`, uses a BDD name (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), derives `firstPageIndex` from `firstPage`, and adds `anOwner()` and `aPageOfSeveralOwners()` factories. It still relies on Mockito `given`/`verify(argThat(...))`, which the principles tolerate but do not encourage, and verifying the pageable leans slightly toward checking interactions. The inline comment `// pages are 1-based...` partly repeats what the code says. The docs stay current: the PRD adds REQ-OWN-005 with a done-when line and an edge case, and system-design maps REQ-OWN-005 to OwnerController.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "PRD edge case 4, \"A page number below 1 is served as the first page\", repeats the REQ-OWN-005 prose and its Done-when entry",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 1.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-09-18-owners-page-param-r2",

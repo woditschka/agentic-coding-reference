@@ -38,24 +38,35 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3.5 (±1) | 4 (±0) | 4 (±0) | 4.5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 4 (±1) | 5 (±0) | 4 (±0.25) |
 
-Median (spread) over 2 sample(s) (3 requested) · rubric `rubric-v1.md` · `claude-opus-5` · $0.37. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.27. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix is minimal and correctly placed at the single entry point:  int requestedPage = Math.max(page, 1)  is threaded to both  findPaginatedForOwnersLastName  and  addPaginationModel , leaving no unclamped path. But it adds a fourth rule to a controller, which the architecture brief flags as a fresh violation, and the clamp is exactly the kind of rule extractable into a unit-testable seam, so the test must boot MockMvc. The test is strong: BDD name  theOwnerSearchShouldTreatPageBelowOneAsFirstPage , boundary and negative values via  @ValueSource(ints = {0, -3}) , an anonymous factory  createAnOwner() , meaningful  ownersOnFirstPage , and an assertion on  currentPage  rather than mere HTTP 200; its Javadoc mildly restates the code. No docs move, and the catalog's enumeration of controller-resident rules is now arguably incomplete.
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, 1); the name says requested, but it holds the corrected page while  page  holds the request
+> - **doc-writing · clear 1** — anything below that is a caller mistake rather than an error, so it falls back to the first page
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The clamp sits at the HTTP boundary alongside the existing  @RequestParam(defaultValue = "1") , which is request normalization rather than a new domain rule, so the Web controller row is respected; a cleaner seam was  findPaginatedForOwnersLastName , whose  page - 1  is the actual failure point, since the clamp instead must be threaded through two call sites (lines 111, 125). The two-line comment above  int requestedPage  narrates what  Math.max(page, 1)  already says. The test is BDD-named, parameterized over the 0 and -3 boundary, constructs through the new  createAnOwner()  factory, and asserts observable  currentPage  rather than internals; the factory returns a bare  Owner  instead of auto-generated unique values, and its javadoc restates the name. No document in evidence is left stale.
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, 1); the name says requested, but it holds the corrected page, while page holds the requested one
+> - **doc-writing · clear 1** — anything below that is a caller mistake rather than an error, so it falls back to the first page
+
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 3.75
+
+> - **doc-writing · clear 1** — anything below that is a caller mistake rather than an error, so it falls back to the first page
+> - **doc-writing · concise 1** — An owner with no field values set: used where a test needs a second owner to exist
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3.5 · test-quality 4 · maintainability 4 · doc-fit 4.5
 
 ## Named-defect probes
 

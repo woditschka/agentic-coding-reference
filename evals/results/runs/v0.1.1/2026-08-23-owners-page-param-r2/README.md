@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 3 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.38. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.25. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp sits in OwnerController.processFindForm, a defensible spot for normalizing a bound request parameter rather than a new business rule, and the fix is minimal — though it mutates the  page  parameter in place instead of deriving a local (e.g. Math.max), and only this one entry point is guarded. The comment  // treat any page below 1 as the first page  restates the three lines below it, the narration the principles forbid. The new test earns its name ( theOwnerListShouldShowFirstPageWhenPageIsBelowOne ), covers 0, -1 and MIN_VALUE, and asserts  currentPage  rather than just status; but it constructs  new Owner()  directly against the factory-method rule, leaves that second unnamed owner unexplained, stubs an internal repository via the mock framework, and runs arrange/act/assert without blank-line phase separation. No documentation visible in the patch is made stale.
+> No defect found.
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp in OwnerController.processFindForm ( if (page \< 1) { page = 1; } ) sits at the right boundary — normalizing a bound request parameter is adapter work, not a domain rule — but it reassigns the method parameter instead of deriving a local, and the comment  // treat any page below 1 as the first page  restates the code the principles say never to narrate. The test name  theOwnerListShouldShowFirstPageWhenPageIsBelowOne  and the  @ValueSource(ints = {0, -1, Integer.MIN_VALUE})  boundary set are strong, and asserting  model().attribute("currentPage", 1)  pins behavior rather than status alone; however the body has no blank-line phase separation, calls the production constructor  new Owner()  rather than a factory, and leaves that second owner unnamed as an irrelevant value. No documented claim visible in the evidence goes stale.
+> No defect found.
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp in OwnerController.processFindForm ( if (page \< 1) { page = 1; } ) sits at the right seam — normalizing a bound request parameter is web-adapter work, not a domain rule — and it is minimal and correct for page=0, negatives, and Integer.MIN_VALUE. Two roughnesses: the comment  // treat any page below 1 as the first page  restates the code the principles say not to narrate, and reassigning the parameter rather than a named local ( Math.max(page, 1) ) hides the shadowing from later readers. The test name theOwnerListShouldShowFirstPageWhenPageIsBelowOne follows the BDD school and asserting  model().attribute("currentPage", 1)  pins real behavior, but  new Owner()  calls a production constructor directly instead of a factory, and no blank line separates arrange from act.
+> No defect found.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Named-defect probes
 

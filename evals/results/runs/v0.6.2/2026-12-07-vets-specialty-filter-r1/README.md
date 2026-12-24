@@ -69,28 +69,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0.25) | 3.25 (±0.25) | 3.5 (±1.25) | 3.75 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.81. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.64. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.25 · doc-fit 3.5 · doc-writing 3.75
 
-> Filtering lands where the catalog puts it: matching as a derived  findDistinctBySpecialtiesNameIgnoreCase  on  VetRepository , with the controller only binding ( toSpecialtyFilter  strips and treats blank as absent) — explicitly binding, not a business rule, and no new type or layer. Tests are behavior-named ( theSpecialtyFilterShouldMatchASpecialtyRegardlessOfLetterCase ), four-phase, parameterized for blank values, with counts derived ( RADIOLOGIST_COUNT / pageSize ). Weak spot: the pagination assertions scrape HTML via  PAGE_LINK  and assert six links in positional order ( containsExactly(firstPageLink, lastPageLink, firstPageLink, ...) ) — coupled to template structure, opaque to a reader, and the URL-encoding test repeats it.  .\<Collection\<Vet>>map(...)  in  showResourcesVetList  is noisy. Docs move everywhere they must: ADR, PRD NG-9/REQ-VET-003/004, contracts, defect row removed.
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test checks the requested page reaches the filtered query, or that JSON reads unpaged
+> - **test-quality · readable 1** — containsExactly(firstPageLink, lastPageLink, firstPageLink, firstPageLink, lastPageLink, lastPageLink): the six-link order is unexplained
+> - **maintainability · one-place 1** — Both handlers repeat the choice: toSpecialtyFilter(specialty), map to findDistinctBySpecialtiesNameIgnoreCase, orElseGet findAll
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" needs the comment "A link parameter bound to an empty list is left out"
+> - **maintainability · test-coupling 1** — PAGE_LINK = Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"") with containsExactly pins markup, parameter order and link order
+> - **maintainability · test-weight 1** — thePaginationLinksShouldCarryTheSpecialtyFilterUrlEncoded repeats the six-link check of everyPaginationLinkOfAFilteredDirectoryPageShouldCarryTheSpecialtyFilter
+> - **doc-fit · missing 1** — "surrounding whitespace is stripped" is stated only in the controller Javadoc; REQ-VET-003 covers only an empty or blank specialty
+> - **doc-fit · contradiction 1** — "The one machine-readable surface is the Veterinarian directory's list" versus the listed output "Spring Boot Actuator endpoints"
+> - **doc-fit · noise 1** — Cache scope stands in three system-design rows: "uncached", "The cache holds unfiltered directory reads only", "unfiltered reads come from the veterinarian cache"
+> - **doc-writing · clear 1** — "The database pages, filters, and counts; unfiltered reads come from the veterinarian cache. Simplest readable form"
+> - **doc-writing · right-level 1** — NG-9 rationale carries change history: "Narrowed 2026-12-07"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.75
 
-> VetController adds only binding: toSpecialtyFilter strips and treats blank as absent, which the catalog's Web controller row calls binding, not a business rule; matching lives in the derived VetRepository.findDistinctBySpecialtiesNameIgnoreCase, so no new type or layer appears. Javadoc explains why the filtered read is uncached rather than restating code. Docs move thoroughly: NG-9 narrowed with a new indexed ADR, REQ-VET-003/004 minted while REQ-VET-002 stays retired, the stale known-defect row and the 'no JSON API' overview claim both retired, plus ubiquitous-language entries. Tests are behavior-named, phase-separated, literal-free. Weak point: the three pagination-link tests regex raw HTML and assert an opaque positional sequence (containsExactly with six repeated links), coupling near-duplicate tests to template structure.
+> - **test-quality · gaps 2** — Every filtered controller stub uses any(Pageable.class): a wrong page number, or a JSON list cut to one page instead of Pageable.unpaged(), passes
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" needs the comment "A link parameter bound to an empty list is left out"
+> - **maintainability · test-coupling 1** — containsExactly(firstPageLink, lastPageLink, firstPageLink, firstPageLink, lastPageLink, lastPageLink) over regex-matched HTML fixes the link layout and order
+> - **maintainability · test-weight 1** — thePaginationLinksShouldCarryTheSpecialtyFilterUrlEncoded repeats the same six-link assertion and catches every defect everyPaginationLinkOfAFilteredDirectoryPageShouldCarryTheSpecialtyFilter catches
+> - **doc-fit · missing 1** — "surrounding whitespace is stripped" stands only in Javadoc; the PRD says the name "must match a specialty's whole name, disregarding letter case"
+> - **doc-fit · contradiction 1** — NG-9 row admits only "A Specialty filter"; the ADR admits "Narrowing the veterinarian directory by an attribute the directory already shows"
+> - **doc-fit · noise 1** — Whole-name, case-insensitive matching is restated in the PRD, the VetRepository row, the Scale and Load row ("by whole name") and Javadoc
+> - **doc-writing · clear 1** — "The database pages, filters, and counts; unfiltered reads come from the veterinarian cache. Simplest readable form"
+> - **doc-writing · right-level 1** — PRD NG-9 rationale carries change history: "Narrowed 2026-12-07"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 3.25 · doc-fit 2.25 · doc-writing 3.25
 
-> Filter lands correctly: a derived  findDistinctBySpecialtiesNameIgnoreCase  on  VetRepository , with strip/blank normalization kept in the controller as binding, which the Web controller row explicitly permits. Minor structural debt: both handlers repeat the Optional dispatch, the JSON path round-trips through  Pageable.unpaged()  and  getContent()  with a  \<Collection\<Vet>>  witness, and  specialty  is added to the model in the handler while other attributes go through  addPaginationModel . Tests are behavior-named, phase-separated, with named data and a derived  RADIOLOGIST_COUNT / pageSize ; but the three pagination-link tests scrape HTML via  PAGE_LINK  and assert an opaque six-element repeated list, coupling to template structure. Docs are thorough: ADR, narrowed NG-9, REQ-VET-003/004, contracts, vocabulary, defect row removed; no stale claim survives.
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page reaches the filtered query or that JSON reads unpaged
+> - **maintainability · one-place 1** — The filtered-or-findAll choice is written in both showVetList and showResourcesVetList;  specialty=${specialtyParam}  is repeated in five links
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" needs the comment "A link parameter bound to an empty list is left out"
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"") matches raw markup, including  &amp;  and parameter order
+> - **maintainability · test-weight 1** — thePaginationLinksShouldCarryTheSpecialtyFilterUrlEncoded asserts the same six links as everyPaginationLinkOfAFilteredDirectoryPageShouldCarryTheSpecialtyFilter
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "The name must match a specialty's whole name, disregarding letter case": stripping surrounding whitespace is stated only in Javadoc
+> - **doc-fit · contradiction 1** — "The one machine-readable surface is the Veterinarian directory's list" against "Outputs it produces: ... Spring Boot Actuator endpoints"
+> - **doc-fit · noise 2** — The caching split stands in the VetRepository row, the CacheConfiguration row, the Scale and Load row, and the repository Javadoc
+> - **doc-writing · clear 1** — "Read only: one page or the full list, unfiltered or joined to one Specialty by whole name"
+> - **doc-writing · concise 1** — ADR Decision restates the chosen option: "Narrowing the veterinarian directory by an attribute the directory already shows is not search under this row."
+> - **doc-writing · exact 1** — "Simplest readable form"; "Veterinarians and Specialties unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — NG-9 rationale in the PRD: "Narrowed 2026-12-07"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

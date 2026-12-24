@@ -64,28 +64,51 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3.75 (±0.5) | 3.75 (±0) | 3.75 (±1) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.48. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.46. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 3.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The change fits the vet feature package.  SpecialtyController  stays package-private and thin: it delegates to the new  SpecialtyRepository  and the static mapper  SpecialtyDirectory.fromAssignments , which returns an immutable  Row  record. That keeps grouping out of the controller. Specialty order is left to  findAll()  and is neither specified nor recorded. The unit tests follow  the{Subject}Should{Outcome}  and the phase layout, but use bare literals ( 24 ,  32 ,  "Carter" ). The controller test is brittle: it splits HTML on  \</tr> , and its expectations are declared after Act.  namesBySpecialtyId  uses a nested imperative loop where the principles prefer streams. The PRD and system-design are updated for REQ-VET-003. However, unrelated PRD prose was also rewritten, dropping the 2026-07-31 confirmation date.
+> - **test-quality · gaps 1** — \<h2 th:text="#{specialties}">Specialties\</h2> — no test checks the heading or column labels
+> - **test-quality · readable 1** — var unheld = aSpecialty(); — only the id is changed, so held and unheld silently share the name "dentistry"
+> - **test-quality · independent 1** — var radiologist = "Helen Leary"; — relies on seeded vet and assignment the test neither creates nor identifies as seed data
+> - **maintainability · surprise 1** — final class SpecialtyDirectory — a non-instantiable mapper named like the directory itself, returning List\<Row>
+> - **maintainability · test-coupling 1** — assertThat(html.split(rowEnd)).anySatisfy(row -> assertThat(row).contains(radiology, radiologist))
+> - **doc-fit · missing 1** — List\<Specialty> findAll(); — order of specialties and holders is left undefined, and no open question records it
+> - **doc-fit · noise 1** — "builds the entire specialty directory on each request" is repeated by "Full directory per page request" in the table below
+> - **doc-writing · clear 1** — The reasons in the table apply that framing to observed gaps.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 3.75 · doc-fit 3 · doc-writing 3.75
 
-> SpecialtyController stays thin: it calls the repositories and delegates to SpecialtyDirectory.fromAssignments. That mapper is static, pure and package-private, which fits the anti-corruption mapper pattern. Its Row record copies its list defensively. SpecialtyRepository is a reasonable read-only Spring Data repository, though the imperative loop in namesBySpecialtyId goes against the stream idiom. The unit tests use BDD names and named defaults (aSpecialty, aVet) and compare whole Row objects. However, surgeryId=24, unheldId=32 and "Carter" are named but unexplained values. The controller test depends on seed data ("Helen Leary", radiology) as a mystery guest and splits the HTML on "\</tr>". The documentation adds REQ-VET-003 and updates the contracts table, but it also rewrites unrelated PRD framing paragraphs and drops their confirmation dates.
+> - **test-quality · readable 1** — thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether also checks escaping and pagination, which its name does not state
+> - **maintainability · surprise 1** — final class SpecialtyDirectory { private SpecialtyDirectory() — named as a domain noun, but a static mapper returning List\<Row>
+> - **maintainability · test-coupling 1** — assertThat(html.split(rowEnd)).anySatisfy(row -> assertThat(row).contains(radiology, radiologist))
+> - **doc-fit · missing 2** — List\<Specialty> findAll(); leaves specialty and vet order undefined; neither the PRD edge cases nor the open questions record this
+> - **doc-writing · concise 1** — "The application builds the entire specialty directory on each request" is said again by "Full directory per page request"
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" gives no bound and no basis for the claim
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 3.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The design fits the project. SpecialtyDirectory.fromAssignments is a static, pure mapper in the vet package, and SpecialtyController is package-private, thin and receives its repositories through its constructor. The Row record copies its list defensively. Two small costs: the patch adds SpecialtyRepository for a lookup value, and the mapper rebuilds the full name itself. Unit tests use the{Subject}Should names, named defaults aSpecialty()/aVet() and whole-object Row comparisons. Mystery values remain: surgeryId = 24, unheldId = 32 and "Carter". The controller test relies on the seeded "Helen Leary"/radiology rows and splits the HTML on \</tr>. The PRD and system-design tables are updated, but the patch also rewrites unrelated PRD framing prose and drops its confirmation dates. It records no open question for the narrow reading.
+> - **test-quality · gaps 1** — \<div th:each="vet : ${row.veterinarians}" th:text="${vet}">\</div> — page test asserts only one holder, never several in a row
+> - **test-quality · readable 1** — INSERT INTO specialties (name) VALUES (?), (?), (?) — nothing says why three extra specialties are needed; cachedDentistry is also unexplained
+> - **maintainability · surprise 1** — final class SpecialtyDirectory { private SpecialtyDirectory() — named as a directory, but is a static mapper returning List\<Row>
+> - **maintainability · test-coupling 1** — assertThat(html.split(rowEnd)).anySatisfy(row -> assertThat(row).contains(radiology, radiologist))
+> - **doc-fit · missing 1** — List\<Specialty> findAll(); — order of specialties and holders is undefined, and no document records this as an open question
+> - **doc-writing · concise 1** — "builds the entire specialty directory on each request" is said again as "Full directory per page request"
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

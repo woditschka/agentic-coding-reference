@@ -2291,8 +2291,8 @@ class JudgeSpendColumn(unittest.TestCase):
                 ),
             ]
         )
-        row = next(line for line in lines if "3 · ?" in line)
-        self.assertTrue(row.endswith("| 3 · 3 | 3 · 3 | 3 · 3 | 3 · ? |"))
+        row = next(line for line in lines if "3 · ? |" in line)
+        self.assertTrue(row.endswith("| 3 · 3 | 3 · 3 | 3 · 3 | 3 · ? | 3 · 3 |"))
 
     def test_an_unsafe_folder_renders_plain_reps_in_both_judge_tables(self) -> None:
         # r2 carries a different rubric so the cell splits and the
@@ -2584,8 +2584,8 @@ class RunPage(unittest.TestCase):
         self.assertIn("## Judge (advisory)", judged)
         self.assertIn("4 (±1)", judged)
         self.assertIn("$0.56", judged)
-        self.assertIn("rationales: `result.json`", judged)
-        self.assertNotIn("Per-sample rationales", judged)
+        self.assertIn("samples: `result.json`", judged)
+        self.assertNotIn("Per-sample findings", judged)
 
     def test_judge_sample_rationales_render_neutralized(self) -> None:
         page = render_run_page(
@@ -2610,10 +2610,10 @@ class RunPage(unittest.TestCase):
             ),
             [],
         )
-        self.assertIn("Per-sample rationales", page)
+        self.assertIn("Per-sample findings", page)
         self.assertIn("**Sample 1** — design-fit 4 · test-quality 4", page)
         self.assertIn("> Clean fix. \\</details> escapes nothing.", page)
-        self.assertIn("rationales below", page)
+        self.assertIn("findings below", page)
         self.assertIn("Median (spread) over 3 sample(s)", page)
         self.assertIn("4 (±0)", page)
         self.assertNotIn("4.0", page)
@@ -2623,7 +2623,71 @@ class RunPage(unittest.TestCase):
         self.assertIn("**Sample 3** — design-fit 5", page)
         self.assertIn("> ~~~ no fence opens here", page)
         self.assertNotIn("\n~~~", page)
-        self.assertNotIn("rationales: `result.json`", page)
+        self.assertNotIn("samples: `result.json`", page)
+
+    def test_a_sample_lists_each_defect_with_its_rating_and_evidence(self) -> None:
+        finding = {
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2,
+            "evidence": "no test sends </details> a blank date",
+        }
+        page = render_run_page(
+            a_manifest(),
+            a_result(
+                quality_judge={
+                    "median": dict.fromkeys(JUDGE_FACETS, 3.0),
+                    "samples": [
+                        dict.fromkeys(JUDGE_FACETS, 3.0) | {"findings": [finding]}
+                    ],
+                }
+            ),
+            [],
+        )
+        self.assertIn(
+            "> - **test-quality · gaps 2** — no test sends \\</details> a blank date",
+            page,
+        )
+
+    def test_a_link_in_the_judges_evidence_stays_text(self) -> None:
+        page = self.page_with_findings(
+            [
+                {
+                    "facet": "doc_fit",
+                    "question": "stale",
+                    "rating": 1,
+                    "evidence": "![x](http://example.com/p.png)",
+                }
+            ]
+        )
+        self.assertIn("!\\[x\\](http://example.com/p.png)", page)
+
+    def test_a_reading_without_a_defect_is_listed_as_such(self) -> None:
+        self.assertIn("> No defect found.", self.page_with_findings([]))
+
+    def page_with_findings(self, findings: list[dict[str, object]]) -> str:
+        sample = dict.fromkeys(JUDGE_FACETS, 3.0) | {"findings": findings}
+        judge = {"median": dict.fromkeys(JUDGE_FACETS, 3.0), "samples": [sample]}
+        return render_run_page(a_manifest(), a_result(quality_judge=judge), [])
+
+    def test_the_scores_a_later_judge_replaced_stay_on_the_page(self) -> None:
+        page = render_run_page(
+            a_manifest(),
+            a_result(
+                quality_judge={"median": dict.fromkeys(JUDGE_FACETS, 3.0)},
+                earlier_quality_judges=[
+                    {
+                        "rubric": SOME_RUBRIC,
+                        "model": SOME_MODEL,
+                        "median": {"design_fit": 5, "doc_fit": 4},
+                    }
+                ],
+            ),
+            [],
+        )
+        self.assertIn(
+            f"- `{SOME_RUBRIC}` · `{SOME_MODEL}`: design-fit 5 · doc-fit 4", page
+        )
 
     def test_the_median_basis_is_the_parsed_count_not_the_requested(self) -> None:
         page = render_run_page(

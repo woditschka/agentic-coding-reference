@@ -38,28 +38,42 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 3.75 (±0.25) | 5 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.34. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 3.5 · doc-fit 5 · doc-writing 3.75
 
-> The clamp lands in the web controller, where the principles place request normalization, and  FIRST_PAGE  plus  Math.max(page, FIRST_PAGE)  (OwnerController.java:53,99) add no business rule; the deduction is that the raw  page  parameter stays in scope and unused after line 99, so a future edit silently reintroduces the defect. Tests are behavior-named, parameterized over both filtered and unfiltered cases, use  anOwner() / aPageOfSeveralOwners()  factories and named constants, and carry no phase comments; but  pageIndexRequestedFor  adds new ArgumentCaptor/ verify  interaction assertions, which the mocking policy tolerates rather than encourages, and  int existingPage = 2  is a bare local. Documentation is complete: REQ-OWN-005, two done-when rows, an edge case, two open questions, and the updated  OwnerController  contract row.
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = "1") int page, which states the same first page
+> - **maintainability · test-coupling 1** — private static final int FIRST_PAGE = 1; copied into the test; verify(this.owners).findByLastNameStartingWith(eq(lastNameFilter), pageable.capture())
+> - **maintainability · test-weight 1** — @CsvSource({ "0, ''", "-1, ''", "0, Franklin", "-1, Franklin" }) — the filter rows repeat the same unconditional correction
+> - **doc-writing · clear 1** — A request for a page of the listing before the first opens the first page rather than failing
+> - **doc-writing · right-level 1** — Only the owner listing was reported and decided (2026-09-08). / The report covered only pages before the first.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 3.75
 
-> The fix is one line in the right layer:  int pageToShow = Math.max(page, FIRST_PAGE)  in OwnerController.processFindForm, with both downstream uses switched over — request normalization is exactly what system-design assigns to the controller, and no business rule is added. Tests are strong:  theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested  is a true BDD name, the CsvSource covers 0/-1 filtered and unfiltered,  anOwner() / aPageOfSeveralOwners()  are test-owned factories, and the second test derives  existingPage - 1 . The deduction:  pageIndexRequestedFor  adds a new ArgumentCaptor/ verify  on the mocked repository, asserting a collaborator interaction the  currentPage  model attribute already proves, and couples the suite to the repository signature.  existingPage  stays a bare local while peers are constants. Docs move fully: REQ-OWN-005, done-when rows, edge case 4, open questions, and the OwnerController contract row.
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-weight 1** — @CsvSource({ "0, ''", "-1, ''", "0, Franklin", "-1, Franklin" })
+> - **doc-writing · clear 1** — A request for a page of the listing before the first opens the first page rather than failing
+> - **doc-writing · right-level 1** — the way the owner listing now does?** Only the owner listing was reported and decided (2026-09-08).
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 3.75
 
-> The clamp lives in OwnerController.processFindForm ( int pageToShow = Math.max(page, FIRST_PAGE) ), which is exactly where the principles place request normalization; no new business rule enters the controller, and both call sites use the corrected value with no duplication. Tests are behavior-named ( theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested ), parameterized over filtered and unfiltered cases, phase-separated without narration, and route construction through  anOwner() / aPageOfSeveralOwners() ; the derived  existingPage - 1  is exemplary. Weaker points:  pageIndexRequestedFor  asserts on a captured Pageable, i.e. collaborator interaction rather than owned behavior, and adds a fresh Mockito ArgumentCaptor where the model assertion largely suffices;  pageToShow  coexisting with  page  is a small future footgun. Docs move fully: REQ-OWN-005, done-when rows, edge case 4, open questions, and the OwnerController contract row.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") int page keeps its own literal first page
+> - **maintainability · test-weight 1** — @CsvSource({ "0, ''", "-1, ''", "0, Franklin", "-1, Franklin" }): the full cross product repeats the same clamp defect
+> - **doc-writing · clear 1** — A request for a page of the listing before the first opens the first page rather than failing
+> - **doc-writing · right-level 1** — the way the owner listing now does?** Only the owner listing was reported and decided (2026-09-08)
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

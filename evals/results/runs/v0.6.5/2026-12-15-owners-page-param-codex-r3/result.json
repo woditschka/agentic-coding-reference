@@ -16,6 +16,51 @@
     "insertions": 50,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3133,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is one line in the controller, `int currentPage = Math.max(1, page);`, and `currentPage` is passed to both `findPaginatedForOwnersLastName` and `addPaginationModel`. The principles call clamping a request parameter binding, so a web-layer fix fits. The new tests use the BDD naming style, and the parameterized name lists every row (zero, -1, `Integer.MIN_VALUE`). The fallback `Page.empty()` plus the `argThat` stub checks the requested page index through the listing itself, not through an interaction assertion. That stub setup is heavier than the assertions, though, and the `answer(...)`/`PageImpl` total arithmetic is hard to follow. Local values such as `firstPageIndex` are named, which is good. The PRD gains REQ-OWN-005 with a done-when line, and the system-design trace row is updated.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix `int currentPage = Math.max(1, page);` sits in `OwnerController.processFindForm`, and the principles say normalizing a request parameter to its permitted range is binding, so it belongs there. It is used for both the repository query and `addPaginationModel`, so nothing is duplicated. The parameterized test `theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger` names every row, uses named constants (`ZERO_PAGE`, `NEGATIVE_PAGE`) and has clear phases. It checks the page argument through what it produces: an `argThat` stub with a `Page.empty()` fallback. The stubs add Mockito `argThat` and `AdditionalAnswers.answer` setup, which is heavier than needed, and that setup is longer than the assertions. The old `processFindFormSuccess` was renamed and also changed to a page-two scenario. The docs add REQ-OWN-005 to prd.md and update the trace in the system-design.md `OwnerController` row.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix belongs in the controller. `int currentPage = Math.max(1, page);` clamps a request parameter to its permitted range, and the Web controller row of the principles calls that binding, not a business rule. `currentPage` then goes to both `findPaginatedForOwnersLastName` and `addPaginationModel`. The tests use behavior names (`theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger`), and the name covers every table row. They have clear phases, named data, and assert the outcome through `listOwners` and `currentPage`. The `argThat` and `answer(...)` stubbing is heavy, and the setup is longer than the assertions, which the principles treat as a warning sign. The changed test `processFindFormSuccess` was renamed, as the principles ask. The PRD adds REQ-OWN-005 with acceptance criteria, and the system-design traceability row is updated, so no visible doc claim goes stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-15T04:42:21+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -42,46 +87,100 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3133,
+    "cost_usd": 0.3092,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is one line in the controller, `int currentPage = Math.max(1, page);`, and `currentPage` is passed to both `findPaginatedForOwnersLastName` and `addPaginationModel`. The principles call clamping a request parameter binding, so a web-layer fix fits. The new tests use the BDD naming style, and the parameterized name lists every row (zero, -1, `Integer.MIN_VALUE`). The fallback `Page.empty()` plus the `argThat` stub checks the requested page index through the listing itself, not through an interaction assertion. That stub setup is heavier than the assertions, though, and the `answer(...)`/`PageImpl` total arithmetic is hard to follow. Local values such as `firstPageIndex` are named, which is good. The PRD gains REQ-OWN-005 with a done-when line, and the system-design trace row is updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the owner query",
+            "proven_by": "theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger"
+          },
+          {
+            "condition": "Clamped page number is passed to the model as currentPage",
+            "proven_by": "theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger"
+          },
+          {
+            "condition": "Page of 1 or above stays unchanged in query and model",
+            "proven_by": "theOwnerListShouldShowPageTwoWhenRequested"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix `int currentPage = Math.max(1, page);` sits in `OwnerController.processFindForm`, and the principles say normalizing a request parameter to its permitted range is binding, so it belongs there. It is used for both the repository query and `addPaginationModel`, so nothing is duplicated. The parameterized test `theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger` names every row, uses named constants (`ZERO_PAGE`, `NEGATIVE_PAGE`) and has clear phases. It checks the page argument through what it produces: an `argThat` stub with a `Page.empty()` fallback. The stubs add Mockito `argThat` and `AdditionalAnswers.answer` setup, which is heavier than needed, and that setup is longer than the assertions. The old `processFindFormSuccess` was renamed and also changed to a page-two scenario. The docs add REQ-OWN-005 to prd.md and update the trace in the system-design.md `OwnerController` row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page values below 1 are raised to 1",
+            "proven_by": "theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger"
+          },
+          {
+            "condition": "Page values of 1 or above stay unchanged",
+            "proven_by": "theOwnerListShouldShowPageTwoWhenRequested"
+          },
+          {
+            "condition": "Normalized page is used for the owner query",
+            "proven_by": "theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger"
+          },
+          {
+            "condition": "Normalized page is exposed as currentPage in the model",
+            "proven_by": "theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix belongs in the controller. `int currentPage = Math.max(1, page);` clamps a request parameter to its permitted range, and the Web controller row of the principles calls that binding, not a business rule. `currentPage` then goes to both `findPaginatedForOwnersLastName` and `addPaginationModel`. The tests use behavior names (`theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger`), and the name covers every table row. They have clear phases, named data, and assert the outcome through `listOwners` and `currentPage`. The `argThat` and `answer(...)` stubbing is heavy, and the setup is longer than the assertions, which the principles treat as a warning sign. The changed test `processFindFormSuccess` was renamed, as the principles ask. The PRD adds REQ-OWN-005 with acceptance criteria, and the system-design traceability row is updated, so no visible doc claim goes stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to 1 for the owner query",
+            "proven_by": "theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger"
+          },
+          {
+            "condition": "Clamped page, not the requested one, reaches the model as currentPage",
+            "proven_by": "theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger"
+          },
+          {
+            "condition": "Page value above 1 stays unchanged for query and model",
+            "proven_by": "theOwnerListShouldShowPageTwoWhenRequested"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-15-owners-page-param-codex-r3",

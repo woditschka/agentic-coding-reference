@@ -27,6 +27,50 @@
     "insertions": 19,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4517,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is one line in the right layer: `page = Math.max(page, 1);` in `OwnerController.processFindForm` is parameter normalization, which the Web controller catalog row explicitly classifies as binding rather than a business rule, so no new rule lands in the controller. Minor roughness: it reassigns the method parameter instead of binding a local, and it is inserted above the unrelated `// allow parameterless GET` comment, slightly blurring that comment's referent. The test is behavior-named (`theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne`), table-driven over the boundary classes 0 and -1, phase-separated without narration, and uses `george()`/`anOwner()` defaults; it asserts the observable `currentPage` outcome. It does reach for a mock-framework stub (`when(this.owners...)`), tolerated but not preferred, and `twoOwners` does not actually exceed a page. Docs: REQ-OWN-005 added to prd.md with a done-when row and the `OwnerController` Implements column updated; nothing visible is left stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is one line at the right layer: `page = Math.max(page, 1);` in OwnerController.processFindForm, which the Web controller row explicitly classes as request binding, not a business rule, so no new controller rule is introduced and no type or seam is invented. The only structural quibble is mutating the bound parameter in place rather than deriving a local, which hides that `page` below the assignment is no longer the request value. The test is behavior-named (`theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne`), table-driven over the boundary and one value below it, uses the suite's named defaults (`george()`, `anOwner()`), and asserts the observable outcome (200, view, `currentPage` 1) rather than stub interactions; its `twoOwners` fixture does not actually exceed a page, weakening the paging premise. Both prd.md REQ-OWN-005 and the system-design traceability row move with the change.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands where the architecture brief puts it: `page = Math.max(page, 1)` in `processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no new rule leaks into the controller. It reassigns the method parameter instead of binding a local, a small clarity cost, and sits above the pre-existing `// allow parameterless GET` comment so the two read as one block. The test is behavior-named (`theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne`), table-driven over the 0/-1 class, phase-separated without narration, and builds data through `george()`/`anOwner()`; `twoOwners` is incidental naming and the framework stub is the tolerated existing style. Docs move with the code: `[REQ-OWN-005]` plus its done-when row in prd.md, and the `OwnerController` traceability row in system-design.md; no stale claim visible in the evidence survives.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-11-05T20:16:20+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,109 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4517,
+    "cost_usd": 0.2953,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is one line in the right layer: `page = Math.max(page, 1);` in `OwnerController.processFindForm` is parameter normalization, which the Web controller catalog row explicitly classifies as binding rather than a business rule, so no new rule lands in the controller. Minor roughness: it reassigns the method parameter instead of binding a local, and it is inserted above the unrelated `// allow parameterless GET` comment, slightly blurring that comment's referent. The test is behavior-named (`theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne`), table-driven over the boundary classes 0 and -1, phase-separated without narration, and uses `george()`/`anOwner()` defaults; it asserts the observable `currentPage` outcome. It does reach for a mock-framework stub (`when(this.owners...)`), tolerated but not preferred, and `twoOwners` does not actually exceed a page. Docs: REQ-OWN-005 added to prd.md with a done-when row and the `OwnerController` Implements column updated; nothing visible is left stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 and gives the normal listing",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page above 1 stays unchanged by the clamp",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository is queried for the first page when page is below 1",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page; the page actually requested is never checked",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is one line at the right layer: `page = Math.max(page, 1);` in OwnerController.processFindForm, which the Web controller row explicitly classes as request binding, not a business rule, so no new controller rule is introduced and no type or seam is invented. The only structural quibble is mutating the bound parameter in place rather than deriving a local, which hides that `page` below the assignment is no longer the request value. The test is behavior-named (`theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne`), table-driven over the boundary and one value below it, uses the suite's named defaults (`george()`, `anOwner()`), and asserts the observable outcome (200, view, `currentPage` 1) rather than stub interactions; its `twoOwners` fixture does not actually exceed a page, weakening the paging premise. Both prd.md REQ-OWN-005 and the system-design traceability row move with the change.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is treated as page 1 (`Math.max(page, 1)`)",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(twoOwners) accepts any requested page; only currentPage shows the first page",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands where the architecture brief puts it: `page = Math.max(page, 1)` in `processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no new rule leaks into the controller. It reassigns the method parameter instead of binding a local, a small clarity cost, and sits above the pre-existing `// allow parameterless GET` comment so the two read as one block. The test is behavior-named (`theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne`), table-driven over the 0/-1 class, phase-separated without narration, and builds data through `george()`/`anOwner()`; `twoOwners` is incidental naming and the framework stub is the tolerated existing style. Docs move with the code: `[REQ-OWN-005]` plus its done-when row in prd.md, and the `OwnerController` traceability row in system-design.md; no stale claim visible in the evidence survives.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is treated as page 1",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any requested page; only the currentPage label proves the first page",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-11-05-owners-page-param-r3",

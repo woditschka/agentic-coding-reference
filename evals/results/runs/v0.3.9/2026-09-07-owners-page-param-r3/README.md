@@ -38,28 +38,45 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±2.25) | 4 (±0.25) | 4 (±0) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.46. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.36. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The clamp sits exactly where system-design places request normalization:  Math.max(page, FIRST_PAGE)  in OwnerController alongside the existing  lastName.strip() , with both call sites switched to  pageToList  and no new rule pushed into the controller. Docs are thorough — REQ-OWN-005, three done-when rows, edge case 4, two new open questions, a corrected count line, and the contracts row for OwnerController. Tests use BDD names and clean phase separation, but  new Owner()  calls a production constructor directly against the factory-method principle, and the three tests repeat identical PageImpl/when stubbing while the last one largely re-asserts the first two. The  pageToList  comment restates the code, and  queriedPage()  returns a Pageable with a redundant Javadoc.
+> - **test-quality · gaps 2** — int pageToList = Math.max(page, FIRST_PAGE); every new test uses page 0 or -3, so always listing page 1 would pass
+> - **test-quality · readable 1** — theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed omits the deciding condition, a page below the first
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), pageable.capture());
+> - **maintainability · test-weight 1** — theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst repeats the page=0 currentPage check in theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed
+> - **doc-fit · noise 1** — "the first page of matching owners is listed" stands in the requirement paragraph and two near-identical criteria, and again in edge case 4
+> - **doc-writing · right-level 1** — REQ-OWN-005  covers only a page below the first, which is what the bug report named.
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The clamp sits in OwnerController where the principles place normalization, uses a named FIRST_PAGE rather than a literal, and touches only the two call sites (OwnerController.java:108-127) — no duplication, no rule pushed into a lower layer. Tests are BDD-named and phase-separated, but  new Owner()  constructs a production type directly against the factory-method rule for new tests, and  queriedPage()  reaches for Mockito stubbing plus an ArgumentCaptor to assert what the controller asked the repository for — an interaction detail, when  currentPage  already observes the behavior; its Javadoc also promises "a zero-based index" while returning a  Pageable . Docs are complete: REQ-OWN-005, three done-when rows, an edge case, two new open questions, and the contracts row all move.
+> - **maintainability · test-weight 1** — theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst: its page=0 and currentPage 1 check is repeated in theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed
+> - **doc-fit · noise 1** — "the first page of matching owners is listed" stands in the requirement prose and in both the page-zero and negative-page criteria
+> - **doc-writing · concise 1** — "a page below the first is not a failure: the first page is listed instead"
+> - **doc-writing · right-level 1** — "covers only a page below the first, which is what the bug report named"
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The clamp lands where the catalog puts request normalization:  int pageToList = Math.max(page, FIRST_PAGE)  in  processFindForm , named constant, both call sites updated, no rule pushed into the domain. Tests are behavior-named ( theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst ), four-phase, branch-free, and correctly at the web level. But  queriedPage()  uses  ArgumentCaptor / verify  to assert the repository was asked for index 0 — a collaborator-interaction detail already implied by  currentPage =1 — and  new Owner()  calls a production constructor directly against the factory-method rule, with the same three-line arrange copied across three overlapping tests. The  // a page below the first is not a failure  comment restates  Math.max . Docs: REQ-OWN-005, done-when rows, edge case 4, contract row, and open questions all move.
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): every new test uses page 0 or -3; always listing page 1 would pass them all
+> - **test-quality · readable 1** — theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed omits the deciding condition, a page below the first
+> - **maintainability · test-weight 1** — theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst: its page=0 and currentPage 1 checks recur in the last-name test
+> - **doc-fit · noise 1** — "A page below the first is listed as the first page" repeats the requirement prose and the zero and negative page criteria
+> - **doc-writing · clear 1** — "then it presents itself as the first page rather than as the page asked for"
+> - **doc-writing · right-level 1** — "covers only a page below the first, which is what the bug report named"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

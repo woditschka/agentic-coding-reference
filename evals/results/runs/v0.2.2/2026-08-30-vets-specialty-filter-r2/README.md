@@ -68,28 +68,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1.25) | 2.5 (±0) | 3.25 (±0) | 2.75 (±0) | 2.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.75 · doc-writing 2.5
 
-> Repository-level derived query ( findBySpecialties_NameIgnoreCase ) keeps matching in the persistence layer, and Thymeleaf  @{/vets.html(page=..., specialty=...)}  fixes URL building properly; but  normalizeSpecialty  plus the branching  findPaginated / findAll  helpers add rule-like logic to  VetController , unit-untestable without the web layer, widening the recorded controller deviation. Tests name behavior well and cover case, prefix, blank, empty-result, and encoding cases; however several combine two act/assert pairs in one method ( theBlankSpecialtyShouldListEveryVet ,  theSpecialtyFilterShouldIgnoreSurroundingSpaces ), and the  ClinicServiceTests  additions use bare literals ("DeNtIsTrY", "Douglas", "Leary") against seeded data rather than named constants or factories. The private  findAll(String)  name misleads. Documentation is exhaustive: NG-9 narrowing, REQ-VET-003/004, superseded note, contracts, defect row removal, two ADRs, open questions.
+> - **design-fit · placement 2** — private String normalizeSpecialty(String specialty) in VetController decides that a blank name means the whole directory
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; null, "meaning the whole directory", is passed through findPaginated, findAll and addPaginationModel
+> - **test-quality · proof 1** — theUnfilteredPaginationLinksShouldPageTheWholeDirectory: any(Pageable.class) returns James for every page, so page 2 is never proven
+> - **test-quality · gaps 2** — Paged findBySpecialties_NameIgnoreCase is tested only with exact "radiology"; case and partial names are unproven for HTML, as are first/previous links
+> - **test-quality · independent 1** — containsExactly("Douglas") and getTotalElements()).isEqualTo(2) rely on seeded vets the tests neither create nor name
+> - **maintainability · one-place 1** — if (specialty == null) selects the unfiltered read in both findPaginated and findAll
+> - **maintainability · surprise 1** — private Collection\<Vet> findAll(String specialty) returns a filtered subset despite its name
+> - **maintainability · test-coupling 1** — content().string(not(containsString("James Carter"))) matches page text where the listVets model value was available
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldAnswerAnEmptyDirectoryWhenNoVetHoldsIt catches nothing beyond the partial-name test, which also asserts an empty result
+> - **doc-fit · contradiction 1** — "The  vets  cache holds the unfiltered reads, whose keys carry no caller-supplied text", yet the page number is a caller-supplied key
+> - **doc-fit · noise 2** — The uncached filtered read is explained in the ADR, the vet directory paragraph, the threat table, open question 5 and the repository Javadoc
+> - **doc-writing · clear 2** — "the narrowing is asked for in the request" never says URL query parameter; also "The boundary had to settle which reading binds."
+> - **doc-writing · concise 1** — "That is a new decision, not a reversal of this one, and this withdrawal stands as written."
+> - **doc-writing · right-level 1** — NG-9 row in the PRD carries change history: "Narrowed 2026-08-30 — narrowing the veterinarian directory to one specialty"
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.75 · doc-writing 2.5
 
-> The filter lands as a derived VetRepository query with the paging variant beside it, and VetController only binds and delegates; the Thymeleaf change to @{/vets.html(page=..., specialty=...)} also removes the old string-concatenated URLs. Normalization living in the controller is defensible as binding but is one more rule in a layer the catalog already flags. Tests are behavior-named and cover case, prefix, blank, empty-result, and paging, but literals like "radiology", "surgery", "Douglas", "Leary" are Tier-3 mystery values, and theBlankSpecialtyShouldListEveryVet, theSpecialtyFilterShouldIgnoreSurroundingSpaces, and theSpecialtyNoVetHoldsShould... each perform two requests, breaking the one-concern, four-phase shape. Documentation moves everywhere the change touches: NG-9, REQ-VET-003/004, the superseded entry, contracts, threats, open question 5, and the retired defect row.
+> - **design-fit · placement 1** — private String normalizeSpecialty(String specialty) in VetController decides that a blank name means the whole directory
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; null means "the whole directory" and is passed into findPaginated and findAll
+> - **test-quality · proof 2** — thePaginationLinksShouldCarryTheNamedSpecialty: one containsString("/vets.html?page=2&amp;specialty=surgery") passes if only one of the number, next or last links carries it
+> - **test-quality · gaps 1** — Paged findBySpecialties_NameIgnoreCase is tested only with exact "radiology"; no test proves the filtered reads stay uncached
+> - **test-quality · independent 1** — assertThat(firstPage.getTotalElements()).isEqualTo(2) relies on seeded vets the test neither creates nor names
+> - **maintainability · one-place 1** — if (specialty == null) selects the unfiltered read in both findPaginated and findAll
+> - **maintainability · surprise 1** — Unfiltered links now carry an empty specialty, explained only in a test comment: "the paging links carry an empty specialty"
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=surgery")) fixes parameter order and HTML escaping as text
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldAnswerAnEmptyDirectoryWhenNoVetHoldsIt catches nothing beyond theSpecialtyFilterShouldNotMatchAPartialSpecialtyName
+> - **doc-fit · contradiction 1** — "Filter the cached full list in memory" is rejected because "each request loads the whole table"
+> - **doc-fit · noise 2** — The uncached-read reason stands in the query ADR, the vet directory's reads paragraph, the threat table, open question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 2** — "The narrowing is asked for in the request." In the ADR, "request" also means the feature request, so the URL-parameter meaning is easily missed
+> - **doc-writing · concise 1** — "That is a new decision, not a reversal of this one, and this withdrawal stands as written."
+> - **doc-writing · right-level 1** — system-design.md: "expressed in the query rather than by column collation" puts implementation detail in the design overview
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.5
 
-> Filtering lands in the repository as derived queries (VetRepository.findBySpecialties_NameIgnoreCase) with the uncached choice argued in an ADR; the controller only binds and delegates, matching the existing no-service-layer shape. Blank-means-absent normalization is a rule sitting in VetController, and the private helper named findAll(String specialty) misleads when a specialty is given; the '// carried back onto the paging links' comment restates the code. Tests are well-named BDD specs with a givenSurgeryRunsToTwoPages helper, but theBlankSpecialtyShouldListEveryVet, theSpecialtyNoVetHolds... and theSpecialtyFilterShouldIgnoreSurroundingSpaces each run two act/assert cycles, and literals like "Douglas", "radiology", and isEqualTo(2) are mystery values with no factories. Docs move everywhere the change touches: NG-9, REQ-VET-003/004, superseded note, contracts, threat row, and the retired defect row.
+> - **design-fit · placement 1** — private String normalizeSpecialty(String specialty) in VetController decides that a blank name means the whole directory
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; — null is passed on as "whole directory" and tested in findPaginated and findAll
+> - **test-quality · proof 1** — theUnfilteredPaginationLinksShouldPageTheWholeDirectory: findAll(any(Pageable.class)) returns James for any page, so ignoring page=2 still passes
+> - **test-quality · gaps 2** — containsString("/vets.html?page=2&amp;specialty=surgery") is met by any one forward link; first and previous links are never rendered with a specialty
+> - **test-quality · independent 1** — theSpecialtyFilterShouldPageMatchingVets: isEqualTo(2) and "Leary" rest on seeded vets the test neither creates nor names
+> - **maintainability · one-place 1** — if (specialty == null) selects filtered or unfiltered read in both findPaginated and findAll
+> - **maintainability · surprise 1** — "On an unnarrowed directory the paging links carry an empty specialty" — explained only in a test comment, not in the template
+> - **maintainability · test-coupling 1** — content().string(not(containsString("James Carter"))) matches page text although the listVets model attribute was available
+> - **maintainability · test-weight 1** — thePaginationLinksShouldEncodeTheNamedSpecialty also catches every mistake thePaginationLinksShouldCarryTheNamedSpecialty catches
+> - **doc-fit · contradiction 1** — "this withdrawal stands as written" beside the removal of "The route remains in the code pending removal"
+> - **doc-fit · noise 2** — The uncached-read explanation stands in the ADR, the design's vet reads paragraph, the threat table, open question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 1** — "The boundary had to settle which reading binds."
+> - **doc-writing · concise 1** — "That is a new decision, not a reversal of this one, and this withdrawal stands as written."
+> - **doc-writing · right-level 1** — NG-9 row: "Narrowed 2026-08-30 — narrowing the veterinarian directory to one specialty it already shows is in scope"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

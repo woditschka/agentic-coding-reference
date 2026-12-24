@@ -63,28 +63,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3.75 (±0.25) | 2.5 (±1) | 3 (±1.25) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.77. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.64. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 2.5 · doc-fit 2.75 · doc-writing 2.25
 
-> Placement is idiomatic: package-private  SpecialtyController  binds nothing and delegates,  SpecialtyDirectory  is an immutable record with  List.copyOf  and a pure  fromSpecialtiesAndVets  mapper, and everything stays inside the  vet  feature package. Nit:  SpecialtyRepository  serves a type system-design.md:row calls a "lookup value", stretching "one repository per aggregate root" without an ADR or open question. Tests use hand-written in-memory doubles, behavior names, and sit mostly at the unit layer. But  aSpecialty() / aVet()  are copy-pasted across SpecialtyControllerTests and SpecialtyDirectoryTests instead of shared vocabulary;  theNativeImageHintsShouldOpenTheSpecialtyDirectoryToTemplates  tests  PetClinicRuntimeHints  from the wrong suite; and  BeanUtils.getPropertyDescriptor  plus  nav-link active  assert implementation detail. Docs are thorough: PRD REQ-VET-003, contracts table, scale row, vocabulary, open questions.
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldLeaveOutVeterinariansHoldingNoSpecialty: holder and nonHolder share the same name, so listing the wrong one passes
+> - **test-quality · gaps 1** — assertThat(page).contains(heldName, unheldName).contains(holders...) never proves holders render in their own specialty's row
+> - **maintainability · surprise 1** — Deliberately not a getter: a bean property would join the serialized vet collection.
+> - **maintainability · test-coupling 1** — ACTIVE_NAVIGATION_ITEM = "nav-link active"; OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as raw page text
+> - **maintainability · test-weight 2** — Unheld specialty proven in ListEverySpecialtyByItsStoredName, ListASpecialtyNoVeterinarianHolds and the page test; "Helen Leary" order proven in VetTests and SpecialtyDirectoryTests
+> - **doc-fit · stale 1** — The domain vocabulary these requirements use — Owner, Pet, PetType, Visit, Veterinarian, Specialty
+> - **doc-fit · noise 2** — "reached by its address alone" recurs in the PRD's Context, requirement paragraph, Done-when and Open Questions; the unheld-specialty rule recurs similarly
+> - **doc-writing · clear 1** — Its specialties come from  SpecialtyRepository , which keeps a specialty no veterinarian holds on the page.
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded ... Simplest readable form
+> - **doc-writing · right-level 2** — Introduced by the owner's request of 2026-10-30, not the survey. (twice in the glossary, again in the PRD note)
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.25
 
-> Placement is idiomatic: package-private  SpecialtyController  binds nothing and delegates,  SpecialtyDirectory  is an immutable record with  List.copyOf  and a static  fromSpecialtiesAndVets  mapper,  SpecialtyRepository  is a per-type Spring Data interface, and  Vet.fullName()  keeps the rule on the entity; comments give reasons (id matching, uncached key clash) rather than narration. Docs move everywhere the change touches: prd REQ-VET-003 with done-when and open questions, system-design contracts/package/Scale-and-Load/cache row, vocabulary terms. Tests are behavior-named, four-phase, with hand-written in-memory doubles. Deductions:  aSpecialty() / aVet()  are duplicated verbatim in both test classes against the shared-vocabulary rule;  theNativeImageHintsShould...  and  theVeterinarianShouldKeepFullNameOutOfItsBeanProperties  assert wiring/structure;  MORE_THAN_A_VET_LIST_PAGE = 7  encodes the vet page size; the layout gets an inert  'specialties'  menu key.
+> - **test-quality · proof 1** — contains(heldName, unheldName) with "held specialty" and "unheld specialty": the first is a substring of the second, so a missing held row name passes
+> - **test-quality · gaps 1** — containsExactlyInAnyOrder(new Listing(heldName, ...), new Listing(unheldName, List.of())): no test proves the directory keeps the repository's name order
+> - **maintainability · surprise 1** — Deliberately not a getter: a bean property would join the serialized vet collection.
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\""; VETERINARIAN_LIST_LINK = "href=\"/vets.html\""
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName already lists unheld specialties, as theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds does again
+> - **doc-fit · noise 1** — "reached by its address alone" in PRD Context, repeated in the requirement paragraph and the no-link acceptance criterion
+> - **doc-writing · clear 1** — Compares identifiers because entities define no value equality, so a cached veterinarian's specialty is a different instance from the repository's, and names carry no unique constraint.
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded ... Simplest readable form
+> - **doc-writing · right-level 1** — Vet.fullName()  is not a bean property, and the serialized vet collection carries no Full Name.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 2.5 · doc-fit 3 · doc-writing 3.25
 
-> Placement is idiomatic:  SpecialtyRepository  and the package-private  SpecialtyController  sit in the  vet  feature package, the controller binds nothing and delegates, and the view mapping lives in an immutable record with defensive  List.copyOf  and a static  fromSpecialtiesAndVets  — the catalog's mapper shape, no rule in the controller. Tests are BDD-named, four-phase, and use hand-written in-memory repositories rather than mock-framework stubs, with real unit tests for the mapping. Weaknesses:  aSpecialty() / aVet()  are duplicated verbatim across both suites instead of shared vocabulary;  theVeterinarianShouldKeepFullNameOutOfItsBeanProperties  asserts a  BeanUtils  property descriptor, an implementation detail; the runtime-hints test sits in  SpecialtyDirectoryTests  rather than at its own seam;  MORE_THAN_A_VET_LIST_PAGE = 7  and  ACTIVE_NAVIGATION_ITEM  couple to production page size and CSS. Docs move everywhere the change touches.
+> - **test-quality · gaps 1** — assertThat(page).contains(heldName, unheldName).contains(holders...) never ties a holder to its specialty's row; the uncached read is also unproven
+> - **maintainability · surprise 1** — Deliberately not a getter: a bean property would join the serialized vet collection.
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\""; ACTIVE_NAVIGATION_ITEM = "nav-link active"; FORM_TAG = "\<form" matched as page text
+> - **maintainability · test-weight 2** — Unheld listing proven by ListEverySpecialty, ListASpecialtyNoVeterinarianHolds and the namesake test; "Helen Leary" in both VetTests and SpecialtyDirectoryTests; "Soft Tissue SURGERY" twice
+> - **doc-fit · noise 2** — "reached by its address alone" in Context, again in the requirement paragraph, its Done-when bullet, and the entry-point open question
+> - **doc-writing · clear 1** — Compares identifiers because entities define no value equality, so a cached veterinarian's specialty is a different instance from the repository's, and names carry no unique constraint.
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded ... Simplest readable form
+> - **doc-writing · right-level 1** — Simplest readable form: a stream over the veterinarians for each specialty
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

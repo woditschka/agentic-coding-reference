@@ -63,28 +63,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.5 (±0.25) | 2.5 (±0.25) | 2.5 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.60. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> SpecialtyDirectory keeps pairing and ordering out of the controller — showSpecialtyDirectory only delegates — and the ADR justifies the derived read model. But SpecialtyRepository adds a repository for a non-aggregate-root, and its @Query ORDER BY duplicates BY_NAME_THEN_ID in the record. No message-bundle entries accompany #{specialties} and #{none} in specialtyList.html, yet the new REQ-VET-003 done-when asserts every piece of wording exists in each language; the controller test's containsString("none") would pass even on an unresolved key, as would the trailing-space concatenation in the vet span go unchecked. Unit tests are behavior-named and factory-built with generated ids, but repeatedly index entries().get(0)/get(1) rather than using collection-aware assertions, and SpecialtyRepository is stubbed via @MockitoBean without a stated exception.
+> - **design-fit · placement 1** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}" composes the defined domain term Full name in the template
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository, used only by the package-private VetController in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldRenderWhenTheClinicKnowsNoSpecialty: containsString("none") matches anywhere in the page, not the empty row
+> - **test-quality · gaps 2** — No test runs the SpecialtyRepository.findAll query, and none asserts th:if="${entry.veterinarians.isEmpty()}" shows "none" for unheld surgery
+> - **test-quality · independent 1** — private static final AtomicInteger nextGeneratedId = new AtomicInteger(1);
+> - **maintainability · one-place 2** — ORDER BY specialty.name, specialty.id repeats BY_NAME_THEN_ID, which re-sorts, so changing the query order has no effect
+> - **maintainability · test-coupling 1** — content().string(not(containsString("specialties.html?page="))) matches markup as text
+> - **maintainability · test-weight 1** — not(containsString("James Carter")) proves again theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · contradiction 1** — "Avoid: Specialty list, specialty index" while the view is named vets/specialtyList
+> - **doc-fit · noise 2** — "Two specialties stored under one name stay two entries" is also explained in the ADR, PRD edge case, open question and Javadoc
+> - **doc-writing · clear 1** — One directory entry: a specialty and the veterinarians holding it, in that order.
+> - **doc-writing · concise 1** — "the pairing is assembled here rather than mapped" then "for why the pairing is derived rather than mapped"
+> - **doc-writing · exact 1** — Option 1 makes the association bidirectional and eager on both sides.
+> - **doc-writing · right-level 1** — PRD: "No navigation entry and no link from another page is part of the request that created  REQ-VET-003 ."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> SpecialtyDirectory.of pulls the pairing into an immutable, framework-free record with a narrow read-only SpecialtyRepository (Repository base, single @Query findAll), so the controller method showSpecialtyDirectory only binds and delegates — the right seams, and the unit tests sit at the pyramid base. Two structural quibbles: the new route hangs off VetController rather than a specialty-named controller, and specialtyList.html references #{specialties}, #{name}, #{vets}, #{none} while no message bundle is added — the containsString("none") assertion still passes against Thymeleaf's ??none_en?? placeholder, so the gap is untested despite the PRD done-when claiming every wording exists in each language. Tests are behavior-named with anonymous factories, but repeatedly index via entries().get(0) instead of collection-aware assertions.
+> - **design-fit · model 1** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}" — the glossary term "Full name" has no named operation in the domain
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; public interface SpecialtyRepository — used only inside the vet package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage: not(containsString("specialties.html?page=")) with only two specialties; a page size of five would still pass
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.isEmpty()}" th:text="#{none}" is never asserted for unheld surgery; the SpecialtyRepository.findAll query is only mocked
+> - **test-quality · independent 1** — private static final AtomicInteger nextGeneratedId = new AtomicInteger(1);
+> - **maintainability · one-place 2** — "ORDER BY specialty.name, specialty.id" and BY_NAME_THEN_ID state the same order; editing the query alone changes nothing on the page
+> - **maintainability · surprise 1** — return "vets/specialtyList"; — the glossary says "Avoid: Specialty list" for the Specialty directory
+> - **maintainability · test-weight 1** — content().string(not(containsString("James Carter"))) proves again the omission covered by theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · contradiction 1** — "It is immutable, equal by value" against record Entry(Specialty specialty, List\<Vet> veterinarians), which holds mutable entities
+> - **doc-fit · noise 2** — "Two specialties stored under one name stay two entries" — repeated in the PRD edge case, PRD open question, system design, ADR and Javadoc
+> - **doc-writing · clear 1** — "The behaviors this slice must prove — an empty clinic, an unheld specialty, ... — would then be observable only against a database."
+> - **doc-writing · concise 1** — "A veterinarian holding no specialty appears nowhere on it, because the page lists specialties rather than the full roster." — restated under Done when
+> - **doc-writing · exact 1** — "Option 1 makes the association bidirectional and eager on both sides."
+> - **doc-writing · right-level 1** — PRD: "No navigation entry and no link from another page is part of the request that created  REQ-VET-003 ."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.25 · doc-writing 3.5
 
-> SpecialtyDirectory keeps the pairing out of the controller and unit-testable, matching layer respect; the narrow Repository base honors NG-2. Two quibbles: /specialties.html hangs off VetController rather than a specialty-prefixed controller, and ordering is specified twice (SpecialtyRepository's ORDER BY plus BY_NAME_THEN_ID). Tests are behavior-named, factory-built, mock-free and phase-separated, but lean on index access (entries().get(0), get(1)) instead of collection-aware assertions, and use bare literals ('radiology', 'Helen Leary'). specialtyList.html introduces #{specialties} and #{none} with no message-bundle entry in the patch, so wording may render as ??none_en??; the containsString("none") assertion would still pass. The trailing-space span concatenation is fragile. Documentation — PRD, ubiquitous-language, system-design, ADR and index — is fully current.
+> - **design-fit · placement 1** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}" composes the newly defined domain term Full name in the template
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; its only visible callers are in the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage: two specialties and not(containsString("specialties.html?page=")) still pass with a page size of five
+> - **test-quality · gaps 2** — SELECT specialty FROM Specialty specialty ORDER BY specialty.name, specialty.id: only mocked; the "none" cell for unheld specialties is also unproven
+> - **maintainability · one-place 2** — ORDER BY specialty.name, specialty.id repeats BY_NAME_THEN_ID; changing the query order alone has no effect on the page
+> - **maintainability · test-weight 1** — not(containsString("James Carter")) proves again what theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty covers
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · contradiction 2** — "It is immutable, equal by value" while entries hold mutable entities; "Every individual requirement remains provisional" against "Those are not provisional"
+> - **doc-fit · noise 2** — "matched by specialty identity rather than by name" is explained twice in the ADR, in system-design.md and in the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — The REQ-VET-003 paragraph packs listing, naming, paging, exclusion, read-only status, reachability and navigation into one block
+> - **doc-writing · concise 1** — "Every specialty is on one page, with no division into pages." and "It serves HTML alone; there is no second representation"
+> - **doc-writing · right-level 1** — system-design.md: "built by a static factory over the two collections"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

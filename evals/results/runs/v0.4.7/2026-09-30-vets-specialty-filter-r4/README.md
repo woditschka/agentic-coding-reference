@@ -68,28 +68,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.25) | 3.25 (±0) | 2.5 (±0.5) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.16. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.5
 
-> Narrowing lands in the repository as a derived query ( findDistinctBySpecialtiesNameIgnoreCase ), while  VetController.namedSpecialty()  only normalizes a blank parameter — binding, not a new controller rule — so the catalog's Web controller row holds; the uncached path carries an ADR and a Scale and Load row. Docs are thorough: NG-9 narrowed with ADR, REQ-VET-004 minted, REQ-VET-002 left withdrawn, the stale 'no JSON API' Overview line, contracts table, threat model, and the retired known-defect row all moved. Tests are behavior-named, four-phase, with named constants and automatic rollback, and cover case, prefix, blank, empty-result, encoding and paging. Nits: new Mockito stubs without a stated exception, seeded-data IDs ( LINDA_DOUGLAS_ID = 3 ), and a hardcoded  ear%20%26%20nose  rather than a derived expectation.
+> - **design-fit · model 1** — @return the named specialty, or {@code null} when the list is not narrowed
+> - **test-quality · proof 1** — theSpecialtyFilterShouldPageOverTheNarrowedList: assertThat(firstPage.getContent()).hasSize(ONE_VET_PER_PAGE) checks a count, not which vet
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)) never proves the requested page; uncached reads, untrimmed values and empty JSON result also unproven
+> - **maintainability · one-place 1** — namedSpecialty == null decides narrowing in findPaginated and again in showResourcesVetList
+> - **maintainability · surprise 1** — Thymeleaf renders a null link parameter as a bare "specialty" name, so the narrowing parameter lives in the link base
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?specialty=%s&amp;page=%d\"".formatted(specialtyInUrl, page);
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyVetListWhenNoVetHoldsTheSpecialty catches nothing beyond theSpecialtyFilterShouldNotMatchAPrefixOfTheName
+> - **doc-fit · contradiction 2** — Page links carry the specialty as a link-expression parameter, which URL-encodes it
+> - **doc-fit · noise 2** — "Narrowed reads are not cached" stands in the ADR, Persistence, Scale and Load, Threat Model and the VetRepository Javadoc
+> - **doc-writing · clear 1** — matched and uncached as {@link #findDistinctBySpecialtiesNameIgnoreCase(String)} is
+> - **doc-writing · exact 1** — At the recorded size this is negligible.
+> - **doc-writing · right-level 1** — **Resolved 2026-09-30.** The machine-readable list was a known defect while it carried no requirement.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.75
 
-> Narrowing lands as two declarative derived queries on VetRepository (findDistinctBySpecialtiesNameIgnoreCase), with the controller only binding and normalizing (namedSpecialty via StringUtils.hasText) — the sanctioned 'binding, not a business rule' seam, no new type, no domain logic in the entry point. Repository tests cover whole-name, case, prefix-rejection, duplicate-match, and paging against the seeded DB; controller tests cover blank handling, empty results, and link propagation, all behavior-named with tiered constants and derived expectations. Deductions: the new web tests extend Mockito stubbing of an internal repository rather than a hand-written double, and assert on exact markup substrings (narrowedPageLink); the null-sentinel branch is duplicated across both handlers. Docs are thorough — NG-9 narrowed, REQ-VET-003/004 minted, the defect row retired, threat model and contracts updated.
+> - **design-fit · model 1** — @return the named specialty, or {@code null} when the list is not narrowed
+> - **test-quality · proof 1** — theSpecialtyFilterShouldPageOverTheNarrowedList: assertThat(firstPage.getContent()).hasSize(ONE_VET_PER_PAGE) checks counts, never which vet or a second page
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): requested page unproven; also empty JSON result, cache bypass, untrimmed value, paged case-insensitivity
+> - **maintainability · one-place 1** — namedSpecialty == null decides narrowed or not in findPaginated, showResourcesVetList and again in vetList.html
+> - **maintainability · surprise 1** — Thymeleaf renders a null link parameter as a bare "specialty" name, so the narrowing parameter lives in the link base
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?specialty=%s&amp;page=%d\"".formatted(specialtyInUrl, page);
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyVetListWhenNoVetHoldsTheSpecialty catches nothing beyond theSpecialtyFilterShouldNotMatchAPrefixOfTheName
+> - **doc-fit · contradiction 2** — Page links carry the specialty as a link-expression parameter, which URL-encodes it
+> - **doc-fit · noise 2** — "Narrowed reads are not cached" stands in the contract table, Persistence, Scale and Load, Threat Model, ADR and repository Javadoc
+> - **doc-writing · exact 1** — At the recorded size this is negligible.
+> - **doc-writing · right-level 1** — **Resolved 2026-09-30.** The machine-readable list was a known defect while it carried no requirement.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 3 · maintainability 3.25 · doc-fit 3 · doc-writing 3.5
 
-> Placement matches the existing no-service-layer shape: narrowing is a derived repository query ( findDistinctBySpecialtiesNameIgnoreCase ), and the controller only binds and normalizes ( namedSpecialty()  treating blank as absent), which the Web controller row permits as shape normalization rather than a business rule; the uncached-narrowed-read choice carries an ADR. Tests are behavior-named, constant-driven ( RADIOLOGY ,  PREFIX_OF_SURGERY ), phase-separated, and cover case, prefix, blank, empty-result and pagination-link cases; deductions for new Mockito stubs where a hand-written double was possible, raw-HTML  containsString("href=\"/vets.html?specialty=...")  assertions, and the seeded-data magic id  LINDA_DOUGLAS_ID = 3 . The  addAll(namedSpecialty == null ? ... : ...)  ternary and duplicated null-branching are mild warts. Docs move everywhere the change touches: NG-9 narrowed, REQ-VET-003/004 minted, REQ-VET-002 left withdrawn, known-defect row retired, threat model and contracts updated.
+> - **design-fit · model 1** — @return the named specialty, or {@code null} when the list is not narrowed
+> - **test-quality · gaps 2** — No test for an empty JSON result at /vets, the page number reaching the narrowed query (any(Pageable.class)), untrimmed values, or the cache bypass
+> - **maintainability · one-place 1** — if (namedSpecialty == null) in findPaginated, and again namedSpecialty == null ? this.vetRepository.findAll() in showResourcesVetList
+> - **maintainability · surprise 1** — Thymeleaf renders a null link parameter as a bare "specialty" name, so the narrowing parameter lives in the link base
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?specialty=%s&amp;page=%d\"".formatted(specialtyInUrl, page);
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyVetListWhenNoVetHoldsTheSpecialty catches nothing beyond theSpecialtyFilterShouldNotMatchAPrefixOfTheName
+> - **doc-fit · noise 2** — "Narrowed reads bypass the vet cache" repeated in the contracts table, Persistence, Scale and Load, Threat Model, the ADR and the repository Javadoc
+> - **doc-writing · clear 1** — matched and uncached as {@link #findDistinctBySpecialtiesNameIgnoreCase(String)} is
+> - **doc-writing · exact 1** — At the recorded size this is negligible.
+> - **doc-writing · right-level 1** — **Resolved 2026-09-30.** The machine-readable list was a known defect while it carried no requirement.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

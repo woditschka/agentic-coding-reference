@@ -27,6 +27,50 @@
     "insertions": 38,
     "src_files_changed": 3
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3776,
+      "dropped_patch_files": 1,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The clamp sits in the controller's request-binding step (`int requestedPage = Math.max(page, FIRST_PAGE)`), which the Web controller row sanctions as binding rather than a new domain rule, and the named constant beats a bare 1; it stays a boundary normalization, not logic pushed upward. Maintainability suffers from narration the principles ban broadly: the three-line comment above the clamp and the Javadoc on FIRST_PAGE both restate the code. Tests name behavior well (`theOwnersListShouldClampPageBelowOneToFirstPage`) and use a parameterized source correctly, but `new Owner()` calls a production constructor instead of an anonymous factory, `Page<Owner> tasks` is a misleading copy-pasted name, and `attribute(\"currentPage\", 1)` is an underived literal. The added full-boot test duplicates the slice coverage, widening the pyramid gap. No visible doc goes stale.\"}",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The clamp sits in the one controller method that owns the surface and both downstream calls use it consistently (OwnerController lines ~100, 115, 129); FIRST_PAGE is a named constant rather than a literal. It is nonetheless a new rule inside a web controller \u2014 Math.max is pure and could have lived in a unit-testable seam, widening the pyramid gap the testing brief flags. `requestedPage` is misleading: it holds the clamped value, not what was requested, and the three-line inline comment narrates what the code already states. Tests are behavior-named and parameterized, but `Page<Owner> tasks` is a copied misnomer, `new Owner()` calls a production constructor instead of a factory, and the integration test duplicates the same assertion at the E2E layer.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp is boundary normalization, not a domain rule, so `Math.max(page, FIRST_PAGE)` in `processFindForm` sits acceptably in the controller and the named `FIRST_PAGE` constant beats a bare 1; `requestedPage` is mildly misleading since `page` is what was requested and the new value is the resolved one. The three-line comment above it restates the one line below and is the narration the principles ban. Tests are behavior-named (`theOwnersListShouldClampPageBelowOneToFirstPage`) and data-driven, but `new PageImpl<>(List.of(george(), new Owner()))` calls a production constructor directly instead of a factory and reuses the misleading fixture name `tasks`; the extra full-boot `PetClinicIntegrationTests` case duplicates the slice coverage and pushes the pyramid the wrong way. No documentation in evidence is left stale.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-23T16:30:16+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,177 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3776,
+    "cost_usd": 0.2923,
     "dropped_patch_files": 1,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The clamp sits in the controller's request-binding step (`int requestedPage = Math.max(page, FIRST_PAGE)`), which the Web controller row sanctions as binding rather than a new domain rule, and the named constant beats a bare 1; it stays a boundary normalization, not logic pushed upward. Maintainability suffers from narration the principles ban broadly: the three-line comment above the clamp and the Javadoc on FIRST_PAGE both restate the code. Tests name behavior well (`theOwnersListShouldClampPageBelowOneToFirstPage`) and use a parameterized source correctly, but `new Owner()` calls a production constructor instead of an anonymous factory, `Page<Owner> tasks` is a misleading copy-pasted name, and `attribute(\"currentPage\", 1)` is an underived literal. The added full-boot test duplicates the slice coverage, widening the pyramid gap. No visible doc goes stale.\"}",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page for the owner query",
+            "proven_by": "theOwnersListShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page below 1 puts currentPage 1 in the pagination model",
+            "proven_by": "theOwnersListShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1 }) with any(Pageable.class): always using page 1 would pass; no page above 1 and no requested Pageable is checked",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 stands beside the literal @RequestParam(defaultValue = \"1\") for the same first page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnersEndpointShouldNotErrorOnPageBelowOne repeats inputs 0 and -1 and the OK status already proven in OwnerControllerTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "show the first page rather than fail, and keep the model in step so the pagination links stay in range",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The clamp sits in the one controller method that owns the surface and both downstream calls use it consistently (OwnerController lines ~100, 115, 129); FIRST_PAGE is a named constant rather than a literal. It is nonetheless a new rule inside a web controller \u2014 Math.max is pure and could have lived in a unit-testable seam, widening the pyramid gap the testing brief flags. `requestedPage` is misleading: it holds the clamped value, not what was requested, and the three-line inline comment narrates what the code already states. Tests are behavior-named and parameterized, but `Page<Owner> tasks` is a copied misnomer, `new Owner()` calls a production constructor instead of a factory, and the integration test duplicates the same assertion at the E2E layer.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 for the owner query",
+            "proven_by": "theOwnersListShouldClampPageBelowOneToFirstPage (no exception only; queried page not asserted)"
+          },
+          {
+            "condition": "Page below 1 is shown as currentPage 1 in the model",
+            "proven_by": "theOwnersListShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(tasks); no test asserts that the first page is queried",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "int requestedPage = Math.max(page, FIRST_PAGE); names the corrected page, not the one requested",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnersEndpointShouldNotErrorOnPageBelowOne repeats 0 and -1 from theOwnersListShouldClampPageBelowOneToFirstPage at a higher level",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "a hand-edited or stale URL can carry a page below the first one; show the first page rather than fail, and keep the model in step",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp is boundary normalization, not a domain rule, so `Math.max(page, FIRST_PAGE)` in `processFindForm` sits acceptably in the controller and the named `FIRST_PAGE` constant beats a bare 1; `requestedPage` is mildly misleading since `page` is what was requested and the new value is the resolved one. The three-line comment above it restates the one line below and is the narration the principles ban. Tests are behavior-named (`theOwnersListShouldClampPageBelowOneToFirstPage`) and data-driven, but `new PageImpl<>(List.of(george(), new Owner()))` calls a production constructor directly instead of a factory and reuses the misleading fixture name `tasks`; the extra full-boot `PetClinicIntegrationTests` case duplicates the slice coverage and pushes the pyramid the wrong way. No documentation in evidence is left stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the owner query",
+            "proven_by": "theOwnersListShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Clamped page is passed to the pagination model as currentPage",
+            "proven_by": "theOwnersListShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1 }) with only page=1 visible beside it; no test shows a page above 1 survives Math.max",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page repeats the value of FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnersEndpointShouldNotErrorOnPageBelowOne repeats inputs 0 and -1 already proven by theOwnersListShouldClampPageBelowOneToFirstPage",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "show the first page rather than fail, and keep the model in step so the pagination links stay in range",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 1.0
     }
   },
   "run": "2026-08-23-owners-page-param-r2",

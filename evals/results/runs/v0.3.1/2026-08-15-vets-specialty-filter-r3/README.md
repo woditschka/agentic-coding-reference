@@ -68,28 +68,78 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0) | 2.25 (±0.5) | 3.25 (±1) | 2.25 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.12. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.64. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2 · maintainability 3.25 · doc-fit 2.25 · doc-writing 3.25
 
-> Selection lands in the repository as derived queries (VetRepository.findBySpecialtiesNameIgnoreCase), the template keeps five pagination links via engine link parameters, and no new type is invented; the blank-to-null normalization in VetController.specialtyFilter is a small rule sitting in the controller, which the catalog's Web controller row discourages. Tests are behavior-named and cover filtered, empty, blank, encoded, and unfiltered paths on both surfaces, but theVetSearchShouldPageThroughVetsHoldingASpecialty uses index-based getContent().get(0) access, several literals ("radiology", "Leary", "Stevens") stay unnamed, and the "VetSearch" subject contradicts the glossary entry the same patch adds, which says avoid "vet search". Docs are thorough: NG-9 narrowed, NG-10 added, REQ-VET-003 minted, the withdrawn defect row removed, open-question count corrected to five.
+> - **design-fit · placement 1** — private static String specialtyFilter(String specialty) { if (specialty == null   specialty.isBlank())
+> - **design-fit · model 2** — @return the trimmed specialty, or {@code null} when no filter was requested
+> - **test-quality · proof 2** — theVetListPaginationShouldKeepTheSpecialtyFilter: containsString page=2 link passes if any one of the number, next or last anchors keeps the filter
+> - **test-quality · gaps 2** — return specialty.strip(); has no test, and no test sends a blank specialty to /vets
+> - **test-quality · readable 1** — theVetSearchShouldFindVetsHoldingASpecialtyRegardlessOfLetterCase, though the glossary says to avoid "vet search" for the filter
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seeded rows the test neither creates nor names
+> - **maintainability · one-place 1** — filter == null ? this.vetRepository.findAll() : ... repeats the filtered-or-not choice made in findPaginated
+> - **maintainability · surprise 1** — model.addAttribute("specialty", filter == null ? List.of() : List.of(filter));
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=2&amp;specialty=radiology\"")
+> - **maintainability · test-weight 1** — theMachineReadableVetListShouldBeEmptyWhenNoVetHoldsTheSpecialty stubs an empty result and catches what the filtered JSON test already catches
+> - **doc-fit · missing 1** — return specialty.strip(); no requirement, edge case or open question mentions trimming around a non-blank name
+> - **doc-fit · contradiction 2** — "No cache key derives from request text." versus cached findAll(pageable) keyed on the caller's page parameter
+> - **doc-fit · noise 2** — Uncached filtered reads and the unbounded cache are explained in the ADR, Persistence, Threat Model, Open Questions and repository Javadoc
+> - **doc-writing · clear 1** — Its two cached methods key on nothing and on a page request.
+> - **doc-writing · concise 1** — The unfiltered and filtered paths differ in cache behavior, which a reader will notice. This ADR is the reason.
+> - **doc-writing · exact 1** — The veterinarian tables hold a handful of rows, so the cost is a small scan.
+> - **doc-writing · right-level 1** — passing the filter as a zero-or-one element list leaves an unfiltered page with the links it has today
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.75 · test-quality 2.25 · maintainability 3.25 · doc-fit 2.25 · doc-writing 3.25
 
-> Filtering lands in the repository as a derived case-folding query (VetRepository.findBySpecialtiesNameIgnoreCase), keeping selection out of Java and off vendor collation; catalog patterns and naming hold, with ADRs for cache bypass and the empty-collection link parameter. Deductions: blank-to-no-filter normalization and the null-branch in findPaginated add rule-shaped logic to the controller, duplicated again in showResourcesVetList, and the requirement id REQ-VETSSPECIALTYFILTER-001 breaks the REQ-VET-00x convention. Tests are BDD-named and cover case, fragment, blank, empty, paging, encoding and JSON, but carry bare literals ("radiology", "Leary"), index-based getContent().get(0), brittle raw-href assertions, and names (theVetSearchShould…) that use the very term ubiquitous-language.md's new entry says to avoid. Docs are near-complete, yet prd.md's banner still claims every requirement was derived from observation.
+> - **design-fit · placement 2** — private static String specialtyFilter(String specialty) in VetController decides that blank means no filter and trims the name
+> - **design-fit · model 1** — @return the trimmed specialty, or {@code null} when no filter was requested
+> - **test-quality · proof 2** — theVetListPaginationShouldKeepTheSpecialtyFilter: numbered, next and last links all target page=2, so one correct link satisfies containsString
+> - **test-quality · gaps 2** — return specialty.strip(); has no test; blank specialty on /vets and the empty string are also untested
+> - **test-quality · readable 1** — theVetSearchShouldFindVetsHoldingASpecialtyRegardlessOfLetterCase uses "vet search", which the glossary says to avoid for this filter
+> - **maintainability · one-place 1** — The filtered-or-unfiltered choice is made in findPaginated and again in showResourcesVetList: filter == null ? this.vetRepository.findAll()
+> - **maintainability · surprise 1** — model.addAttribute("specialty", filter == null ? List.of() : List.of(filter)); needs a four-line comment to explain
+> - **maintainability · test-coupling 1** — content().string(not(containsString("James Carter"))) matches page text although the listVets model attribute was available
+> - **maintainability · test-weight 1** — theMachineReadableVetListShouldBeEmptyWhenNoVetHoldsTheSpecialty stubs an empty list and re-proves the filtered JSON delegation
+> - **doc-fit · missing 1** — "A filter that is empty or entirely spaces behaves as no filter"; no document states that surrounding spaces are trimmed
+> - **doc-fit · contradiction 2** — "No cache key derives from request text." while cached findAll(Pageable) is keyed on the request's page number
+> - **doc-fit · noise 2** — The uncached-reads explanation stands in the ADR, contract table, Persistence, Threat Model, open question 5 and the repository Javadoc
+> - **doc-writing · clear 1** — NG-10 was declined outright rather than derived, so it never carried the open provenance.
+> - **doc-writing · concise 1** — The unfiltered and filtered paths differ in cache behavior, which a reader will notice. This ADR is the reason.
+> - **doc-writing · exact 1** — The veterinarian tables hold a handful of rows, so the cost is a small scan.
+> - **doc-writing · right-level 1** — Code comment: "leaves an unfiltered page with the links it has today"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 2 · doc-writing 3.25
 
-> Filtering lands in  VetRepository  as derived queries ( findBySpecialtiesNameIgnoreCase ), leaving  VetController  to bind and dispatch; the one new rule in the controller —  specialtyFilter()  treating blank as absent — is small but is still a rule above the repository, and the  List.of(filter)  model wrapping leaks template mechanics upward, though an ADR records why. Tests are behavior-named ( theVetListPaginationShouldKeepTheSpecialtyFilter ) and reuse  helen() / james() , but ClinicServiceTests carries bare literals ( "RaDiOlOgY" ,  "Leary" ,  "radio" ), index-based access ( getContent().get(0).getLastName() ), and a weak  isNotEqualTo  cross-page assertion; new tests also reach for Mockito stubs. Documentation is complete: NG-9 narrowed, NG-10 added, REQ-VET-003 minted, superseded entry, open-question count, contracts table, threat model, and the retired defect row all move together.
+> - **design-fit · placement 1** — private static String specialtyFilter(String specialty) in VetController decides that blank means no filter and trims the name
+> - **design-fit · model 2** — @return the trimmed specialty, or {@code null} when no filter was requested
+> - **test-quality · proof 2** — theVetListPaginationShouldKeepTheSpecialtyFilter: containsString page=2 link; number, next and last links all match, so two may lose the filter
+> - **test-quality · gaps 2** — return specialty.strip(); no test sends a padded specialty, and none sends a blank specialty to /vets
+> - **maintainability · one-place 1** — filter == null ? List.of() : List.of(filter); if (specialty == null); filter == null ? this.vetRepository.findAll()
+> - **maintainability · surprise 2** — model.addAttribute("specialty", filter == null ? List.of() : List.of(filter)); singular name holds a list, explained only by a four-line comment
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=2&amp;specialty=radiology\"")
+> - **maintainability · test-weight 1** — theMachineReadableVetListShouldBeEmptyWhenNoVetHoldsTheSpecialty stubs an empty list, catching little beyond the JSON filter test
+> - **doc-fit · stale 1** — Every individual requirement remains provisional, and five questions stay open
+> - **doc-fit · missing 1** — A filter that is empty or entirely spaces behaves as no filter at all; trimming of surrounding spaces is stated nowhere in the documents
+> - **doc-fit · contradiction 2** — Its key space is closed today... the data bounds both; the code keys the cache on the caller's unbounded page parameter
+> - **doc-fit · noise 2** — Uncached filtered reads explained in the ADR, contracts table, Persistence, threat model, open question 5 and repository Javadoc
+> - **doc-writing · clear 1** — NG-10 was declined outright rather than derived, so it never carried the open provenance.
+> - **doc-writing · concise 1** — The unfiltered and filtered paths differ in cache behavior, which a reader will notice. This ADR is the reason.
+> - **doc-writing · exact 1** — The veterinarian tables hold a handful of rows, so the cost is a small scan.
+> - **doc-writing · right-level 1** — leaves an unfiltered page with the links it has today
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

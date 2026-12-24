@@ -69,28 +69,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0) | 3.5 (±0) | 2.5 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.85. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.67. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Matching and paging stay in  VetRepository  derived queries (findDistinctBySpecialtiesNameIgnoreCase, both overloads), while  VetController  only binds and selects the read — blank-to-absent via  narrowingSpecialty  is sanctioned binding, not a business rule, and the uncached choice is justified in its own ADR. Tests are behavior-named ( theNarrowedVetListsShould... ), phase-separated, fluent, table-driven for the blank cases, with named constants and a derived page-count expectation. Deductions:  RADIOLOGIST_LAST_NAMES = {"Leary","Stevens"}  and  ENCODED_SPECIALTY  hard-code seed data and a pre-computed expectation; pagination assertions match raw  href="..."  substrings, coupling to markup. The new threat-model row claims the specialty "enters each link as a link-expression parameter, which Thymeleaf URL-encodes", but  vetList.html  concatenates it into  pageLinkBase  with explicit  #uris.escapeQueryParam  — the documented control misdescribes the code.
+> - **test-quality · proof 1** — theUnnarrowedDirectoryPaginationLinksShouldCarryNoSpecialty only asserts containsString of plain links; no assertion that a specialty parameter is absent
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): requested page never checked for narrowed reads; uncached rule has no test either
+> - **maintainability · surprise 1** — th:with="pageLinkBase=${specialty == null ? '/vets.html' : '/vets.html?specialty=' + #uris.escapeQueryParam(specialty)}" hand-builds and escapes the query, unexplained
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?specialty=" + ENCODED_SPECIALTY + "&amp;page=" + page + "\""; matches raw markup and parameter order
+> - **maintainability · test-weight 1** — theNarrowedVetListsShouldBeEmptyForASpecialtyNoVetHolds catches nothing beyond the prefix and only-holders repository tests
+> - **doc-fit · contradiction 2** — "it is never concatenated into link text" versus template '/vets.html?specialty=' + #uris.escapeQueryParam(specialty)
+> - **doc-fit · noise 2** — Uncached narrowed reads explained in the ADR, VetRepository row, Scale table, Limits bullet, threat table and both Javadocs
+> - **doc-writing · clear 1** — Uncached, so no caller-chosen name keys the vets cache.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — Uncached repository query joining specialties, distinct per veterinarian; the paged surface pages and counts in the store
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Matching and paging land in the repository as derived queries (VetRepository.findDistinctBySpecialtiesNameIgnoreCase), leaving the controller to bind and choose a read — the Web controller row held, with blank-to-absent normalization correctly treated as binding. Tests are behavior-named and derive expectations (totalPages from RADIOLOGIST_LAST_NAMES.length), with a named verification helper covering both overloads; reservations: seeded-data literals, rendered-HTML substring assertions in narrowedPageLink, and continued @MockitoBean stubbing. The template's pageLinkBase ternary duplicates '/vets.html' and hand-encodes via #uris.escapeQueryParam; the new threat-model row claims the value "enters each link as a link-expression parameter, which Thymeleaf URL-encodes", which the template does not do — an inaccurate claim visible in the patch. Documentation is otherwise thorough: NG-9 narrowing, fresh REQ-VET-003/004, withdrawn-ID note, defect row retired, two ADRs.
+> - **test-quality · proof 1** — theNarrowedVetPageShouldBePagedAndCountedOverTheMatchingVetsOnly: assertThat(firstPage.getContent()).hasSize(oneVetPerPage) checks a count, not which vet
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page or page size reaches the narrowed query
+> - **maintainability · surprise 1** — pageLinkBase=${specialty == null ? '/vets.html' : '/vets.html?specialty=' + #uris.escapeQueryParam(specialty)} hand-escapes, then relies on @{...(page=..)} appending to an existing query
+> - **maintainability · test-coupling 1** — "href=\"/vets.html?specialty=" + ENCODED_SPECIALTY + "&amp;page=" + page fixes parameter order and markup escaping as text
+> - **maintainability · test-weight 1** — theNarrowedVetListsShouldBeEmptyForASpecialtyNoVetHolds largely repeats the holders-only and prefix tests' proof that non-matching names return nothing
+> - **doc-fit · contradiction 2** — "it is never concatenated into link text" versus template '/vets.html?specialty=' + #uris.escapeQueryParam(specialty)
+> - **doc-fit · noise 2** — Uncached narrowed reads explained in the ADR, VetRepository row, Scale table, Limits bullet, threat table and both repository Javadocs
+> - **doc-writing · clear 1** — "Both also narrow to the holders of one specialty, matched by whole name ignoring case, uncached"
+> - **doc-writing · concise 1** — "Narrowed reads carry no cache. The cache holds the unnarrowed reads only."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" gives no size or basis for the accepted query cost
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.75
 
-> Matching and paging go to the store via  findDistinctBySpecialtiesNameIgnoreCase  (VetRepository), leaving VetController only binding and read selection — blank-to-absent in  narrowingSpecialty  is parameter shaping, not a new controller rule, so the Web-controller row holds; both ADRs justify the uncached choice. Docs are thorough: NG-9 narrowed, REQ-VET-003/004 minted with REQ-VET-002 left withdrawn, the stale "no JSON API" overview claim and the "serves no requirement" defect row both retired, threat-model and Scale rows added, open question recorded. Tests carry behavior names, named constants (NO_VETS, ONE_VET), derived page math, and rename the two touched legacy tests. Blemishes:  Optional\<String>  as a parameter, the javadoc restating  narrowingSpecialty , duplicated  /vets.html  in the template, and pagination assertions on raw href substrings with a hand-computed ENCODED_SPECIALTY.
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the controller passes the requested page to the narrowed query
+> - **test-quality · readable 1** — theDirectoryShouldListEveryVetWithoutASpecialty reads as listing vets who hold no specialty, not as a request without the parameter
+> - **maintainability · surprise 1** — th:with="pageLinkBase=${specialty == null ? '/vets.html' : '/vets.html?specialty=' + #uris.escapeQueryParam(specialty)}" relies on the link expression merging a second query parameter, unexplained
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?specialty=" + ENCODED_SPECIALTY + "&amp;page=" + page + "\""; matches raw markup, fixing parameter order and escaping
+> - **maintainability · test-weight 1** — theNarrowedVetListsShouldBeEmptyForASpecialtyNoVetHolds catches nothing beyond the holders-only and start-of-name repository tests
+> - **doc-fit · contradiction 2** — "it is never concatenated into link text" versus template '/vets.html?specialty=' + #uris.escapeQueryParam(specialty)
+> - **doc-fit · noise 2** — "Narrowed reads bypass the veterinarian cache" is explained again in the ADR, VetRepository row, Scale table, Limits bullet, threat table and both Javadocs
+> - **doc-writing · clear 1** — "Both also narrow to the holders of one specialty, matched by whole name ignoring case, uncached"
+> - **doc-writing · concise 1** — "Narrowed reads carry no cache. The cache holds the unnarrowed reads only."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

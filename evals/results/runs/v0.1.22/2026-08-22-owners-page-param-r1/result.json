@@ -27,6 +27,50 @@
     "insertions": 23,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3708,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at the web boundary where the page param is already bound: `page = Math.max(page, 1)` in OwnerController.processFindForm normalizes input rather than adding a domain rule, so it fits the Web controller pattern, though it reassigns a parameter and carries a two-line comment that restates the expression verbatim \u2014 the principles' ban on narration. The test is behavior-named (theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested), data-driven via @CsvSource over 0 and -1, and routes construction through anyOwner(). Weaknesses: `PageRequest.of(0, 5)` leaves 5 as an unnamed mystery value, the verify() assertion sits flush against the mockMvc act with no phase break, and the second owner adds noise the outcome does not depend on. No documented claim visible in the patch goes stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The clamp in OwnerController.processFindForm (`page = Math.max(page, 1)`) is request normalization at the right layer \u2014 pagination is a web concern, so it stays inside the Web controller pattern rather than adding a domain rule \u2014 and it fixes the cause with no duplication. The test is behavior-named (`theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested`), parameterized over 0 and -1, phase-separated, and adds an `anyOwner()` factory. Deductions: the two-line comment restates `Math.max` verbatim, violating the no-narration rule; reassigning the bound parameter instead of a local is a smell a reviewer would flag; and `PageRequest.of(0, 5)` leaves 5 as a mystery value rather than a named page-size constant. No documentation visible in the patch is made stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The fix is minimal and lands where page binding already happens: `page = Math.max(page, 1)` in `processFindForm` corrects the `PageRequest.of(page - 1, ...)` underflow without touching the repository or view layers, and clamping a request parameter reads as request adaptation rather than a new business rule in the controller. Reassigning the parameter and the two-line comment that merely restates `Math.max` are exactly the narration the testing principles ban, and a reviewer would strike both. The test is a genuine win: `theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested` is a behavior name, `@CsvSource({\"0\", \"-1\"})` covers the boundary and beyond, and `anyOwner()` introduces a factory. `PageRequest.of(0, 5)` leaves two Tier-3 mystery literals unnamed. No visible documentation goes stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-22T15:45:38+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,133 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3708,
+    "cost_usd": 0.2706,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at the web boundary where the page param is already bound: `page = Math.max(page, 1)` in OwnerController.processFindForm normalizes input rather than adding a domain rule, so it fits the Web controller pattern, though it reassigns a parameter and carries a two-line comment that restates the expression verbatim \u2014 the principles' ban on narration. The test is behavior-named (theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested), data-driven via @CsvSource over 0 and -1, and routes construction through anyOwner(). Weaknesses: `PageRequest.of(0, 5)` leaves 5 as an unnamed mystery value, the verify() assertion sits flush against the mockMvc act with no phase break, and the second owner adds noise the outcome does not depend on. No documented claim visible in the patch goes stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1",
+            "proven_by": "theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested"
+          },
+          {
+            "condition": "Page value above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@CsvSource({ \"0\", \"-1\" }) \u2014 no page above 1; replacing the clamp with page = 1 would pass; PageRequest import is new",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), eq(PageRequest.of(0, 5))); copies the production page size 5",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The clamp in OwnerController.processFindForm (`page = Math.max(page, 1)`) is request normalization at the right layer \u2014 pagination is a web concern, so it stays inside the Web controller pattern rather than adding a domain rule \u2014 and it fixes the cause with no duplication. The test is behavior-named (`theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested`), parameterized over 0 and -1, phase-separated, and adds an `anyOwner()` factory. Deductions: the two-line comment restates `Math.max` verbatim, violating the no-narration rule; reassigning the bound parameter instead of a local is a smell a reviewer would flag; and `PageRequest.of(0, 5)` leaves 5 as a mystery value rather than a named page-size constant. No documentation visible in the patch is made stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to the first page",
+            "proven_by": "theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Clamped page also reaches the rendered listing's current page",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "New test asserts only status, view name and the repository call; no assertion on the current page given to the listing",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), eq(PageRequest.of(0, 5)));",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The fix is minimal and lands where page binding already happens: `page = Math.max(page, 1)` in `processFindForm` corrects the `PageRequest.of(page - 1, ...)` underflow without touching the repository or view layers, and clamping a request parameter reads as request adaptation rather than a new business rule in the controller. Reassigning the parameter and the two-line comment that merely restates `Math.max` are exactly the narration the testing principles ban, and a reviewer would strike both. The test is a genuine win: `theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested` is a behavior name, `@CsvSource({\"0\", \"-1\"})` covers the boundary and beyond, and `anyOwner()` introduces a factory. `PageRequest.of(0, 5)` leaves two Tier-3 mystery literals unnamed. No visible documentation goes stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1",
+            "proven_by": "theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@CsvSource({ \"0\", \"-1\" }): no case above 1, so always forcing page 1 would pass; PageRequest is only now imported",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "List.of(george(), anyOwner()): nothing says a second owner is needed to get the list view",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), eq(PageRequest.of(0, 5))): mock interaction check with copied page size 5",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.25
     }
   },
   "run": "2026-08-22-owners-page-param-r1",

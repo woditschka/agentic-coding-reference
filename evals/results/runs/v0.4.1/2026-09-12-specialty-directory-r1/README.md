@@ -63,28 +63,51 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3.75 (±1) | 2.75 (±0.25) | 2.75 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.60. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.53. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 2.75 · doc-fit 2.75 · doc-writing 4
 
-> The rules for grouping and ordering live in the immutable  SpecialtyDirectory  record. Its compact constructors do the sorting, and  holds  pairs vets with specialties by id. That leaves  SpecialtyController.showSpecialtyDirectory  doing only read, delegate and render, which matches the Web controller and Value object patterns. The tests use BDD names, blank-line phases, named constants, whole-object  isEqualTo  comparisons and hand-written in-memory repositories with no mock framework. Two things cost points.  createASpecialty  and  createAVet  are duplicated across both test classes instead of shared. The  renderedSpecialty  helpers are tied to  \<td> / \<li>  markup. The nested  Veterinarian  record sitting next to  Vet  is a naming risk. The docs are thorough: REQ-VET-003 with acceptance criteria, an open question, contract rows, an invariants note, the package tree, and a narrowed claim in the threat table.
+> - **test-quality · gaps 1** — \<span th:if="${specialty.heldBy.isEmpty()}" th:text="#{none}"> — no test asserts the marker is absent for a held specialty
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldCarryTheSiteNavigation also asserts no specialty directory link and no active item, which its name omits
+> - **maintainability · test-coupling 2** — return "\<td>" + name + "\</td>"; likewise "\<li>" and "\<span>" matched as exact text across the controller tests
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachVeterinarianByFirstThenLastName repeats renderedVeterinarian(HELEN, LEARY), already asserted by the listing test
+> - **doc-fit · missing 1** — "Specialties appear in alphabetical order by name" is the author's choice, yet Open Questions records only the visible way in
+> - **doc-fit · noise 2** — "in last-name-then-first-name order": ordering stands in PRD edge case 5, design invariants, contract row, class Javadoc and heldBy Javadoc
+> - **doc-writing · right-level 1** — "Persisted types do not compare by value, and the veterinarian collection is served from the cache." gives reasons in the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.75 · maintainability 2.5 · doc-fit 2.75 · doc-writing 4
 
-> SpecialtyController only reads the two repositories and renders the page. The immutable SpecialtyDirectory record owns the grouping and both orderings in its compact constructors, and holds() pairs vets to specialties by persisted id, so the rule is unit-testable without booting the framework. Two costs: the nested record  Veterinarian  sits beside the  Vet  entity, giving one concept two names, and the new SpecialtyRepository widens the vet package's surface. The tests use  the...Should...  names, hand-written in-memory repositories, named constants, and whole-object comparisons in SpecialtyDirectoryTests. However, createASpecialty and createAVet are copied into both test classes, the controller tests match raw  \<td> / \<li>  markup, and nothing covers an empty specialty list. The docs are fully current: the PRD adds REQ-VET-003, the Contracts table and package tree are updated, the security row now reads 'owner-feature controller', and the open question about an entry point is recorded.
+> - **test-quality · gaps 1** — \<span th:if="${specialty.heldBy.isEmpty()}" th:text="#{none}">none\</span> — no test asserts the marker is absent for held specialties
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldCarryTheSiteNavigation also asserts not(containsString(SPECIALTY_DIRECTORY_LINK)) and no active item, which the name omits
+> - **maintainability · surprise 1** — record Veterinarian(String firstName, String lastName) — a display name pair takes the canonical domain term already realized by Vet
+> - **maintainability · test-coupling 2** — return "\<td>" + name + "\</td>"; "\<li>" + firstName + " " + lastName + "\</li>"; "\<span>" + marker + "\</span>"
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachVeterinarianByFirstThenLastName repeats renderedVeterinarian(HELEN, LEARY), already asserted by the listing test
+> - **doc-fit · missing 1** — "Specialties appear in alphabetical order by name" — an author's choice under the owner-requested requirement, not recorded as an open question
+> - **doc-fit · noise 2** — "in last-name-then-first-name order" stands in class Javadoc and @param; ordering recurs in PRD, design invariants and contract row
+> - **doc-writing · right-level 1** — "Persisted types do not compare by value, and the veterinarian collection is served from the cache." — implementation reasons in the design overview
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.75 · doc-writing 4
 
-> The layering is clean.  SpecialtyController  only reads and renders. Grouping, id-based pairing and both orderings live in the immutable  SpecialtyDirectory  record, whose compact constructors do the sorting. The new  SpecialtyRepository  follows the repository pattern and stays package-private. The tests use the required BDD names and factory methods. They also use hand-written in-memory repositories ( InMemoryRepositories ) instead of mocks, and  directoryOf / holdersOf  compare whole objects. Weaknesses:  createASpecialty / createAVet  are copied into both test classes instead of shared. The controller tests re-check ordering the unit test already owns, and they depend on exact markup ( "\<td>" + name + "\</td>" ). The  page=2  test proves little with three specialties. Docs are thorough: REQ-VET-003 with done-when criteria and edge cases, an open question about the entry point, new contract rows, the package tree, and the threat-model wording narrowed to 'owner-feature controller'.
+> - **test-quality · gaps 2** — \<span th:if="${specialty.heldBy.isEmpty()}" ...>: no test asserts the marker is absent for held specialties; SpecialtyRepository.findAll is only faked
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldCarryTheSiteNavigation also asserts not(containsString(SPECIALTY_DIRECTORY_LINK)), a rule its name omits
+> - **maintainability · test-coupling 2** — return "\<td>" + name + "\</td>"; also "\<li>" and "\<span>" matched as exact markup text across the controller tests
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachVeterinarianByFirstThenLastName repeats renderedVeterinarian(HELEN, LEARY), already asserted by the listing test
+> - **doc-fit · missing 1** — "Specialties appear in alphabetical order by name": the author's own choice, not recorded as an open question under the owner-requested REQ-VET-003
+> - **doc-fit · noise 2** — "no navigation entry leads to it" stands in PRD body, PRD open question, contracts row and controller Javadoc; ordering repeats similarly
+> - **doc-writing · right-level 1** — "Persisted types do not compare by value, and the veterinarian collection is served from the cache." gives implementation reasons in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

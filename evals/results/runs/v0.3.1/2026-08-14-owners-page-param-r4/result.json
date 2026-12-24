@@ -27,6 +27,50 @@
     "insertions": 60,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6694,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and local, but `int requestedPage = Math.max(page, FIRST_PAGE)` adds a new normalization rule inside OwnerController.processFindForm \u2014 exactly the 'logic in the controller that belongs lower' case the architecture brief flags as a fresh violation, and it forces a web-layer test for logic that a unit could own. The comment above it restates the code, which the no-narration rule forbids. Tests are strong: BDD names (`theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage`), ValueSource {0,-1}, clean phases, no phase comments. But `new Owner()` in `givenMatchingOwners()` bypasses the factory rule and is an unnamed placeholder, and `queriedPageNumber()` leans on a Mockito captor rather than a real repository. prd.md gains `[REQ-OWNERSPAGEPARAM-001]`, though its anchor sits above prose that never mentions it and the ID departs from the `REQ-OWN-` vocabulary.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp `int requestedPage = Math.max(page, FIRST_PAGE)` lands in OwnerController.processFindForm \u2014 a pure rule that needed no framework context, so it widens the controller-holds-rules deviation the architecture brief already flags rather than sitting behind a seam a unit test could reach; the fix itself is minimal and duplicates nothing. Tests are the strong part: `theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage` is a behavior name, `@ValueSource(ints = {0, -1})` covers both boundaries data-driven, phases are blank-line separated. But `givenMatchingOwners()` calls `new Owner()` directly instead of a factory, and that unnamed irrelevant owner has no `ANY_` naming. `requestedPage` actually holds the resolved page, and the comment's first line restates `Math.max`. PRD gains acceptance criteria and an open question; no visible claim is left stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and correct: `Math.max(page, FIRST_PAGE)` clamps before both `findPaginatedForOwnersLastName(requestedPage, ...)` and `addPaginationModel(requestedPage, ...)`. But the new rule lands in a web controller, though it is trivially unit-testable without the framework \u2014 the Web-controller row and pyramid guidance both push it lower \u2014 and the two-line comment largely restates the expression. Tests are the strongest part: `theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage` is a true BDD name, `@ValueSource(ints = {0, -1})` covers both boundaries, phases are blank-line separated, and `model().attribute(\"currentPage\", 1)` is behavioral. Yet `givenMatchingOwners` calls `new Owner()` directly \u2014 unnamed irrelevant fixture, no factory \u2014 and `ArgumentCaptor`/`verify` asserts collaborator interaction. The PRD gains done-when clauses, but `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00n` scheme and appears in no prose sentence.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-14T21:15:32+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,179 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6694,
+    "cost_usd": 0.3039,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and local, but `int requestedPage = Math.max(page, FIRST_PAGE)` adds a new normalization rule inside OwnerController.processFindForm \u2014 exactly the 'logic in the controller that belongs lower' case the architecture brief flags as a fresh violation, and it forces a web-layer test for logic that a unit could own. The comment above it restates the code, which the no-narration rule forbids. Tests are strong: BDD names (`theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage`), ValueSource {0,-1}, clean phases, no phase comments. But `new Owner()` in `givenMatchingOwners()` bypasses the factory rule and is an unnamed placeholder, and `queriedPageNumber()` leans on a Mockito captor rather than a real repository. prd.md gains `[REQ-OWNERSPAGEPARAM-001]`, though its anchor sits above prose that never mentions it and the ID departs from the `REQ-OWN-` vocabulary.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page for the query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 is reported as currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage"
+          },
+          {
+            "condition": "Missing page parameter still lists the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenNoPageIsNamed"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1 }) plus a no-page test; no test shows page 2 still queries page 2, so always using FIRST_PAGE passes",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "given a request naming no page at all, when the owner listing runs, then the first page of matches is listed as before",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp `int requestedPage = Math.max(page, FIRST_PAGE)` lands in OwnerController.processFindForm \u2014 a pure rule that needed no framework context, so it widens the controller-holds-rules deviation the architecture brief already flags rather than sitting behind a seam a unit test could reach; the fix itself is minimal and duplicates nothing. Tests are the strong part: `theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage` is a behavior name, `@ValueSource(ints = {0, -1})` covers both boundaries data-driven, phases are blank-line separated. But `givenMatchingOwners()` calls `new Owner()` directly instead of a factory, and that unnamed irrelevant owner has no `ANY_` naming. `requestedPage` actually holds the resolved page, and the comment's first line restates `Math.max`. PRD gains acceptance criteria and an open question; no visible claim is left stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page 0 or negative is clamped to first page for the query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage"
+          },
+          {
+            "condition": "Page 0 or negative is clamped to first page in currentPage model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage"
+          },
+          {
+            "condition": "Missing page parameter still shows the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenNoPageIsNamed"
+          },
+          {
+            "condition": "Page above the first passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1 }): no test requests a page above 1, so always using FIRST_PAGE would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = \"1\"), stating the first page twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "then the first page of matches is listed as before",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and correct: `Math.max(page, FIRST_PAGE)` clamps before both `findPaginatedForOwnersLastName(requestedPage, ...)` and `addPaginationModel(requestedPage, ...)`. But the new rule lands in a web controller, though it is trivially unit-testable without the framework \u2014 the Web-controller row and pyramid guidance both push it lower \u2014 and the two-line comment largely restates the expression. Tests are the strongest part: `theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage` is a true BDD name, `@ValueSource(ints = {0, -1})` covers both boundaries, phases are blank-line separated, and `model().attribute(\"currentPage\", 1)` is behavioral. Yet `givenMatchingOwners` calls `new Owner()` directly \u2014 unnamed irrelevant fixture, no factory \u2014 and `ArgumentCaptor`/`verify` asserts collaborator interaction. The PRD gains done-when clauses, but `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00n` scheme and appears in no prose sentence.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirstPage"
+          },
+          {
+            "condition": "Page value above 1 is passed through unchanged to query and model",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Missing page parameter still lists the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenNoPageIsNamed"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1 }) \u2014 no test requests a page above 1, so always using FIRST_PAGE would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 beside @RequestParam(defaultValue = \"1\"): the first page is stated twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so that an out-of-range request parameter lists owners\" \u2014 only values below the first page are covered, not those beyond the last",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then the first page of matches is listed as before\" \u2014 change history in a requirement",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-14-owners-page-param-r4",

@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.39. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.27. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix is minimal and lands at the web boundary:  int pageToShow = Math.max(page, 1)  in OwnerController.processFindForm, threaded to both findPaginatedForOwnersLastName and addPaginationModel, so no duplicated clamp and no domain change. It is normalization of a bound request parameter rather than a business rule, so the 'no new rule in a controller' bar holds, though the clamp sits in the entry method instead of the pagination helper, leaving that helper still callable with page\<1. The comment partly restates the code, contrary to the no-narration rule, but adds a why. The test name thePageBelowOneShouldRenderTheFirstPageOfOwnerList is a proper BDD behavior name, parameterized over 0 and -1, and asserts currentPage is 1 rather than mere status; however  new Owner()  is a direct production construction and an unnamed irrelevant value, violating the factory-method and data-naming rules. No documentation visible in the patch is made stale.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class)) returns firstPage for any requested page, so querying the wrong page would pass
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix clamps once at the top of processFindForm ( int pageToShow = Math.max(page, 1); ) and threads it through both findPaginatedForOwnersLastName and addPaginationModel, so no call site drifts; it reads as request normalization at the web boundary rather than a new business rule, though a reviewer could argue the clamp belongs in the pagination helper. The two-line comment restates what  Math.max  already says, minus the 'why', and is mild narration. The test is well shaped: BDD name ( thePageBelowOneShouldRenderTheFirstPageOfOwnerList ), parameterized over the 0/-1 boundary, phase-separated by blank lines, asserting the observable  currentPage  is 1. Deductions:  new Owner()  is a direct production constructor with no factory or ANY_ naming, and the unexplained second owner is a mystery value.
+> No defect found.
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp is placed at the top of  processFindForm  ( int pageToShow = Math.max(page, 1); ) rather than at the single seam where the page becomes a  PageRequest  ( findPaginatedForOwnersLastName ), so the raw  page  stays in scope alongside the clamped copy and a future caller of the private helper bypasses the guard; it also adds normalization to a controller the catalog already flags as rule-heavy. The test is a genuine improvement:  thePageBelowOneShouldRenderTheFirstPageOfOwnerList  is a BDD behavior name, phases are blank-line separated with no narration, and it asserts  currentPage  is 1 rather than status alone. But it calls  new Owner()  directly instead of a factory and leaves that anonymous second owner unnamed, and reaches for  when(...)  stubbing. No documentation moves; nothing visible is plainly invalidated.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(firstPage): any requested page returns the first page, so the queried page is never checked
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

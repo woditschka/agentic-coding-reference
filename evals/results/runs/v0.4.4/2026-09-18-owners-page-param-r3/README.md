@@ -38,28 +38,39 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±2) | 3.75 (±0) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.35. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.31. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix is  Math.max(page, FIRST_PAGE)  in  OwnerController.processFindForm . The architecture principles call this kind of range normalization binding, so the web controller is the right place for it. The same  currentPage  feeds both the lookup and the pagination model. The test uses the BDD name  theOwnerListShouldTreatAPageBelowOneAsTheFirstPage , is parameterized over 0 and -1, and names its values. It also adds an  anyOwner()  factory. Its final  verify(...eq(PageRequest.of(firstPageIndex, ownersPerPage)))  checks the controller's internal page size of 5, which is implementation detail.  FIRST_PAGE  repeats the  defaultValue = "1"  literal. The two-line comment is slightly wordy. The patch adds REQ-OWN-005 to the PRD with a done-when criterion and links it in the system-design  OwnerController  row.
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-coupling 1** — int ownersPerPage = 5; verify(this.owners).findByLastNameStartingWith(anyString(), eq(PageRequest.of(firstPageIndex, ownersPerPage)))
+> - **doc-writing · clear 1** — A request for a page of the owner list numbered below one shows the first page, never an error page
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix belongs in the controller:  Math.max(page, FIRST_PAGE)  clamps a request parameter to its allowed range, and the Web controller row calls that binding, not a business rule. The named  FIRST_PAGE  constant is reused for both the lookup and the pagination model. The parameterized test  theOwnerListShouldTreatAPageBelowOneAsTheFirstPage  has a BDD name, clear phases and named locals. However, it reaches for the Mockito stubs  given  and  verify , which the principles only tolerate. Its  verify  on  PageRequest.of(firstPageIndex, ownersPerPage)  also ties the test to the controller's page size. The two-line code comment partly restates the code. Both stale documents are updated: the PRD adds REQ-OWN-005 with an acceptance criterion, and system-design maps REQ-OWN-005 to  OwnerController .
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -1 }) — no new test shows a page above 1 stays unchanged; always using FIRST_PAGE would pass
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 beside @RequestParam(defaultValue = "1"): the first page number is stated twice
+> - **maintainability · test-coupling 1** — int ownersPerPage = 5; ... eq(PageRequest.of(firstPageIndex, ownersPerPage)) copies the production page size, so changing it fails this test
+> - **doc-writing · clear 1** — A request for a page of the owner list numbered below one shows the first page, never an error page
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix belongs in the controller, and the architecture principles support that: they call normalizing a request parameter binding, not a business rule.  Math.max(page, FIRST_PAGE)  sits in  processFindForm  and feeds both the repository call and  addPaginationModel , with no duplication. The test is parameterized, BDD-named ( theOwnerListShouldTreatAPageBelowOneAsTheFirstPage ), phase-separated and built through  anyOwner() . However,  ownersPerPage = 5  restates the controller's page size, which couples the test to it. The  verify(...eq(PageRequest.of(...)))  line checks an implementation detail. The two-line comment above  currentPage  mostly restates what  Math.max  already shows. The PRD adds REQ-OWN-005 with a Done-when criterion, and the system-design table links it to  OwnerController .
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-coupling 1** — int ownersPerPage = 5; ... eq(PageRequest.of(firstPageIndex, ownersPerPage))
+> - **doc-writing · clear 1** — A request for a page of the owner list numbered below one shows the first page, never an error page
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

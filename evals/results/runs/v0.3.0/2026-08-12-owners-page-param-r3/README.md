@@ -38,28 +38,38 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 3.75 (±0.5) | 5 (±1) | 4 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.40. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.29. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The clamp is minimal and readable, but it lands in the controller entry point ( int requestedPage = Math.max(page, FIRST_PAGE); ) rather than at the cause site,  findPaginatedForOwnersLastName , where  page - 1  produces the negative PageRequest; the raw  page  parameter stays in scope as a footgun for future edits.  FIRST_PAGE  with its 1-based/0-based javadoc is a good touch. Tests use proper BDD names ( theOwnerListingShouldShowFirstPageWhenPageIsBelowOne ) and a  @ValueSource(ints = {0, -1})  boundary sweep, but violate stated principles:  new Owner()  calls a production constructor instead of a factory,  "Franklin"  and the expected  currentPage   1  are unnamed literals, and the second test largely duplicates the parameterized one. No visible documentation is made stale.
+> - **maintainability · test-weight 1** — theLastNameSearchShouldShowFirstPageWhenPageIsBelowOne repeats the page=0 check through the same Math.max line
+> - **doc-writing · exact 1** — "The lowest page number the listing accepts." Lower values are accepted too and shown as the first page.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The clamp sits at the web boundary where request normalization belongs, threads one  requestedPage  through both  findPaginatedForOwnersLastName  and  addPaginationModel , and adds no duplication; pushing  Math.max  into  findPaginatedForOwnersLastName  would have given a smaller, caller-proof seam, and the rule remains untestable without booting the framework, widening the pyramid gap. Tests are BDD-named ( theOwnerListingShouldShowFirstPageWhenPageIsBelowOne ), parameterized over 0 and -1, phase-separated without narration, and assert observable behavior ( model().attribute("currentPage", 1) ). They violate two stated principles:  new Owner()  is a direct production constructor rather than a factory, and  "Franklin"  is an unnamed literal.  requestedPage  names the clamped value, not the request's. No visible documentation goes stale.
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-weight 1** — theLastNameSearchShouldShowFirstPageWhenPageIsBelowOne exercises the same clamp as theOwnerListingShouldShowFirstPageWhenPageIsBelowOne
+> - **doc-writing · exact 1** — The lowest page number the listing accepts.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.5 · doc-fit 4 · doc-writing 5
 
-> The clamp lands in the right place:  int requestedPage = Math.max(page, FIRST_PAGE)  sits at the top of  processFindForm  so both  findPaginatedForOwnersLastName  and  addPaginationModel  see the corrected value, with no duplication and a named  FIRST_PAGE  constant. It remains a listing rule expressed in a controller and testable only through MockMvc, widening the documented pyramid gap. Tests follow the BDD school ( theOwnerListingShouldShowFirstPageWhenPageIsBelowOne ), parameterize 0 and -1, and assert  currentPage , but  new PageImpl\<>(List.of(george(), new Owner()))  calls a production constructor directly and the bare  "Franklin"  literal is a mystery value.  requestedPage  names the clamped value while the raw request lives in  page  — an inversion a reviewer would flag. No visible doc claim goes stale.
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, FIRST_PAGE); names the corrected page, while page holds what was requested
+> - **maintainability · test-weight 1** — theLastNameSearchShouldShowFirstPageWhenPageIsBelowOne exercises the same clamp with page 0 as the parameterized listing test
+> - **doc-fit · contradiction 1** — "The lowest page number the listing accepts" versus "show the first page rather than failing the request"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

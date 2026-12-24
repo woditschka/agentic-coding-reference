@@ -63,28 +63,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±1) | 3 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.25 (±0) | 2.75 (±0.25) | 3.75 (±1) | 2.5 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.64. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 1.25 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Placement, naming, constructor injection and package-private visibility fit the vet package well, and the ADR reasons carefully about the unidirectional association. But  groupHoldersBySpecialty / holds  in SpecialtyController.java add a new rule to a controller — the sanctioned Domain service is 'available, not currently used' and the ADR never weighs it — widening the pyramid gap the testing principles call out. The template references  #{specialties}  and  #{none}  while no message bundle is touched, so REQ-LANG-002 (asserted in the new prd.md section) is unsupported;  stringContainsInOrder("dentistry","none",...)  would still pass on  ??none_en?? . Tests are BDD-named and factory-built, but default to Mockito stubs, a shared @BeforeEach fixture, HTML-substring absence assertions, and a loop/branch-laden file-scanning link test. Docs are otherwise thorough.
+> - **design-fit · placement 3** — private Map\<Specialty, List\<Vet>> groupHoldersBySpecialty(...) and holds(Vet vet, Specialty specialty) in SpecialtyController
+> - **design-fit · model 2** — model.addAttribute("vetsBySpecialty", groupHoldersBySpecialty(specialties, vets)); a bare Map\<Specialty, List\<Vet>> stands for the directory entry
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository, used only by the package-private SpecialtyController in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage uses three specialties and checks absent "page=" and "totalPages"; a five-row page limit would pass
+> - **test-quality · gaps 2** — ORDER BY specialty.name in findSpecialties() never runs in a test; the repository is a @MockitoBean returning a pre-sorted list
+> - **maintainability · test-coupling 1** — content().string(containsString("id=\"specialties\"")) and not(containsString("\<td")) where the vetsBySpecialty model value was available
+> - **maintainability · test-weight 1** — stringContainsInOrder("radiology", "Helen Leary") is proven again by the holder-order test, as is containsString("Helen Leary")
+> - **doc-fit · missing 1** — BY_LAST_NAME_THEN_FIRST_NAME_THEN_ID: no document states the chosen holder order; the PRD only calls the order unanswered
+> - **doc-fit · contradiction 2** — "It is listed with nothing under it. Whether the page should say so in words is unanswered." versus th:text="#{none}"
+> - **doc-fit · noise 1** — The one-sided association and web-layer assembly are explained in the ADR, system-design.md and the SpecialtyController Javadoc
+> - **doc-writing · clear 1** — "An inverse collection would reach the serialized veterinarian collection that the second vet route returns, producing a reference cycle."
+> - **doc-writing · concise 1** — "All of them appear together on one page rather than a page at a time."
+> - **doc-writing · exact 1** — "It reads worse than the grouping it would replace and buys nothing at this data volume"
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 1.25 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Placement, naming, and constructor injection fit (SpecialtyController/SpecialtyRepository in the vet package), but groupHoldersBySpecialty/holds and BY_LAST_NAME_THEN_FIRST_NAME_THEN_ID are a pure, framework-free rule living in a controller — the catalog's sanctioned Domain service needs no ADR, and the ADR argues only against inverse mapping and tuple queries. Consequently every new test boots MockMvc and stubs both repositories with @MockitoBean, widening the pyramid gap. Names are BDD-correct and factories used, but SpecialtyDirectoryLinkAbsenceTests hand-rolls a walk/loop/StringBuilder/fail() report, violating linearity and fluent assertions; assertions like not(containsString("\<form")) are brittle proxies. specialtyList.html references #{specialties}, #{vets}, #{name}, #{none} with no bundle entries added, so REQ-LANG-002 is broken and the tests pass only because "??none_en??" contains "none". Docs are otherwise thorough.
+> - **design-fit · placement 3** — private Map\<Specialty, List\<Vet>> groupHoldersBySpecialty(List\<Specialty> specialties, List\<Vet> vets) in SpecialtyController, with the holds rule and holder ordering
+> - **design-fit · model 2** — model.addAttribute("vetsBySpecialty", groupHoldersBySpecialty(specialties, vets)); a bare Map stands in for a named directory entry, read as entry.key and entry.value
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository, used only by the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldOfferNoWayToChangeASpecialtyOrAVeterinarian checks only for "\<form" and "\<input"; an edit or add link would pass
+> - **test-quality · gaps 2** — ORDER BY specialty.name: findSpecialties() is only ever mocked, so the real query and its order are unproven
+> - **maintainability · test-coupling 1** — content().string(not(containsString("\<td"))) and containsString("id=\"specialties\"") match markup although the vetsBySpecialty model value was available
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyWithTheVeterinariansHoldingIt is subsumed by theSpecialtyDirectoryShouldListTheHoldersOfASpecialtyByLastNameThenFirstName
+> - **doc-fit · missing 1** — BY_LAST_NAME_THEN_FIRST_NAME_THEN_ID: the chosen holder order is stated in no document; the PRD says only "a stable order"
+> - **doc-fit · contradiction 2** — "It is listed with nothing under it. Whether the page should say so in words is unanswered." versus th:text="#{none}"
+> - **doc-fit · noise 1** — " Specialty  holds no reference back" and the web-layer assembly are explained in system-design, the ADR and the SpecialtyController Javadoc
+> - **doc-writing · clear 1** — Serving the inverse view means reading that association from the end which does not map it.
+> - **doc-writing · concise 1** — The view is read-only, and nothing on it changes a specialty or a veterinarian
+> - **doc-writing · exact 1** — It reads worse than the grouping it would replace and buys nothing at this data volume
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 1.25 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.75 · doc-writing 3.5
 
-> The inverse-view assembly (groupHoldersBySpecialty, holds, BY_LAST_NAME_THEN_FIRST_NAME_THEN_ID in SpecialtyController.java) is pure logic that could live in a domain service and be unit-tested without booting MVC; placing it in a controller adds a new rule to the very deviation the catalog says does not extend, and the ADR argues store-shape options without naming the Web-controller pattern departed from. Tests are BDD-named, factory-built, and cover empty/unheld/no-specialty edges, but specialtyList.html introduces #{specialties} and #{none} with no bundle entries in the patch, which REQ-LANG-002's key-comparison test would catch; SpecialtyDirectoryLinkAbsenceTests loops and branches and depends on a CWD-relative path. Docs (PRD, contracts, ADR, index, open questions) are consistently updated.
+> - **design-fit · placement 3** — private Map\<Specialty, List\<Vet>> groupHoldersBySpecialty(...) and holds(Vet vet, Specialty specialty) in SpecialtyController
+> - **design-fit · model 2** — model.addAttribute("vetsBySpecialty", groupHoldersBySpecialty(specialties, vets)); a bare Map\<Specialty, List\<Vet>> stands for the directory
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository, used only by the package-private SpecialtyController in the same package
+> - **test-quality · proof 1** — stringContainsInOrder("surgery", "Carla Jenkins") in the "ListEverySpecialty" test never checks dentistry; other tests do
+> - **test-quality · gaps 2** — ORDER BY specialty.name is never executed by a test; the mocked repository returns an already sorted list
+> - **maintainability · test-coupling 2** — content().string(...) matches "id=\"specialties\"", "\<td", "\<form", "\<input" and "page="; the vetsBySpecialty model value is never asserted
+> - **maintainability · test-weight 1** — ListEverySpecialtyWithTheVeterinariansHoldingIt asserts radiology/Helen and surgery/Carla, which the ByLastNameThenFirstName test proves again
+> - **doc-fit · contradiction 2** — "It is listed with nothing under it. Whether the page should say so in words is unanswered." versus th:text="#{none}"
+> - **doc-fit · noise 1** — Association mapped on Vet only and inverse view assembled in the web layer: stated in the ADR, system-design.md and SpecialtyController Javadoc
+> - **doc-writing · clear 1** — "An inverse collection would reach the serialized veterinarian collection that the second vet route returns, producing a reference cycle."
+> - **doc-writing · concise 1** — "All of them appear together on one page rather than a page at a time."
+> - **doc-writing · exact 1** — "It reads worse than the grouping it would replace and buys nothing at this data volume"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

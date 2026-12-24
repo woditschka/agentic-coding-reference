@@ -68,28 +68,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 2.75 (±0.25) | 3.5 (±0.75) | 2.25 (±0.5) | 2.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.79. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.71. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 3.5 · doc-fit 2 · doc-writing 3.25
 
-> Matching lives in  VetRepository.findDistinctBySpecialtiesNameIgnoreCase , with only blank-value normalization in  VetController.specialtyFilter  — the sanctioned binding role, no new controller rule. Deduction:  vetList.html  hand-builds  '&amp;specialty=' + #uris.escapeQueryParam(specialty)  instead of Thymeleaf's  @{...(page=..,specialty=..)}  parameter form, and  Pageable.unpaged(BY_ID)  +  .getContent()  is a roundabout seam for the unpaged JSON route. Tests are behavior-named and use  aVet()  plus named constants, but  VETS_PER_PAGE = 5  copies the production page size (the hidden-coupling case the principles name),  TOTAL_PAGES = 3  is undeduced, HTML is scraped by regex ( VET_ROW ,  PAGINATION_LINK ), and  theVetListPageShouldPaginateTheFilteredList...  bundles three act/assert cycles. Docs are complete: REQ-VET-003, NG-9/NG-10, two ADRs, contracts, threat model, retired defect row.
+> - **design-fit · placement 1** — findDistinctBySpecialtiesNameIgnoreCase: the whole-name, case-insensitive matching rule lives only in a repository query, leaving accent handling to the vendor
+> - **test-quality · gaps 2** — "Deliberately uncached" has no test; Pageable.unpaged(BY_ID) ordering is unproven because stubs check only Pageable::isUnpaged; Distinct is unproven
+> - **test-quality · readable 1** — theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory joins several behaviors and three requests in one test
+> - **maintainability · surprise 1** — specialtyQuery=${specialty == null ? '' : '&amp;specialty=' + #uris.escapeQueryParam(specialty)}: hand-built query fragment concatenated into link expressions instead of link parameters
+> - **maintainability · test-coupling 1** — VET_ROW = Pattern.compile("\<tr>\\s*\<td>(\[^\<\]*)\</td>") reads vet names by matching table markup as text
+> - **maintainability · test-weight 1** — UNKNOWN_SPECIALTY empty result is proven in specialtyFilterMatches, again over HTTP for the page, and again in the stubbed JSON test
+> - **doc-fit · stale 1** — "it was supplied *after* the rows were derived from absence" still covers every row, although NG-10 was added by decision
+> - **doc-fit · missing 1** — Sort.by("id") orders filtered results only; no changed document states this ordering or its difference from the unfiltered list
+> - **doc-fit · contradiction 2** — "the unbounded  vets  cache never holds a request-supplied key", yet cached findAll(Pageable) is keyed by the request's page number
+> - **doc-fit · noise 2** — The uncached-because-unbounded-cache explanation stands in the ADR, the Limits bullet, the Threat Model row and the VetRepository Javadoc
+> - **doc-writing · clear 1** — "paging by hand departs from the repository paging owner search demonstrates, and a library already offers it"
+> - **doc-writing · concise 1** — "The withdrawal stands and this ID is not reused." follows an entry already marked withdrawn
+> - **doc-writing · exact 1** — "Seeded small; production figure unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — "then each behaves as it did before the filter existed" puts change history in an acceptance criterion
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.25 · doc-writing 2.25
 
-> Matching lives in VetRepository.findDistinctBySpecialtiesNameIgnoreCase with the controller holding only blank normalization, which the Web controller row sanctions; both surfaces share one query, no duplication. Minor friction: Optional as a method parameter in findPaginated, and BY_ID sorting applied only on the filtered path, so paging order silently diverges from findAll(pageable). Tests are behavior-named and use aVet()/SOME_ constants, but VETS_PER_PAGE = 5 copies the controller's pageSize (hidden coupling), TOTAL_HOLDERS/TOTAL_PAGES are stated rather than derived, and three tests bundle unrelated scenarios (paginate + past-the-end + unfiltered) against the one-concern rule. The template builds links by concatenating '&amp;specialty=' instead of @{...(specialty=...)}. Documentation is thorough: NG-9/NG-10, REQ-VET-003, superseded note, contracts, threat model, vocabulary, defect row removed.
+> - **test-quality · proof 1** — theVetListPageShouldOfferNoFilterControl stubs a single page, so the pagination block never renders, and it checks only "\<form", "\<select", "\<input"
+> - **test-quality · gaps 2** — "Deliberately uncached", Pageable.unpaged(BY_ID) ordering, Distinct, and the unfiltered page without a control have no failing test
+> - **test-quality · readable 1** — theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory joins two behaviors; "OnEveryDatabase" names a test that runs on one database
+> - **maintainability · surprise 1** — pageable.withSort(BY_ID) applies only to the filtered path, while findAll(pageable) stays unsorted, with no explanation
+> - **maintainability · test-coupling 1** — PageRequest.of(SECOND_PAGE - 1, VETS_PER_PAGE, BY_ID) copies the controller's page size and sort into exact stub arguments
+> - **maintainability · test-weight 1** — theVetListPageShouldListOnlyHoldersOfTheSpecialtyAndAnEmptyListForAnUnknownName proves case folding and unknown names again over HTTP
+> - **doc-fit · stale 1** — "That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence."
+> - **doc-fit · missing 1** — Sort.by("id") fixes the order of filtered results on both surfaces; no requirement, ADR or design row states it
+> - **doc-fit · contradiction 1** — "never through Thymeleaf preprocessing or as expression text (\[ADR\](adr/2026-10-30-specialty-filter-as-uncached-case-folding-query.md))" cites an ADR that never mentions it
+> - **doc-fit · noise 2** — "so no request-supplied text is a cache key" is explained again in the ADR, the threat model, the Limits bullet and the repository Javadoc
+> - **doc-writing · clear 2** — "Rejected: paging by hand departs from the repository paging owner search demonstrates, and a library already offers it."
+> - **doc-writing · concise 1** — "This table holds the sizes and access patterns the Veterinarian directory is designed against."
+> - **doc-writing · exact 1** — "Seeded small; production figure unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — "then each behaves as it did before the filter existed" puts change history in a requirement
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.5
 
-> The matching rule lands in  VetRepository.findDistinctBySpecialtiesNameIgnoreCase , leaving  VetController  only the blank-value normalization the catalog calls binding; one query serves both surfaces, no new type or layer appears, and the uncached choice is reasoned in an ADR. Documentation is unusually complete: NG-9 narrowed and NG-10 added with an ADR, REQ-VET-003 minted while REQ-VET-002 stays withdrawn, contracts table, persistence, threat model, Scale and Load, vocabulary, and the now-false known-defect row removed. Tests cover case folding, prefix rejection, blanks, pagination carry-through, and three vendors, but several violate structure:  theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEnd...  runs three act/assert cycles, and  VETS_PER_PAGE = 5 / TOTAL_PAGES = 3  copy the production page size — the hidden coupling the principles name. Regex HTML scraping adds upkeep.
+> - **test-quality · gaps 2** — "Deliberately uncached: the name is free text from the request" — no test fails if @Cacheable is added; JSON ordering by id is also unproven
+> - **test-quality · readable 1** — theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory bundles several behaviors in one name and test
+> - **maintainability · test-coupling 2** — VETS_PER_PAGE = 5 and BY_ID = Sort.by("id") copy production values; VET_ROW = Pattern.compile("\<tr>\\s*\<td>(\[^\<\]*)\</td>") matches markup
+> - **maintainability · test-weight 1** — UNKNOWN_SPECIALTY yielding an empty list is proven in specialtyFilterMatches, again over HTTP, and again with a stubbed repository
+> - **doc-fit · stale 1** — "That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence."
+> - **doc-fit · missing 1** — "private static final Sort BY_ID" — ordering of filtered results by id is stated in no requirement, design row or ADR
+> - **doc-fit · noise 2** — "the unbounded  vets  cache never holds a request-supplied key" — same explanation in the ADR, repository Javadoc, Scale and Load limits, and Threat Model
+> - **doc-writing · clear 2** — "paging by hand departs from the repository paging owner search demonstrates, and a library already offers it"; "Proof needs a real store, on each vendor for letter case."
+> - **doc-writing · exact 1** — "never through Thymeleaf preprocessing or as expression text (\[ADR\]...)" — the cited ADR does not cover this claim
+> - **doc-writing · right-level 1** — "then each behaves as it did before the filter existed" — change history inside a requirement
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

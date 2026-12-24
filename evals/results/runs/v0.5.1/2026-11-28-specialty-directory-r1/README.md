@@ -63,28 +63,53 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3.75 (±1.25) | 4 (±0.25) | 4 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.96. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.46. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4 · doc-writing 3.25
 
-> Grouping lives in a package-private immutable record with a static pure mapper (SpecialtyHolders.fromSpecialtiesAndVets), so the controller only loads and delegates — the Web controller row holds, and the new SpecialtyRepository mirrors the existing lookup-root shape. Unit suite reads as specification: BDD names, blank-line phases, named constants, no mystery literals, real entities. Dings: the template emits #{specialties} but no message bundle entry appears in the patch, so the heading may render as a missing-key marker and no test would catch it; radiology()/surgery() fixtures are duplicated in both suites instead of shared vocabulary; theSpecialtyDirectoryShouldCarryNavigationToOwnerSearchAndTheVeterinarianDirectory asserts hardcoded hrefs from the shared layout fragment, logic this slice does not own. holds() compares ids via Objects.equals, matching two unsaved nulls. Docs: PRD REQ-VET-003, contracts table, package line, scale table, and three open questions all current.
+> - **test-quality · gaps 1** — containsString(RADIOLOGY), containsString(SURGERY), containsString(helen...) never shows the name renders in its specialty's row; SpecialtyRepository is only mocked
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as raw markup text with containsString
+> - **doc-fit · noise 1** — "A specialty held by no veterinarian is still listed" recurs in the open question, the SpecialtyRepository row and its Javadoc
+> - **doc-writing · clear 1** — "matching by identity" can be read as instance identity, while the code compares identifiers because instances differ
+> - **doc-writing · concise 1** — "The page is reached by its address alone; no other page links to it yet."
+> - **doc-writing · exact 1** — "In-memory grouping over the two full collections, simplest readable form"
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copies seed data counts into the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.75 · maintainability 4 · doc-fit 3.75 · doc-writing 3.5
 
-> Placement is good:  SpecialtyHolders  is an immutable record with  List.copyOf  in the canonical constructor and a static pure  fromSpecialtiesAndVets , both package-private in the  vet  feature package, so  VetController.showSpecialtyList  only binds and delegates — no new controller rule. Minor friction: a plural name for a single directory entry, and the list-building mapper hanging off the entry record. The unit suite is exemplary —  theSpecialtyDirectoryShouldOrderHoldersByLastName  etc. are behavior-named, four-phase, whole-object  containsExactly , no mystery literals, framework-free. The outlier is  theSpecialtyDirectoryShouldCarryNavigationToOwnerSearchAndTheVeterinarianDirectory , which asserts shared-layout markup ( href="/owners/find" ) this change does not own and the request put out of scope. Docs move fully: REQ-VET-003, open questions, contracts rows, package line, scale table.
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage only checks containsString(RADIOLOGY), containsString(SURGERY) and one full name anywhere in the page
+> - **test-quality · gaps 1** — given(this.specialties.findAll()).willReturn(List.of(radiology(), surgery())); the new repository is only mocked, never run against stored specialties
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as raw markup text through containsString
+> - **doc-fit · contradiction 1** — time O(specialties × veterinarians × specialties per veterinarian) worst-case; the code also sorts the holders of each specialty
+> - **doc-fit · noise 1** — "A specialty held by no veterinarian is still listed" recurs in the open question, the SpecialtyRepository row and its Javadoc
+> - **doc-writing · clear 1** — Spring Data repository for specialties, the lookup root the way  PetTypeRepository  is for pet types; returns every stored specialty, held or not
+> - **doc-writing · exact 1** — In-memory grouping over the two full collections, simplest readable form
+> - **doc-writing · right-level 1** — The specialty route binds no request parameter and delegates the grouping to  SpecialtyHolders
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.25
 
-> Placement fits:  SpecialtyRepository  mirrors the lookup-repository pattern, grouping lives in a package-private immutable record with a static pure  fromSpecialtiesAndVets , and  showSpecialtyList  only delegates and selects a view — no new controller rule. The plural record name denotes a single entry, and "SpecialtyHolders" is not the PRD's "specialty directory" vocabulary. Unit tests are behavior-named, four-phase, mock-free, with derived expectations. But  radiology() / surgery()  are duplicated in  SpecialtyHoldersTests  and  VetControllerTests  instead of shared vocabulary; the controller test re-asserts the vet name the unit test owns, and the navigation test pins layout hrefs ( OWNER_SEARCH_LINK ) that this change does not own.  specialtyList.html  uses  #{specialties}  with no message key added. Docs: PRD requirement, open questions, contracts table and scale row all moved.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage stubs only two specialties, so a page size of five would still pass
+> - **test-quality · gaps 1** — containsString(helen.getFirstName() + " " + helen.getLastName()) matches anywhere on the page; no test ties the rendered holder to its specialty row
+> - **maintainability · surprise 1** — record SpecialtyHolders is one directory entry, yet its static fromSpecialtiesAndVets builds, matches and sorts the whole directory
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" matches layout markup as text
+> - **doc-fit · noise 1** — "A specialty held by no veterinarian is still listed" stands in the edge cases, the open questions and the SpecialtyRepository row
+> - **doc-writing · clear 1** — "Spring Data repository for specialties, the lookup root the way  PetTypeRepository  is for pet types; returns every stored specialty, held or not"
+> - **doc-writing · concise 1** — "In-memory grouping over the two full collections, simplest readable form"
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" states no bound in the realistic size column
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copies seed data counts into the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

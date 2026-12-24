@@ -38,28 +38,50 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 3.75 (±0.25) | 3.75 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.42. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.35. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 4
 
-> The fix normalizes the bound request parameter once in OwnerController ( int pageToShow = Math.max(page, FIRST_PAGE) ) and threads it into both the query and addPaginationModel, so currentPage and the query agree; request normalization is exactly what the Web controller row and the design doc assign to this layer, so no business rule leaks in. Tests are BDD-named ( theOwnerListingShouldShowTheFirstPageWhenThePageSelectionIsZero ), phase-separated, and assert the observable currentPage rather than internals. Two deviations: they construct  new Owner()  directly instead of behind a factory, which the post-2026-07-31 rule requires, and the zero and negative cases are copy-paste twins where a data-driven parameterized test is the stated convention. Docs are thorough: REQ-OWN-005 with anchor, done-when bullet, edge case 4, a new open question, and the updated OwnerController contract row leave no visible stale claim.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class)) accepts any page, so the test never proves the first page was queried
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): no test requests a page above 1, so always showing page 1 would pass
+> - **test-quality · readable 1** — new PageImpl\<>(List.of(george(), new Owner())): the blank second owner avoids the single-result redirect, unexplained
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-weight 1** — WhenThePageSelectionIsZero and WhenThePageSelectionIsNegative have identical bodies apart from the value and catch the same defect
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · noise 1** — A page selection of zero, and any negative page selection, both open the first page of the listing.
+> - **doc-writing · clear 1** — normalized once here so the query and the currentPage the view pages from stay inside the listing
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 4
 
-> The clamp sits in the web controller, which system-design.md assigns request normalization, and  int pageToShow = Math.max(page, FIRST_PAGE)  is applied once so both  findPaginatedForOwnersLastName  and  addPaginationModel  stay consistent — no new business rule, no duplication. Tests are BDD-named ( theOwnerListingShouldShowTheFirstPageWhenThePageSelectionIsZero ), phase-separated, and assert the owned behavior ( model().attribute("currentPage", FIRST_PAGE) ) rather than internals; but the zero and negative cases are copy-paste twins where the principles prescribe one parameterized method, and  new PageImpl\<>(List.of(george(), new Owner()))  calls production constructors directly against the post-2026-07-31 factory rule. The inline comment's first clause restates  Math.max . Docs move fully: REQ-OWN-005 with anchor, done-when bullet, edge case, open question, and the updated  OwnerController  contract row.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) returns the first page whichever page is queried
+> - **test-quality · gaps 2** — int pageToShow = Math.max(page, FIRST_PAGE); no test requests a page above 1, so always showing page 1 would pass
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheFirstPageWhenThePageSelectionIsNegative repeats the zero test's body and catches the same missing normalization
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · noise 1** — A page selection of zero, and any negative page selection, both open the first page of the listing.
+> - **doc-writing · clear 1** — normalized once here so the query and the currentPage the view pages from stay inside the listing
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 4
 
-> The fix lands where the design assigns normalization — one  Math.max(page, FIRST_PAGE)  in  OwnerController.processFindForm , applied to both the query and the pagination model so  currentPage  stays consistent; no new rule leaks into the controller and no duplication appears. Docs are unusually complete: REQ-OWN-005 with anchor, Done-when bullet, edge case 4, an open question for past-last-page/non-numeric, plus the  OwnerController  contract row. Tests are behavior-named ( theOwnerListingShouldShowTheFirstPageWhenThePageSelectionIsZero ), phase-separated, and assert  currentPage . Deductions:  new Owner()  calls a production constructor directly against the factory-method rule, the anonymous second owner is unnamed scaffolding, the two tests are near-identical where a parameterized case fits, and the three-line inline comment partly narrates the code.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so the query for the first page is never asserted
+> - **test-quality · gaps 2** — int pageToShow = Math.max(page, FIRST_PAGE); no test requests a page above 1, so always showing page 1 would pass
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = "1") int page
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · noise 1** — A page selection of zero, and any negative page selection, both open the first page of the listing. (repeats the prose and the REQ-OWN-005 bullet)
+> - **doc-writing · clear 1** — Asking to view a page of that listing before the first one (follows a sentence on contact details; no listing was named)
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

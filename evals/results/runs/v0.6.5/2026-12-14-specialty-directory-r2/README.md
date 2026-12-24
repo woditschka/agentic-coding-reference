@@ -64,28 +64,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 3 (±1.5) | 3.75 (±0.25) | 3.75 (±0.25) | 3.75 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.42. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3.75 · doc-fit 3.75 · doc-writing 4
 
-> The grouping rule sits in the pure  SpecialtyDirectory.of  value, a record that copies its lists defensively.  SpecialtyController.showSpecialtyDirectory  only binds two package-private repositories and selects a view, so it holds no rule.  SpecialtyRepository  follows the repository pattern.  SpecialtyDirectoryTests  are framework-free unit tests with behaviour names,  SOME / ANY  data tiers and whole-object comparisons. The controller tests use hand-written in-memory doubles. Weaknesses:  aSpecialty() / aVet()  and the name constants are duplicated across both suites instead of shared. The first controller test re-asserts the directory composition that the unit tests already own. The filesystem template walk sits awkwardly inside a  @WebMvcTest  class. The added Scale and Load section keeps a template placeholder comment. The PRD, system-design contracts, package tree and ubiquitous language are all updated consistently.
+> - **design-fit · boundaries 1** — public static SpecialtyDirectory of(Collection\<Specialty> specialties, Collection\<Vet> vets) — only the package-private controller calls it; no other module needs it
+> - **test-quality · gaps 2** — InMemorySpecialtyRepository implements SpecialtyRepository — no test runs the real findAll() against stored data; defensive copies and absent edit links are also unproven
+> - **maintainability · test-coupling 1** — FIND_OWNERS_NAV_LINK = "href=\"/owners/find\"" matches exact markup text of the shared navigation
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsHoldersOnOnePage proves grouping, full name and unheld specialty again, already covered in SpecialtyDirectoryTests
+> - **doc-fit · contradiction 1** — "by last name, then first name, with identity breaking ties" versus Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName)
+> - **doc-fit · noise 1** — "every specialty the clinic knows ... each with the veterinarians holding it" stands in the PRD paragraph, its Done-when list, and the glossary
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one" names no order; "simplest readable form" is a judgment without a fact
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 3.5 · doc-writing 3.5
 
-> The grouping and ordering logic sits in the  SpecialtyDirectory  record ( of ,  BY_NAME_THEN_IDENTITY ), so  SpecialtyController  only binds and delegates. The new  SpecialtyRepository  follows the repository pattern. However,  SpecialtyDirectory  and its  Entry  are public with no caller outside the package, which breaks minimal surface. The tests use hand-written in-memory repository doubles, BDD names, named defaults and derived expectations. Still, the first controller test repeats the unit's grouping case, and the navigation and escaping tests check the layout and Thymeleaf rather than this change. The code is clean, but the template comment left in system-design's Scale section is noise. The PRD, system-design contracts, package tree and ubiquitous language are all updated consistently.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) — public with no caller named outside the vet package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldEscapeStoredNames scripts only the specialty name; unescaped veterinarian names would pass every test
+> - **test-quality · gaps 1** — InMemorySpecialtyRepository implements SpecialtyRepository — no test reads specialties through the real repository
+> - **test-quality · readable 1** — radiologyAsHeld.setId(radiology.getId()) — the identity-matching case is not stated in the test name or explained
+> - **maintainability · test-coupling 1** — FIND_OWNERS_NAV_LINK = "href=\"/owners/find\"" and FORM_ELEMENT = "\<form" match markup as text
+> - **doc-fit · missing 1** — "presented in a stable order rather than an arbitrary one" — the chosen order is not recorded as an open question, as the task asked
+> - **doc-fit · contradiction 1** — "the veterinarians under each by last name, then first name, with identity breaking ties" versus comparator ending at thenComparing(Vet::getFirstName)
+> - **doc-fit · noise 1** — "Each veterinarian is shown by full name, first name then last name" is repeated in the Done when list and the Entry Javadoc
+> - **doc-writing · clear 1** — "by last name, then first name, with identity breaking ties" — unclear whether identity applies to specialties, veterinarians, or both
+> - **doc-writing · concise 1** — "are presented in a stable order rather than an arbitrary one"
+> - **doc-writing · exact 1** — "simplest readable form" — a judgment with nothing behind it
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The grouping logic sits in an immutable  SpecialtyDirectory  record in the vet package, leaving  SpecialtyController.showSpecialtyDirectory  as thin binding and delegation, which matches the Logic Placement rules. Specialty is a lookup value rather than an aggregate root, yet the patch adds a public  SpecialtyRepository  for it, and nothing outside the package uses it. The tests use hand-written in-memory repositories,  the{Subject}Should{Outcome}  names and named defaults. The controller tests partly repeat the unit case table: the full-model assertion and the empty-directory case. The comparators are well named. system-design.md says vets are ordered by last name, then first name, with identity breaking ties, but  BY_LAST_NAME_THEN_FIRST_NAME  has no identity tie-break. The added Scale table also keeps the template's placeholder comment.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) — public, with no caller outside the vet package named
+> - **test-quality · gaps 1** — InMemorySpecialtyRepository implements SpecialtyRepository — no test runs the real SpecialtyRepository.findAll() against stored specialties
+> - **maintainability · test-coupling 1** — FIND_OWNERS_NAV_LINK = "href=\"/owners/find\"" — navigation markup matched as raw text
+> - **maintainability · test-weight 1** — new Entry(SURGERY, List.of()) in the controller test re-proves the unheld-specialty and full-name rules covered in SpecialtyDirectoryTests
+> - **doc-fit · contradiction 1** — "the veterinarians under each by last name, then first name, with identity breaking ties" versus Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName)
+> - **doc-fit · noise 1** — "It lists every specialty the clinic knows by its stored name, each with the veterinarians holding it" is restated in the first criterion, glossary and Javadoc
+> - **doc-writing · concise 1** — "are presented in a stable order rather than an arbitrary one"
+> - **doc-writing · exact 1** — "simplest readable form"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -64,28 +64,57 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±1.25) | 3.5 (±0) | 4 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.18. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> Placement is right: grouping/ordering lives in an immutable  SpecialtyDirectory  record with  List.copyOf  and a named creator  of(...) , the controller only binds and delegates ( VetController.showSpecialtyDirectory ), and everything stays in the  vet  feature package. Minor structural debt:  SpecialtyRepository.findSpecialties  already sorts  ORDER BY specialty.name  while  BY_NAME_THEN_ID  re-sorts, two homes for one rule, and that comparator NPEs on a null  Specialty::getId . Tests are strong — behavior names, named defaults  aSpecialty() / aVet() , hand-written  InMemorySpecialtyRepository  over a mock framework, whole-object equality — but  content().string(containsString(">" + none + "\<"))  couples to HTML, and  String dentistry = "dentistry"  in ClinicServiceTests merely restates literals and shadows the  specialties  field. PRD REQ-VET-003, contracts table, vocabulary, and all ten message bundles move together; no visible stale claim.
+> - **test-quality · gaps 1** — th:if="${entry.veterinarians.isEmpty()}" — no test asserts that a held specialty does not show the none label
+> - **test-quality · independent 1** — private InMemorySpecialtyRepository specialties; — mutable context-shared bean, filled by store(...) and never reset between tests
+> - **maintainability · one-place 1** — ORDER BY specialty.name in SpecialtyRepository, and again BY_NAME_THEN_ID in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — content().string(containsString(">" + none + "\<"))
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachHolderByFirstNameThenLastName: same expected directory as the LeaveOut and DistinctInstance tests, which catch the same defect
+> - **doc-fit · noise 1** — "reached by its address alone" stands in the PRD prose, the PRD open question and the VetController contract row
+> - **doc-writing · clear 1** — A size nobody has recorded is treated as bounded, and its form is the simplest correct one.
+> - **doc-writing · right-level 1** — one pass over veterinarian–specialty pairs keyed by specialty identity, then a sort per level
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> Grouping logic lives in an immutable  SpecialtyDirectory  record with  of(...)  and  List.copyOf  defensive copies, so  VetController.showSpecialtyDirectory  only binds, delegates and selects a view — no new rule in the controller;  SpecialtyRepository  follows the existing read-only Spring Data precedent, and runtime hints plus all eleven message bundles are updated. Unit tests are behavior-named ( theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName ), four-phase, branch-free, use named defaults ( aSpecialty() ,  helenLeary() ) and whole-object  isEqualTo  comparisons, and the web test substitutes a hand-written  InMemorySpecialtyRepository  rather than a mock framework. Nits:  List\<Specialty> specialties = this.specialties...  shadows the field and  String dentistry = "dentistry"  restates its literal;  containsString(">" + none + "\<")  couples to markup. PRD REQ-VET-003, contracts table, vocabulary and open question all move.
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldShowNoEntriesForAClinicWithNoSpecialties asserts only the model attribute, never the rendered page
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.isEmpty()}" - no test shows that "none" is absent for a held specialty
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and BY_NAME_THEN_ID in SpecialtyDirectory both state the name order
+> - **maintainability · test-coupling 1** — content().string(containsString(">" + none + "\<"))
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachHolderByFirstNameThenLastName asserts the same result as theSpecialtyDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty, which also catches its defect
+> - **doc-fit · noise 1** — "a veterinarian holding no specialty appears nowhere on it" recurs in the PRD prose, PRD bullet, glossary and Javadoc
+> - **doc-writing · clear 1** — A size nobody has recorded is treated as bounded, and its form is the simplest correct one.
+> - **doc-writing · exact 1** — "Order is stable at both levels" never says which order applies to the veterinarians
+> - **doc-writing · right-level 1** — one pass over veterinarian–specialty pairs keyed by specialty identity, then a sort per level
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Logic lands in an immutable  record  with a named creator ( SpecialtyDirectory.of ), defensive  List.copyOf , and a package-local repository; the controller only binds, delegates, and picks a view ( VetController.showSpecialtyDirectory ), so no new rule sits in the web layer. Avoidable overlap:  SpecialtyRepository.findSpecialties()  carries  ORDER BY specialty.name  while  BY_NAME_THEN_ID  sorts again. Tests are behavior-named, four-phase, mock-framework-free, with named defaults ( aSpecialty() ,  aVet() ) and whole-object  isEqualTo  comparisons; weaker spots are markup-coupled assertions ( containsString(">" + none + "\<") ), the id-order test depending on the hidden  NEXT_ID  sequence, and  List\<Specialty> specialties  shadowing the autowired field in  ClinicServiceTests . PRD REQ-VET-003, contracts table, and ubiquitous-language all move; no visible stale claim survives.
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldShowNoEntriesForAClinicWithNoSpecialties checks only model().attribute("specialtyDirectory", ...), never the rendered page
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.isEmpty()}": no test proves "none" is absent for a held specialty; runtime hints and defensive copies are also unproven
+> - **test-quality · independent 1** — InMemorySpecialtyRepository is a shared context bean with mutable "stored" that is never reset between tests
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository repeats the ordering rule of BY_NAME_THEN_ID in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — content().string(containsString(">" + none + "\<")) matches markup as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachHolderByFirstNameThenLastName: the leave-out and distinct-instance tests assert the same expected directory
+> - **doc-fit · missing 1** — "in a stable order rather than an arbitrary one": no document states that holders sort by last name, then first name
+> - **doc-fit · noise 1** — "a veterinarian holding no specialty appears nowhere on it" stands in PRD prose, a PRD bullet, the glossary and the Javadoc
+> - **doc-writing · clear 1** — "A size nobody has recorded is treated as bounded, and its form is the simplest correct one."
+> - **doc-writing · exact 1** — "Simplest readable form: one pass over veterinarian–specialty pairs"
+> - **doc-writing · right-level 1** — "one pass over veterinarian–specialty pairs keyed by specialty identity, then a sort per level" puts algorithm detail in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

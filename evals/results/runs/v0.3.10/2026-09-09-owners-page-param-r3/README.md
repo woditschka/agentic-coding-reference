@@ -38,28 +38,46 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 4 (±0) | 4 (±1) | 3.75 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.34. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 4 · doc-writing 4
 
-> The fix sits exactly where system-design assigns normalization — the controller's binding seam — as a two-line  Math.max(requestedPage, FIRST_PAGE)  with the explicit  name = "page"  needed after the rename; no rule leaks downward and nothing is duplicated. Docs move in step: REQ-OWN-005 with done-when rows and edge cases, the OwnerController contract row, and an honest note that the vet listing still fails, logged as an open question. Tests are behavior-named, parameterized over zero and -1, assert the whole  listOwners  list, and  givenTheSearchMatchesSeveralOwners() 's comment earns its place. Minor:  someOtherOwner()  carries a bare  "1234567890"  mystery literal,  PAGE_ZERO / NEGATIVE_PAGE  restate their values, and the production comment's first clause repeats what  Math.max  already says.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) returns the same owners whichever page is queried; only currentPage shows the first page
+> - **test-quality · gaps 2** — int page = Math.max(requestedPage, FIRST_PAGE); no patch test requests page 2 or higher, so always returning page 1 would pass
+> - **maintainability · one-place 1** — defaultValue = "1" stands beside private static final int FIRST_PAGE = 1
+> - **doc-fit · noise 1** — "Both zero and a negative page number are read as the first page" repeats the REQ-OWN-005 prose; design paragraph and OwnerController row repeat it again
+> - **doc-writing · clear 1** — "at the controller's request-binding seam"; "So is what either list should do with a page beyond the last"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 3 · doc-writing 3.75
 
-> The fix lands at the controller's request-binding seam, exactly where the design brief and testing principles place normalization, so no rule drifts below or above its layer;  requestedPage  plus an explicit  name = "page"  keeps binding correct and  FIRST_PAGE  removes the literal. Tests are behavior-named ( theOwnerListingShouldOpenTheFirstPageWhenThePageIsBelowTheFirst ), parameterized over named  PAGE_ZERO / NEGATIVE_PAGE , and four-phase clean, but they lean on the mock-framework stub in  givenTheSearchMatchesSeveralOwners()  (tolerated, not preferred),  someOtherOwner()  carries bare literals like "1234567890", and the no-page case largely restates existing coverage. The two-line controller comment half-narrates  Math.max . Docs are complete: REQ-OWN-005, done-when rows, edge cases 4-5, the contracts row, the pagination note, and the open question on the vet listing.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) — any queried page returns the same owners; only currentPage proves the first page
+> - **test-quality · gaps 2** — int page = Math.max(requestedPage, FIRST_PAGE); — no test requests a page above 1, so always using page 1 would pass
+> - **maintainability · one-place 1** — defaultValue = "1" stands beside private static final int FIRST_PAGE = 1
+> - **doc-fit · noise 2** — "Both zero and a negative page number are read as the first page" repeats PRD prose, criteria, design paragraph, contract row and code comment
+> - **doc-writing · clear 1** — "So is what either list should do with a page beyond the last"; "at the controller's request-binding seam"
+> - **doc-writing · right-level 1** — "REQ-OWN-005 covers only the owner list, as asked."
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 3.5
 
-> The fix lands where the design brief assigns normalization — the controller's request-binding seam — as a two-line  Math.max(requestedPage, FIRST_PAGE)  with no new rule pushed into the controller and no duplication;  requestedPage  vs  page  reads clearly. Tests are genuine specifications:  theOwnerListingShouldOpenTheFirstPageWhenThePageIsBelowTheFirst  is a behavior name, PAGE_ZERO/NEGATIVE_PAGE/FIRST_PAGE eliminate mystery values, phases are blank-line separated, and  listOwners  is compared whole. Deductions:  someOtherOwner()  calls  new Owner()  with bare literals ("1234567890", "Some Street") rather than an anonymous factory generating irrelevant values, and  givenTheSearchMatchesSeveralOwners  reaches for a mock-framework stub; the controller comment partly narrates what  Math.max  already states. Docs move fully: REQ-OWN-005, done-when rows, edge cases 4–5, the contracts row, the pagination paragraph, and the vet-listing asymmetry as an open question.
+> - **test-quality · gaps 2** — int page = Math.max(requestedPage, FIRST_PAGE); no test requests page 2 or higher, so always opening page 1 would pass
+> - **maintainability · one-place 1** — @RequestParam(name = "page", defaultValue = "1") beside private static final int FIRST_PAGE = 1
+> - **doc-fit · noise 1** — "search with paging that opens at the first page when a lower page is asked for" repeats the design paragraph above and REQ-OWN-005
+> - **doc-writing · clear 1** — So is what either list should do with a page beyond the last, or with a page that is not a number.
+> - **doc-writing · concise 1** — REQ-OWN-005  covers only the owner list, as asked.
+> - **doc-writing · right-level 1** — A request naming no page at all continues to open the first page.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

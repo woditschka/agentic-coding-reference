@@ -63,28 +63,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0.5) | 3 (±0) | 3.75 (±0) | 4 (±1) | 2.25 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.74. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 3 · maintainability 3.75 · doc-fit 3 · doc-writing 2.25
 
-> Correction reuses the existing  @ModelAttribute("visit")  loader and template;  rejectDateNotInFuture  gives the recorded non-future-date controller rule one home rather than adding a second, and  Pet.getVisit(int)  puts the identity lookup on the entity that owns the collection, with  setAllowedFields("date", "description")  closing the tampering path the threat-model row now names. Tests are behavior-named, phase-separated, and add a framework-free PetTests unit for the lookup; against the principles,  aVisit(int id)  is a parameterized named default rather than default-plus-setter, Hamcrest  hasProperty  picks fields instead of comparing whole objects, and  verify(owners).save(owner)  restates an already-asserted outcome.  loadPetWithVisit  now resolves existing-or-new through an optional path variable, a name its signature no longer explains. Documentation is complete: new ADR, superseding status, README row, NG-5 narrowing, REQ-VIS-003 with done-when rows, contracts, and open questions.
+> - **design-fit · placement 2** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding the new correction flow
+> - **design-fit · model 1** — return pet.getVisit(visitId): the controller reaches and edits the visit through Pet; Owner gains no correction operation
+> - **design-fit · boundaries 2** — processVisitCorrectionForm(... @Valid Visit visit, BindingResult result): request input binds straight into the loaded stored visit before validation
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"): no test submits another field; the id test passes on the disallow rule alone. Missing date on correction is also untested
+> - **maintainability · surprise 1** — loadPetWithVisit either finds a booked visit or creates and attaches a new one; only its comment explains how the correction happens
+> - **maintainability · test-weight 1** — thePetShouldFindNoVisitThatBelongsToAnotherPet and theVisitCorrectionShouldRefuseAVisitThatDoesNotBelongToThePet prove the same rule at two levels
+> - **doc-fit · noise 2** — Pet-scoped visit lookup is explained in the invariants paragraph, the Pet row, the threat row, the Scale and Load row and the getVisit Javadoc
+> - **doc-writing · clear 2** — "it is that recorded controller rule's single home"; "visit details all correct forward"; "A size nobody has recorded is treated as bounded."
+> - **doc-writing · concise 1** — "booking and correction both call it, so the two flows cannot drift apart."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" given under the column "Realistic size"
+> - **doc-writing · right-level 1** — "Linear scan of the pet's visit collection; worst-case time linear in that pet's visits, constant extra space"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Correction rides the existing aggregate path:  loadPetWithVisit  resolves the booked visit via the new  Pet.getVisit(int)  (Pet.java:91) so binding updates in place, and the non-future-date rule is shared through  rejectDateNotInFuture  rather than duplicated — no fresh controller rule. Minor debt: one @ModelAttribute method now branches across booking and correction, and  setAllowedFields  plus  setDisallowedFields  overlap. Tests name behavior well and derive dates from inputs, but  aVisit(int id)  is a parameterized factory where principles require a parameterless named default, and  hasProperty("date"...) / hasProperty("description"...)  picks fields instead of comparing whole objects;  verify(owners).save(owner)  is defensible only because the repository is a stub. Docs move everywhere: new narrowing ADR, ADR index, NG-5 row, REQ-VIS-003 with done-when rows, contracts table, threat row, open questions.
+> - **design-fit · placement 1** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) — the date rule stays in the controller and now governs a second flow
+> - **design-fit · boundaries 2** — return pet.getVisit(visitId) as the "visit" model attribute: request parameters bind straight into the stored visit before validation
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits any other field, and the id test passes through setDisallowedFields alone
+> - **maintainability · surprise 1** — loadPetWithVisit either returns a booked visit or creates and attaches a new one, switched by if (visitId != null)
+> - **maintainability · test-weight 1** — thePetShouldFindNoVisitThatBelongsToAnotherPet and theVisitCorrectionShouldRefuseAVisitThatDoesNotBelongToThePet prove the same ownership rule
+> - **doc-fit · noise 1** — "Its binder admits only the visit form's fields" and again "The visit binder admits only the visit form's fields"; NG-5 narrowing also restated across PRD paragraph, row and ADRs
+> - **doc-writing · clear 1** — One non-future-date check serves both flows; it is that recorded controller rule's single home.
+> - **doc-writing · concise 1** — booking and correction both call it, so the two flows cannot drift apart.
+> - **doc-writing · right-level 1** — Linear scan of the pet's visit collection; worst-case time linear in that pet's visits, constant extra space
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 2.25
 
-> The edit flow reuses the existing seam:  loadPetWithVisit  resolves the booked visit through  Owner → Pet.getVisit , so the correction mutates in place and writes through the owner aggregate ( VisitController.java  +80..+84, +126), and the non-future-date rule is extracted to one private helper rather than duplicated, widening no controller deviation. Quibble:  setAllowedFields("date","description")  is controller-wide and also constrains the  Owner  attribute bound in  processNewVisitForm . Tests are behavior-named with derived data ( CORRECTED_DATE = BOOKED_DATE.plusDays(7) ), but  aVisit(int id)  is a parameterized factory rather than a named default, and  verify(owners, never()).save(any())  partly restates outcomes already asserted. Comments like "The single home of the recorded..." narrate. Docs move everywhere the change touches: new ADR, index, NG-5 row, REQ-VIS-003, contracts, threat row, open questions.
+> - **design-fit · placement 1** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) — existing date rule kept in the controller and extended to a second flow
+> - **design-fit · boundaries 2** — return pet.getVisit(visitId) — the stored visit is the binding target; also public Optional\<Visit> getVisit(int id) with only a same-package caller
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits another field such as an owner's name; the id test passes without it
+> - **maintainability · surprise 1** — loadPetWithVisit: if (visitId != null) returns the existing visit, otherwise creates and attaches one; the name states neither job
+> - **maintainability · test-weight 1** — thePetShouldFindNoVisitThatBelongsToAnotherPet and theVisitCorrectionShouldRefuseAVisitThatDoesNotBelongToThePet prove the same scoping rule
+> - **doc-fit · noise 1** — "Its binder admits only the visit form's fields" recurs in the threat table; own-pet lookup recurs in the Pet, threat and scale rows
+> - **doc-writing · clear 2** — "it is that recorded controller rule's single home"; "owner, pet, and visit details all correct forward"; "Rows cover the paths sized so far"
+> - **doc-writing · concise 1** — "booking and correction both call it, so the two flows cannot drift apart"
+> - **doc-writing · exact 1** — "A size nobody has recorded is treated as bounded."
+> - **doc-writing · right-level 1** — "Narrowed 2026-11-05: correcting a booked visit's date and description is in scope" — change history in the PRD non-goal row
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

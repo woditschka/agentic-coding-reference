@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.30. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The one-line  page = Math.max(page, 1)  in OwnerController.processFindForm sits at the right layer: the Web controller row explicitly calls normalizing a request parameter to its permitted range binding, not a business rule, so no new controller rule is added and no new type is needed. Mild roughness: it reassigns the bound parameter rather than deriving a local, and lands directly above the unrelated  // allow parameterless GET  comment. The test is behavior-named ( theOwnerListingShouldShowTheFirstPageWhenThePageIsZeroOrNegative ), table-driven with both rows in the name, blank-line phased, comment-free, and asserts the observable outcome (200, currentPage, view). It inherits the suite's misleading  Page\<Owner> tasks  name and a framework stub (tolerated). PRD gains REQ-OWN-005 with two done-when rows; system-design's OwnerController row traces it.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so only the currentPage label proves "ShowTheFirstPage"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The one-line  page = Math.max(page, 1)  in OwnerController.java:97 lands at the right layer — the Web controller row calls range normalization binding, not a business rule — so no new deviation is introduced; reassigning the bound parameter rather than a local is a small imperative wrinkle, and it sits above the now-awkwardly-placed  // allow parameterless GET  comment. The test is BDD-named, table-driven over both equivalence classes with named ZERO_PAGE/NEGATIVE_PAGE constants, builds owners through  george() / anOwner() , and asserts the observable outcome (status 200, currentPage, view). It carries the suite's misleading  Page\<Owner> tasks  name and a mock-framework stub (tolerated, not preferred). Docs move fully: REQ-OWN-005 anchor, prose, two done-when rows, and the OwnerController traceability row; no visible stale claim survives.
+> No defect found.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The one-line  page = Math.max(page, 1)  in  OwnerController.processFindForm  puts range normalization exactly where the Web controller row permits it, with no new rule and no new type; it loses a point only for mutating the bound parameter in place rather than deriving a named local, and for wedging itself above the unrelated parameterless-GET comment. The test is behavior-named, four-phase, parameterized over named  ZERO_PAGE / NEGATIVE_PAGE  boundaries, and reuses  george() / anOwner() ; it carries over the misleading fixture name  Page\<Owner> tasks , a Tier-1 naming miss. Docs move completely:  REQ-OWN-005  with two done-when rows in  prd.md  plus the  OwnerController  traceability row in  system-design.md ; no stale claim visible in the evidence survives.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class)) accepts any page, so only the currentPage label proves the first page is shown
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -28,6 +28,50 @@
     "insertions": 53,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.509,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix sits exactly where the catalog puts it: `int page = Math.max(requestedPage, 1);` in `processFindForm` is request normalization, which the Web controller row explicitly calls binding rather than a business rule, and the `requestedPage`/`page` split reads clearly. Docs move with it \u2014 new `[REQ-OWN-005]` plus a done-when row in prd.md and the OwnerController Implements cell in system-design.md; no visible claim is left stale. Tests are behavior-named and framework-level as the pyramid requires, but the parameterized `{0, -1}` case already covers the below-one class, so `theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne` proves nothing further, and `argThat(this::isFirstPage)` turns a stub into the assertion: a wrong page yields a null-page crash, not a readable failure.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix clamps the bound parameter in the controller (`int page = Math.max(requestedPage, 1)`), exactly where the architecture brief places range normalization, with no logic pushed into the domain and no duplication. Tests are behavior-named in the prescribed school and reuse `anOwner()`/`george()`. Two weaknesses: `theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne` re-exercises page 0 already covered by the `@ValueSource(ints = { 0, -1 })` case, adding a second test through the same equivalence class the Coverage section forbids; and `FIRST_PAGE = 1` mirrors the production default, so `FIRST_PAGE - 1` and `secondPage - FIRST_PAGE` read as arithmetic puzzles rather than derived expectations. Docs move completely: `REQ-OWN-005` with its done-when clause in prd.md and the `OwnerController` Implements column in system-design.md.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands exactly where the catalog puts it: `Math.max(requestedPage, 1)` in `processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the explicit `name = \"page\"` with a `requestedPage`/`page` split reads clearly with no duplication. Docs move in step: `[REQ-OWN-005]` is added to the PRD narrative plus a Done-when row, and the `OwnerController` traceability row now lists it. Tests are BDD-named and phase-structured, but `theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne` re-runs page `FIRST_PAGE - 1` = 0, the same equivalence class the `@ValueSource(ints = { 0, -1 })` test already covers, and `argThat(this::isFirstPage)` encodes the expectation in a stub matcher rather than an observable outcome.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-01T00:37:25+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,141 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.509,
+    "cost_usd": 0.3211,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix sits exactly where the catalog puts it: `int page = Math.max(requestedPage, 1);` in `processFindForm` is request normalization, which the Web controller row explicitly calls binding rather than a business rule, and the `requestedPage`/`page` split reads clearly. Docs move with it \u2014 new `[REQ-OWN-005]` plus a done-when row in prd.md and the OwnerController Implements cell in system-design.md; no visible claim is left stale. Tests are behavior-named and framework-level as the pyramid requires, but the parameterized `{0, -1}` case already covers the below-one class, so `theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne` proves nothing further, and `argThat(this::isFirstPage)` turns a stub into the assertion: a wrong page yields a null-page crash, not a readable failure.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "Page value of 1 or above is kept unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Last-name filter still applies when the page is below 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne repeats the page-zero clamp already proven by theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix clamps the bound parameter in the controller (`int page = Math.max(requestedPage, 1)`), exactly where the architecture brief places range normalization, with no logic pushed into the domain and no duplication. Tests are behavior-named in the prescribed school and reuse `anOwner()`/`george()`. Two weaknesses: `theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne` re-exercises page 0 already covered by the `@ValueSource(ints = { 0, -1 })` case, adding a second test through the same equivalence class the Coverage section forbids; and `FIRST_PAGE = 1` mirrors the production default, so `FIRST_PAGE - 1` and `secondPage - FIRST_PAGE` read as arithmetic puzzles rather than derived expectations. Docs move completely: `REQ-OWN-005` with its done-when clause in prd.md and the `OwnerController` Implements column in system-design.md.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "Page value of 1 or more is kept unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Request parameter stays bound under the name page after the variable rename",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Last-name filter still applies when the page is below 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "argThat(pageable -> pageable.getPageNumber() == secondPage - FIRST_PAGE) hides the zero-based page index behind unexplained arithmetic",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne repeats the page 0 case; the clamp does not depend on lastName",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands exactly where the catalog puts it: `Math.max(requestedPage, 1)` in `processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the explicit `name = \"page\"` with a `requestedPage`/`page` split reads clearly with no duplication. Docs move in step: `[REQ-OWN-005]` is added to the PRD narrative plus a Done-when row, and the `OwnerController` traceability row now lists it. Tests are BDD-named and phase-structured, but `theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne` re-runs page `FIRST_PAGE - 1` = 0, the same equivalence class the `@ValueSource(ints = { 0, -1 })` test already covers, and `argThat(this::isFirstPage)` encodes the expectation in a stub matcher rather than an observable outcome.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 (0, -1) is treated as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "Page below 1 combined with a last name shows first page of matches",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or more is passed through unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Request parameter stays bound as \"page\" after the variable was renamed",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "argThat(pageable -> pageable.getPageNumber() == secondPage - FIRST_PAGE); the zero-based index conversion is left unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne repeats the page-zero clamp already proven by the parameterized test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-12-01-owners-page-param-r2",

@@ -64,28 +64,72 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 3 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1 (±0.25) | 2.5 (±0.25) | 3.5 (±0.25) | 3.5 (±0.25) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.36. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 1 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.75
 
-> Adding SpecialtyRepository and the cache follows existing patterns. However, the grouping decision in VetController.holdersBySpecialty is a predicate over candidates, which Logic Placement assigns to a domain service, so it widens the controller deviation. The method uses imperative nested for-loops, a string-keyed map, and computeIfAbsent, which can add specialties missing from the list. Tests use behavior names and the MockMvc harness. But the new @MockitoBean SpecialtyRepository stub is not marked as a conscious exception, aVet/aSpecialty take parameters (named defaults must not), and literals like "Helen Leary" and "dentistry" are bare. The one-page test repeats containsString checks. The PRD, contracts table, package tree and Scale section are all updated consistently.
+> - **design-fit · placement 3** — private Map\<String, List\<Vet>> holdersBySpecialty(List\<Specialty> specialties) in VetController groups and sorts the holders
+> - **design-fit · model 2** — Map\<String, List\<Vet>> holders = new LinkedHashMap\<>(); keyed by specialty.getName() instead of a named directory type
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> is public with write methods; only VetController reads it
+> - **design-fit · fit-for-purpose 1** — holders.computeIfAbsent(specialty.getName(), name -> new ArrayList\<>()) creates groups the template never renders
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListSpecialtiesInNameOrder stubs an already sorted list; it passes with the repository's ORDER BY removed
+> - **test-quality · gaps 2** — ${vetsBySpecialty\[specialty.name\]}: no test checks holders render in the right row; ORDER BY specialty.name is also untested
+> - **maintainability · surprise 1** — holdersBySpecialty(specialties) also loads all vets through this.vetRepository.findAll() and sorts them, which its name and signature hide
+> - **maintainability · test-coupling 1** — model().attribute("vetsBySpecialty", equalTo(Map.\<String, List\<Vet>>of(...))) ties tests to the internal map shape, not the page
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage repeats the name checks of theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName with more names
+> - **doc-fit · missing 1** — Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName): the chosen holder order is not stated in the design, though specialty name order is
+> - **doc-fit · contradiction 1** — "One read of all specialties and all veterinarians per request" against "Cached repository reads" in the same row
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under no specialty, and every specialty renders on the one page" is repeated by the Done when list
+> - **doc-writing · clear 1** — worst-case O(specialties × veterinarians) time per request, bounded by the treated-as-bounded size
+> - **doc-writing · concise 1** — @return a \<code>List\</code> of \<code>Specialty\</code>s
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 1.25 · test-quality 2.5 · maintainability 3.25 · doc-fit 3.25 · doc-writing 4
 
-> SpecialtyRepository fits the Repository pattern and the vet package. However, the controller's private holdersBySpecialty groups vets by specialty and sorts them by last then first name, which the request never asked for. That grouping is a predicate over candidates, which Logic Placement moves into a domain service. It also uses nested for-loops where the principles prefer streams. The map is keyed by name string, and computeIfAbsent can add specialties that are not in the list. The tests have behavior names and use MockMvc, but they add a new @MockitoBean stub, keep bare literals ('dentistry', 'James Carter') and test grouping at the web level. theSpecialtyDirectoryShouldListSpecialtiesInNameOrder only asserts back what the stub returns. The PRD, the contracts table, the package tree and the Scale section are all updated consistently.
+> - **design-fit · placement 3** — private Map\<String, List\<Vet>> holdersBySpecialty(List\<Specialty> specialties) in VetController does the grouping and holder sorting
+> - **design-fit · model 2** — model.addAttribute("vetsBySpecialty", holdersBySpecialty(specialties)); a bare Map\<String, List\<Vet>> keyed by name instead of a named type
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> exposes save and delete although only findAll is used
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListSpecialtiesInNameOrder stubs an already sorted list and compares it with itself; removing ORDER BY still passes
+> - **test-quality · gaps 2** — th:each="vet : ${vetsBySpecialty\[specialty.name\]}": no test proves a vet renders in the right specialty's row
+> - **maintainability · one-place 1** — cm.createCache("specialties", cacheConfiguration()) and @Cacheable("specialties") repeat the cache name literal
+> - **maintainability · surprise 1** — holdersBySpecialty also loads all vets and sorts them; its computeIfAbsent fallback builds groups the template never renders
+> - **maintainability · test-coupling 1** — model().attribute("vetsBySpecialty", equalTo(Map.\<String, List\<Vet>>of(...))) ties two tests to the internal map shape
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldStillListASpecialtyNoVeterinarianHolds repeats the stored-name test, whose fixture already has unheld dentistry and surgery
+> - **doc-fit · stale 1** — and a serialized vet collection from a second route
+> - **doc-fit · missing 1** — Holder order by last name then first name is coded, but system-design.md states only the specialties' name order
+> - **doc-fit · contradiction 1** — "One read of all specialties and all veterinarians per request" versus "Cached repository reads" in the same row
+> - **doc-fit · noise 1** — The inverse listing is stated in Context, again in the requirement paragraph, and again in the Done when items
+> - **doc-writing · clear 1** — worst-case O(specialties × veterinarians) time per request, bounded by the treated-as-bounded size
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 1 · test-quality 2.25 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.75
 
-> Adding the public  SpecialtyRepository  and the  specialties  cache follows the existing repository pattern. However,  VetController.holdersBySpecialty  puts grouping and last-then-first sorting in a bean, which Logic Placement assigns to a domain service or mapper. The map is keyed by name string, and  computeIfAbsent  adds a dead path for specialties not in the list. It uses loops where the principles ask for streams. Test names follow  the{Subject}Should{Outcome}  and the phases are clean. But  aVet(first,last)  and  aSpecialty(name)  are parameterized test-only factories, and bare literals such as "Helen Leary" and "dentistry" remain.  theSpecialtyDirectoryShouldListSpecialtiesInNameOrder  asserts the stub's own ordering, so no change could fail it. A unit test could cover the grouping without booting the framework. The PRD, the contracts table, the package tree and Scale and Load were all updated consistently.
+> - **design-fit · placement 3** — private Map\<String, List\<Vet>> holdersBySpecialty(List\<Specialty> specialties) in VetController groups and sorts the holders
+> - **design-fit · model 2** — Map\<String, List\<Vet>> holders = new LinkedHashMap\<>(); keyed by specialty.getName()
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer>; its only caller is in the same package, and it exposes write methods
+> - **design-fit · fit-for-purpose 1** — holders.computeIfAbsent(specialty.getName(), name -> new ArrayList\<>()).add(vet); an entry added here is never rendered
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListSpecialtiesInNameOrder: the mock returns an already sorted list, so removing ORDER BY still passes
+> - **test-quality · gaps 2** — @Cacheable("specialties") @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name"); no test runs the real repository, and row-to-holder rendering is unproven
+> - **test-quality · readable 1** — not(containsString("James Carter")): that James holds no specialty is visible only in the shared setup
+> - **maintainability · surprise 1** — holdersBySpecialty loads all vets, groups them and sorts them; the name states only the grouping
+> - **maintainability · test-coupling 1** — model().attribute("vetsBySpecialty", equalTo(Map.\<String, List\<Vet>>of(...))) pins the internal map shape in two tests
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldStillListASpecialtyNoVeterinarianHolds repeats the dentistry, radiology and surgery checks of the stored-name test, where unheld specialties already appear
+> - **doc-fit · missing 1** — Holder order by last name, then first name is stated nowhere; the PRD says only "any stable order satisfies it"
+> - **doc-fit · contradiction 1** — "One read of all specialties and all veterinarians per request" versus "Cached repository reads plus in-memory grouping"
+> - **doc-fit · noise 1** — The REQ-VET-003 paragraph states name order, no-specialty omission and one page, then the "Done when" list restates each
+> - **doc-writing · clear 1** — worst-case O(specialties × veterinarians) time per request, bounded by the treated-as-bounded size
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded — the clinic's specialty and veterinarian counts
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Scope coverage
 

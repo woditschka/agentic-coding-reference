@@ -63,28 +63,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±1.25) | 2.5 (±0.25) | 3.75 (±0) | 3.5 (±0) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.5 · doc-writing 2.25
 
-> SpecialtyController holds no rule — it reads, delegates to the pure factory SpecialtyDirectory.of, and names a view; SpecialtyRepository extends the bare Repository marker, keeping the read-only surface minimal, and the new record is immutable with List.copyOf in both compact constructors. Naming and package placement match the catalog. Tests are BDD-named, four-phase, factory-built, with named constants and whole-Entry comparisons, but the aSpecialty/aVeterinarianNamed factories are duplicated verbatim across SpecialtyDirectoryTests and SpecialtyControllerTests, and theSiteNavigationShouldNotNameTheSpecialtyDirectory only inspects the specialty page's own HTML for href="/specialties.html", so it cannot support the PRD's "any other page" bullet. The template's th:text="${veterinarianName + ' '}" on a self-closing span is a fragile separator. PRD, system-design, vocabulary, ADR index, and all ten bundles move together.
+> - **design-fit · model 1** — Map\<String, List\<Vet>> holders = holdersBySpecialtyName(veterinarians); specialties are matched by bare name string instead of identity
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository and public static SpecialtyDirectory of(...) are used only inside the vet package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldBeUnaffectedByLaterChangesToItsSource still passes without List.copyOf, because of() already streams into a new list
+> - **test-quality · gaps 2** — ORDER BY specialty.name has no repository test; no test gives a veterinarian two specialties; the placeholder's absence for held specialties is unproven
+> - **maintainability · test-coupling 1** — NO_VETERINARIANS_PLACEHOLDER = "no veterinarians" copies the message bundle text and is matched against the page as a string
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldNameEachHoldingVeterinarianInFull makes the same assertion as theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty
+> - **doc-fit · missing 1** — "as are the veterinarians within each specialty": no document records the chosen last-name-then-first-name order; only Javadoc does
+> - **doc-fit · contradiction 1** — "Both edge cases are structural rather than conditional" against th:if="${entry.veterinarianNames.empty}" and getOrDefault
+> - **doc-fit · noise 1** — "carries names rather than entity references" with equality by value is explained in the ADR, system-design.md and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 2** — "which this slice's non-goals exclude"; "grouping by specialty names no veterinarian who holds none"; "would extend an eviction question the design has not settled"
+> - **doc-writing · concise 1** — "so this class only reads, delegates, and names the view"; "a property of the type, not a convention callers have to observe"
+> - **doc-writing · exact 1** — "which is acceptable at clinic scale" gives no number or basis
+> - **doc-writing · right-level 1** — SpecialtyDirectory Javadoc retells the decision's reasons: "composed in memory from two independent reads, as decided in ADR 2026-08-16"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.5 · doc-writing 2.5
 
-> SpecialtyDirectory.of() keeps the grouping a pure, framework-free function; SpecialtyController only reads, delegates and names a view (package-private, constructor-injected), and SpecialtyRepository follows the repository pattern with a read-only marker interface — an ADR records the choice. Unit tests are behavior-named, factory-built, phase-separated and compare whole Entry records (SpecialtyDirectoryTests). Three dings: aSpecialty/aVeterinarianNamed are duplicated verbatim across SpecialtyControllerTests and SpecialtyDirectoryTests instead of extracted into shared vocabulary; theSiteNavigationShouldNotNameTheSpecialtyDirectory only inspects the directory page itself, so it does not verify the PRD bullet about other pages; and NO_VETERINARIANS_PLACEHOLDER hard-codes bundle text, making the assertion locale-fragile. Documentation (PRD, ADR index, system-design contracts, ubiquitous-language, all message bundles) is current.
+> - **design-fit · model 1** — holders.computeIfAbsent(held.getName(), ...) groups holders by a name string instead of the specialty's identity
+> - **design-fit · boundaries 2** — public record SpecialtyDirectory, public record Entry, public interface SpecialtyRepository: used only inside the vet package
+> - **design-fit · fit-for-purpose 1** — Comparator.nullsLast(Comparator.naturalOrder()) on both names: null handling nobody asked for and no test or document explains
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldBeUnaffectedByLaterChangesToItsSource goes through of(), whose stream already copies; it passes with List.copyOf removed
+> - **test-quality · gaps 2** — No test runs "ORDER BY specialty.name"; no veterinarian in any test holds two specialties; placeholder never asserted absent for held specialties
+> - **maintainability · test-coupling 1** — NO_VETERINARIANS_PLACEHOLDER = "no veterinarians" copies the message bundle text and is matched against the whole rendered page
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty repeats the exact full-name assertion of theSpecialtyDirectoryShouldNameEachHoldingVeterinarianInFull
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\]" stands although two questions were added
+> - **doc-fit · missing 1** — "Specialties are listed in a stable order, as are the veterinarians within each specialty": no document states the chosen last-name-then-first-name holder order
+> - **doc-fit · noise 1** — "It carries names rather than entity references" with equality by value stands in the ADR, system-design.md and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 2** — "Both edge cases are structural rather than conditional"; "which this slice's non-goals exclude"; "would extend an eviction question the design has not settled"
+> - **doc-writing · concise 1** — "so this class only reads, delegates, and names the view"; "is a property of the type, not a convention callers have to observe"
+> - **doc-writing · exact 1** — "The product decision excludes paging, which is acceptable at clinic scale" gives no number or basis
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.5 · doc-writing 2.25
 
-> Grouping lives in the immutable  SpecialtyDirectory  record with a pure static  of(...) , so  SpecialtyController.showSpecialtyDirectory  only reads, delegates and names a view — no new controller rule; naming, the read-only  SpecialtyRepository  marker interface and the vet-package placement match the catalog, and an ADR records the two-reads choice. Unit tests are exemplary: BDD names, factories, named constants, anonymous  someVeterinarianHolding , defensive-copy coverage. Deductions:  aSpecialty / aVeterinarianNamed  are duplicated verbatim in both test classes against the shared-vocabulary rule;  theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage  mixes view name,  attributeDoesNotExist("currentPage","totalPages")  and content concerns;  theSiteNavigationShouldNotNameTheSpecialtyDirectory  only inspects the specialty page itself, not "any other page" as the PRD bullet states. Docs (PRD, system-design, vocabulary, ADR index, ten message bundles) are fully current.
+> - **design-fit · model 1** — holders.computeIfAbsent(held.getName(), specialtyName -> new ArrayList\<>()).add(veterinarian); identity-bearing specialties are matched by a bare name string
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository; its only caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldBeUnaffectedByLaterChangesToItsSource still passes with List.copyOf removed, because of() already streams into a new list
+> - **test-quality · gaps 2** — ORDER BY specialty.name is never run by a test, the repository being mocked; no test has a veterinarian holding two specialties
+> - **maintainability · test-coupling 1** — NO_VETERINARIANS_PLACEHOLDER = "no veterinarians" copies the message text; not(containsString("href=\"" + SPECIALTY_DIRECTORY_PATH + "\"")) matches markup as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty repeats the full assertion of theSpecialtyDirectoryShouldNameEachHoldingVeterinarianInFull
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · missing 1** — "Specialties are listed in a stable order, as are the veterinarians within each specialty"; no document states the chosen last-name-then-first-name holder order
+> - **doc-fit · noise 1** — "It carries names rather than entity references" with equality by value stands in the ADR, system-design.md and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 2** — Both edge cases are structural rather than conditional. Iterating specialties lists an unheld one; grouping by specialty names no veterinarian who holds none.
+> - **doc-writing · concise 1** — so this class only reads, delegates, and names the view
+> - **doc-writing · exact 1** — The product decision excludes paging, which is acceptable at clinic scale.
+> - **doc-writing · right-level 1** — Immutable read model pairing each specialty with the full names of the veterinarians holding it, built by a pure static factory
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

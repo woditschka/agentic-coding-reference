@@ -38,28 +38,41 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±2) | 3.75 (±0.25) | 4 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.61. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.43. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The clamp sits in the controller as request normalization, not a new business rule, and  PageRequest.of(page - FIRST_PAGE, pageSize)  keeps the one-based conversion in one place; the  // a page before the first is treated as the first page  comment merely restates  Math.max(page, FIRST_PAGE) , and  defaultValue = "" + FIRST_PAGE  is mildly obscure. The invented id  REQ-OWNERSPAGEPARAM-001  breaks the surrounding  REQ-OWN-00N  vocabulary. Tests are BDD-named and phase-separated, but reach first for Mockito  when / verify / ArgumentCaptor  against an internal repository, construct  new Owner()  directly instead of a factory, and repeat identical arrange blocks across three cases better expressed as one parameterized test. PRD done-when rows, edge case 4, open questions, and the  OwnerController  contract row all move; nothing visible is left stale.
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): new tests request only page=0 and page=-3; always returning FIRST_PAGE would pass them all
+> - **maintainability · test-coupling 1** — private static final int FIRST_PAGE = 1; copied from the controller into OwnerControllerTests
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheFirstPageWhenPageIsZeroAndALastNameIsGiven repeats the page-zero test; the clamp does not depend on last name
+> - **doc-fit · noise 1** — naming any page before the first, when the listing runs, then the error page is not shown (repeats the prose and two preceding criteria)
+> - **doc-writing · clear 1** — The repository call is the only place the page actually requested is observable, so it carries the "first page of matches" part of the contract.
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 4
 
-> The clamp sits at the right seam —  int requestedPage = Math.max(page, FIRST_PAGE)  in OwnerController normalizes a transport value at the boundary rather than adding a domain rule, and both call sites are threaded consistently. Minor debt: the  // a page before the first is treated...  comment restates the line, and reusing FIRST_PAGE as the subtrahend in  PageRequest.of(page - FIRST_PAGE, ...)  conflates a page number with an offset. Tests are behavior-named per the BDD school and phase-separated, but violate data and construction rules:  new Owner()  bypasses a factory,  "Franklin"  and  page=-3  are mystery literals, and the three cases are near-verbatim copies. Docs move in both files; the coined  REQ-OWNERSPAGEPARAM-001  breaks the established  REQ-OWN-00n  vocabulary.
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheFirstPageWhenPageIsZeroAndALastNameIsGiven repeats the page-zero test; the clamp runs before the last name is read
+> - **doc-fit · noise 1** — "naming any page before the first, when the listing runs, then the error page is not shown" repeats the prose and the two criteria above it
+> - **doc-writing · concise 1** — "The page number the listing counts from; pages are one-based in the request."
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The clamp sits at the right seam:  Math.max(page, FIRST_PAGE)  in OwnerController normalizes a request parameter rather than adding a business rule, and  PageRequest.of(page - FIRST_PAGE, ...)  reuses the same constant. The invented ID  REQ-OWNERSPAGEPARAM-001  departs from the  REQ-OWN-00n  vocabulary the surrounding PRD uses. Tests are BDD-named and phase-separated, but three near-identical methods duplicate setup where a parameterized test was prescribed,  new Owner()  calls the production constructor instead of a factory, and  requestedPageNumber()  adds a fresh Mockito ArgumentCaptor verification asserting on a collaborator interaction. The  // a page before the first is treated...  comment restates the line below it. PRD and system-design contract row both updated; no stale claim survives.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), requestedPage.capture());
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheFirstPageWhenPageIsZeroAndALastNameIsGiven catches the same defect as theOwnerListingShouldShowTheFirstPageWhenPageIsZero
+> - **doc-fit · noise 1** — given an owner listing request naming any page before the first, when the listing runs, then the error page is not shown
+> - **doc-writing · clear 1** — The repository call is the only place the page actually requested is observable, so it carries the "first page of matches" part of the contract.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

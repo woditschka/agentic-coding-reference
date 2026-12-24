@@ -37,28 +37,36 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 4 (±0) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.47. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.32. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 4
 
-> The clamp sits in OwnerController as request adaptation ( int currentPage = Math.max(page, 1) ) and both call sites are updated, matching the Web controller pattern without adding a business rule; leaving VetController for a separate, documented slice is defensible but leaves the same request-binding concern in two places. The test is behavior-named, four-phase, parameterized over 0 and -3, and asserts HTTP 200, currentPage and view. It falls short of the principles by constructing  new Owner()  directly instead of an anonymous factory, reaching for a Mockito stub with  when(...)  (the file elsewhere uses  given ), and verifying via  argThat(requested -> requested.getPageNumber() == 0) , an interaction detail. Docs are complete: PRD requirement plus acceptance bullet, vet edge case, and a Known Defects row (marred only by a stray  ** ).
+> - **doc-fit · noise 1** — A request for a page before the first page of the directory reaches the error page today, whereas the owner listing shows the first page.
+> - **doc-writing · clear 1** — The page-boundary acceptance bullet is the bar.
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 4
 
-> The fix is minimal and lands in the layer that owns paging:  int currentPage = Math.max(page, 1)  in  processFindForm , threaded to both  findPaginatedForOwnersLastName  and  addPaginationModel ; clamping inside the private helper would have kept it to one site, and the comment restates the code. The new test is well named ( theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne ), CSV-parameterized over 0 and -3, phase-separated, and asserts status,  currentPage , and view. It also violates stated principles:  new Owner()  calls a production constructor directly with no factory or role name, the second owner's significance is unexplained,  verify(..., argThat(requested -> requested.getPageNumber() == 0))  asserts the Pageable the repository receives rather than owned behavior, and  when(...)  diverges from the file's  given(...) . Docs are thorough: PRD bullet, vet edge case, and a Known Defects row (stray  **  typo).
+> - **doc-fit · noise 1** — Veterinarian page-boundary fact stands in PRD prose, its acceptance bullet, PRD edge case 3, and the system-design defect row
+> - **doc-writing · clear 1** — The page-boundary acceptance bullet is the bar.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 3.75
 
-> The fix clamps once at entry ( int currentPage = Math.max(page, 1) ) and threads it to both the query and  addPaginationModel , so the model's  currentPage  and the page request stay consistent — right seam, no duplication, though it adds one more rule to a controller the catalog says holds none, and the clamp stays untestable without booting the web layer.  theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne  is BDD-named, CsvSource-parameterized over 0 and -3, and phase-separated without narration; it loses points for  new Owner()  (bare production constructor, unnamed irrelevant filler) and the  argThat(requested -> requested.getPageNumber() == 0)  verify, which re-tests offset conversion the model assertion already covers. Docs move fully: PRD clause plus acceptance bullet, and the sibling VetController gap is recorded as a known defect (stray  **  in that row).
+> - **doc-fit · noise 1** — "whereas the owner listing shows the first page" repeats the PRD prose, its acceptance bullet and the system-design row
+> - **doc-writing · clear 1** — "The page-boundary acceptance bullet is the bar."
+> - **doc-writing · concise 1** — "Repairing the directory is a separate slice" repeats the section intro "none is fixed here"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -64,28 +64,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 4 (±0.25) | 2.5 (±0.25) | 3.25 (±1) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.79. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.55. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3.75 · maintainability 2.75 · doc-fit 3.25 · doc-writing 3.25
 
-> Grouping lives in an immutable record with a static pure factory (SpecialtyDirectory.of), leaving VetController.showSpecialtyDirectory as bind-delegate-select with no business rule; repository and value object sit in the vet feature package. Two gaps: specialtyDirectory.html introduces #{specialties} with no message-bundle hunk, risking the REQ-LANG-002 key-sync guarantee, and the new template passes a nav name ('specialties') for an entry the request excludes. Unit tests are framework-free, BDD-named, four-phase, and compare whole records; VetTestData violates the prohibited 'Data' type suffix, theSpecialtyDirectoryShouldRefuseAPost only asserts Spring's own 405, and the controller's model assertion recomputes via of(...), restating the unit's result. Docs (PRD, contracts, Scale and Load, vocabulary) are all current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Listing> listings), used only by the package-private VetController in the same package
+> - **test-quality · gaps 1** — ORDER BY specialty.name, specialty.id: the repository test uses three distinct seeded names, so the id tie-break is unproven
+> - **test-quality · readable 1** — earlierRadiology / laterRadiology: the deciding ids are never shown; they come from the hidden NEXT_ID counter in VetTestData
+> - **maintainability · one-place 2** — ORDER BY specialty.name, specialty.id repeats SPECIALTY_ORDER = comparing(Specialty::getName).thenComparing(Specialty::getId); changing the query alone has no effect on the page
+> - **maintainability · test-weight 1** — theDirectoryShouldListAHolderUnderTheirSpecialtyByFullName asserts the same result as the separately-loaded-instances test, which catches every mistake it does
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "in a stable order rather than an arbitrary one": no document states the chosen holder order, last name then first, or records it as open
+> - **doc-fit · contradiction 1** — "whole set on every request" and "Two whole-set loads" against "Spring Data repository for veterinarians; results are cached"
+> - **doc-fit · noise 1** — "listing each specialty with the veterinarians who hold it" stands in the PRD context, the REQ-VET-003 paragraph and its criteria
+> - **doc-writing · clear 1** — "it carries no exception from the closed properties"
+> - **doc-writing · concise 1** — "only reads; it changes no record"
+> - **doc-writing · exact 1** — "simplest readable form"
+> - **doc-writing · right-level 1** — "A static pure factory builds it from the specialties and the veterinarians, matching holders by specialty identity"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 4 · maintainability 2.5 · doc-fit 2.25 · doc-writing 3.5
 
-> Placement is idiomatic: an immutable record with a static pure factory ( SpecialtyDirectory.of ), a read-only Spring Data  SpecialtyRepository , and a controller that only binds, delegates and selects the view — no new rule in the controller. Tests sit at the right levels, are BDD-named, phase-separated, compare whole records, and introduce named defaults ( VetTestData.aVet/aSpecialty ) through the entity's sanctioned setter sequence. Deductions:  specialtyDirectory.html  uses  #{specialties}  but no message bundle entry is added, so the i18n sync test and REQ-LANG-002 are at risk;  theSpecialtyDirectoryShouldRefuseAPost  asserts framework behavior no source change would break; the controller test's expectation is built by calling the factory under test, repeating the unit's own case; vet setup is copy-pasted across five directory tests.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Listing> listings) — public type and factory, used only inside the vet package
+> - **test-quality · gaps 1** — ORDER BY specialty.name, specialty.id — no repository test covers the id tie-break
+> - **maintainability · one-place 2** — SPECIALTY_ORDER = comparing(Specialty::getName).thenComparing(Specialty::getId) repeats the query's "ORDER BY specialty.name, specialty.id"
+> - **maintainability · test-coupling 1** — content().string(not(containsString(FORM_TAG))) with FORM_TAG = "\<form" matches markup text across the whole layout
+> - **maintainability · test-weight 1** — theDirectoryShouldListAHolderUnderTheirSpecialtyByFullName asserts the same result as the separately-loaded-instances test, which catches the same mistakes
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 2** — REQ-VET-003 never states the page is reachable by URL alone, with no navigation entry or link
+> - **doc-fit · contradiction 1** — "in-memory grouping keyed by specialty identity" versus vets.stream().filter(vet -> holds(vet, specialty)) run per specialty
+> - **doc-fit · noise 1** — Full-name and stable-order rules stand in the PRD paragraph or edge cases, the contracts row, and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — it carries no exception from the closed properties
+> - **doc-writing · exact 1** — in a stable order rather than an arbitrary one; "simplest readable form"
+> - **doc-writing · right-level 1** — A static pure factory builds it from the specialties and the veterinarians, matching holders by specialty identity
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 4 · maintainability 2.5 · doc-fit 3.25 · doc-writing 3.25
 
-> Grouping lives in an immutable record with a static pure factory (SpecialtyDirectory.of), so the controller only binds, delegates and selects a view (VetController:46-51) — right layer, no new controller rule. Minor debt: ordering is specified twice (SpecialtyRepository @Query ORDER BY name, id and SPECIALTY_ORDER), and getId().equals(...) NPEs on an unsaved Specialty. Tests are behavior-named, four-phase, whole-object compared, and build through named defaults; but VetTestData uses the prohibited  Data  type suffix, theSpecialtyDirectoryShouldRefuseAPost only exercises framework dispatch, and ShouldOfferNoForm asserts absent markup. The template introduces #{specialties} with no messages bundle entry in the patch, risking the key-sync test. Docs (prd REQ-VET-003, contracts rows, vocabulary, Scale and Load) are current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Listing> listings) — no caller outside the vet package
+> - **test-quality · gaps 1** — ORDER BY specialty.name, specialty.id — no test proves the query's id tie-break
+> - **maintainability · one-place 2** — ORDER BY specialty.name, specialty.id repeats SPECIALTY_ORDER = Comparator.comparing(Specialty::getName).thenComparing(Specialty::getId)
+> - **maintainability · test-coupling 1** — content().string(not(containsString(FORM_TAG))) — any form added to the shared layout fails it
+> - **maintainability · test-weight 1** — theDirectoryShouldListAHolderUnderTheirSpecialtyByFullName is subsumed by the identity test with the same assertion
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — REQ-VET-003 never states that the page is reachable by URL alone, with no navigation entry or link
+> - **doc-fit · contradiction 1** — in-memory grouping keyed by specialty identity — code filters all vets once per specialty
+> - **doc-fit · noise 1** — The PRD states each specialty with its holders in the Context, the requirement paragraph and the Done-when list
+> - **doc-writing · clear 1** — it carries no exception from the closed properties
+> - **doc-writing · concise 1** — shows all specialties on one page and only reads; it changes no record
+> - **doc-writing · exact 1** — in a stable order rather than an arbitrary one — the actual order is never named
+> - **doc-writing · right-level 1** — A static pure factory builds it from the specialties and the veterinarians, matching holders by specialty identity
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -38,24 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3.5 (±1) | 4 (±0) | 3.5 (±1) | 4.5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±1) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 2 sample(s) (3 requested) · rubric `rubric-v1.md` · `claude-opus-5` · $0.36. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.25. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp in OwnerController.processFindForm ('if (page \< 1) page = 1;') lands at the HTTP surface where out-of-range request params are normalized, is minimal, and duplicates nothing; reassigning the bound parameter is slightly rough, and a reviewer could argue the guard belongs behind a formatter/validator rather than as another inline check in a controller the catalog already flags. The comment 'treat any page value below 1 as the first page' restates the line beneath it, which the principles call noise, though it matches the adjacent existing comment. The test is well-named (theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne), correctly parameterized over {0, -1}, phase-separated, and asserts observable behavior (status 200, view, currentPage=1); it constructs 'new Owner()' directly instead of an anonymous factory. No visible documentation is made stale.
+> - **test-quality · gaps 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so querying the first page is never proven
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp sits in  OwnerController.processFindForm  beside the existing  @RequestParam(defaultValue = "1") , so it is minimal and non-duplicative, but it adds a fourth rule to a controller the catalog's *Web controller* row and checklist explicitly bar from new rules, and it does so by reassigning the bound parameter rather than through a named seam. The  // treat any page value below 1 as the first page  comment restates the  if (page \< 1)  immediately below it. The test name is BDD-correct, phases are blank-line separated, and asserting  model().attribute("currentPage", 1)  pins real behavior; it loses points for  new Owner()  calling a production constructor directly and for that unnamed irrelevant second owner. Nothing documented is made stale, but no deviation is recorded.
+> No defect found.
+
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
+
+> No defect found.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3.5 · test-quality 4 · maintainability 3.5 · doc-fit 4.5
 
 ## Named-defect probes
 

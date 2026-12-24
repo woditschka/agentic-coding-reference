@@ -68,28 +68,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.5 (±0.5) | 2.5 (±0) | 2.5 (±0) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.71. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.65. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Matching lives in derived queries ( findBySpecialties_NameIgnoreCase ), the controller only binds and delegates, and the uncached-narrowed-read deviation is carried by an ADR plus a threat-model row rather than left implicit. Two dings:  narrowingSpecialty  puts the blank-equals-absent product rule in the controller, a fresh instance of the deviation the catalog says is not extended; and the minted id  REQ-VETSSPECIALTYFILTER-001  breaks the  REQ-XX-NNN  shape every sibling uses. Tests are behavior-named and phase-structured, cover blank/padded/no-match/encoding boundaries, and add  firstOfTwoPages , but bare  "radiology" ,  "Leary" ,  "Stevens" ,  "Douglas"  are mystery values, and new tests reach for Mockito stubs. Docs are complete: NG-9 narrowed, defect row retired, defect count corrected to three, open questions recorded.
+> - **design-fit · placement 1** — return (specialty == null   specialty.isBlank()) ? null : specialty; — the blank-means-unfiltered rule sits in VetController
+> - **design-fit · model 1** — narrows nothing and is reported as \<code>null\</code> — null sentinel branched on in both handlers' paths and the template
+> - **test-quality · proof 1** — not(containsString("specialty=ear & nose")) — escaped HTML never contains this raw text; only the "%26" assertion proves encoding
+> - **test-quality · gaps 2** — containsString("/vets.html?page=2&amp;specialty=radiology") — numbered link alone satisfies it; first, previous, next and last links could drop the specialty unnoticed
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)} — the same conditional link rule is repeated in five links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology")) — depends on parameter order and HTML escaping
+> - **maintainability · test-weight 1** — theRepositoryShouldFindVetsHoldingTheNamedSpecialty and theRepositoryShouldMatchTheSpecialtyNameIgnoringCase assert the same result on the same paged query
+> - **doc-fit · contradiction 2** — Narrowing a listing to one value of an attribute it already shows is not covered by this row — owner's quote: "filtering the directory"
+> - **doc-fit · noise 2** — The uncached-reads explanation stands in the ADR, the system-design invariant, the VetRepository row, the threat-model row and the repository Javadoc
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for the narrowed part only.
+> - **doc-writing · concise 1** — REQ-VETSSPECIALTYFILTER-001 is admissible, and NG-9 no longer blocks it.
+> - **doc-writing · exact 1** — A free-text key space is a different order of exposure
+> - **doc-writing · right-level 2** — The machine-readable veterinarian route left Known Defects on 2026-08-21 ... no longer pending removal; also  @Cacheable("vets")  detail and "predates this row and is unchanged"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Matching lives in Spring Data derived queries ( findBySpecialties_NameIgnoreCase ), keeping the rule out of the controller; the repository/controller seams and  @Transactional(readOnly = true)  match siblings, and the uncached-narrowed-read decision is reasoned in an ADR. Minor debt: the null-sentinel branch is duplicated across  findPaginated  and  showResourcesVetList , and the minted id  REQ-VETSSPECIALTYFILTER-001  departs from the PRD's own  REQ-XX-NNN  shape. Tests are BDD-named and reuse  helen() / james() , but bare literals  "radiology" ,  "Leary" ,  "Stevens"  remain Tier-3 mystery values,  theRepositoryShouldListAVetHoldingSeveralSpecialtiesUnderEachOfThem  carries two acts, and the seeded-count comment narrates. Docs are thorough: NG-9 narrowed, defect count 4→3, threat-model row, Known Defects row retired.
+> - **design-fit · placement 1** — return (specialty == null   specialty.isBlank()) ? null : specialty; in VetController
+> - **design-fit · model 1** — "narrows nothing and is reported as \<code>null\</code>"; findPaginated then branches on (specialty == null)
+> - **test-quality · proof 2** — theVetListShouldKeepTheSpecialtyWhenPagingOnward: containsString("/vets.html?page=2&amp;specialty=radiology") passes if any one of numbered, next or last link keeps it
+> - **test-quality · gaps 2** — @{/vets.html(page=${currentPage - 1},specialty=${specialty})}: no test renders a narrowed page beyond the first, so first and previous links are unproven
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seeded rows; only the paging test names the seed data
+> - **maintainability · one-place 2** — th:href="${narrowed} ? @{/vets.html(page=…,specialty=${specialty})} : @{/vets.html(page=…)}" repeated in five links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology")) fixes parameter order and HTML escaping as text
+> - **maintainability · test-weight 1** — theRepositoryShouldFindVetsHoldingTheNamedSpecialty repeats the assertion of theRepositoryShouldMatchTheSpecialtyNameIgnoringCase on the same paged query
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\](#open-questions)" left standing while three open questions are added
+> - **doc-fit · contradiction 1** — ADR: "Whether the free-text half was ever deliberately declined is still unknown"; PRD limits the unknown to "every other row"
+> - **doc-fit · noise 2** — The uncached-narrowed-reads explanation stands in the ADR, the design's cache paragraph, the VetRepository row, the threat-model row and the Javadoc
+> - **doc-writing · clear 1** — "NG-9 leaves the open provenance consultation for the narrowed part only."
+> - **doc-writing · concise 1** — "A reader sees two annotated methods beside two unannotated ones on the same interface. This ADR is the back-link that explains the split."
+> - **doc-writing · exact 1** — "A free-text key space is a different order of exposure"
+> - **doc-writing · right-level 2** — system-design.md: "The machine-readable veterinarian route left Known Defects on 2026-08-21 … no longer pending removal"; prd.md: "as it did before narrowing existed"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Repository-level derived queries ( findBySpecialties_NameIgnoreCase ) keep matching out of the controller, and no new type is introduced, so the catalog is respected; but blank-normalization plus null-branching is duplicated across  findPaginated  and  showResourcesVetList , and the coined id  REQ-VETSSPECIALTYFILTER-001  breaks the  REQ-XX-NNN  shape. Tests are BDD-named and phase-structured, with named values like  heldByNoVet  and  withAnAmpersand ; bare  "radiology" / "Leary"  recur as mystery literals, new stubs still use Mockito, and the blank rule is only exercised through MockMvc though it is unit-testable. Docs are thorough: NG-9 narrowed, ADRs and index, contracts, threat-model row, and the defect-count "four"→"three" fix; no visible stale claim survives.
+> - **design-fit · placement 1** — return (specialty == null   specialty.isBlank()) ? null : specialty;
+> - **design-fit · model 1** — an absent, empty, or all-spaces value narrows nothing and is reported as \<code>null\</code>
+> - **test-quality · proof 2** — theVetListShouldKeepTheSpecialtyWhenPagingOnward: containsString("/vets.html?page=2&amp;specialty=radiology") passes from the numbered link even if next or last drops it
+> - **test-quality · gaps 2** — @{/vets.html(page=${currentPage - 1},specialty=${specialty})} — no test renders a narrowed page beyond the first, so first/previous links are unproven
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)} — the same conditional link is repeated in five anchors
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology")) fixes parameter order and HTML escaping
+> - **maintainability · test-weight 1** — findBySpecialties_NameIgnoreCase("radiology", pageable) is subsumed by "RaDiOlOgY"; "cardiology" adds little beyond "radio"
+> - **doc-fit · stale 1** — Every individual requirement remains provisional, and ten further questions stay open
+> - **doc-fit · contradiction 1** — "Caching a request-keyed read on an unevicted cache stays out of this codebase" versus "key already derives from the  page  request parameter"
+> - **doc-fit · noise 2** — The uncached-reads explanation stands in the ADR, the design's cache paragraph, the contract row, the threat model and the repository Javadoc
+> - **doc-writing · clear 1** — so an integer-shaped key space predates this row and is unchanged
+> - **doc-writing · concise 1** — A reader sees two annotated methods beside two unannotated ones on the same interface. This ADR is the back-link that explains the split.
+> - **doc-writing · exact 1** — A free-text key space is a different order of exposure
+> - **doc-writing · right-level 2** — The machine-readable veterinarian route left \[Known Defects\](#known-defects) on 2026-08-21: it is a supported surface
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

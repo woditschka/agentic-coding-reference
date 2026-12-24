@@ -62,28 +62,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0) | 2.75 (±0) | 3.75 (±1.25) | 2.5 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.77. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.25
 
-> VisitController reuses the existing form constant, routes the write through OwnerRepository.save, and extracts the shared non-future check into rejectDateNotInFuture rather than duplicating it — no new controller rule, though a Visit form validator was the catalog-sanctioned home. Pet.getVisit lifts a lookup into a framework-free unit, and PetTests exercises it with behavior names and factories. Dings: getVisit returns null where the codebase elsewhere uses Optional; VisitControllerTests keeps mutable owner/pet/bookedVisit fixture fields in init() and adds new verify(owners, never()).save(any()) mock-framework assertions alongside direct state assertions, plus Hamcrest hasProperty field-picking instead of whole-object comparison. Documentation is complete: new ADR, amended 2026-08-08 status, README row, narrowed NG-5, REQ-VIS-003 done-when clauses, open questions, and updated system-design contract, security, and scale rows.
+> - **design-fit · placement 2** — private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null; the controller must interpret the null sentinel
+> - **design-fit · boundaries 2** — Visit visit = pet.getVisit(visitId); ... return visit; the persisted visit becomes the form binding target before validation
+> - **test-quality · proof 2** — theVisitCorrectionShouldBindNoFieldOutsideDateAndDescription posts only "id", already blocked by setDisallowedFields; passes without setAllowedFields
+> - **test-quality · gaps 1** — addFlashAttribute("message", "Your visit has been updated") is asserted by no test
+> - **maintainability · surprise 2** — loadPetWithVisit: "Without a visit id the pet gains a new visit to book; with one, the pet's existing visit is corrected"
+> - **maintainability · test-coupling 1** — verify(this.owners).save(any()); verify(this.owners, never()).save(any());
+> - **maintainability · test-weight 1** — theVisitLookupShouldResolveNothingForAVisitBookedForAnotherPet catches the same defect as the unknown-identifier test and both controller refusal tests
+> - **doc-fit · missing 1** — "Every controller's data binder explicitly disallows  id " row was edited but omits the new date/description allow-list
+> - **doc-fit · noise 2** — "reachable only by its address" stands in ADR Decision, ADR Consequences, PRD edge case 4 and PRD open question
+> - **doc-writing · clear 1** — "The sample now corrects visits forward, as it already does owners and pets."
+> - **doc-writing · concise 1** — "Hot paths: none recorded." "Limits: none recorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — "Linear scan of the eagerly fetched collection, the simplest readable form" in the system design
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Reuse is apt:  loadPetWithVisit  takes an optional  visitId , lookup lands on the aggregate child ( Pet.getVisit ), the existing template and  visit  attribute are kept, and no new type is invented. Against it,  processUpdateVisitForm  enforces the non-future-date rule in the controller via  rejectDateNotInFuture  rather than the in-force Form validator pattern, so a new mapping extends a recorded deviation;  setAllowedFields("date", "description")  also silently narrows binding on the create path, and  getVisit  returns null instead of an absent value. Tests are behavior-named, factory-built, phase-separated and add real unit coverage in  PetTests , but lean on  verify(owners, never()).save(any())  interaction checks and Hamcrest  hasProperty  field-picking, and repeat the view-name literal the production constant now names. Docs move everywhere visible: new ADR, amended status, narrowed NG-5, REQ-VIS-003, contracts, threat row, open questions.
+> - **design-fit · placement 2** — private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also governing corrections
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null; the caller must translate the null sentinel into a refusal
+> - **design-fit · boundaries 2** — Visit visit = pet.getVisit(visitId); ... return visit; request parameters bind directly into the stored visit before validation
+> - **test-quality · proof 2** — theVisitCorrectionShouldBindNoFieldOutsideDateAndDescription posts only  id ; it passes with setAllowedFields removed because setDisallowedFields already blocks  id
+> - **test-quality · gaps 1** — redirectAttributes.addFlashAttribute("message", "Your visit has been updated") is asserted by no test
+> - **maintainability · surprise 1** — loadPetWithVisit both adds a new visit and resolves an existing one, switched by  if (visitId == null) ; only the comment says so
+> - **maintainability · test-weight 1** — theVisitLookupShouldResolveNothingForAVisitBookedForAnotherPet catches the same mistake as theVisitLookupShouldResolveNothingForAnUnknownIdentifier
+> - **doc-fit · missing 1** — Mass assignment row still names only "explicitly disallows  id "; the new allowlist of  date  and  description  is not stated
+> - **doc-fit · contradiction 1** — Owner  row: "entry point for adding a visit to one of them or reaching one to correct", while the controller calls  pet.getVisit(visitId)
+> - **doc-fit · noise 2** — "reachable only by its address" stands in ADR Decision, ADR Consequences, PRD edge case 4 and the PRD open question
+> - **doc-writing · clear 1** — The sample now corrects visits forward, as it already does owners and pets.
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded ... the simplest readable form
+> - **doc-writing · right-level 1** — Linear scan of the eagerly fetched collection, the simplest readable form
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Edit reuses the existing  @ModelAttribute("visit")  seam, so binding updates the resolved visit in place and  owners.save(owner)  keeps the repository the sole write path;  Pet.getVisit  puts the lookup on the aggregate child and is unit-tested without the framework. But the non-future-date rule now serves a second entry point from  rejectDateNotInFuture  inside the controller, where the catalog's in-force Form validator row is the stated bar;  getVisit  returns null where the codebase uses Optional, and the flash string is hard-coded. Tests read as specifications with factories and named constants, yet mix Hamcrest  hasProperty  with AssertJ, add new  verify(owners, never()).save  mock assertions, and build an unused second pet in  init() . Documentation is thorough: new ADR, amended status, README index, narrowed NG-5, REQ-VIS-003 with done-when, contracts and threat rows.
+> - **design-fit · placement 2** — private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also applied to the new edit route
+> - **design-fit · model 1** — Pet.getVisit: "return null;" as the not-found sentinel, which the controller must check
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input into the loaded stored visit before validation
+> - **test-quality · proof 2** — theVisitCorrectionShouldBindNoFieldOutsideDateAndDescription sends only "id", already blocked by setDisallowedFields; it passes without the allow-list
+> - **test-quality · gaps 1** — redirectAttributes.addFlashAttribute("message", "Your visit has been updated") is never asserted; a correction with an empty date is also untested
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit or resolves an existing one, depending on a nullable visitId explained only in its comment
+> - **maintainability · test-weight 1** — theVisitLookupShouldResolveNothingForAVisitBookedForAnotherPet catches the same defect as theVisitLookupShouldResolveNothingForAnUnknownIdentifier; controller tests prove it again
+> - **doc-fit · missing 1** — Mass assignment row mentions only disallowed ids; the new setAllowedFields("date", "description") control is not stated
+> - **doc-fit · contradiction 1** — Owner row: "entry point for adding a visit to one of them or reaching one to correct"; the code uses pet.getVisit(visitId)
+> - **doc-fit · noise 2** — "reachable only by its address" stands in ADR Decision, ADR Consequences, PRD edge case 4 and PRD open questions
+> - **doc-writing · clear 1** — "The sample now corrects visits forward, as it already does owners and pets."
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: none recorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" given as the realistic size
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-10-25: correcting a booked visit is now  REQ-VIS-003 "
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

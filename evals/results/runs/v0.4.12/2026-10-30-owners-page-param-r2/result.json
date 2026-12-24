@@ -27,6 +27,50 @@
     "insertions": 142,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6389,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Normalization sits in `OwnerController.toCurrentPage`, which the catalog's *Web controller* row explicitly sanctions as binding, and the private static helper keeps the surface minimal. The `BigInteger` rebind serves only values below `Integer.MIN_VALUE` \u2014 an edge the report never names \u2014 and hand-rolls the range check the framework's int conversion gave free, leaving the odd asymmetry that `-9223372036854775809` lists page one while `2147483648` is a 400. Tests are BDD-named, phase-separated, free of mystery literals, and cover the classes plus the no-echo path. But `theOwnerSearchShouldOpenTheSingleMatch/ListSeveralMatches/ReportNoOwnerFound` re-run one normalization class through branches existing tests own, and `firstPage()` proves the argument only via stub narrowness. Docs: `REQ-OWN-005`, the design note, the vet open question all land; the unrequested Scale and Load section is harmless noise.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Normalization sits in the controller, which the catalog's Web controller row explicitly licenses ('normalizing a request parameter to its permitted range ... is binding'), and `toCurrentPage` is a small private static with a javadoc explaining the non-obvious `BigInteger` binding (OwnerController.java:131-140). Cost: the handler now owns a hand-thrown `ResponseStatusException` for above-int values where framework conversion previously handled it, and the below-`long` case is self-widened scope. Tests follow the BDD school, name every literal (ZERO_PAGE, BELOW_LONG_RANGE_PAGE, SOME_LAST_NAME), and separate phases without narration; but `firstPage()` uses `argThat` so a wrong page fails as an NPE rather than an assertion, and the three search-path tests (redirect, list, notFound at page 0) replay collaborator behavior the suite already covers. Docs move fully: REQ-OWN-005, done-when rows, contract row, and a page-value note.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Normalization sits in the controller, which the catalog's Web controller row explicitly allows for range binding, and `toCurrentPage` is one small private seam with `currentPage` threaded to both the query and the model. The `BigInteger` binding plus `HIGHEST_PAGE_VALUE`/`ResponseStatusException` is heavier than the bug needs and leaves an asymmetry (far-below normalizes, above-int 400s), though the javadoc and the new system-design paragraph justify it. Tests are BDD-named, phase-clean, mystery-free, and `firstPage()` turns the stub argument into an observable outcome; but `theOwnerSearchShouldOpenTheSingleMatch/ListSeveralMatches/ReportNoOwnerFound...WhenThePageValueIsBelowOne` re-exercise branches the parameterized test and pre-existing tests already cover, which the cost-of-a-test rule names as a finding. `\"\" + Integer.MIN_VALUE` is slightly hacky. PRD REQ-OWN-005, done-when rows, the open vets question, and the contract table all move; no visible claim is stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-10-30T20:02:51+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,328 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6389,
+    "cost_usd": 0.5319,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.25,
+      "maintainability": 2.75,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Normalization sits in `OwnerController.toCurrentPage`, which the catalog's *Web controller* row explicitly sanctions as binding, and the private static helper keeps the surface minimal. The `BigInteger` rebind serves only values below `Integer.MIN_VALUE` \u2014 an edge the report never names \u2014 and hand-rolls the range check the framework's int conversion gave free, leaving the odd asymmetry that `-9223372036854775809` lists page one while `2147483648` is a 400. Tests are BDD-named, phase-separated, free of mystery literals, and cover the classes plus the no-echo path. But `theOwnerSearchShouldOpenTheSingleMatch/ListSeveralMatches/ReportNoOwnerFound` re-run one normalization class through branches existing tests own, and `firstPage()` proves the argument only via stub narrowness. Docs: `REQ-OWN-005`, the design note, the vet open question all land; the unrequested Scale and Load section is harmless noise.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 queries the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAZeroNegativeOrFarBelowRangePageValue"
+          },
+          {
+            "condition": "Page value below 1 is presented as current page 1",
+            "proven_by": "theOwnerListingShouldPresentTheFirstPageAsCurrentWhenThePageValueIsBelowOne"
+          },
+          {
+            "condition": "Value below int and long range binds and normalizes instead of failing conversion",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAZeroNegativeOrFarBelowRangePageValue"
+          },
+          {
+            "condition": "Value above int range is refused with 400",
+            "proven_by": "theOwnerListingShouldAnswerBadRequestForAPageValueAboveTheIntRangeOrNonNumeric"
+          },
+          {
+            "condition": "Refusal reason does not echo the submitted value",
+            "proven_by": "theOwnerListingShouldNotEchoAPageValueAboveTheIntRangeInTheErrorReason"
+          },
+          {
+            "condition": "Non-numeric value still answers 400",
+            "proven_by": "theOwnerListingShouldAnswerBadRequestForAPageValueAboveTheIntRangeOrNonNumeric"
+          },
+          {
+            "condition": "Values 1 and int maximum stay unchanged as current page",
+            "proven_by": "theOwnerListingShouldKeepAPageValueOfOneOrTheIntMaximumAsCurrent"
+          },
+          {
+            "condition": "In-range page above 1 reaches the repository query unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Below-1 page with last name redirects to a single match",
+            "proven_by": "theOwnerSearchShouldOpenTheSingleMatchWhenThePageValueIsBelowOne"
+          },
+          {
+            "condition": "Below-1 page with last name lists several matches",
+            "proven_by": "theOwnerSearchShouldListSeveralMatchesWhenThePageValueIsBelowOne"
+          },
+          {
+            "condition": "Below-1 page with last name reports no owner found",
+            "proven_by": "theOwnerSearchShouldReportNoOwnerFoundWhenThePageValueIsBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "Framework conversion to an arbitrary-precision integer, compared once against the permitted range",
+            "why_false": "toCurrentPage compares twice: compareTo against the highest value, then max against one."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldKeepAPageValueOfOneOrTheIntMaximumAsCurrent stubs any(Pageable.class), so the queried page for an in-range value above 1 is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "toCurrentPage(BigInteger page) both refuses high values and normalizes low ones; the BigInteger binding needs its Javadoc to be understood",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatch..., ...ListSeveralMatches..., ...ReportNoOwnerFound... all catch the same missing normalization as the listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"compared once against the permitted range\" while toCurrentPage checks the upper and lower bounds separately",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Normalizes a listing page value below 1 to the first page as request binding\" repeats the design paragraph and REQ-OWN-005",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Request-private read\" is an undefined term in the Scale and Load table",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"**Hot paths:** None recorded.\" and \"**Limits:** Unrecorded.\" carry no fact",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" gives no bound and nothing behind the claim",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The value binds as an arbitrary-precision integer, and the bound value is normalized once at the head of the handler.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Normalization sits in the controller, which the catalog's Web controller row explicitly licenses ('normalizing a request parameter to its permitted range ... is binding'), and `toCurrentPage` is a small private static with a javadoc explaining the non-obvious `BigInteger` binding (OwnerController.java:131-140). Cost: the handler now owns a hand-thrown `ResponseStatusException` for above-int values where framework conversion previously handled it, and the below-`long` case is self-widened scope. Tests follow the BDD school, name every literal (ZERO_PAGE, BELOW_LONG_RANGE_PAGE, SOME_LAST_NAME), and separate phases without narration; but `firstPage()` uses `argThat` so a wrong page fails as an NPE rather than an assertion, and the three search-path tests (redirect, list, notFound at page 0) replay collaborator behavior the suite already covers. Docs move fully: REQ-OWN-005, done-when rows, contract row, and a page-value note.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 queries the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAZeroNegativeOrFarBelowRangePageValue"
+          },
+          {
+            "condition": "Page value below 1 is presented as current page 1",
+            "proven_by": "theOwnerListingShouldPresentTheFirstPageAsCurrentWhenThePageValueIsBelowOne"
+          },
+          {
+            "condition": "Page value below the int or long range still binds and normalizes",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAZeroNegativeOrFarBelowRangePageValue"
+          },
+          {
+            "condition": "Page value above the int range is refused with 400",
+            "proven_by": "theOwnerListingShouldAnswerBadRequestForAPageValueAboveTheIntRangeOrNonNumeric"
+          },
+          {
+            "condition": "Page value equal to the int maximum is accepted",
+            "proven_by": "theOwnerListingShouldKeepAPageValueOfOneOrTheIntMaximumAsCurrent"
+          },
+          {
+            "condition": "Non-numeric page value stays a 400",
+            "proven_by": "theOwnerListingShouldAnswerBadRequestForAPageValueAboveTheIntRangeOrNonNumeric"
+          },
+          {
+            "condition": "Valid page value is presented unchanged as the current page",
+            "proven_by": "theOwnerListingShouldKeepAPageValueOfOneOrTheIntMaximumAsCurrent"
+          },
+          {
+            "condition": "Valid page value above 1 reaches the repository query unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Refusal reason does not echo the submitted value",
+            "proven_by": "theOwnerListingShouldNotEchoAPageValueAboveTheIntRangeInTheErrorReason"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "ShouldKeepAPageValueOfOneOrTheIntMaximumAsCurrent stubs any(Pageable.class), so the queried page for a valid value is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The page binds as a {@link BigInteger} so that a value below the {@code int} range reaches this normalization\"; toCurrentPage also refuses high values",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "ShouldOpenTheSingleMatch, ShouldListSeveralMatches and ShouldReportNoOwnerFound WhenThePageValueIsBelowOne all catch the same missing normalization as the listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "system-design.md states the page value handling in the \"Owner listing page value\" paragraph, the OwnerController row and the Scale and Load table",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"**Hot paths:** None recorded.\" and \"**Limits:** Unrecorded.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the bound value is normalized once at the head of the handler\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Normalization sits in the controller, which the catalog's Web controller row explicitly allows for range binding, and `toCurrentPage` is one small private seam with `currentPage` threaded to both the query and the model. The `BigInteger` binding plus `HIGHEST_PAGE_VALUE`/`ResponseStatusException` is heavier than the bug needs and leaves an asymmetry (far-below normalizes, above-int 400s), though the javadoc and the new system-design paragraph justify it. Tests are BDD-named, phase-clean, mystery-free, and `firstPage()` turns the stub argument into an observable outcome; but `theOwnerSearchShouldOpenTheSingleMatch/ListSeveralMatches/ReportNoOwnerFound...WhenThePageValueIsBelowOne` re-exercise branches the parameterized test and pre-existing tests already cover, which the cost-of-a-test rule names as a finding. `\"\" + Integer.MIN_VALUE` is slightly hacky. PRD REQ-OWN-005, done-when rows, the open vets question, and the contract table all move; no visible claim is stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 queries the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAZeroNegativeOrFarBelowRangePageValue"
+          },
+          {
+            "condition": "Page value below 1 is presented as current page 1",
+            "proven_by": "theOwnerListingShouldPresentTheFirstPageAsCurrentWhenThePageValueIsBelowOne"
+          },
+          {
+            "condition": "Page below the int or long range binds instead of failing conversion",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAZeroNegativeOrFarBelowRangePageValue"
+          },
+          {
+            "condition": "Page above the int range is refused with 400",
+            "proven_by": "theOwnerListingShouldAnswerBadRequestForAPageValueAboveTheIntRangeOrNonNumeric"
+          },
+          {
+            "condition": "Int maximum itself is still accepted",
+            "proven_by": "theOwnerListingShouldKeepAPageValueOfOneOrTheIntMaximumAsCurrent"
+          },
+          {
+            "condition": "Non-numeric page is still refused with 400",
+            "proven_by": "theOwnerListingShouldAnswerBadRequestForAPageValueAboveTheIntRangeOrNonNumeric"
+          },
+          {
+            "condition": "Valid page is presented unchanged as the current page",
+            "proven_by": "theOwnerListingShouldKeepAPageValueOfOneOrTheIntMaximumAsCurrent"
+          },
+          {
+            "condition": "Valid page above 1 reaches the repository query unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Error reason does not echo the out-of-range value",
+            "proven_by": "theOwnerListingShouldNotEchoAPageValueAboveTheIntRangeInTheErrorReason"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.25,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "eq(BROADEST_SEARCH), any(Pageable.class) in the kept-page test: no new test proves a page above 1 reaches the query",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "private static int toCurrentPage(BigInteger page) also rejects with BAD_REQUEST; the BigInteger binding needs its comment to be understood",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldListSeveralMatchesWhenThePageValueIsBelowOne catches the same normalization defect as the listing and single-match tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Page normalization stands in the design paragraph, the OwnerController row and the Scale and Load row \"Owner listing page value\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Framework conversion to an arbitrary-precision integer, compared once against the permitted range",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "**Hot paths:** None recorded. **Limits:** Unrecorded.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "the bound value is normalized once at the head of the handler",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 1.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-10-30-owners-page-param-r2",

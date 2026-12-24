@@ -68,28 +68,63 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 2.25 (±0) | 2.5 (±0) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.74. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.70. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Matching lives in  VetRepository  JPQL with case folded in-query; the controller only normalizes blank to absent ( specialtyFilter ), which the Web controller row calls binding, so no new rule lands in the controller. Deduction: the exists-subquery predicate is copy-pasted across three query strings, so changing the match means editing three literals. Template switches pagination to  @{/vets.html(page=…)}  plus  #uris.escapeQueryParam , avoiding preprocessing. Tests are behavior-named and cover case, prefix, no-match, multi-specialty, blank, and link carrying; but  new Specialty()  plus  setName  in ClinicServiceTests bypasses the factory-method rule binding tests from 2026-07-31, and  theSpecialtyFilterShouldListAVetOnce…  mixes act into arrange with no phase break. Docs move everywhere the patch touches: NG-9 narrowed, REQ-VET-003/004 minted, withdrawn ID preserved, defect row retired, two ADRs indexed, threat and scale rows added; no visible stale claim survives.
+> - **test-quality · gaps 2** — '&specialty=' + ${#uris.escapeQueryParam(specialty)} — link tests use only "radiology"; no test uses a space or '&', and none proves filtered reads stay uncached
+> - **maintainability · one-place 2** — where exists (select s from v.specialties s where lower(s.name) = lower(:specialty)) — written three times in VetRepository
+> - **maintainability · surprise 1** — th:with="narrowing=${specialty != null} ? '&specialty=' + ... — name hides a raw query-string suffix appended after each link expression
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's pageSize and is matched through eq(PageRequest.of(1, PAGE_SIZE))
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty catches nothing beyond theSpecialtyFilterShouldNeverMatchAPrefixOrExtension
+> - **doc-fit · contradiction 2** — "carry the Specialty as a link-expression parameter" versus template "@{/vets.html(page=${i})} + ${narrowing}"
+> - **doc-fit · noise 2** — "Filtered reads are not cached" recurs in the contracts paragraph, VetRepository row, Scale intro, Scale table, threat table, ADR and Javadoc
+> - **doc-writing · clear 1** — unfiltered reads are cached, and paged and unpaged reads narrowed to one Specialty are not
+> - **doc-writing · concise 1** — Free-text veterinarian search stays declined; restated in the ADR's options, decision and consequences
+> - **doc-writing · exact 1** — "Every vet read is bounded" rests only on "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — That is binding under the *Web controller* row of  architecture-principles.md . — a justification inside the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Matching lives in  VetRepository.findAllBySpecialtyName  as parameterized JPQL with  lower()  on both sides, leaving  VetController  only binding/normalization ( specialtyFilter , blank→absent), which the Web controller row permits; no new types, naming consistent. The exists-clause is copy-pasted three times across the paged and unpaged  @Query  blocks, so a semantics change touches three strings, and  ${narrowing}  string concatenation is repeated across five links. Tests are BDD-named, parameterized, use named constants and a derived unfiltered-response comparison, but  new Specialty(); setName(...)  in ClinicServiceTests bypasses the factory-method rule, and  totalPages == RADIOLOGISTS.size()  conflates item count with page count. Docs are thorough (PRD, two ADRs, superseded entry, defect row removed), yet system-design claims page links carry the specialty "as a link-expression parameter, URL-encoded by Thymeleaf" while vetList.html actually concatenates  #uris.escapeQueryParam  output.
+> - **test-quality · proof 1** — theSpecialtyFilterShouldBeIgnoredWhenEmptyOrWhitespaceOnly: for /vets.html an unstubbed null Page falls through Optional.map to findAll; only the /vets rows catch it
+> - **test-quality · gaps 2** — ${#uris.escapeQueryParam(specialty)}: link tests use only "radiology", so escaping is unproven; uncached filtered reads are also unproven
+> - **maintainability · one-place 2** — "where exists (select s from v.specialties s where lower(s.name) = lower(:specialty))" stands three times in VetRepository
+> - **maintainability · surprise 1** — th:with="narrowing=${specialty != null} ? '&specialty=' + ..." is a query fragment that works only after an existing ?page parameter
+> - **maintainability · test-coupling 1** — contains("/vets.html?page=1&amp;specialty=radiology") fixes parameter order and escaping; PAGE_SIZE = 5 copies the production constant
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty catches nothing beyond the "radiology2" case of the prefix/extension test
+> - **doc-fit · contradiction 2** — "The name is passed as a link-expression parameter" versus template "@{/vets.html(page=${i})} + ${narrowing}"
+> - **doc-fit · noise 2** — "Filtered vet reads are not cached" recurs in the contracts paragraph, VetRepository row, Scale intro, Scale table, threat row, ADR and Javadoc
+> - **doc-writing · clear 1** — "unfiltered reads are cached, and paged and unpaged reads narrowed to one Specialty are not"
+> - **doc-writing · concise 1** — "This section records each data path's realistic size, growth, access pattern, and chosen form."
+> - **doc-writing · exact 1** — "Every vet read is bounded." beside "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — "That is binding under the *Web controller* row of  architecture-principles.md ." is a justification in the design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.5
 
-> Matching lives in  VetRepository  JPQL with  lower()  on both sides, and blank-to-absent normalization sits in  VetController.specialtyFilter  — binding, not a rule, so the Web-controller row holds; no new type, no naming drift. Deductions: the template builds  narrowing=${...} ? '&specialty=' + #uris.escapeQueryParam(...)  and concatenates it onto  @{/vets.html(page=...)}  five times instead of passing  specialty  as a link parameter, duplicated per link; the where-clause is repeated three times in the repository. system-design claims the name is "a link-expression parameter", which the template contradicts. Tests are well-named and cover case, prefix, empty match, blank, and page-link carry, but  new Specialty(); setName(...)  bypasses the factory rule, and several tests assert paged and unpaged concerns together.
+> - **test-quality · proof 1** — "/vets.html, '   '": the unstubbed Page mock returns null, so Optional.map falls back to findAll; only the /vets rows catch broken blank handling
+> - **test-quality · gaps 2** — #uris.escapeQueryParam(specialty): link tests use only "radiology", so removing the escaping breaks no test; uncached filtered reads are also unproven
+> - **maintainability · one-place 2** — where exists (select s from v.specialties s where lower(s.name) = lower(:specialty)) stands three times in VetRepository, including the countQuery
+> - **maintainability · surprise 1** — th:with="narrowing=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''" is a hand-built URL fragment appended to link expressions
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's pageSize, and stubs match the exact PageRequest
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty catches nothing beyond the "radiology2" case of theSpecialtyFilterShouldNeverMatchAPrefixOrExtension
+> - **doc-fit · contradiction 2** — "The name is passed as a link-expression parameter, URL-encoded by Thymeleaf" versus template "@{/vets.html(page=${i})} + ${narrowing}"
+> - **doc-fit · noise 2** — "Filtered reads are not cached" is repeated in the ADR, Contracts paragraph, VetRepository row, Scale and Load, threat table and Javadoc
+> - **doc-writing · clear 1** — "narrowed to the veterinarians holding one named Specialty, named in the address rather than chosen through a page control"
+> - **doc-writing · exact 1** — "Every vet read is bounded." while the table below says "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — "Narrowed 2026-10-25: filtering the veterinarian directory by an attribute it already shows is in scope" puts change history in the PRD's NG-9 row
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

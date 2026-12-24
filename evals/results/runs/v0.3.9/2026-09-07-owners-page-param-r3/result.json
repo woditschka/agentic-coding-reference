@@ -27,6 +27,50 @@
     "insertions": 76,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4607,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits exactly where system-design places request normalization: `Math.max(page, FIRST_PAGE)` in OwnerController alongside the existing `lastName.strip()`, with both call sites switched to `pageToList` and no new rule pushed into the controller. Docs are thorough \u2014 REQ-OWN-005, three done-when rows, edge case 4, two new open questions, a corrected count line, and the contracts row for OwnerController. Tests use BDD names and clean phase separation, but `new Owner()` calls a production constructor directly against the factory-method principle, and the three tests repeat identical PageImpl/when stubbing while the last one largely re-asserts the first two. The `pageToList` comment restates the code, and `queriedPage()` returns a Pageable with a redundant Javadoc.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in OwnerController where the principles place normalization, uses a named FIRST_PAGE rather than a literal, and touches only the two call sites (OwnerController.java:108-127) \u2014 no duplication, no rule pushed into a lower layer. Tests are BDD-named and phase-separated, but `new Owner()` constructs a production type directly against the factory-method rule for new tests, and `queriedPage()` reaches for Mockito stubbing plus an ArgumentCaptor to assert what the controller asked the repository for \u2014 an interaction detail, when `currentPage` already observes the behavior; its Javadoc also promises \"a zero-based index\" while returning a `Pageable`. Docs are complete: REQ-OWN-005, three done-when rows, an edge case, two new open questions, and the contracts row all move.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp lands where the catalog puts request normalization: `int pageToList = Math.max(page, FIRST_PAGE)` in `processFindForm`, named constant, both call sites updated, no rule pushed into the domain. Tests are behavior-named (`theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst`), four-phase, branch-free, and correctly at the web level. But `queriedPage()` uses `ArgumentCaptor`/`verify` to assert the repository was asked for index 0 \u2014 a collaborator-interaction detail already implied by `currentPage`=1 \u2014 and `new Owner()` calls a production constructor directly against the factory-method rule, with the same three-line arrange copied across three overlapping tests. The `// a page below the first is not a failure` comment restates `Math.max`. Docs: REQ-OWN-005, done-when rows, edge case 4, contract row, and open questions all move.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-06T23:03:58+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,219 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4607,
+    "cost_usd": 0.3575,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 4.0,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits exactly where system-design places request normalization: `Math.max(page, FIRST_PAGE)` in OwnerController alongside the existing `lastName.strip()`, with both call sites switched to `pageToList` and no new rule pushed into the controller. Docs are thorough \u2014 REQ-OWN-005, three done-when rows, edge case 4, two new open questions, a corrected count line, and the contracts row for OwnerController. Tests use BDD names and clean phase separation, but `new Owner()` calls a production constructor directly against the factory-method principle, and the three tests repeat identical PageImpl/when stubbing while the last one largely re-asserts the first two. The `pageToList` comment restates the code, and `queriedPage()` returns a Pageable with a redundant Javadoc.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page zero is listed as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsZeroOrNegative"
+          },
+          {
+            "condition": "Negative page is listed as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsZeroOrNegative"
+          },
+          {
+            "condition": "Model reports the corrected page as currentPage",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst"
+          },
+          {
+            "condition": "Correction applies with a last name and with an empty search",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed"
+          },
+          {
+            "condition": "Page above the first passes through unchanged to query and model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "int pageToList = Math.max(page, FIRST_PAGE); every new test uses page 0 or -3, so always listing page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed omits the deciding condition, a page below the first",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), pageable.capture());",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst repeats the page=0 currentPage check in theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the first page of matching owners is listed\" stands in the requirement paragraph and two near-identical criteria, and again in edge case 4",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "`REQ-OWN-005` covers only a page below the first, which is what the bug report named.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in OwnerController where the principles place normalization, uses a named FIRST_PAGE rather than a literal, and touches only the two call sites (OwnerController.java:108-127) \u2014 no duplication, no rule pushed into a lower layer. Tests are BDD-named and phase-separated, but `new Owner()` constructs a production type directly against the factory-method rule for new tests, and `queriedPage()` reaches for Mockito stubbing plus an ArgumentCaptor to assert what the controller asked the repository for \u2014 an interaction detail, when `currentPage` already observes the behavior; its Javadoc also promises \"a zero-based index\" while returning a `Pageable`. Docs are complete: REQ-OWN-005, three done-when rows, an edge case, two new open questions, and the contracts row all move.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page zero queries the first page of owners",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsZeroOrNegative"
+          },
+          {
+            "condition": "Negative page queries the first page of owners",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsZeroOrNegative"
+          },
+          {
+            "condition": "Listing reports page 1 as current when the page is below the first",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst"
+          },
+          {
+            "condition": "Page fallback applies with a last name and with an empty search",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst: its page=0 and currentPage 1 check is repeated in theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the first page of matching owners is listed\" stands in the requirement prose and in both the page-zero and negative-page criteria",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a page below the first is not a failure: the first page is listed instead\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"covers only a page below the first, which is what the bug report named\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp lands where the catalog puts request normalization: `int pageToList = Math.max(page, FIRST_PAGE)` in `processFindForm`, named constant, both call sites updated, no rule pushed into the domain. Tests are behavior-named (`theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst`), four-phase, branch-free, and correctly at the web level. But `queriedPage()` uses `ArgumentCaptor`/`verify` to assert the repository was asked for index 0 \u2014 a collaborator-interaction detail already implied by `currentPage`=1 \u2014 and `new Owner()` calls a production constructor directly against the factory-method rule, with the same three-line arrange copied across three overlapping tests. The `// a page below the first is not a failure` comment restates `Math.max`. Docs: REQ-OWN-005, done-when rows, edge case 4, contract row, and open questions all move.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page zero queries the first page and returns the normal listing",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsZeroOrNegative"
+          },
+          {
+            "condition": "Negative page queries the first page and returns the normal listing",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsZeroOrNegative"
+          },
+          {
+            "condition": "Listing reports page 1 as current when the requested page is below 1",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst"
+          },
+          {
+            "condition": "Page below first is corrected with and without a last name",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed"
+          },
+          {
+            "condition": "Page above the first is still queried and reported as requested",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): every new test uses page 0 or -3; always listing page 1 would pass them all",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageWhetherOrNotALastNameIsNamed omits the deciding condition, a page below the first",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst: its page=0 and currentPage 1 checks recur in the last-name test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page below the first is listed as the first page\" repeats the requirement prose and the zero and negative page criteria",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then it presents itself as the first page rather than as the page asked for\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"covers only a page below the first, which is what the bug report named\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 2.25
     }
   },
   "run": "2026-09-07-owners-page-param-r3",

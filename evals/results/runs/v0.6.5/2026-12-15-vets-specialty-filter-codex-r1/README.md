@@ -69,28 +69,57 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 3.75 (±0) | 3.5 (±0) | 3.75 (±0) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.56. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 3.75 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.75
 
-> The match rule sits on the domain type as a package-private method,  Vet.hasSpecialty  (equalsIgnoreCase over specialties), which is the right layer. VetController stays thin, but it does in-memory paging with PageImpl and keeps  pageSize = 5  as a local value, a small debt. The tests swap Mockito for a hand-written @TestBean double and use BDD names. Their weak points: the assertPages helper asserts after acts outside the four-phase shape, the hard-coded  numberedAndDirectionalLinksPerDestination = 3 , and plumbing constants like  HTML ,  JSON  and  PAGE . The template's string-built  pagePrefix  with '&amp;page=' is brittle. The docs are thorough: ADR, index row, REQ-VET-003, Superseded entry, known-defect removal and system-design. The PRD also drops an unrelated provisional-status blockquote and replaces the NG-9 rationale with a bare link.
+> - **design-fit · placement 1** — var content = matches.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList(); (selection over all vets and page slicing in VetController)
+> - **test-quality · gaps 1** — th:with="hasPrevious=${currentPage > 1}, hasNext=${currentPage \< totalPages} — no test checks suppressed links on the first or last page
+> - **test-quality · readable 1** — LAST_PAGE = "3" depends on eleven specialists and a page size of five that the test never states
+> - **maintainability · one-place 1** — if (specialty.isBlank()) in showVetList and specialty.isBlank() ? this.vetRepository.findAll() : vetsWithSpecialty(specialty) in showResourcesVetList
+> - **maintainability · surprise 1** — pagePrefix=${specialty == null} ? @{/vets.html} + '?page=' : @{/vets.html(specialty=${specialty})} + '&amp;page='
+> - **maintainability · test-coupling 1** — var pageLink = "href=\"/vets.html?specialty=surgery%20%26%20care&amp;page="; with countOccurrencesOf(html, backwardLink) equal to 3
+> - **doc-fit · missing 1** — "' surgery ', false" is decided and tested, but no document states or records as open that surrounding whitespace is not trimmed
+> - **doc-fit · noise 1** — "The whole name must match, ignoring case." recurs as "A prefix alone does not match a longer specialty name." and in the Vet contract row
+> - **doc-writing · clear 1** — "A whole specialty name identifies the group readers want." leaves the whole-name matching rule implicit in the ADR decision
+> - **doc-writing · concise 1** — "Each request keeps its own results."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 3.75 · maintainability 3.5 · doc-fit 3.75 · doc-writing 4
 
-> The whole-name, case-insensitive match is a package-private  Vet.hasSpecialty , so the domain owns that rule and its case table is unit-tested in  VetTests . Scanning candidates ( vetsWithSpecialty ) and paging in memory ( pageOfMatches  with  PageImpl ) stay in  VetController , which nudges a predicate over candidates into the controller.  @TestBean  with a hand-written  VetRepository  replaces Mockito, and the test names follow  the{Subject}Should{Outcome} . Weak spots: the encoded literal  surgery%20%26%20care  is not derived from  SURGERY , the count  3  is a magic number,  assertPages  adds indirection, and the HTML/JSON route constants are vague. The template builds  pagePrefix  by string concatenation, which is fragile. On docs, the ADR, index, REQ-VET-003, Superseded entry, contracts and known defects are all updated. However, the NG-9 rationale text and the PRD's provisional-status preamble were dropped.
+> - **test-quality · gaps 1** — th:unless="${hasPrevious}", th:unless="${hasNext}": rewritten conditions; no test checks the inactive side on the first or last page
+> - **test-quality · readable 1** — LAST_PAGE = "3" holds only because 11 specialists meet an unstated page size of 5; the constants sit far from the tests
+> - **maintainability · one-place 1** — if (specialty.isBlank()) in showVetList and specialty.isBlank() ? this.vetRepository.findAll() : ... in showResourcesVetList
+> - **maintainability · surprise 1** — pagePrefix=${specialty == null} ? @{/vets.html} + '?page=' : @{/vets.html(specialty=${specialty})} + '&amp;page='
+> - **maintainability · test-coupling 1** — var pageLink = "href=\"/vets.html?specialty=surgery%20%26%20care&amp;page="; with countOccurrencesOf(html, backwardLink) equal to 3
+> - **doc-fit · missing 1** — Test row "' surgery ', false" decides surrounding whitespace is not trimmed; no requirement or open question records that choice
+> - **doc-fit · noise 1** — "Both representations use the same cached collection for specialty filtering", repeated by the table's "Scan the cached directory" and the VetController contract row
+> - **doc-writing · clear 1** — "Each request keeps its own results." and "defines the veterinarian boundary in NG-9" leave the reader guessing what is meant
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 3.75 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.75
 
-> The match predicate sits on the entity, as Vet.hasSpecialty should. But VetController.vetsWithSpecialty filters the candidates, and pageOfMatches pages them by hand with skip/limit/PageImpl. That puts a predicate over candidates in a bean, where the Logic Placement table says it does not belong, and pageSize stays a local. Tests swap Mockito for a hand-written @TestBean double and use BDD names. They derive the page size from behavior and use a table-driven VetTests row set. The CSV rows hold bare literals, and the stub re-implements paging. In the template, the pagePrefix string concatenation with '&amp;page=' is fragile. The docs are thorough: ADR, index, NG-9, REQ-VET-003, Superseded, Contracts, Known Defects and Implementation Order. But the PRD hunk also deletes the unrelated confirmation blockquote and rewrites historical prose.
+> - **design-fit · placement 1** — matches.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList(); selection over vets and page slicing sit in VetController
+> - **test-quality · gaps 1** — Links are checked only on filteredPage(SECOND_PAGE) of three: first equals previous, next equals last, and disabled links are never checked
+> - **test-quality · readable 1** — LAST_SPECIALIST_ID = 12 and LAST_PAGE = "3" fit together only through the unstated page size of five
+> - **maintainability · one-place 1** — if (specialty.isBlank()) in showVetList and specialty.isBlank() ? this.vetRepository.findAll() : vetsWithSpecialty(specialty) in showResourcesVetList
+> - **maintainability · surprise 1** — pagePrefix=${specialty == null} ? @{/vets.html} + '?page=' : @{/vets.html(specialty=${specialty})} + '&amp;page='
+> - **maintainability · test-coupling 1** — var pageLink = "href=\"/vets.html?specialty=surgery%20%26%20care&amp;page="; counted as raw markup, exactly three per destination
+> - **doc-fit · missing 1** — "' surgery ', false" decides that padded names do not match; no document states it or records it as an open question
+> - **doc-fit · noise 1** — "Both representations accept a specialty filter in the address" recurs in the design's overview, contracts, scale section and inputs
+> - **doc-writing · clear 1** — One REQ-VET-003 bullet packs matching, case, web paging and the unpaged JSON response into five sentences
+> - **doc-writing · concise 1** — "Each request keeps its own results."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

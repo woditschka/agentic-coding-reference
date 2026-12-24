@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±0) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.45. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.30. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix is one line in the right layer:  page = Math.max(page, 1);  in  OwnerController.processFindForm  is parameter normalization, which the Web controller catalog row explicitly classifies as binding rather than a business rule, so no new rule lands in the controller. Minor roughness: it reassigns the method parameter instead of binding a local, and it is inserted above the unrelated  // allow parameterless GET  comment, slightly blurring that comment's referent. The test is behavior-named ( theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne ), table-driven over the boundary classes 0 and -1, phase-separated without narration, and uses  george() / anOwner()  defaults; it asserts the observable  currentPage  outcome. It does reach for a mock-framework stub ( when(this.owners...) ), tolerated but not preferred, and  twoOwners  does not actually exceed a page. Docs: REQ-OWN-005 added to prd.md with a done-when row and the  OwnerController  Implements column updated; nothing visible is left stale.
+> - **test-quality · gaps 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page; the page actually requested is never checked
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix is one line at the right layer:  page = Math.max(page, 1);  in OwnerController.processFindForm, which the Web controller row explicitly classes as request binding, not a business rule, so no new controller rule is introduced and no type or seam is invented. The only structural quibble is mutating the bound parameter in place rather than deriving a local, which hides that  page  below the assignment is no longer the request value. The test is behavior-named ( theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne ), table-driven over the boundary and one value below it, uses the suite's named defaults ( george() ,  anOwner() ), and asserts the observable outcome (200, view,  currentPage  1) rather than stub interactions; its  twoOwners  fixture does not actually exceed a page, weakening the paging premise. Both prd.md REQ-OWN-005 and the system-design traceability row move with the change.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(twoOwners) accepts any requested page; only currentPage shows the first page
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix lands where the architecture brief puts it:  page = Math.max(page, 1)  in  processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no new rule leaks into the controller. It reassigns the method parameter instead of binding a local, a small clarity cost, and sits above the pre-existing  // allow parameterless GET  comment so the two read as one block. The test is behavior-named ( theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne ), table-driven over the 0/-1 class, phase-separated without narration, and builds data through  george() / anOwner() ;  twoOwners  is incidental naming and the framework stub is the tolerated existing style. Docs move with the code:  [REQ-OWN-005]  plus its done-when row in prd.md, and the  OwnerController  traceability row in system-design.md; no stale claim visible in the evidence survives.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any requested page; only the currentPage label proves the first page
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

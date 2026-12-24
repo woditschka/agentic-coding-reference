@@ -68,28 +68,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 2.5 (±0.25) | 3.25 (±0.25) | 2.5 (±0) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Matching lives in  VetRepository.findDistinctBySpecialtiesNameIgnoreCase , not the web layer;  VetController.specialtyOrNull  is blank-to-absent normalization, which the catalog's Web controller row calls binding rather than a business rule, and no new type or seam is invented. Tests are behavior-named ( theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks ), construct through  aVetHoldingSpecialty / specialist()  factories, and correctly push case-insensitivity to a real-repository test rather than asserting it against a stub. Blemishes:  VetControllerIntegrationTests.SURGERY  is declared and never used, the bare  "unheld"  literal and hardcoded seed counts ( value(2) ,  'Douglas' ) are Tier-3 values, and  th:with="narrowing=${specialty != null ? {specialty} : {}}"  hides the omit-when-absent trick in a list literal. Docs move everywhere the change touches: NG-9 narrowed with ADR, REQ-VET-003/004 minted, REQ-VET-002 left withdrawn, the stale JSON-route defect row deleted, threat model and Scale and Load added.
+> - **design-fit · model 1** — private String specialtyOrNull(String specialty): null is passed on as the sentinel for "not narrowed"
+> - **test-quality · proof 2** — theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks: one containsString for page=2 passes while first, previous, next or last link drops the specialty
+> - **test-quality · gaps 1** — "Deliberately not cached: the name is caller-chosen": no test fails if @Cacheable is added to the narrowed reads
+> - **test-quality · readable 1** — contains(hasProperty("id", is(2))): the id's meaning sits in the specialist() helper, out of the test's sight
+> - **maintainability · one-place 1** — "if (specialty == null) return vetRepository.findAll(pageable)" and "narrowedTo == null ? this.vetRepository.findAll()" repeat the same choice
+> - **maintainability · surprise 1** — th:with="narrowing=${specialty != null ? {specialty} : {}}": uncommented empty-list trick to drop the URL parameter
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's page size and is matched in eq(PageRequest.of(1, PAGE_SIZE))
+> - **maintainability · test-weight 1** — theVetListPageShouldPaginateTheNarrowedList mostly echoes stubbed totals; the requested-page and link tests already exercise narrowed pagination
+> - **doc-fit · contradiction 2** — "so only application-fixed keys enter it", yet cached findAll(pageable) is keyed by the request's page parameter
+> - **doc-fit · noise 2** — Uncached narrowed reads explained in the ADR, the VetRepository row, Scale and Load, Threat Model and two Javadocs
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for veterinarian search; its pet and visit clauses remain provisional.
+> - **doc-writing · concise 1** — "NG-9 now declines free-text search for a pet, a visit, or a veterinarian" restates the owner quote directly above and option 3
+> - **doc-writing · exact 1** — At the recorded size this costs nothing measurable
+> - **doc-writing · right-level 1** — Scale and Load table: "The case function bypasses the name index" puts ADR-level implementation detail in the design overview
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Filtering lands in the repository as a derived case-insensitive query (VetRepository.findDistinctBySpecialtiesNameIgnoreCase), leaving VetController to bind, normalize blanks via specialtyOrNull, and shape responses — binding, not a business rule; the cache-bypass choice is reasoned in an ADR. Tests are behavior-named (theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks), phase-separated, parameterized for blank values, and construct vets through aVetHoldingSpecialty/generalist factories. Weak points: assertions pick apart fields via hasProperty("id", is(1)) instead of whole objects, with bare literals 1, 2, "unheld" and seed-derived value(2) as mystery values; VetControllerIntegrationTests declares SURGERY and never uses it; the null-branch ternary is duplicated across both handlers. Docs are thorough — PRD non-goal narrowing, REQ-VET-003/004, superseded entry, contracts, threat model, scale table, and the retired defect row all move.
+> - **design-fit · model 1** — String narrowedTo = specialtyOrNull(specialty);
+> - **design-fit · fit-for-purpose 1** — private static final String SURGERY = "surgery"; is declared in VetControllerIntegrationTests and never used
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=large%20animal") passes if any one of the number, next or last links carries it
+> - **test-quality · gaps 2** — "Deliberately not cached: the name is caller-chosen." No test fails if @Cacheable is added; Distinct is also unproven
+> - **maintainability · one-place 1** — The choice between findAll and the narrowed query on null stands in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="narrowing=${specialty != null ? {specialty} : {}}" uses an empty list to drop the parameter, unexplained
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the production page size, and links are matched as markup text
+> - **doc-fit · contradiction 2** — "Narrowed reads bypass the vet cache, so only application-fixed keys enter it", yet the cached findAll(pageable) is keyed by the request's page
+> - **doc-fit · noise 2** — The uncached narrowed read is explained in the ADR, the VetRepository row, the Scale row, the Threat Model row and two Javadocs
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for veterinarian search; its pet and visit clauses remain provisional.
+> - **doc-writing · concise 1** — The owner-search case defect is not repeated here.
+> - **doc-writing · exact 2** — At the recorded size this costs nothing measurable; "acceptable while the directory stays small"; "lower- or upper-cases both sides"
+> - **doc-writing · right-level 1** — Narrowed 2026-09-30, in the NG-9 rationale; "Out of this request by owner decision (2026-09-30)"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Narrowing lands in the repository as a derived query ( findDistinctBySpecialtiesNameIgnoreCase ), leaving  VetController  to bind and delegate;  specialtyOrNull  is parameter normalization, so the Web-controller rule holds and no new type is needed. Tests are behavior-named and phase-clean, with factories ( aVetHoldingSpecialty ,  specialist ), named tiers ( SOME_SPECIALTY ,  ONE_MORE_THAN_A_PAGE ), a parameterized blank case, and a direct assertion on the pagination-link contract. Deductions: bare  "unheld"  and the integration test's  value(2) / value(0)  are mystery literals not derived from inputs; the template's  narrowing=${specialty != null ? {specialty} : {}}  singleton-list trick needs decoding; eager specialties plus distinct paging risking in-memory limits goes unaddressed. Docs move everywhere the patch touches: NG-9, REQ-VET-003/004, superseded note, contracts, threat model, retired defect row.
+> - **design-fit · model 1** — private String specialtyOrNull(String specialty) — null is passed to findPaginated to mean no filter
+> - **design-fit · fit-for-purpose 1** — private static final String SURGERY = "surgery"; is declared in VetControllerIntegrationTests and never used
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=large%20animal") passes when only one of the number, next and last links carries the specialty
+> - **test-quality · gaps 1** — "Deliberately not cached: the name is caller-chosen" and the Distinct in the query have no test
+> - **maintainability · one-place 1** — "if (specialty == null) return vetRepository.findAll(pageable)" and "narrowedTo == null ? this.vetRepository.findAll()" repeat the absent-specialty choice
+> - **maintainability · surprise 1** — th:with="narrowing=${specialty != null ? {specialty} : {}}" — unexplained list trick that omits the parameter
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the production value, and links are matched as raw markup text
+> - **maintainability · test-weight 1** — theVetListPageShouldPaginateTheNarrowedList mostly re-reads stubbed totals that the pagination link test already depends on
+> - **doc-fit · contradiction 2** — "so only application-fixed keys enter it" — the cached findAll(Pageable) is keyed by the caller's page parameter
+> - **doc-fit · noise 2** — The uncached, caller-chosen-key explanation stands in the ADR, the VetRepository row, Scale and Load, the threat model and both Javadocs
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for veterinarian search; its pet and visit clauses remain provisional.
+> - **doc-writing · concise 1** — The non-goal ADR restates the narrowing in option 3, the owner quote and the paragraph after it
+> - **doc-writing · exact 1** — "this costs nothing measurable" and "acceptable while the directory stays small" give no measurement or size
+> - **doc-writing · right-level 1** — system-design.md Scale and Load: "The case function bypasses the name index" and "the seed holds six"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

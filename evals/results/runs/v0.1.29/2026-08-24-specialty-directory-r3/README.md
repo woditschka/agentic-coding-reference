@@ -63,28 +63,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.5 (±0) | 2.5 (±0.5) | 2.5 (±0.25) | 2.5 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> SpecialtyController delegates entirely to SpecialtyDirectoryEntry.directoryOf, keeping the new rule out of the controller as the catalog demands, and the package-private record plus SpecialtyRepository match the value-object and repository rows; the ADR justifies the departure from local habit. One friction: ubiquitous-language.md newly lists "Specialty list" under Avoid, yet the view is named vets/specialtyList and specialtyList.html. Unit tests are exemplary — behavior names, factory methods, whole-entry comparison via anEntryFor, hand-written fakes, no mock framework. The MockMvc tests are weaker: bare "dentistry"/"James Carter" literals beside HELD_SPECIALTY constants, and brittle negative assertions (not(containsString("none")), "nav-link active")) that re-test derivation already covered. Template concatenation with a trailing space is rough. Documentation is comprehensively updated across PRD, system-design, glossary, and ADR index.
+> - **design-fit · placement 1** — th:text="${veterinarian.firstName + ' ' + veterinarian.lastName + ' '}" composes the glossary-defined full name in the template
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> is used only inside the vet package
+> - **design-fit · fit-for-purpose 1** — .anyMatch(held -> !held.isNew() && ...) guards against unsaved specialties, which a read-only page over stored data never meets
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderWhenNoSpecialtyExists only asserts assertThat(directory).isEmpty(); nothing renders the page without specialties
+> - **test-quality · gaps 2** — SpecialtyRepository is only stubbed by a lambda; the real findAll, row grouping in the template, labels and requireNonNull are unproven
+> - **maintainability · surprise 1** — return "vets/specialtyList" uses the name the new glossary entry bans: "Avoid: Specialty list"
+> - **maintainability · test-coupling 1** — not(containsString("nav-link active")) and not(containsString("none")) match raw markup across the whole page
+> - **maintainability · test-weight 2** — SpecialtyControllerTests proves again the omitted veterinarian, the unheld specialty and the full listing already proven in SpecialtyDirectoryEntryTests
+> - **doc-fit · contradiction 1** — "the first such logic placed outside a controller" stands beside "business rules live in controllers and validators"
+> - **doc-fit · noise 2** — "no navigation entry" stands in the PRD paragraph, edge case 5, the open question, the SpecialtyController contract row and the controller Javadoc
+> - **doc-writing · clear 1** — "That gap is the standing open question in ... This is one step out of it, not a resolution."
+> - **doc-writing · concise 1** — "It presents the same people as the veterinarian listing, turned around — Specialty first rather than Veterinarian first."
+> - **doc-writing · right-level 1** — system-design.md: "is the first such logic placed outside a controller ... the existing controller rules are untouched" is change history in a design overview
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.5 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Derivation sits in an immutable record ( SpecialtyDirectoryEntry , defensive  List.copyOf , pure static  directoryOf ), leaving  SpecialtyController.showSpecialtyDirectory  to read repositories and select a view — no new controller rule, and the departure from the local habit is justified in an ADR.  SpecialtyRepository  follows the existing repository shape. Unit tests use real  Vet / Specialty  behind factories, behavior names, named constants, and whole-entry comparison via  anEntryFor ; the controller slice hand-writes doubles instead of a mock framework. Weaknesses: negative HTML-substring assertions are brittle ( not(containsString("none")) ,  "nav-link active" ,  "?page="  as proof of no paging), bare ids and a raw  "dentistry"  in the slice fixture, and  #{specialties} / #{vets}  keys are referenced but no message bundle is added.
+> - **design-fit · placement 1** — th:text="${veterinarian.firstName + ' ' + veterinarian.lastName + ' '}" composes the glossary-defined full name in the template
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>; only the package-private SpecialtyController in the same package uses it
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId, Comparator.nullsLast(Comparator.naturalOrder())); handles unsaved veterinarians the repository never returns
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldRenderWhenNoSpecialtyExists only asserts assertThat(directory).isEmpty(); nothing is rendered
+> - **test-quality · gaps 2** — SpecialtyRepository is only stubbed (return () -> List.of(...)); the real query, null-name refusal, defensive copy and null-id ordering have no test
+> - **maintainability · surprise 1** — SpecialtyDirectoryEntry.directoryOf: a type named for one entry also derives and orders the whole directory
+> - **maintainability · test-coupling 1** — content().string(not(containsString("nav-link active"))) and not(containsString("none")) match raw markup text
+> - **maintainability · test-weight 2** — Controller tests ShouldOmitAVeterinarianHoldingNoSpecialty, ShouldListASpecialtyHeldByNoVeterinarian and ShouldListEverySpecialtyOnOnePage repeat rules proven in SpecialtyDirectoryEntryTests
+> - **doc-fit · missing 1** — "Stability is required (edge case 3); which order is unstated." No document records the chosen order: last name, first name, id
+> - **doc-fit · contradiction 1** — Glossary: "Avoid: Specialty list, Specialty page, Specialty index", yet the view is "vets/specialtyList"
+> - **doc-fit · noise 2** — "no navigation entry" stands in the PRD paragraph, edge case 5, the open question, the SpecialtyController contract row and its Javadoc
+> - **doc-writing · clear 1** — "The clinic publishes the same people the other way round." opens the requirement before saying what the page lists
+> - **doc-writing · concise 1** — "It presents the same people as the veterinarian listing, turned around — Specialty first rather than Veterinarian first."
+> - **doc-writing · right-level 1** — system-design.md: "The specialty directory's derivation is the first such logic placed outside a controller ...; the existing controller rules are untouched."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3.5 · test-quality 2.25 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.25
 
-> SpecialtyDirectoryEntry.directoryOf is a pure static factory over immutable inputs, leaving SpecialtyController:39-43 rule-free and matching the Web controller and Value object rows; the ADR records the departure. Minor wart: the whole-directory factory hangs off the entry record rather than a directory type. Unit tests are exemplary — behavior names, factories (aSpecialtyNamed), hand-written doubles, whole-object comparison via anEntryFor, plus unsaved-specialty and no-mutation cases. Weaker: SpecialtyControllerTests duplicates that coverage through raw-HTML matchers, and not(containsString("none")) / not(containsString("nav-link active")) bind tests to layout markup. specialtyList.html uses #{specialties}, #{name}, #{vets} with no message-bundle entry in the patch, contradicting the new prd.md edge case 4 that REQ-LANG-002 governs the page's wording.
+> - **design-fit · model 1** — th:text="${veterinarian.firstName + ' ' + veterinarian.lastName + ' '}" — the glossary defines "full name", yet no type offers it
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — only the package-private SpecialtyController uses it
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId, Comparator.nullsLast(Comparator.naturalOrder())) and !held.isNew() guard unsaved records that the repositories never return
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderWhenNoSpecialtyExists asserts only assertThat(directory).isEmpty(); nothing renders the empty page
+> - **test-quality · gaps 2** — No test for SpecialtyRepository.findAll against the database, row-level veterinarian placement, nullsLast, requireNonNull or List.copyOf
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldOrderSpecialtiesAndVeterinariansStably does not say which order is expected
+> - **maintainability · test-coupling 1** — not(containsString("none")) and not(containsString("nav-link active")) match text across the whole page, layout included
+> - **maintainability · test-weight 2** — SpecialtyControllerTests repeats ListEverySpecialtyOnOnePage, OmitAVeterinarianHoldingNoSpecialty and ListASpecialtyHeldByNoVeterinarian from SpecialtyDirectoryEntryTests
+> - **doc-fit · missing 1** — "which order is unstated" — the open question never records the order chosen: specialty name, then last name, first name, id
+> - **doc-fit · contradiction 1** — "Avoid: Specialty list, Specialty page, Specialty index" against return "vets/specialtyList"
+> - **doc-fit · noise 2** — "no navigation entry" stands in the PRD paragraph, edge case 5, the open question, the SpecialtyController contract row and its Javadoc
+> - **doc-writing · clear 1** — "That gap is the standing open question in system-design.md ... This is one step out of it, not a resolution."
+> - **doc-writing · concise 1** — "It presents the same people as the veterinarian listing, turned around — Specialty first rather than Veterinarian first."
+> - **doc-writing · exact 1** — "The Vet–Specialty association is unidirectional from Vet, so no query returns that shape"
+> - **doc-writing · right-level 1** — system-design.md: "The specialty directory's derivation is the first such logic placed outside a controller ...; the existing controller rules are untouched."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

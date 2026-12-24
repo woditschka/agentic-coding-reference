@@ -27,6 +27,50 @@
     "insertions": 772,
     "src_files_changed": 8
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.8823,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Extracting the non-future-date rule into package-private `VisitValidator` (with an injected `today`) moves a rule out of the controller rather than widening the deviation, and `Pet.findVisit` keeps visit lookup behind the aggregate root; `@ModelAttribute(binding = false) Owner owner` on the correction POST closes mass assignment and is tested. Dings: the binder's `if (visitId != null) setRequiredFields(\"date\")` makes correction stricter than booking via an implicit path-variable branch, and `new VisitValidator(...)` is constructed in-place. Tests add real unit suites (PetTests, VisitValidatorTests) with behavior names and no narration, but assert rendered HTML substrings (`value=\"...\"`, `tableCell`), hand-write `@AfterEach deleteTheOwner` teardown, and test `supports()` directly. Docs are thorough, yet architecture-principles' claim that the non-future-visit-date check \"live[s] in controller methods\" is now stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The date rule moves out of `VisitController.processNewVisitForm` into a `VisitValidator` matching the catalog's Form validator pattern and naming, with `today` injected (explicit dependency, unit-testable); `Pet.findVisit` keeps resolution inside the aggregate, and `@ModelAttribute(binding = false) Owner` plus `setAllowedFields` closes mass assignment \u2014 reads like the original authors. Tests are behavior-named, four-phase, with named defaults and no mystery literals, and `VisitValidatorTests` adds genuine pyramid base; but `aPet()`/`aVisit()`/`anOwner()` are duplicated across three suites, `containsString(\"value=\\\"\" + FUTURE_DATE)` and `tableCell(...)` couple to template markup, `supports(...)` asserts framework detail, and `@AfterEach deleteTheOwner` is per-test teardown. Docs are near-exhaustive, but `architecture-principles.md`'s \"non-future-visit-date checks live in controller methods\" is now false and unmoved.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The non-future-date rule moves out of the controller into a pattern- and naming-conformant `VisitValidator` with an injected `today`, and `Pet.findVisit` puts visit lookup on the aggregate child reached through `Owner` \u2014 placement the catalog endorses, with the view-name constant removing the duplicated literal. Tests are behavior-named, four-phase, use named defaults (`aVisit()`, `anOwner()`), and add real unit suites for the validator and `Pet`. Against that: `CORRECTION_URL`, `BLANK`, and the description constants are re-declared in both web suites instead of a shared vocabulary; `@AfterEach deleteTheOwner` is exactly the per-test teardown the principles forbid; `supports()` and raw `value=\"...\"`/`<td>` string matching assert structure. Docs are near-complete, but architecture-principles' claim that \"non-future-visit-date checks live in controller methods\" is now stale and unmoved.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-10-31T00:53:44+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,518 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.8823,
+    "cost_usd": 0.8424,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 2.5,
+      "doc_fit": 2.75,
+      "doc_writing": 3.5,
+      "maintainability": 3.5,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Extracting the non-future-date rule into package-private `VisitValidator` (with an injected `today`) moves a rule out of the controller rather than widening the deviation, and `Pet.findVisit` keeps visit lookup behind the aggregate root; `@ModelAttribute(binding = false) Owner owner` on the correction POST closes mass assignment and is tested. Dings: the binder's `if (visitId != null) setRequiredFields(\"date\")` makes correction stricter than booking via an implicit path-variable branch, and `new VisitValidator(...)` is constructed in-place. Tests add real unit suites (PetTests, VisitValidatorTests) with behavior names and no narration, but assert rendered HTML substrings (`value=\"...\"`, `tableCell`), hand-write `@AfterEach deleteTheOwner` teardown, and test `supports()` directly. Docs are thorough, yet architecture-principles' claim that the non-future-visit-date check \"live[s] in controller methods\" is now stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Visit binder accepts only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction requires a date, empty or absent parameter",
+            "proven_by": "theVisitCorrectionShouldRefuseAMissingDateAndRedisplayTheForm"
+          },
+          {
+            "condition": "Booking without a date stays accepted",
+            "proven_by": "theVisitBookingShouldRecordAVisitSubmittedWithNoDate"
+          },
+          {
+            "condition": "Validator refuses a date of today or earlier",
+            "proven_by": "theVisitValidatorShouldRefuseTodayAndYesterday"
+          },
+          {
+            "condition": "Validator accepts a date later than today",
+            "proven_by": "theVisitValidatorShouldAcceptTheDayAfterToday"
+          },
+          {
+            "condition": "Validator leaves a missing date unrefused",
+            "proven_by": "theVisitValidatorShouldLeaveAMissingDateUnrefused"
+          },
+          {
+            "condition": "Validator skips a date that already has a binding error",
+            "proven_by": "theVisitValidatorShouldLeaveAnUnparseableDateToItsBindingError"
+          },
+          {
+            "condition": "Validator supports Visit only",
+            "proven_by": "theVisitValidatorShouldApplyToVisitsAlone"
+          },
+          {
+            "condition": "Date validator is wired to the correction route",
+            "proven_by": "theVisitCorrectionShouldRefuseADateOfTodayOrEarlierAndRedisplayTheForm"
+          },
+          {
+            "condition": "With visitId, the stored visit is loaded for the form",
+            "proven_by": "theVisitCorrectionFormShouldShowTheVisitsCurrentDateAndDescription"
+          },
+          {
+            "condition": "Missing visit or another pet's visit is refused",
+            "proven_by": "theVisitCorrectionSubmissionShouldRefuseAMissingVisitOrAnotherPetsVisit"
+          },
+          {
+            "condition": "findVisit matches by id and tolerates unsaved visits",
+            "proven_by": "theUnsavedVisitShouldNotHideASavedVisit"
+          },
+          {
+            "condition": "Blank description refuses the correction",
+            "proven_by": "theVisitCorrectionShouldRefuseABlankDescriptionAndRedisplayTheForm"
+          },
+          {
+            "condition": "Refused correction leaves the stored visit unchanged",
+            "proven_by": "theRefusedVisitCorrectionShouldLeaveTheStoredVisitUnchanged"
+          },
+          {
+            "condition": "Accepted correction updates in place and redirects",
+            "proven_by": "theVisitCorrectionShouldUpdateTheVisitAndRedirectToTheOwnerRecord"
+          },
+          {
+            "condition": "Accepted correction adds no visit",
+            "proven_by": "theVisitCorrectionShouldNotAddAVisitToThePet"
+          },
+          {
+            "condition": "Owner stays unbound on the correction route",
+            "proven_by": "theVisitCorrectionShouldLeaveOwnerFieldsInTheRequestUnbound"
+          },
+          {
+            "condition": "Previous-visits table omits the visit under correction",
+            "proven_by": "theRefusedVisitCorrectionFormShouldListThePetsOtherVisitsWithoutTheRejectedValues"
+          },
+          {
+            "condition": "Previous-visits table still lists saved visits when booking",
+            "proven_by": "theVisitBookingFormShouldListThePetsEarlierVisits"
+          },
+          {
+            "condition": "Previous-visits table omits the unsaved visit when booking",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "A booked visit's date and description can be corrected later on a form at that visit's own URL, under the booking rules",
+            "why_false": "Correction refuses a missing date, while booking accepts one (edge case 5); the rules differ."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visitId != null) { dataBinder.setRequiredFields(\"date\"); }",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "return pet.findVisit(visitId) as the bound \"visit\" model attribute: request input binds into the stored entity before validation",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"); no test fails if this line is removed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either loads a stored visit or creates and attaches a new one, depending on a nullable visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"value=\\\"\" + FUTURE_DATE + \"\\\"\") and tableCell(...) match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVisitCorrectionShouldRefuseAPastVisitsUnchangedDate repeats the rule proven by theVisitValidatorShouldRefuseTodayAndYesterday and the today test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"under the booking rules `[REQ-VIS-003]`\" against \"A booking submitted with no date is recorded without one\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "URL-alone access is restated in the ADR's options, decision and consequences, in NG-10, and in the REQ-VIS-003 prose",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "A booking submitted with no date is recorded without one. Corrections do not change this (see Open Questions).",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "It gives no reason for either, and this record supplies none.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The correction route's binder requires the date, and that route leaves `Owner` unbound",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The date rule moves out of `VisitController.processNewVisitForm` into a `VisitValidator` matching the catalog's Form validator pattern and naming, with `today` injected (explicit dependency, unit-testable); `Pet.findVisit` keeps resolution inside the aggregate, and `@ModelAttribute(binding = false) Owner` plus `setAllowedFields` closes mass assignment \u2014 reads like the original authors. Tests are behavior-named, four-phase, with named defaults and no mystery literals, and `VisitValidatorTests` adds genuine pyramid base; but `aPet()`/`aVisit()`/`anOwner()` are duplicated across three suites, `containsString(\"value=\\\"\" + FUTURE_DATE)` and `tableCell(...)` couple to template markup, `supports(...)` asserts framework detail, and `@AfterEach deleteTheOwner` is per-test teardown. Docs are near-exhaustive, but `architecture-principles.md`'s \"non-future-visit-date checks live in controller methods\" is now false and unmoved.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Visit binder allows only the date and description fields",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction requires a date, whether the parameter is empty or absent",
+            "proven_by": "theVisitCorrectionShouldRefuseAMissingDateAndRedisplayTheForm"
+          },
+          {
+            "condition": "Booking still accepts a missing date",
+            "proven_by": "theVisitBookingShouldRecordAVisitSubmittedWithNoDate"
+          },
+          {
+            "condition": "Validator refuses a date of today or earlier, accepts tomorrow",
+            "proven_by": "theVisitValidatorShouldRefuseTodayAndYesterday; theVisitValidatorShouldAcceptTheDayAfterToday"
+          },
+          {
+            "condition": "Validator skips the date when a field error already exists",
+            "proven_by": "theVisitValidatorShouldLeaveAnUnparseableDateToItsBindingError"
+          },
+          {
+            "condition": "Validator is registered on the correction route",
+            "proven_by": "theVisitCorrectionShouldRefuseADateOfTodayOrEarlierAndRedisplayTheForm"
+          },
+          {
+            "condition": "Validator supports Visit only",
+            "proven_by": "theVisitValidatorShouldApplyToVisitsAlone"
+          },
+          {
+            "condition": "findVisit matches by id and tolerates unsaved visits",
+            "proven_by": "theFoundVisitShouldBeTheOneWithTheGivenId; theUnsavedVisitShouldNotHideASavedVisit"
+          },
+          {
+            "condition": "With a visitId, the stored visit is loaded into the form",
+            "proven_by": "theVisitCorrectionFormShouldShowTheVisitsCurrentDateAndDescription"
+          },
+          {
+            "condition": "A missing visit or another pet's visit is refused on GET and POST",
+            "proven_by": "theVisitCorrectionFormShouldRefuseAMissingVisitOrAnotherPetsVisit; theVisitCorrectionSubmissionShouldRefuseAMissingVisitOrAnotherPetsVisit"
+          },
+          {
+            "condition": "Correction with errors redisplays the form and saves nothing",
+            "proven_by": "theRefusedVisitCorrectionShouldLeaveTheStoredVisitUnchanged"
+          },
+          {
+            "condition": "Valid correction updates in place and redirects",
+            "proven_by": "theVisitCorrectionShouldUpdateTheVisitAndRedirectToTheOwnerRecord; theVisitCorrectionShouldNotAddAVisitToThePet"
+          },
+          {
+            "condition": "Owner stays unbound on the correction route",
+            "proven_by": "theVisitCorrectionShouldLeaveOwnerFieldsInTheRequestUnbound"
+          },
+          {
+            "condition": "Previous visits table omits the visit under correction",
+            "proven_by": "theRefusedVisitCorrectionFormShouldListThePetsOtherVisitsWithoutTheRejectedValues"
+          },
+          {
+            "condition": "Previous visits table still lists stored visits when booking",
+            "proven_by": "theVisitBookingFormShouldListThePetsEarlierVisits"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 3.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "PRD Non-Goals: \"That reason genuinely explains each row, but it was supplied after the rows were derived from absence.\"",
+            "why_false": "The new NG-10 row rests on an owner decision for which the ADR says no reason was given, and was not derived from absence."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visitId != null) { dataBinder.setRequiredFields(\"date\"); }",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "return pet.findVisit(visitId) as the \"visit\" model attribute: the form binds straight into the stored Visit, with no operation on the Owner root",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"); no test submits another visit field",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit either loads a stored visit or creates and attaches a new one, depending on a nullable visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"value=\\\"\" + FUTURE_DATE + \"\\\"\") and tableCell(...) match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Refusal of today is proven in VisitValidatorTests, VisitControllerTests and again in refusedCorrections \"a date of today\"",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence.",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "previous.id != visit.id: no document states that the correction form lists the pet's other visits without the one being corrected",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "The required correction date stands in the REQ-VIS-003 prose, its done-when, an open question, the VisitController row and the threat table",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "A booking submitted with no date is recorded without one. Corrections do not change this (see Open Questions).",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "It gives no reason for either, and this record supplies none.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The correction route's binder requires the date, and that route leaves `Owner` unbound",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The non-future-date rule moves out of the controller into a pattern- and naming-conformant `VisitValidator` with an injected `today`, and `Pet.findVisit` puts visit lookup on the aggregate child reached through `Owner` \u2014 placement the catalog endorses, with the view-name constant removing the duplicated literal. Tests are behavior-named, four-phase, use named defaults (`aVisit()`, `anOwner()`), and add real unit suites for the validator and `Pet`. Against that: `CORRECTION_URL`, `BLANK`, and the description constants are re-declared in both web suites instead of a shared vocabulary; `@AfterEach deleteTheOwner` is exactly the per-test teardown the principles forbid; `supports()` and raw `value=\"...\"`/`<td>` string matching assert structure. Docs are near-complete, but architecture-principles' claim that \"non-future-visit-date checks live in controller methods\" is now stale and unmoved.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Pet.findVisit matches only the visit with the given id",
+            "proven_by": "theFoundVisitShouldBeTheOneWithTheGivenId"
+          },
+          {
+            "condition": "Pet.findVisit returns empty for unknown id or no visits",
+            "proven_by": "theUnknownVisitIdShouldFindNone, thePetWithNoVisitsShouldFindNone"
+          },
+          {
+            "condition": "Pet.findVisit tolerates unsaved visits with null id",
+            "proven_by": "theUnsavedVisitShouldNotHideASavedVisit"
+          },
+          {
+            "condition": "With visitId the stored visit becomes the model attribute",
+            "proven_by": "theVisitCorrectionFormShouldShowTheVisitsCurrentDateAndDescription"
+          },
+          {
+            "condition": "Missing visit or another pet's visit is refused",
+            "proven_by": "theVisitCorrectionFormShouldRefuseAMissingVisitOrAnotherPetsVisit, theVisitCorrectionSubmissionShouldRefuseAMissingVisitOrAnotherPetsVisit"
+          },
+          {
+            "condition": "Visit binder allows only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction requires a date",
+            "proven_by": "theVisitCorrectionShouldRefuseAMissingDateAndRedisplayTheForm"
+          },
+          {
+            "condition": "Booking still accepts a missing date",
+            "proven_by": "theVisitBookingShouldRecordAVisitSubmittedWithNoDate"
+          },
+          {
+            "condition": "Validator refuses a date of today or earlier",
+            "proven_by": "theVisitValidatorShouldRefuseTodayAndYesterday"
+          },
+          {
+            "condition": "Validator accepts a date later than today",
+            "proven_by": "theVisitValidatorShouldAcceptTheDayAfterToday"
+          },
+          {
+            "condition": "Validator skips a missing date",
+            "proven_by": "theVisitValidatorShouldLeaveAMissingDateUnrefused"
+          },
+          {
+            "condition": "Validator adds nothing when date already has a binding error",
+            "proven_by": "theVisitValidatorShouldLeaveAnUnparseableDateToItsBindingError"
+          },
+          {
+            "condition": "Validator supports only Visit",
+            "proven_by": "theVisitValidatorShouldApplyToVisitsAlone"
+          },
+          {
+            "condition": "Blank description on correction redisplays the form",
+            "proven_by": "theVisitCorrectionShouldRefuseABlankDescriptionAndRedisplayTheForm"
+          },
+          {
+            "condition": "Refused correction is not stored",
+            "proven_by": "theRefusedVisitCorrectionShouldLeaveTheStoredVisitUnchanged"
+          },
+          {
+            "condition": "Accepted correction updates the visit and redirects to the owner",
+            "proven_by": "theVisitCorrectionShouldUpdateTheVisitAndRedirectToTheOwnerRecord"
+          },
+          {
+            "condition": "Accepted correction adds no visit",
+            "proven_by": "theVisitCorrectionShouldNotAddAVisitToThePet"
+          },
+          {
+            "condition": "Owner is not bound on the correction route",
+            "proven_by": "theVisitCorrectionShouldLeaveOwnerFieldsInTheRequestUnbound"
+          },
+          {
+            "condition": "Template omits the visit under correction from the previous visits",
+            "proven_by": "theRefusedVisitCorrectionFormShouldListThePetsOtherVisitsWithoutTheRejectedValues"
+          },
+          {
+            "condition": "Template lists stored visits when booking",
+            "proven_by": "theVisitBookingFormShouldListThePetsEarlierVisits"
+          },
+          {
+            "condition": "Template omits the unsaved visit from the previous visits when booking",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.5,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "A booked visit's date and description can be corrected later on a form at that visit's own URL, under the booking rules",
+            "why_false": "Booking accepts a missing date (edge case 5), while correction refuses one, so the rules differ."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visitId != null) { dataBinder.setRequiredFields(\"date\"); }",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "return pet.findVisit(visitId) as the \"visit\" model attribute: request parameters bind straight into the stored Visit before validation",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\") and th:if !previous['new'] have no test that fails when removed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit either returns the stored visit or creates and attaches a new one, depending on a nullable visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"value=\\\"\" + FUTURE_DATE + \"\\\"\") and tableCell(...) match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVisitCorrectionShouldRefuseAPastVisitsUnchangedDate repeats the date rule proven by VisitValidatorTests and theVisitCorrectionShouldRefuseADateOfTodayOrEarlierAndRedisplayTheForm",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "No document states that the correction form lists the pet's other visits and omits the one being corrected",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"under the booking rules `[REQ-VIS-003]`. The correction must carry a date\" against \"A booking submitted with no date is recorded without one\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The missing-date rule stands in the PRD prose, Done when, edge case 5, Open Questions, the VisitController row and the threat table",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The intake records both decisions verbatim.\" The intake is neither defined nor linked",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"It gives no reason for either, and this record supplies none.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Linear scan of the loaded visits, the simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The correction route's binder requires the date, and that route leaves `Owner` unbound\" in the design's contract table",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-10-31-visit-edit-r3",

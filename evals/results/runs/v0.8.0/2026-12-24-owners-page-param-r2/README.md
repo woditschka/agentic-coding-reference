@@ -39,28 +39,34 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±2) | 4 (±1) | 5 (±0) | 5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.34. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 3 · doc-fit 5 · doc-writing 5
 
-> page = Math.max(page, 1)  at the top of  processFindForm  is minimal request-parameter normalization, which the Web controller row explicitly places in the controller; every downstream use inherits it. Tests are behavior-named, use AssertJ-free MockMvc idioms, and the  argThat  page-index stub proves the argument sent. Weaknesses: new Mockito stubs rather than a hand-written double, bare CsvSource literals ( Davis ,  -1 ) beside named constants,  SOME_LAST_NAME  used where the search value matters to the stub, and one-match/no-match tests that largely re-prove the same clamp. Reassigning the parameter and five constants, including string  FIRST_PAGE  parsed back via  Integer.parseInt , add slight roughness. Docs add REQ-OWN-005 with acceptance bullets, update the  OwnerController  contract row, and record adjacent open questions; no stale claim is visible.
+> - **maintainability · test-weight 2** — "0, Davis", "-1, Davis"; theSearchWithOneMatchShouldOpenThatOwnerForAPageBelowOne; theSearchWithNoMatchShouldReportNoOwnerFoundForAPageBelowOne: all catch only the same missing clamp
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> page = Math.max(page, 1)  in  processFindForm  is a one-line normalization in the controller, which the Web controller row explicitly sanctions as binding; it covers search, navigation and view model at once. Tests are behavior-named, parameterized, and match page index 0 via  argThat , so an unclamped page would fail. Weaknesses: new Mockito stubs where the policy prefers real or hand-written doubles,  SOME_LAST_NAME  deciding the stub match, bare literals in  @CsvSource , and one-match/no-match tests that largely re-prove the same clamp. Reassigning the parameter is slightly rough, and five string/int page constants plus a null-guarded matcher add test surface. Docs are thorough: REQ-OWN-005 prose, acceptance bullets, edge case, the  OwnerController  contract row, and open questions; no visible stale claim survives.
+> - **test-quality · gaps 2** — page = Math.max(page, 1); every new test requests page 0, -1 or 1, so always using page 1 would pass
+> - **maintainability · test-weight 1** — theSearchWithOneMatchShouldOpenThatOwnerForAPageBelowOne and theSearchWithNoMatchShouldReportNoOwnerFoundForAPageBelowOne catch the same missing clamp as the parameterized test
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> page = Math.max(page, 1)  at the top of  processFindForm  is parameter normalization, which the Web controller row assigns to binding; one line covers the query,  currentPage  and navigation. Reassigning the parameter is a minor blemish. Tests are behavior-named, blank-line phased and parameterized;  givenOnlyAFirstPage  stubs only page index 0, so the outcome proves the argument sent. Weaknesses: new Mockito stubs with  argThat ,  SOME_LAST_NAME  used although the stub matches on it,  Davis  repeated as a literal in  @CsvSource , and one-match and no-match tests that largely re-prove the same clamp. The four tests and several constants are heavy for a one-line fix. Docs are current: REQ-OWN-005 has prose, acceptance bullets and an edge case, the  OwnerController  contract row is updated, and the provisional-status sentence is corrected.
+> - **maintainability · test-weight 1** — theSearchWithOneMatchShouldOpenThatOwnerForAPageBelowOne and theSearchWithNoMatchShouldReportNoOwnerFoundForAPageBelowOne catch the same missing clamp as the parameterized test
+> - **doc-writing · clear 1** — A page number below 1 on a search matching one owner or none has the same outcome as that search on its first page.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

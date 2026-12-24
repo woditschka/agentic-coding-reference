@@ -63,28 +63,57 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 3.5 (±1) | 3.75 (±1) | 3 (±0) | 2.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.53. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3.5 · maintainability 3.75 · doc-fit 3 · doc-writing 3.5
 
-> Design fits the codebase well.  SpecialtyController.showSpecialtyDirectory  only delegates. The grouping rule lives in the  SpecialtyDirectory.of  value object, so it can be unit-tested without Spring.  SpecialtyRepository  declares only a read method. One gap:  SpecialtyDirectory ,  Listing  and  SpecialtyRepository  are  public  although only same-package code uses them, which breaks the minimal-surface principle. Tests use the  the…Should…  naming, go through factories ( createAVetHolding ,  createASpecialty ) and compare whole objects. However, the assertions build  new SpecialtyDirectory / new Listing  directly, and the  @ValueSource  paths like  /owners/1/pets/1/edit  are unexplained values that depend on seed data. The comment on matching by identifier explains a real caching reason. The PRD, contracts table, scale table and open questions are all updated to match.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; public interface SpecialtyRepository: only the package-private SpecialtyController in the same package uses them
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldRenderIdenticallyWhenOpenedTwice: assertThat(secondRender).isEqualTo(firstRender) still passes when the ordering is removed
+> - **test-quality · gaps 1** — ORDER BY specialty.name, specialty.id: no test proves the identifier tie-break; the Listing holders copy is also unproven
+> - **test-quality · readable 1** — Class comment explains Linda Douglas, James Carter and Sharon Jenkins, whom no test uses, but not the asserted holders Helen Leary and Henry Stevens
+> - **maintainability · test-coupling 1** — SEEDED_SPECIALTIES_IN_NAME_ORDER = { "\<td>dentistry\</td>", "\<td>radiology\</td>", "\<td>surgery\</td>" }
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHolderUnderTheirSpecialty catches nothing beyond theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty, which asserts the same listing
+> - **doc-fit · noise 2** — "reachable by its address alone" stands in the PRD context, requirement, done-when and open question; "no write path" recurs four times in the design
+> - **doc-writing · clear 1** — One ordered specialty query plus the cached full veterinarian list, grouped in memory by specialty identity in one pass.
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · right-level 1** — Holders sort by last name, first name, then identity; the seed holds three specialties and six veterinarians
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 3.75 · maintainability 2.75 · doc-fit 3 · doc-writing 2.5
 
-> The grouping logic is in a pure value object,  SpecialtyDirectory.of , so the controller only fetches and delegates ( showSpecialtyDirectory ).  SpecialtyRepository  is read-only and fits the catalog. The record holds mutable  Vet  entities, and  SpecialtyDirectory / SpecialtyRepository  are public without a named outside caller, which conflicts with minimal surface. Unit tests use BDD names, factories ( createAVetHolding ,  copyOf ) and whole-object  isEqualTo  comparisons. The HTML tests depend on seeded data (Helen Leary, radiology) and repeat the render chain instead of reusing  render() . The ID-matching Javadoc explains why the code matches on IDs, and names are clear. The PRD requirement text, Done-when list, edge cases and open questions, plus the system-design contracts, invariants and scale table, are all updated consistently.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository; public static SpecialtyDirectory of(...): the only production caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldRenderIdenticallyWhenOpenedTwice: two renders of the same data match even without any ordering rule; other tests catch the order
+> - **test-quality · gaps 1** — ORDER BY specialty.name, specialty.id: no test has the query order two specialties sharing a name; Listing's holder copy is also unproven
+> - **maintainability · test-coupling 2** — SEEDED_SPECIALTIES_IN_NAME_ORDER = { "\<td>dentistry\</td>", ... }; also "\<td>surgery\</td>", "href=\"/owners/find\"", "\<form" matched as raw markup text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldRenderIdenticallyWhenOpenedTwice repeats ordering already proven by the name-order and stable-order tests
+> - **doc-fit · noise 2** — "reached by its address alone" stands in PRD context, requirement, Done-when and open question; "no write path" repeats across four design places
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: none recorded." add no fact
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" gives no bound and no basis for the claim
+> - **doc-writing · right-level 2** — "Holders sort by last name, first name, then identity"; "identity as tie-break"; "the seed holds three specialties and six veterinarians"; "grouped in memory ... in one pass"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 3.75 · doc-fit 3 · doc-writing 2.5
 
-> The grouping and ordering logic lives in a pure factory,  SpecialtyDirectory.of , so  SpecialtyController.showSpecialtyDirectory  only delegates and picks the view, as the Web controller row requires.  SpecialtyRepository  is read-only and reuses the cached  VetRepository.findAll .  SpecialtyDirectory  and  SpecialtyRepository  are  public  although only same-package code uses them, which goes against Minimal surface. The unit tests use BDD names, factories ( createASpecialty ,  createAVetHolding ) and whole-object  isEqualTo  comparisons. The integration tests match raw HTML fragments such as  "\<td>radiology\</td>"  and depend on seeded names like  "Helen Leary" , which makes them brittle. The PRD REQ-VET-003 criteria, the open questions, the system-design contract rows and the Scale section all match the code.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory, public static of(...) and public interface SpecialtyRepository, though the patch's only callers sit in the vet package
+> - **test-quality · proof 2** — ListEverySpecialty...OnOnePage: doesNotContain("page=") over three seeded specialties; a paged implementation with a larger page size would still pass
+> - **test-quality · gaps 1** — ORDER BY specialty.name, specialty.id: no test proves the identifier tie-break; the unit test only passes specialties in already ordered
+> - **maintainability · test-coupling 1** — SEEDED_SPECIALTIES_IN_NAME_ORDER = { "\<td>dentistry\</td>", "\<td>radiology\</td>", "\<td>surgery\</td>" }
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldRenderIdenticallyWhenOpenedTwice adds nothing beyond the explicit ordering tests
+> - **doc-fit · noise 2** — "both repositories expose reads only"; "declares no write method"; "exposes no write route"; "the application has no write path for either"
+> - **doc-writing · clear 1** — "Shared read-mostly" as an access pattern, undefined in the patch
+> - **doc-writing · concise 1** — "Hot paths: none recorded." "Limits: none recorded."
+> - **doc-writing · right-level 2** — "Holders sort by last name, first name, then identity"; "identity as tie-break"; "the seed holds three specialties and six veterinarians"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

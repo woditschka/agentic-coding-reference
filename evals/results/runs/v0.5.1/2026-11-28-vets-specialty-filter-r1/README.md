@@ -68,28 +68,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.25 (±0.5) | 3.5 (±0.25) | 3.75 (±1) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.62. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> Filtering lands where the catalog puts it: a derived  findDistinctBySpecialtiesNameIgnoreCase  on the repository, blank-to-null normalization in  VetController.normalize  (binding, not a rule), and uncached caller-chosen keys documented in the javadoc; the null branching duplicated in  findPaginated  and  showResourcesVetList  ignores the stated Optional idiom. Tests cover case-insensitivity, prefix rejection, empty results, blank values, and link encoding with derived  SOME_TOTAL_ITEMS , but  SOME_PAGE_SIZE = 5  copies the production page size (named hidden coupling),  theVetDirectoryShouldPaginateTheFilteredList  asserts only through an ArgumentCaptor/ verify  interaction,  theVetDirectoryShouldIgnoreAnEmptyOrWhitespaceOnlySpecialty  performs two act/assert cycles, and  extracting("name")  plus bare "Leary"/"surgery" literals leave mystery values. Documentation is complete: non-goal ADR, narrowed NG-9, REQ-VET-003/004, superseded entry, contracts table, defect row removed, open questions recorded.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty.strip(); null then signals 'no filter' through both handlers
+> - **design-fit · fit-for-purpose 1** — specialty.strip() trims padded names, which the request did not ask for; the PRD lists it as an open question
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=" ...) is satisfied by the numbered link alone, so next or last links could drop the specialty
+> - **test-quality · gaps 2** — No test opens a filtered page above 1 to check first/previous links; unpaged query letter case and unfiltered links are also unproven
+> - **test-quality · readable 1** — model().attribute("listVets", hasSize(2)): the 2 is unexplained and comes from setup outside the test
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seed data the test neither creates nor names
+> - **maintainability · one-place 1** — The filtered-or-unfiltered choice on specialtyName == null is written in both findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" ...)) matches escaped markup and parameter order as text
+> - **doc-fit · missing 1** — "Should a specialty name with leading or trailing spaces match as if trimmed?" No document says the code already trims it
+> - **doc-fit · noise 1** — Filtered reads being uncached is stated in the VetRepository row, the Scale and Load table, the Limits bullet and the Javadoc
+> - **doc-writing · clear 1** — "One parameterized derived query per request, paged on the page route; uncached; no cache entry is keyed by a caller-chosen value"
+> - **doc-writing · concise 1** — "A request naming no specialty behaves exactly as the unnarrowed directory and list do."
+> - **doc-writing · right-level 1** — "the seed holds six veterinarians and three specialties" copies seed counts into the design overview
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Placement is right: normalization stays in the controller as the Web controller row permits, the filter is a derived query on the aggregate's own repository, and leaving the caller-chosen key uncached (VetRepository javadoc) is a deliberate, documented choice. Minor drift: a null sentinel from normalize() plus the null-branch duplicated in findPaginated and showResourcesVetList, where Optional is the stated idiom. Docs are thorough — ADR, README index, narrowed NG-9, fresh REQ-VET-003/004, retired known-defect row, contracts table, threat row, open questions; no visible stale claim. Tests cover the contract with BDD names, but SOME_PAGE_SIZE = 5 copies the production page size (hidden coupling), theVetDirectoryShouldPaginateTheFilteredList asserts through an ArgumentCaptor verify rather than observable output, and two tests perform two Act phases.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty.strip(); null then means 'no filter' in both handlers
+> - **test-quality · proof 2** — theVetDirectoryPaginationLinksShouldCarryTheSpecialty: containsString for page=2 and page=3 is satisfied by numbered links even if next and last drop the specialty
+> - **test-quality · gaps 2** — First and previous links, th:href="@{/vets.html(page=1,specialty=${specialty})}", are never rendered with a filter and asserted; unfiltered links and unpaged case-insensitivity are also unproven
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seed rows the test neither creates nor names as seed data
+> - **maintainability · one-place 1** — The choice between filtered and unfiltered reads on specialtyName == null stands in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — private static String normalize(String specialty): the name does not say that blank input becomes null
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=2&amp;specialty=" + ENCODED_SPECIALTY_NAME_NEEDING_ENCODING) matches escaped markup and parameter order as text
+> - **doc-fit · missing 1** — "Should a specialty name with leading or trailing spaces match as if trimmed?" No document states that the code already strips them
+> - **doc-fit · noise 1** — The NG-9 narrowing is stated in the ADR's owner quote, option 3 and Decision, and again in the PRD row
+> - **doc-writing · clear 1** — "One parameterized derived query per request, paged on the page route; uncached; no cache entry is keyed by a caller-chosen value"
+> - **doc-writing · concise 1** — "Neither surface offers a control for choosing a specialty; the address is the only way in"
+> - **doc-writing · right-level 1** — "the seed holds six veterinarians and three specialties" copies seed counts into the design overview
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Placement is right: normalization stays in  VetController  (binding, per the Web controller row), matching lives in two derived  VetRepository  queries mirroring the existing  findAll  pair, and page links move to link-expression parameters ( @{/vets.html(page=${i},specialty=${specialty})} ), which the new risk row documents. Minor:  normalize  returns null as a sentinel and the null branch is repeated in both handlers, against the Optional idiom. Tests are BDD-named and cover case-insensitivity, prefix non-match, empty result, blank value, and paging, but  theVetDirectoryShouldPaginateTheFilteredList  asserts through an ArgumentCaptor/ verify  rather than the observable  currentPage ;  theVetDirectoryShouldIgnoreAnEmptyOrWhitespaceOnlySpecialty  packs two act/assert cycles;  SOME_PAGE_SIZE = 5  copies the controller's  pageSize . Docs are thorough, yet the new open question calls trimming undecided while  normalize 's  strip()  and its test decide it.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty.strip(); — null sentinel then branched on in three places
+> - **test-quality · proof 2** — theVetDirectoryPaginationLinksShouldCarryTheSpecialty: containsString page=2 and page=3 is satisfied by numbered links alone; next and last could drop the specialty
+> - **test-quality · gaps 2** — No test renders links without a specialty, though every link now has specialty=${specialty}; unpaged query's case-insensitivity is also unproven ("surgery")
+> - **maintainability · one-place 1** — specialtyName == null chooses filtered or unfiltered read in both findPaginated and showResourcesVetList; specialty=${specialty} repeated in five links
+> - **maintainability · surprise 1** — normalize(String specialty) does not say that a blank value becomes null, meaning no filter
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=2&amp;specialty=" ...) matches markup as text; SOME_PAGE_SIZE = 5 copies the controller's pageSize
+> - **doc-fit · missing 1** — Code strips the name (specialty.strip()) and a test fixes it, but the open question on trimming never states what is built
+> - **doc-fit · noise 2** — Filtered reads uncached: "are not cached", "uncached; no cache entry is keyed", "keys are drawn from the unfiltered reads alone", Javadoc "Not cached"
+> - **doc-writing · clear 1** — One parameterized derived query per request, paged on the page route; uncached; no cache entry is keyed by a caller-chosen value
+> - **doc-writing · concise 1** — A request naming no specialty behaves exactly as the unnarrowed directory and list do.
+> - **doc-writing · right-level 1** — the seed holds six veterinarians and three specialties — seed data counts copied into the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

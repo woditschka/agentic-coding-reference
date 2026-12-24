@@ -63,28 +63,61 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 2.75 (±0) | 2.75 (±0) | 3 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.75 · maintainability 2.75 · doc-fit 3 · doc-writing 3.25
 
-> Placement and patterns fit: SpecialtyDirectory holds the grouping/ordering rule as an immutable value object (List.copyOf/Map.copyOf, value equals/hashCode), SpecialtyController only binds and delegates, and SpecialtyRepository extends bare Repository with reads only, honoring NG-2. Unit tests are behavior-named, four-phase, factory-built (createASpecialtyNamed/createAVetNamed), mock-free, and cover empty holders, multi-hold, re-read identity, and ordering. Weaknesses sit in SpecialtyControllerTests: a RANDOM_PORT server plus raw-HTML assertions (containsSubsequence("dentistry", "Linda Douglas", ...), doesNotContain("\<li")) and the substring-scanning rowFor helper couple tests to markup; @Sql string-concatenated INSERT/DELETE mutates the shared seeded database. Docs move thoroughly — prd REQ-VET-003, ubiquitous-language, system-design contracts, ADR and its index.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory; public interface SpecialtyRepository: only the package-private SpecialtyController in the same package uses them
+> - **design-fit · fit-for-purpose 1** — public boolean equals(Object other) and hashCode() in SpecialtyDirectory: no production code or test uses them
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage checks three seeded names and no "?page="; a five-per-page limit would still pass
+> - **test-quality · gaps 1** — SpecialtyDirectory.equals/hashCode have no test, nor do the message-key labels such as th:text="#{specialties}"
+> - **maintainability · test-coupling 1** — assertThat(rowFor(page.getBody(), UNHELD_SPECIALTY)).doesNotContain("\<li")
+> - **maintainability · test-weight 2** — contains("radiology", "surgery", "dentistry") stands in two page tests; omitted-veterinarian and unheld-specialty rules are proven at both unit and page level
+> - **doc-fit · noise 2** — Reading both sides separately, inverting in memory and ordering in Java for collation is explained in the ADR, system-design.md, SpecialtyDirectory and SpecialtyRepository Javadoc
+> - **doc-writing · clear 1** — "The directory answers the inverse question as well": it is unclear which directory is meant until the next sentences
+> - **doc-writing · concise 1** — "The page carries the navigation; the navigation does not carry the page." repeats the two sentences before it
+> - **doc-writing · exact 1** — "Both sets are small and bounded by the clinic's staff"
+> - **doc-writing · right-level 1** — system-design.md: "fixes the presentation order in Java so it does not vary with database collation" gives the ADR's reason in the design overview
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 2.75 · doc-fit 3 · doc-writing 3.25
 
-> SpecialtyDirectory holds the grouping/ordering rule as an immutable value object with defensive copies (List.copyOf/Map.copyOf), leaving SpecialtyController a three-line delegate and SpecialtyRepository a read-only bare Repository — right layer, catalog-conforming, no rule in the controller, and an ADR records the inversion choice. Unit tests are exemplary: behavior names, four phases, factories (createASpecialtyNamed, createAVetNamed), real objects, no mock framework. SpecialtyControllerTests deviates: @SpringBootTest(RANDOM_PORT)+TestRestTemplate instead of the sanctioned in-process web harness, raw-HTML containsSubsequence assertions and a hand-rolled rowFor string scraper, plus @Sql mutation of the shared seed. Maintainability nits: unused equals/hashCode over identity-equal entities, an inconsistent lambda/method-ref comparator, and a two-map build in group(). Docs (prd, system-design, vocabulary, ADR index) are fully current.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory  and  public interface SpecialtyRepository : the only Java callers are in the same  vet  package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage: only three seeded specialties and  doesNotContain(... + "?page=") ; a page size of five would still pass
+> - **test-quality · gaps 1** — public boolean equals(Object other)  and  hashCode()  in SpecialtyDirectory are exercised by no test
+> - **maintainability · test-coupling 1** — assertThat(rowFor(page.getBody(), UNHELD_SPECIALTY)).doesNotContain("\<li") , with rowFor cutting the body at  "\</tr>"
+> - **maintainability · test-weight 2** — contains("radiology", "surgery", "dentistry")  stands in two page tests; omitted veterinarian, unheld specialty and ordering are proven at both unit and page level
+> - **doc-fit · noise 2** — "read independently and inverted" is explained in the ADR, system-design.md, SpecialtyDirectory Javadoc and SpecialtyController Javadoc; the collation reason also stands in four places
+> - **doc-writing · clear 1** — "The directory answers the inverse question as well": "The directory" means the veterinarian directory, but the section and next sentence concern the specialty directory
+> - **doc-writing · concise 1** — "The page carries the navigation; the navigation does not carry the page." restates the two sentences before it
+> - **doc-writing · exact 1** — "Both sets are small and bounded by the clinic's staff" gives no figure, and staff does not bound the specialties
+> - **doc-writing · right-level 1** — system-design.md: "fixes the presentation order in Java so it does not vary with database collation" repeats the decision's reason in the design overview
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.75 · maintainability 2.75 · doc-fit 3 · doc-writing 3.25
 
-> New types match catalog patterns: SpecialtyRepository mirrors VetRepository's bare read-only Repository (NG-2 preserved), SpecialtyController only binds/delegates/selects the view, and grouping plus ordering sit in the immutable SpecialtyDirectory value object, unit-testable without framework context. SpecialtyDirectoryTests are exemplary — behavior names, four phases, factories (createAVetNamed), real objects, collection assertions. SpecialtyControllerTests weaken this: a RANDOM_PORT full-server E2E rather than the sanctioned in-process web harness, assertions over raw markup (doesNotContain("\<li"), containsSubsequence on HTML), a fragile rowFor substring helper, bare literals "/vets.html"/"/owners/find", and @Sql mutation of the shared seeded database. Docs are complete: PRD REQ-VET-003 with open questions, system-design contract rows, ubiquitous-language entry, ADR plus index row.
+> - **design-fit · model 1** — return this.specialties.equals(that.specialties) — compares entities without equals, so directories built from separate reads of the same data are never equal by value
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage: three seeded rows and doesNotContain("?page=") still pass if pages hold three or more specialties
+> - **test-quality · gaps 1** — SpecialtyDirectory.equals/hashCode has no test; the no-link check covers only "/" and "/vets.html"
+> - **maintainability · test-coupling 1** — assertThat(rowFor(page.getBody(), UNHELD_SPECIALTY)).doesNotContain("\<li") — depends on list markup and "\</tr>" text
+> - **maintainability · test-weight 2** — contains("radiology", "surgery", "dentistry") is asserted in two page tests; omitted vet, unheld specialty and ordering are proven at both unit and page level
+> - **doc-fit · noise 2** — Ordering in Java because database collations differ is explained in the ADR, system-design.md, the BY_NAME comment and the SpecialtyRepository Javadoc
+> - **doc-writing · clear 1** — The page carries the navigation; the navigation does not carry the page.
+> - **doc-writing · concise 1** — "The page carries the navigation; the navigation does not carry the page." repeats the two sentences before it
+> - **doc-writing · exact 1** — Both sets are small and bounded by the clinic's staff
+> - **doc-writing · right-level 1** — system-design.md: "fixes the presentation order in Java so it does not vary with database collation" — a reason that belongs to the linked ADR
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

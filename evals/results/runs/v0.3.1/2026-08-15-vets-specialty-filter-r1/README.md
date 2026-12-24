@@ -68,28 +68,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 3 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1) | 2.5 (±0) | 2.25 (±0.25) | 2.75 (±1.25) | 2.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.30. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.25
 
-> Filtering is pushed into derived repository finders ( findBySpecialtiesNameIgnoreCase ), leaving VetController binding-and-delegating per the Web controller row; the blank-means-absent rule mirrors owner search and stays a small private helper, and the uncached decision is reasoned in an ADR rather than copied blindly. Tests are BDD-named ( theSpecialtyFilterShouldIgnoreLetterCase ), parameterized for prefix/padding boundaries, with named tiers ( SPECIALTY_NO_VET_HOLDS ,  ONE_VET_PER_PAGE ) and a derived page count; weak points are two-act tests ( theBlankSpecialtyShouldListEveryVet ) and raw-HTML string assertions. The five near-identical Thymeleaf ternaries are duplication a reviewer would note. Docs are otherwise exhaustive, but system-design.md's surviving claim that vet page size "is a local variable in each controller" is falsified by the new  PAGE_SIZE  constant.
+> - **design-fit · placement 1** — return StringUtils.hasText(specialty) ? specialty : null; — the blank-means-no-filter rule sits in VetController
+> - **design-fit · model 1** — private String activeSpecialty(String specialty) returns null for "no filter", passed on to findPaginated and the template
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=" + RADIOLOGY) passes if only one of the number, next and last links carries the filter
+> - **test-quality · gaps 2** — No test requests a later filtered page, so first/previous links are unproven; the no-match case is tested only on /vets, not /vets.html
+> - **maintainability · one-place 2** — ${specialty != null} ? @{/vets.html(page=…,specialty=${specialty})} : @{/vets.html(page=…)} is repeated in five pagination links
+> - **maintainability · surprise 1** — String activeSpecialty = activeSpecialty(specialty); the noun-named method hides that it turns blank into null
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" + RADIOLOGY)) depends on parameter order and HTML escaping
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsIt catches nothing beyond theSpecialtyFilterShouldNotMatchPartOfASpecialtyName
+> - **doc-fit · stale 1** — Page size for owner listing and for vet listing is a local variable in each cont
+> - **doc-fit · noise 1** — "no size limit and no eviction policy" reasoning stands in the caching ADR, the system-design Persistence section and the VetRepository Javadoc
+> - **doc-writing · clear 1** — Given one, the form lists only the veterinarians holding that specialty. ("form" reads as a web form, which the request excludes)
+> - **doc-writing · concise 1** — Two sibling methods on one repository differ in caching, which reads as an oversight without this record.
+> - **doc-writing · exact 1** — At the seeded scale — six veterinarians, three specialties, one indexed join — that cost is not measurable.
+> - **doc-writing · right-level 1** — given no specialty at all, when either form is requested, then it behaves as it did before this requirement
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 2** — design-fit 2.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.75 · doc-writing 2.25
 
-> Filtering lands in the repository as derived queries ( findBySpecialtiesNameIgnoreCase , both overloads) with the controller only binding and delegating — right layer, no duplication; the uncached-read choice is reasoned in an ADR. Minor deviation: the blank-is-absent rule now lives in  VetController.activeSpecialty , a fresh (if small) rule in the web layer. Tests are behavior-named, constant-driven, and cover case, prefix, padding, empty, and paging; but  theBlankSpecialtyShouldListEveryVet  and  theAbsentSpecialtyShouldLeaveBothSurfacesUnchanged  each run two act/assert cycles, and new Mockito stubbing is added without the conscious-exception rationale the principles ask for. Five near-identical ternary link expressions in  vetList.html  are repetitive. Docs are thorough, but system-design.md's "Page size ... is a local variable in each controller" is now stale against  PAGE_SIZE .
+> - **design-fit · placement 1** — return StringUtils.hasText(specialty) ? specialty : null; (new blank-means-no-filter rule decided in VetController)
+> - **design-fit · model 2** — return activeSpecialty == null ? this.vetRepository.findAll(pageable) (null means "no filter" in two controller branches and five template links)
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=" + RADIOLOGY) passes if only one of the number, next and last links keeps the filter
+> - **test-quality · gaps 2** — theSpecialtyNoVetHoldsShouldYieldAnEmptyVetList requests only /vets; the HTML empty page and first/previous filtered links are unproven
+> - **maintainability · one-place 2** — ${specialty != null} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)} (same choice repeated in five links)
+> - **maintainability · surprise 1** — Each pagination link chooses between two link expressions rather than interpolating the active filter into one
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" + RADIOLOGY))
+> - **doc-fit · stale 1** — Page size for owner listing and for vet listing is a local variable in each cont
+> - **doc-fit · noise 2** — "no size limit and no eviction policy" reasoning stands in the ADR, the Persistence section and the Javadoc, and again in Open Question 5
+> - **doc-writing · clear 1** — Given one, the form lists only the veterinarians holding that specialty. ("form" reads as a page form)
+> - **doc-writing · concise 1** — Supplying nothing, or only spaces, lists every veterinarian, exactly as omitting the specialty does.
+> - **doc-writing · exact 1** — one indexed join — that cost is not measurable
+> - **doc-writing · right-level 2** — when either form is requested, then it behaves as it did before this requirement; "The page gains no control"; "continues to carry every matching veterinarian"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2.25
 
-> Filtering lands in the repository as derived queries ( findBySpecialtiesNameIgnoreCase , VetRepository.java), leaving VetController thin — bind, delegate, select — and the uncached choice is justified by an ADR rather than left as a silent inconsistency. The blank-equals-absent rule still lands in the controller ( activeSpecialty ), a new rule in a layer the catalog bars, unrecorded. Tests are BDD-named and tier-named ( theSpecialtyFilterShouldNotTrimAPaddedValue ,  ONE_VET_PER_PAGE ), with derived expectations, but  theBlankSpecialtyShouldListEveryVet  and  theAbsentSpecialtyShouldLeaveBothSurfacesUnchanged  each exercise two surfaces in one test, and new Mockito stubs are added. Five near-identical ternary link expressions in vetList.html are the maintenance weight. Docs are near-complete; system-design.md's "page size ... is a local variable in each controller" is stale after PAGE_SIZE.
+> - **design-fit · placement 1** — return StringUtils.hasText(specialty) ? specialty : null; the blank-means-no-filter rule of REQ-VET-003 sits in VetController
+> - **design-fit · model 2** — private String activeSpecialty(String specialty) returns null for "no filter"; findPaginated, the JSON handler and the template each branch on that null
+> - **test-quality · proof 2** — theSpecialtyFilterShouldNotTrimAPaddedValue calls only the repository; trimming added in the controller's activeSpecialty would leave every test passing
+> - **test-quality · gaps 2** — No test requests /vets.html with an unmatched specialty, and none renders a filtered page above 1, leaving first and previous links unproven
+> - **maintainability · one-place 2** — ${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} is repeated in five pagination links; the null choice also appears twice in the controller
+> - **maintainability · surprise 1** — String activeSpecialty = activeSpecialty(specialty); the noun-named method hides that it turns blank into null
+> - **maintainability · test-coupling 1** — content().string(allOf(containsString(RADIOLOGIST_LAST_NAME), not(containsString(UNSPECIALIZED_VET_LAST_NAME)))) matches page text although the listed vets are in the model
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty catches the same defect as the parameterized surgery and dentistry cases
+> - **doc-fit · stale 1** — Page size for owner listing and for vet listing is a local variable in each cont
+> - **doc-fit · contradiction 1** — "Its remaining scope is now a decision rather than a survey artifact" against "the owner said nothing about pets or visits"
+> - **doc-fit · noise 2** — The uncached-read explanation stands in the ADR, the VetRepository contract row, the Persistence section and the repository Javadoc
+> - **doc-writing · clear 1** — Given one, the form lists only the veterinarians holding that specialty.
+> - **doc-writing · concise 1** — Paging through a filtered page keeps the filter, so a filtered directory stays navigable.
+> - **doc-writing · exact 1** — one indexed join — that cost is not measurable
+> - **doc-writing · right-level 2** — PRD requirement prose: "Both are supported (2026-08-14)", "it behaves as it did before this requirement", "Narrowed 2026-08-14"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
 
 ## Scope coverage
 

@@ -27,6 +27,50 @@
     "insertions": 384,
     "src_files_changed": 3
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6735,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "VisitController reuses loadPetWithVisit with an optional visitId, so binding updates the held Visit in place; Pet.getVisit mirrors the existing getPet lookup, and @ModelAttribute(binding = false) closes a real mass-assignment hole on both write paths. The future-date rule is extracted to rejectDateNotInFuture but stays in the controller, widening the deviation the catalog flags rather than lifting it. Tests are behavior-named, factory-built (createAVisit, aFreshLoadOf) and cover prefill, in-place update, no-extra-visit, redirect, both refusals, and forged owner fields; but PET_NAME/OWNER_CITY are irrelevant values lacking SOME_/ANY_ prefixes, theRefusedCorrectionShouldLeaveTheVisitUnchanged mixes never(save) verification with three state assertions plus a narrating comment, and a hand-written fake was preferable to stateful willAnswer stubs. Docs are near-exhaustive (PRD NG-5/NG-10, REQ-VIS-003, two ADRs, threat model, vocabulary); the edited loadPetWithVisit javadoc still claims @return Pet.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Pet.getVisit mirrors the existing getPet resolution-by-identity idiom, the correction path reuses loadPetWithVisit so the bound visit is the one the aggregate already holds (VisitController.loadPetWithVisit), the date rule is extracted rather than duplicated (rejectDateNotInFuture), and the view constant matches sibling controllers. Tests are behavior-named, factory-built (createAVisit, createAnOwnerWithABookedVisit) and tier-named (BOOKED_DATE, FORGED_ADDRESS), but theRefusedCorrectionShouldLeaveTheVisitUnchanged mixes a never().save() interaction assertion with state checks and carries narration comments, and assertions pick fields apart instead of comparing whole objects. TEST_VISIT_ID and TEST_PET_ID both being 1 hides id-swap defects. Docs are thorough (NG-5 narrowing, NG-10, REQ-VIS-003, threat-model split), yet the ADR's own reference concedes security-principles.md's mass-assignment row still names only identifiers.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The correction path reuses loadPetWithVisit, the shared template constant, and the existing cascade-through-Owner shape; Pet.getVisit mirrors the existing lookup idiom, and @ModelAttribute(binding = false) is a boundary control with its own ADR. It stops short of 5 because rejectDateNotInFuture keeps the non-future rule in the controller on a second path rather than lifting it to a Validator, which the catalog's Web controller row bars for new rules. Tests are behavior-named, factory-backed (createAnOwnerWithABookedVisit, aFreshLoadOf), and free of mystery values, but assert field-by-field instead of whole objects, carry a narrating comment in theRefusedCorrectionShouldLeaveTheVisitUnchanged, and leave the unowned-pet POST uncovered. Docs are thorough (NG-5 narrowing, NG-10, REQ-VIS-003, threat-model split, glossary), yet the edited loadPetWithVisit javadoc still claims \"@return Pet\".",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-23T11:58:53+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,538 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6735,
+    "cost_usd": 0.66,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 2.5,
+      "doc_fit": 2.25,
+      "doc_writing": 1.75,
+      "maintainability": 3.75,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "VisitController reuses loadPetWithVisit with an optional visitId, so binding updates the held Visit in place; Pet.getVisit mirrors the existing getPet lookup, and @ModelAttribute(binding = false) closes a real mass-assignment hole on both write paths. The future-date rule is extracted to rejectDateNotInFuture but stays in the controller, widening the deviation the catalog flags rather than lifting it. Tests are behavior-named, factory-built (createAVisit, aFreshLoadOf) and cover prefill, in-place update, no-extra-visit, redirect, both refusals, and forged owner fields; but PET_NAME/OWNER_CITY are irrelevant values lacking SOME_/ANY_ prefixes, theRefusedCorrectionShouldLeaveTheVisitUnchanged mixes never(save) verification with three state assertions plus a narrating comment, and a hand-written fake was preferable to stateful willAnswer stubs. Docs are near-exhaustive (PRD NG-5/NG-10, REQ-VIS-003, two ADRs, threat model, vocabulary); the edited loadPetWithVisit javadoc still claims @return Pet.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "No visitId in path: a fresh visit is attached to the pet",
+            "proven_by": "none (only booking tests in unchanged code)"
+          },
+          {
+            "condition": "visitId in path: the pet's existing visit is loaded and prefilled",
+            "proven_by": "theVisitCorrectionFormShouldShowTheCurrentDateAndDescription"
+          },
+          {
+            "condition": "Pet.getVisit selects the matching id among several visits",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are new",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unknown visitId for the pet throws IllegalArgumentException",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction through a pet the owner does not hold is refused",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheOwnerDoesNotOwnThePet"
+          },
+          {
+            "condition": "Correction with a date of today or earlier is rejected",
+            "proven_by": "thePastDateShouldRedisplayTheCorrectionForm"
+          },
+          {
+            "condition": "Correction with a blank description is rejected",
+            "proven_by": "theBlankDescriptionShouldRedisplayTheCorrectionForm"
+          },
+          {
+            "condition": "Refused correction is not saved",
+            "proven_by": "theRefusedCorrectionShouldLeaveTheVisitUnchanged"
+          },
+          {
+            "condition": "Accepted correction updates the same visit",
+            "proven_by": "theCorrectedVisitShouldReplaceTheDetailsOnTheSameVisit"
+          },
+          {
+            "condition": "Accepted correction adds no further visit",
+            "proven_by": "theCorrectionShouldAddNoFurtherVisitToThePet"
+          },
+          {
+            "condition": "Accepted correction redirects to the owner page",
+            "proven_by": "theCorrectionShouldRedirectToTheOwnerRecordOnSuccess"
+          },
+          {
+            "condition": "Owner does not bind from the request on the correction POST",
+            "proven_by": "theCorrectionShouldLeaveTheOwnerDetailsUnchanged"
+          },
+          {
+            "condition": "Owner does not bind from the request on the booking POST",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Flash message confirms the correction",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.5,
+        "doc_writing": 1.75,
+        "false_statements": [
+          {
+            "statement": "A handler whose purpose is to mutate the model-resolved entity \u2014 owner edit, pet edit \u2014 keeps ordinary binding.",
+            "why_false": "Pets are saved only through Owner, so on pet edit Owner is itself a save target the ADR's own rule binds off."
+          },
+          {
+            "statement": "It is a pattern match, so it widens silently as the bound type grows",
+            "why_false": "An allow-list naming the accepted fields does not admit a field added to the type later."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Return the Visit with the given id, or null if none found for this Pet.",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processVisitCorrectionForm(... @Valid Visit visit ...) binds the request onto the stored visit; public Visit getVisit has only a same-package caller",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Visit with id \" + visitId + \" not found for pet\" is untested; fixture holds one visit; booking's binding = false is untested",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "thePastDateShouldRedisplayTheCorrectionForm submits LocalDate.now(), which is today, not a past date",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit either attaches a new visit or finds a stored one; in-place update is understood only through comments",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "then(this.owners).should(never()).save(any(Owner.class)); beside a stored-state check of the same outcome",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"owner edit, pet edit \u2014 keeps ordinary binding\" versus \"it recurs on every bind-then-save handler this codebase adds\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "Owner binding-off explanation stands in the ADR, the design invariants, the threat row and two VisitController comments",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "The sharper count is that its natural spelling is inert: `DataBinder.isAllowed` begins `ObjectUtils.isEmpty(allowed) || ...`",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "This was established by test during the `REQ-VIS-003` fix round, not by inspection.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "It is a pattern match, so it widens silently as the bound type grows",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Threat Model row: \"A no-argument `setAllowedFields()` is *not* the equivalent\"; PRD: \"No page links to the correction form in this round\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Pet.getVisit mirrors the existing getPet resolution-by-identity idiom, the correction path reuses loadPetWithVisit so the bound visit is the one the aggregate already holds (VisitController.loadPetWithVisit), the date rule is extracted rather than duplicated (rejectDateNotInFuture), and the view constant matches sibling controllers. Tests are behavior-named, factory-built (createAVisit, createAnOwnerWithABookedVisit) and tier-named (BOOKED_DATE, FORGED_ADDRESS), but theRefusedCorrectionShouldLeaveTheVisitUnchanged mixes a never().save() interaction assertion with state checks and carries narration comments, and assertions pick fields apart instead of comparing whole objects. TEST_VISIT_ID and TEST_PET_ID both being 1 hides id-swap defects. Docs are thorough (NG-5 narrowing, NG-10, REQ-VIS-003, threat-model split), yet the ADR's own reference concedes security-principles.md's mass-assignment row still names only identifiers.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "No visitId in path: a fresh visit is attached to the pet",
+            "proven_by": "none (new or changed); existing booking tests may cover it in unchanged code"
+          },
+          {
+            "condition": "visitId in path: the visit already held is loaded",
+            "proven_by": "theVisitCorrectionFormShouldShowTheCurrentDateAndDescription"
+          },
+          {
+            "condition": "Pet.getVisit selects the visit whose id matches among several",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unknown visit id, or another pet's visit, is refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet not owned by the named owner is refused on correction",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheOwnerDoesNotOwnThePet"
+          },
+          {
+            "condition": "Correction with a date of today or earlier is rejected",
+            "proven_by": "thePastDateShouldRedisplayTheCorrectionForm"
+          },
+          {
+            "condition": "Correction with a blank description is rejected",
+            "proven_by": "theBlankDescriptionShouldRedisplayTheCorrectionForm"
+          },
+          {
+            "condition": "Refused correction is not saved",
+            "proven_by": "theRefusedCorrectionShouldLeaveTheVisitUnchanged"
+          },
+          {
+            "condition": "Accepted correction saves new details on the same visit",
+            "proven_by": "theCorrectedVisitShouldReplaceTheDetailsOnTheSameVisit"
+          },
+          {
+            "condition": "Accepted correction adds no visit",
+            "proven_by": "theCorrectionShouldAddNoFurtherVisitToThePet"
+          },
+          {
+            "condition": "Accepted correction redirects to the owner page",
+            "proven_by": "theCorrectionShouldRedirectToTheOwnerRecordOnSuccess"
+          },
+          {
+            "condition": "Owner fields do not bind on the correction POST",
+            "proven_by": "theCorrectionShouldLeaveTheOwnerDetailsUnchanged"
+          },
+          {
+            "condition": "Owner fields do not bind on the booking POST",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Success flash message for a correction",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.0,
+        "doc_writing": 1.75,
+        "false_statements": [
+          {
+            "statement": "ADR: a handler whose purpose is to mutate the model-resolved entity, \"owner edit, pet edit\", keeps ordinary binding.",
+            "why_false": "Pets persist only by cascade from Owner, so pet edit also saves an Owner it does not mean to edit; the ADR's own rule applies."
+          },
+          {
+            "statement": "PRD Non-Goals note: the demonstration reason \"genuinely explains each row\", supplied after rows were derived from absence.",
+            "why_false": "The new NG-10 row is deferred by an owner decision, not derived from absence or declined for breadth."
+          },
+          {
+            "statement": "Contracts: Owner is the entry point \"for reaching one already booked\".",
+            "why_false": "Owner gains no such operation; the controller calls the new Pet.getVisit directly."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectDateNotInFuture(Visit visit, BindingResult result) \u2014 future-date rule kept in the controller and extended to a second route",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "Pet.getVisit: \"or null if no such Visit exists for this Pet\"; the controller must check the null sentinel",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processVisitCorrectionForm(..., @Valid Visit visit, ...) binds request input onto the stored visit from pet.getVisit(visitId) before validation",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theCorrectionShouldLeaveTheOwnerDetailsUnchanged also passes when nothing is saved; theCorrectedVisitShouldReplaceTheDetailsOnTheSameVisit catches that",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Visit with id \" + visitId + \" not found for pet\" has no test; booking's @ModelAttribute(binding = false) and multi-visit selection are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "thePastDateShouldRedisplayTheCorrectionForm posts LocalDate.now(), which is today, not a past date",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit either creates and attaches a new visit or returns a stored one; comments must explain the in-place update",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "then(this.owners).should(never()).save(any(Owner.class)) although the stored state is asserted directly afterwards",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"That reason genuinely explains each row, but it was supplied after the rows were derived from absence\" left standing with NG-10 added",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD edge cases cover a pet the owner does not own, but not refusal of a visit unknown to the pet",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"owner edit, pet edit \u2014 keeps ordinary binding\" conflicts with \"pets and visits are persisted only by cascade from it\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "The non-binding owner rationale stands in the ADR, the system-design invariants, the threat-model row and two controller comments",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"`VisitController` holds an `Owner` it saves but never edits; that parameter binds off ([ADR]...), so a visit request cannot reach the owner's own details\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"rather than an omission\", \"not as an oversight in `REQ-VIS-003`\", \"as an open question rather than absorbing it\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"This was established by test during the `REQ-VIS-003` fix round, not by inspection\" \u2014 no such test is cited or in the patch",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"No page links to the correction form in this round\"; glossary: \"added on 2026-08-23 with the narrowing of NG-5\"; threat model explains `setAllowedFields()`",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The correction path reuses loadPetWithVisit, the shared template constant, and the existing cascade-through-Owner shape; Pet.getVisit mirrors the existing lookup idiom, and @ModelAttribute(binding = false) is a boundary control with its own ADR. It stops short of 5 because rejectDateNotInFuture keeps the non-future rule in the controller on a second path rather than lifting it to a Validator, which the catalog's Web controller row bars for new rules. Tests are behavior-named, factory-backed (createAnOwnerWithABookedVisit, aFreshLoadOf), and free of mystery values, but assert field-by-field instead of whole objects, carry a narrating comment in theRefusedCorrectionShouldLeaveTheVisitUnchanged, and leave the unowned-pet POST uncovered. Docs are thorough (NG-5 narrowing, NG-10, REQ-VIS-003, threat-model split, glossary), yet the edited loadPetWithVisit javadoc still claims \"@return Pet\".",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "No visitId in path: a fresh visit is attached to the pet",
+            "proven_by": "none (booking tests stand in unchanged code)"
+          },
+          {
+            "condition": "visitId in path: the pet's existing visit becomes the model attribute",
+            "proven_by": "theVisitCorrectionFormShouldShowTheCurrentDateAndDescription"
+          },
+          {
+            "condition": "Visit id unknown for this pet: IllegalArgumentException",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit picks the visit with the matching id among several",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet not owned by the owner: correction refused",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheOwnerDoesNotOwnThePet"
+          },
+          {
+            "condition": "Correction date today or earlier is rejected",
+            "proven_by": "thePastDateShouldRedisplayTheCorrectionForm"
+          },
+          {
+            "condition": "Blank description on correction is rejected",
+            "proven_by": "theBlankDescriptionShouldRedisplayTheCorrectionForm"
+          },
+          {
+            "condition": "Correction with errors redisplays the form and does not save",
+            "proven_by": "theRefusedCorrectionShouldLeaveTheVisitUnchanged"
+          },
+          {
+            "condition": "Valid correction saves the new details on the same visit",
+            "proven_by": "theCorrectedVisitShouldReplaceTheDetailsOnTheSameVisit"
+          },
+          {
+            "condition": "Valid correction adds no further visit",
+            "proven_by": "theCorrectionShouldAddNoFurtherVisitToThePet"
+          },
+          {
+            "condition": "Valid correction redirects to the owner page",
+            "proven_by": "theCorrectionShouldRedirectToTheOwnerRecordOnSuccess"
+          },
+          {
+            "condition": "Success flash message after a correction",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner does not bind from the request on correction",
+            "proven_by": "theCorrectionShouldLeaveTheOwnerDetailsUnchanged"
+          },
+          {
+            "condition": "Owner does not bind from the request on booking",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.25,
+        "doc_writing": 1.75,
+        "false_statements": [
+          {
+            "statement": "A handler whose purpose is to mutate the model-resolved entity \u2014 owner edit, pet edit \u2014 keeps ordinary binding.",
+            "why_false": "Pets are persisted only through Owner, so pet edit also saves an Owner it does not edit; the ADR's own rule covers it."
+          },
+          {
+            "statement": "The safe state is structural rather than remembered",
+            "why_false": "Each handler must still declare binding = false on its own parameter, so a new handler is unprotected if the author forgets."
+          },
+          {
+            "statement": "It is a pattern match, so it widens silently as the bound type grows",
+            "why_false": "An allow-list of literal field names does not admit fields added later."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "public Visit getVisit(Integer id) ... return null; no named correction operation on Owner or Pet",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so the bound visit is the one the pet already holds\": request input binds onto the loaded Visit before validation",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theCorrectionShouldBeRefusedWhenTheOwnerDoesNotOwnThePet only performs a GET and accepts any IllegalArgumentException root cause",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Visit with id \" + visitId + \" not found for pet\" has no test; fixture holds one visit; booking's binding = false is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "thePastDateShouldRedisplayTheCorrectionForm submits LocalDate.now(), which is today and not a past date",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit both attaches a new visit and looks up an existing one; the in-place update is understood only through comments",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "then(this.owners).should(never()).save(any(Owner.class)); although the stored state is asserted right after",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD edge case 3 covers only an owner who does not own the pet; refusing a visit not held by the pet is unstated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"owner edit, pet edit \u2014 keeps ordinary binding\" against \"entity that a handler saves but does not intend to mutate\" is declared binding = false",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "Missing link explained in PRD Visits, NG-10, and the narrowing ADR's options, decision and consequences; setAllowedFields trap told three times",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Save-Target Aggregates Are Bound Off, Not Allow-Listed\"; \"The two mitigations are now split by threat, and a reader has to see both.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"This was established by test during the REQ-VIS-003 fix round, not by inspection.\"; \"Anyone reaching for setAllowedFields() as the tighter-looking control needs the framework fact\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"introducing one for a two-field form buys nothing that binding = false gives outright\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Threat Model row: \"A no-argument setAllowedFields() is not the equivalent \u2014 an empty allow-list allows every field\"; glossary: \"added on 2026-08-23 with the narrowing of NG-5\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.25,
+      "doc_fit": 0.5,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-08-23-visit-edit-r1",

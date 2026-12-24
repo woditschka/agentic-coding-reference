@@ -69,28 +69,57 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±1) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 3.5 (±0.25) | 2.5 (±0) | 3.75 (±0.5) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.45. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 3.5 · maintainability 2.5 · doc-fit 4 · doc-writing 4
 
-> Putting  Vet.hasSpecialty  on the entity, package-private, places the match rule well. However,  VetController.vetsWithSpecialty  adds a predicate over candidates to a bean, which Logic Placement assigns to a domain service.  findPaginated  also slices pages by hand with  PageImpl  beside the repository path. That is avoidable structural debt. The tests swap  @MockitoBean  for a hand-written  Directory  double, use behavior names, read the page size from the response rather than copying it, and cover the blank, unknown and no-parameter cases. Against that,  VetControllerTests  carries a regex HTML parser and many constants, and  VetTests  uses bare CSV literals ("surg"). The documentation moves together: ADR, index, PRD REQ-VET-003, Superseded entry, and the system-design rows and known-defect row. But the PRD header note and the NG-9 rationale were dropped, and no open question is recorded.
+> - **test-quality · proof 1** — theHtmlDirectoryShouldListAllVetsAcrossPagesWithoutASpecialty asserts only totalItems and a page-2 link, never the listed vets
+> - **test-quality · gaps 1** — hasPrevious=${currentPage > 1}, hasNext=${currentPage \< totalPages}: link assertions cover only MIDDLE_PAGE, never the first or last page
+> - **test-quality · readable 1** — param(SPECIALTY, QUERY): the case difference between MATCH and QUERY sits in a distant block of about twenty constants
+> - **maintainability · one-place 2** — specialty.isBlank() decides 'no filter' in findPaginated, in showResourcesVetList and again in vetList.html
+> - **maintainability · surprise 1** — @{/vets.html(specialty=${specialty},page='')} is left with an empty page value so that ${pageUrl + i} can append the number
+> - **maintainability · test-coupling 1** — PAGE_LINK regex "\<a\\s+href=...(?:\\s+title=...)?\[^>\]*>" fails if attributes are reordered though the links are unchanged
+> - **doc-fit · missing 1** — VetTests fixes "' surgery ',false'", but no document states that padded names do not match or records it as an open question
+> - **doc-writing · clear 1** — Directory and specialties per veterinarian unrecorded, treated as bounded
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 3.75 · maintainability 2.5 · doc-fit 3.75 · doc-writing 4
 
-> The whole-name, case-insensitive match is a domain method,  Vet.hasSpecialty , and its unit test sits in  VetTests . Blank handling stays in the controller as binding.  VetController  still does the in-memory filtering and builds the page itself ( findPaginated  with  PageImpl ), which is workable debt. The tests replace Mockito with a hand-written  Directory  repository and use  the…Should…  names. But constant names like  HTML ,  JSON  and  PAGE  are noise, and  observedPageCapacity  sends an extra request during setup. Checking links means regex-parsing the HTML. The  CsvSource  rows mix bare literals ( "surg" ,  "SURGERY" ) with constants. The docs move together: PRD, ADR, ADR README index, Contracts table and the Known defects row. However, the patch deletes the unrelated PRD preamble line about the demonstration framing, and the NG-9 rationale cell is now only a link.
+> - **design-fit · placement 1** — var content = matches.stream().skip(pageable.getOffset()).limit(pageSize).toList();
+> - **test-quality · gaps 1** — hasPrevious=${currentPage > 1}, hasNext=${currentPage \< totalPages} — link assertions run only on MIDDLE_PAGE, never on the first or last page
+> - **test-quality · readable 1** — private static final String QUERY = "eYe & EaR"; deciding values sit in a long constant block far from the tests
+> - **maintainability · one-place 2** — specialty.isBlank() decides 'no filter' in findPaginated, again in showResourcesVetList, and again in vetList.html
+> - **maintainability · surprise 1** — @{/vets.html(specialty=${specialty},page='')} is completed by th:href="${pageUrl + i}", so pageUrl is an unfinished URL relying on parameter order
+> - **maintainability · test-coupling 1** — PAGE_LINK = Pattern.compile("\<a\\s+href=... title=...") matches rendered markup by attribute order
+> - **doc-fit · missing 1** — "' " + SURGERY + " ',false" decides that padded names do not match; no document states it or records it as an open question
+> - **doc-fit · noise 1** — "The veterinarian directory also supports JavaScript Object Notation (JSON)." is repeated in the outputs list, the contracts table and the PRD
+> - **doc-writing · clear 1** — Directory and specialties per veterinarian unrecorded, treated as bounded
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 3.5 · maintainability 2.5 · doc-fit 3.5 · doc-writing 3.75
 
-> The membership rule sits in the domain, which fits: package-private  Vet.hasSpecialty  uses  equalsIgnoreCase  on the whole name. Blank-value normalization stays in the controller as binding. However,  findPaginated  now pages in memory with  skip/limit  and  new PageImpl , which leaves selection logic in the controller. The tests replace the Mockito stub with a hand-written  Directory  double, use behavior names, and cover blank, unknown and prefix cases. The link test is hard to maintain: it depends on the  PAGE_LINK  regex, constants such as  FIRST = "First"  that are tied to English labels, and  observedPageCapacity() , which sends an extra request. The PRD, the ADR and its index, the Superseded entry, the Contracts table and the known-defect row were all updated. The PRD's intro blockquote was deleted without cause, and no open question was recorded.
+> - **test-quality · proof 1** — theHtmlDirectoryShouldListAllVetsAcrossPagesWithoutASpecialty asserts only totalItems and a next-page link, never the vets listed
+> - **test-quality · gaps 1** — hasPrevious=${currentPage > 1}, hasNext=${currentPage \< totalPages}: link assertions cover only the middle page, never the first or last page's disabled links
+> - **test-quality · readable 1** — MATCHING_VET_COUNT = 25 and MIDDLE_PAGE = 3 are unexplained and sit among some twenty constants far from the tests
+> - **maintainability · one-place 2** — specialty.isBlank() decides 'no filter' in findPaginated, in showResourcesVetList and again in vetList.html's pageUrl
+> - **maintainability · surprise 1** — @{/vets.html(specialty=${specialty},page='')} with th:href="${pageUrl + i}" relies on an empty trailing page parameter
+> - **maintainability · test-coupling 1** — PAGE_LINK = Pattern.compile("\<a\\s+href=... title=...") matches markup by regex and depends on attribute order
+> - **doc-fit · missing 1** — "' " + SURGERY + " ',false": the test fixes that surrounding spaces prevent a match, but no document states or records this choice
+> - **doc-fit · contradiction 1** — NG-9: "The directory permits filtering by attributes it displays." The code and REQ-VET-003 offer specialty only
+> - **doc-fit · noise 1** — Whole-name matching stands in the ADR decision, the REQ-VET-003 bullet, PRD edge case 2 and the Vet contract row
+> - **doc-writing · clear 1** — "Directory and specialties per veterinarian unrecorded, treated as bounded"
+> - **doc-writing · exact 1** — "both directories return their usual page or document successfully with an empty list"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

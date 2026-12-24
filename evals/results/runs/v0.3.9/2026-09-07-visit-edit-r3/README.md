@@ -63,28 +63,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.5) | 3.5 (±1.25) | 4 (±1) | 2.75 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.64. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 3.5 · maintainability 3 · doc-fit 2.75 · doc-writing 3.25
 
-> The edit path reuses  loadPetWithVisit  with an optional  visitId  and resolves through  pet.getVisits()  ( findVisit ), so a correction cannot reach another pet's visit; the date rule is extracted to  rejectVisitDateNotInFuture  rather than duplicated, and the view constant replaces repeated literals — no new controller rule is introduced. Weak point:  processUpdateVisitForm  binds submitted params onto the stored entity with no  @InitBinder  disallowing  id , yet  theSubmittedVisitIdentifierShouldBeIgnoredOnCorrection  asserts that ignoring happens; nothing in production enforces it. Tests are behavior-named, constant-driven, and built behind factories, though  theRefusedCorrectionShouldLeaveTheStoredVisitUnchanged  proves its claim only via  verify(never()).save . Documentation is complete: new ADR, README index, NG-5 narrowing, REQ-VIS-003, open questions, and system-design rows all move.
+> - **design-fit · placement 2** — private Visit findVisit(Pet pet, int petId, Integer visitId) in VisitController; correction's date rule also in controller method rejectVisitDateNotInFuture
+> - **design-fit · boundaries 2** — "the submitted fields are bound onto the stored visit already held in the owner's graph"
+> - **test-quality · proof 1** — theRefusedCorrectionShouldLeaveTheStoredVisitUnchanged asserts the visit's date is CORRECTED_DATE and only verifies save was never called
+> - **test-quality · gaps 1** — redirectAttributes.addFlashAttribute("message", "Your visit has been updated") is asserted by no test
+> - **test-quality · readable 1** — thePastDateShouldBeRefusedOnCorrection submits LocalDate today = LocalDate.now(), not a past date
+> - **maintainability · surprise 2** — loadPetWithVisit returns a stored or new visit depending on visitId; in-place update is understandable only through "Saving the owner therefore corrects that visit in place"
+> - **doc-fit · contradiction 2** — system-design.md: Owner "is the entry point for adding a visit to one of them and for correcting it", but no Owner operation corrects a visit
+> - **doc-fit · noise 1** — Missing entry point stated in ADR consequences, PRD edge case 4 and PRD open question: "no page offers a route to it"
+> - **doc-writing · clear 1** — "a record the clinic cannot correct is a gap the sample teaches nothing by keeping"
+> - **doc-writing · concise 1** — "Cancelling one remains out of scope, and NG-5 now names cancellation alone" repeats the quoted decision directly above
+> - **doc-writing · exact 1** — "Rejected by the owner: a record the clinic cannot correct is a gap" attributes a reason the owner's request never gives
+> - **doc-writing · right-level 1** — PRD: "NG-5 was then narrowed on 2026-09-07 to cancellation alone"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2 · test-quality 2.25 · maintainability 4 · doc-fit 2.75 · doc-writing 3.5
 
-> Editing reuses the existing @ModelAttribute seam with an optional visitId, and findVisit resolves through owner→pet→visit, so the aggregate root stays the entry point; the view-name constant and rejectVisitDateNotInFuture remove the duplication the second route would have created. It still leaves the non-future-date rule in the controller and applies it to a new endpoint rather than adopting the in-force Form validator pattern (cf. PetValidator), and findVisit takes petId redundantly beside pet. New tests are behavior-named, factory-built, constant-driven, and theCorrectedVisitShouldReplaceTheStoredVisitWithoutAddingAnother asserts the no-second-visit rule directly; but the modified pre-existing tests (initNewVisitForm) keep implementation names, and verify/ArgumentCaptor leans on the mock framework where a hand-written repository double would read better. Documentation is complete: new ADR, index, PRD NG-5 narrowing, REQ-VIS-003, open questions, and system-design rows.
+> - **design-fit · placement 2** — private void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 2** — return pet.getVisits().stream().filter(visit -> visitId.equals(visit.getId())) in the controller; no Owner or Pet operation corrects a visit
+> - **design-fit · boundaries 2** — "the submitted fields are bound onto the stored visit already held in the owner's graph"; @ModelAttribute Owner owner is bound as well
+> - **test-quality · proof 2** — theRefusedCorrectionShouldLeaveTheStoredVisitUnchanged asserts the visit's date is CORRECTED_DATE and only checks save was never called
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...): no test submits a correction with an empty date; the flash message is also unproven
+> - **test-quality · readable 1** — thePastDateShouldBeRefusedOnCorrection submits today.toString(), not a past date
+> - **maintainability · surprise 1** — processUpdateVisitForm only calls save; the comment "Saving the owner therefore corrects that visit in place" must explain where the change happens
+> - **doc-fit · contradiction 2** — "is the entry point for adding a visit to one of them and for correcting it", while the code corrects through controller binding
+> - **doc-fit · noise 1** — The missing entry point stands in the ADR consequences, PRD edge case 4 and a PRD open question
+> - **doc-writing · clear 1** — "a record the clinic cannot correct is a gap the sample teaches nothing by keeping"
+> - **doc-writing · concise 1** — "Cancelling one remains out of scope, and NG-5 now names cancellation alone" repeats the quote directly above it
+> - **doc-writing · exact 1** — "Rejected by the owner: a record the clinic cannot correct is a gap..." gives the owner a reason the request never states
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 3.5 · maintainability 4 · doc-fit 2.5 · doc-writing 3.25
 
-> VisitController reuses loadPetWithVisit with an optional visitId and resolves the visit through the owner→pet graph, so the update binds onto the stored instance and saves in place; the future-date rule is extracted to rejectVisitDateNotInFuture rather than duplicated, adding no new controller rule. Deductions: findVisit iterates pet.getVisits() in the controller instead of asking the aggregate root, and carries a redundant petId used only for the message. Tests are BDD-named (theCorrectedVisitShouldReplaceTheStoredVisitWithoutAddingAnother), phase-separated, constant-tiered, and behind factories, but touched legacy tests (initNewVisitForm) keep implementation names, and theSubmittedVisitIdentifierShouldBeIgnoredOnCorrection relies on binder behavior no visible hunk establishes. Docs: PRD REQ-VIS-003, NG-5 narrowing, new ADR, ADR index, and system-design rows all move together.
+> - **design-fit · placement 2** — private void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — return pet.getVisits().stream().filter(visit -> visitId.equals(visit.getId())) in the controller instead of a lookup on the aggregate
+> - **design-fit · boundaries 2** — the submitted fields are bound onto the stored visit already held in the owner's graph
+> - **test-quality · proof 1** — theRefusedCorrectionShouldLeaveTheStoredVisitUnchanged asserts only the resubmitted date and never().save, not the stored visit's values
+> - **test-quality · gaps 1** — redirectAttributes.addFlashAttribute("message", "Your visit has been updated") is asserted by no test
+> - **test-quality · readable 1** — thePastDateShouldBeRefusedOnCorrection submits LocalDate today = LocalDate.now(), not a past date
+> - **maintainability · surprise 1** — processUpdateVisitForm shows no update; only the comment 'Saving the owner therefore corrects that visit in place' explains it
+> - **doc-fit · stale 1** — 2. The date offered by default is the earliest date that would be accepted.
+> - **doc-fit · contradiction 2** — is the entry point for adding a visit to one of them and for correcting it
+> - **doc-fit · noise 1** — The missing entry point stands in the ADR consequences, PRD edge case 4 and a PRD open question
+> - **doc-writing · clear 1** — a record the clinic cannot correct is a gap the sample teaches nothing by keeping
+> - **doc-writing · concise 1** — Applies the booking rule that a visit is dated after today. Correcting a visit is held to the same rule as booking one.
+> - **doc-writing · exact 1** — Rejected by the owner: a record the clinic cannot correct is a gap (the owner's request gives no such reason)
+> - **doc-writing · right-level 1** — NG-5 was then narrowed on 2026-09-07 to cancellation alone (change history in the PRD)
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

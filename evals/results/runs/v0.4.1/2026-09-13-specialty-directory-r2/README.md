@@ -63,28 +63,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0.25) | 2.5 (±0.25) | 3.75 (±0.25) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.60. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 2.5 · doc-fit 4 · doc-writing 3.75
 
-> The grouping and ordering rules sit in an immutable  SpecialtyDirectory  record with defensive copies. The  showSpecialtyDirectory  controller method only delegates, so it adds no business rule to the controller.  SpecialtyRepository  is read-only and a hand-written lambda double stands in for it in  VetControllerTests .  SpecialtyDirectoryTests  uses BDD names, factory methods, whole-object  isEqualTo(aDirectory(...))  checks and named constants. Weaknesses:  @ValueSource(ints = { 0, 1, 25 })  holds bare literals.  theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName  repeats a check the unit tests already make, and  helen()  still keeps  setId(2) . The controller test adds many small constants ( PAGE_LINK ,  LINK_ATTRIBUTE ). The template's  /> \<span  line wrapping is awkward. The docs are current: the PRD context and REQ-VET-003 with open questions, plus system-design's contracts, package tree, invariants and provenance.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRecognizeAHolderByTheSpecialtyIdentifierRatherThanTheInstance: both radiology instances share id and name, so matching by name also passes
+> - **test-quality · gaps 2** — th:text="${holders.last ? holderName : holderName + ', '}": no rendered test has two holders; 'none' absent for held specialties and defensive copies also unproven
+> - **maintainability · surprise 1** — @RegisterReflectionForBinding(SpecialtyDirectory.class) on a controller method, understood only through its comment
+> - **maintainability · test-coupling 1** — LINK_ATTRIBUTE = "href=\"%s\"" matches link markup as raw text
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName repeats the HELEN_FULL_NAME check of the preceding test; unit and integration tests prove it again
+> - **doc-fit · noise 1** — "reached by its address alone" stands in the PRD prose, again as a Done-when bullet, and again in Open Questions
+> - **doc-writing · clear 1** — Immutable value object listing every specialty by name, alphabetically, with its holders' full names ordered by last name then first name; holds no entity reference
+> - **doc-writing · right-level 1** — BaseEntity  defines no equality: two loads of one row yield unequal instances.  SpecialtyDirectory  matches a veterinarian's specialties to the listed specialties by identifier.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The design follows the existing layers. The grouping and ordering rules sit in the immutable  SpecialtyDirectory  record, which copies its lists defensively and keeps names only, not entities.  SpecialtyRepository  is read-only, and  showSpecialtyDirectory  only delegates.  SpecialtyDirectoryTests  read as specifications: they use BDD names, factories, named constants and whole-object  isEqualTo(aDirectory(aListing(...)))  comparisons.  VetControllerTests  stands in for the repository with a hand-written  @TestConfiguration  lambda, not a mock framework. The deductions are small.  createSpecialty  is duplicated across two test classes instead of shared. The touched  helen()  still has the bare literal  setId(2) .  @ValueSource(ints = { 0, 1, 25 })  uses unnamed values. The by-name test partly repeats the listing test. The PRD, open questions, contracts table, package tree and invariants are all updated consistently.
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyWhateverTheirNumber asserts only hasSize(specialtyCount), a count in place of the listed names
+> - **test-quality · gaps 2** — th:if="${listing.holderNames.isEmpty()}": no test proves "none" is absent for a held specialty; the ', ' separator between holders is also unproven
+> - **maintainability · surprise 1** — @RegisterReflectionForBinding(SpecialtyDirectory.class) on a web handler, explained only by a comment, while PetClinicRuntimeHints is the documented home of reflection hints
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName is subsumed by the preceding controller test; name, pairing and listing are proven again in unit and integration tests
+> - **doc-fit · missing 1** — PRD says its vocabulary "is defined in ubiquitous-language.md"; the new term "specialty directory" is added to no vocabulary in the patch
+> - **doc-fit · noise 1** — "no navigation entry and no link from another page" stands in the requirement prose, its Done-when bullet, and the open question
+> - **doc-writing · clear 1** — "The directory also answers the inverse question": "the directory" elsewhere means the vet list, but here a separate specialty directory answers
+> - **doc-writing · right-level 1** — " BaseEntity  defines no equality: two loads of one row yield unequal instances." puts implementation reasoning in the design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.75
 
-> The grouping rule sits where it belongs: the immutable record  SpecialtyDirectory.of , using  List.copyOf  and matching specialties by id in  holds . The controller only delegates, and  SpecialtyRepository  is read-only. One deviation:  @RegisterReflectionForBinding  on the controller method is a second place for native hints, next to the central  PetClinicRuntimeHints . The unit tests follow the stated principles:  the…Should…  names, factories, named constants and whole-object  isEqualTo(aDirectory(...)) . The new repository is replaced by a hand-written lambda double, not a mock. Weaker points:  …ByFirstNameThenLastName  duplicates the first controller test, the  ValueSource  counts  {0, 1, 25}  are bare, and the  page=  check is thin. The PRD (REQ-VET-003, done-when, edge cases, open questions) and the system-design contracts and package tree are all updated.
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyWhateverTheirNumber: assertThat(directory.listings()).hasSize(specialtyCount) checks a count, not which specialties are listed
+> - **test-quality · gaps 2** — th:text="${holders.last ? holderName : holderName + ', '}" is never rendered with two holders; "none" absent for held specialties and links on other pages are unproven
+> - **test-quality · readable 1** — FULL_NAME_SEPARATOR = " ", HELEN = "Helen"; controller tests depend on specialties stubbed in SpecialtyRepositoryDoubleConfiguration at the file's end
+> - **maintainability · surprise 1** — @RegisterReflectionForBinding(SpecialtyDirectory.class) on a request handler, understood only through its comment, although PetClinicRuntimeHints exists for such hints
+> - **maintainability · test-coupling 1** — LINK_ATTRIBUTE = "href=\"%s\"" and PAGE_LINK match raw markup as text
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName repeats the preceding controller test's HELEN_FULL_NAME check; the domain and integration tests prove full names again
+> - **doc-fit · stale 1** — PetClinicRuntimeHints — GraalVM native-image reflection and resource hints
+> - **doc-fit · noise 1** — BaseEntity  defines no equality: two loads of one row yield unequal instances — repeats the code comment above holds()
+> - **doc-writing · clear 1** — Immutable value object listing every specialty by name, alphabetically, with its holders' full names ordered by last name then first name; holds no entity reference
+> - **doc-writing · right-level 1** — SpecialtyDirectory  matches a veterinarian's specialties to the listed specialties by identifier — implementation detail in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

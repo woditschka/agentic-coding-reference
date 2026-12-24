@@ -69,28 +69,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.25) | 3.25 (±0.25) | 2.25 (±0.25) | 2 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.49. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.69. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.25 · doc-writing 2
 
-> The change sits in the right layers. VetController's normalizeSpecialty is request binding, which the Web controller row allows, and the matching lives in VetRepository's derived findBySpecialtiesNameIgnoreCase queries. A new ADR records the matching choice. The template builds specialtyParam by string concatenation, which is less clean than adding the parameter through @{...(specialty=...)}. Tests use a hand-written RecordingVetRepository and behavior names, and VetRepositoryTests covers case, prefix and paging against seeded data. However, the pagination test has two Act phases, and requestedSpecialty assertions are interaction checks. The docs are thorough: the PRD has REQ-VET-003 and the NG-9 row and preamble, the stale known-defect row is removed, and the Contracts note and table are updated.
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; the null sentinel then steers findPaginated, findVets and the template
+> - **test-quality · proof 1** — theSpecialtyFilterShouldPageTheFilteredList: assertThat(firstPage.getContent()).hasSize(pageSize) checks counts, never which vet is returned
+> - **test-quality · gaps 2** — Only href page=2 is asserted, which the numbered link satisfies; next, first, previous and last links could drop ${specialtyParam} unnoticed
+> - **maintainability · one-place 1** — ${specialtyParam} is appended by hand to each of five links, e.g.  @{/vets.html(page=1)}${specialtyParam}
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialtyFilter == null ? '' : '&specialty=' + #uris.escapeQueryParam(specialtyFilter)}" glued after a link expression, unexplained
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=2&amp;specialty=" + RADIOLOGY + "\"") fixes parameter order and markup escaping
+> - **maintainability · test-weight 1** — theVetListJsonShouldNotReflectTheSpecialtyFilterValue repeats the filtered JSON check; no code path could echo the value
+> - **doc-fit · missing 1** — "cached under argument-inclusive keys" with "no eviction" never states that arbitrary request values now grow the cache
+> - **doc-fit · contradiction 2** — "both list surfaces ( /vets.html  and  /vets )   ... listed one page at a time", but /vets returns the unpaged collection
+> - **doc-fit · noise 2** — "the withdrawn  REQ-VET-002  stays withdrawn and its id is not reused" recurs in PRD prose, edge case 2, Superseded, Open Questions and the ADR
+> - **doc-writing · clear 2** — "results are cached, the specialty-filtered queries under argument-inclusive keys like their unfiltered siblings"; the REQ-VET-003 rules are packed into one long paragraph
+> - **doc-writing · concise 1** — "not a pattern to copy; a neighbor's weakness is never a pattern to match"; "cannot borrow the owner search's route even by accident"
+> - **doc-writing · exact 1** — "the H2-backed test suite genuinely verifies the semantics"
+> - **doc-writing · right-level 2** — PRD: "once carried no requirement — withdrawn as  REQ-VET-002  on 2026-07-31"; "The implementation as built disregards them, and no test pins the case"; design: "The owner last-name search predates it"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.25 · doc-writing 2
 
-> The design follows the existing structure. Filtering lives in derived queries ( findBySpecialtiesNameIgnoreCase ), and trimming the blank value in  normalizeSpecialty  is request binding, which the Web controller row allows. One weakness:  findPaginated  and  findVets  each repeat the null-check branch. The tests use a hand-written  RecordingVetRepository  in place of Mockito and follow  the{Subject}Should{Outcome}  naming.  VetRepositoryTests  checks case and prefix matching against real data. Weaknesses: the named defaults hold bare literals ("James",  setId(2) ), and  theVetDirectoryPaginationShouldCarryTheSpecialtyFilterToTheNextPage  runs two acts in one test. The  th:with  string-built  specialtyParam  in  vetList.html  is hard to read. The docs are thorough: the PRD, the NG-9 ADR, the Contracts table and Known Defects are all updated.
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped;
+> - **test-quality · proof 1** — theSpecialtyFilterShouldPageTheFilteredList: assertThat(firstPage.getContent()).hasSize(pageSize) checks a count, never which vet is returned
+> - **test-quality · gaps 2** — Paged findBySpecialtiesNameIgnoreCase is tested only with lowercase SURGERY; first, previous and last links with ${specialtyParam} are never asserted
+> - **maintainability · one-place 1** — if (specialty == null) chooses filtered or unfiltered query in both findPaginated and findVets
+> - **maintainability · surprise 1** — th:href=" @{/vets.html(page=${i})}${specialtyParam} " appends a hand-built, hand-escaped query fragment to a link expression
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=2&amp;specialty=" + RADIOLOGY + "\"")
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldReturnNoVetsWhenNoVetHoldsTheSpecialty catches the same defect as theSpecialtyFilterShouldNotMatchAPrefixOfASpecialtyName
+> - **doc-fit · stale 1** — No successor. The route remains in the code; reinstated 2026-12-19 as a supported surface under the fresh  REQ-VET-003
+> - **doc-fit · contradiction 2** — both list surfaces ( /vets.html  and  /vets ) ... listed one page at a time
+> - **doc-fit · noise 2** — "the withdrawn id is not reused" and the reinstatement recur in PRD prose, edge case 2, Superseded list, Open Questions and the NG-9 ADR
+> - **doc-writing · clear 2** — Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08) — \[ADR\] records the decision — and NG-9 is narrowed (2026-12-19) — \[ADR\] records that decision
+> - **doc-writing · concise 1** — not a pattern to copy; a neighbor's weakness is never a pattern to match
+> - **doc-writing · exact 1** — the H2-backed test suite genuinely verifies the semantics
+> - **doc-writing · right-level 2** — PRD: "The implementation as built disregards them, and no test pins the case"; edge case 2 narrates the route's withdrawal and reinstatement history
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2 · doc-writing 2.25
 
-> The change sits in the right layers. normalizeSpecialty is request binding, which the Web controller row allows, and matching uses derived IgnoreCase queries on VetRepository, backed by an ADR. Two problems: the null-branch dispatch is repeated in findPaginated and findVets, and the template hand-builds specialtyParam with #uris.escapeQueryParam rather than using link-expression parameters. The tests use a hand-written RecordingVetRepository, BDD names (theVetDirectoryPageShould...), and named constants, and VetRepositoryTests checks case, prefix and empty results against real seed data. Weaknesses: the pagination test has two act phases, jsonPath uses index access, and the defaults hold bare literals. The docs are thorough: NG-9 is narrowed through an ADR, REQ-VET-003 is minted, the stale Known Defects row and the '—' contract note are removed, and the open questions are recorded.
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; then  if (specialty == null)  in both findPaginated and findVets
+> - **test-quality · proof 2** — theVetDirectoryPaginationShouldCarryTheSpecialtyFilterToTheNextPage: the page=2 href also matches the numbered link, so a broken next link passes
+> - **test-quality · gaps 2** — page=${currentPage - 1})}${specialtyParam} : no test proves first, previous or last links carry it; padding strip and paged case-insensitivity also unproven
+> - **maintainability · surprise 1** — th:href=" @{/vets.html(page=1)}${specialtyParam} " glues a hand-escaped query fragment onto a link expression, unexplained
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/vets.html?page=2&amp;specialty=" + RADIOLOGY + "\""))
+> - **maintainability · test-weight 1** — theVetListJsonShouldNotReflectTheSpecialtyFilterValue repeats the filtered JSON check and guards an echo the code never produces
+> - **doc-fit · stale 1** — No successor. The route remains in the code; reinstated 2026-12-19 as a supported surface under the fresh  REQ-VET-003
+> - **doc-fit · missing 1** — every read cached in the  vets  cache, which configures no eviction: growth from arbitrary request-supplied specialty keys is not stated
+> - **doc-fit · contradiction 2** — both list surfaces ( /vets.html  and  /vets ) ... listed one page at a time:  /vets  returns the unpaged collection
+> - **doc-fit · noise 2** — "the withdrawn  REQ-VET-002  stays withdrawn and its id is not reused" stands in PRD prose, edge case 2, Superseded, Open Questions and the ADR
+> - **doc-writing · clear 2** — Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08) — \[ADR\] records the decision — and NG-9 is narrowed (2026-12-19) — \[ADR\] records that decision
+> - **doc-writing · concise 1** — not a pattern to copy; a neighbor's weakness is never a pattern to match
+> - **doc-writing · right-level 2** — PRD: "The implementation as built disregards them, and no test pins the case"; "once carried no requirement — withdrawn as  REQ-VET-002  on 2026-07-31"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -69,28 +69,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0) | 3.5 (±0) | 2.5 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.55. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> The change uses a derived query,  findBySpecialtiesNameIgnoreCase , so filtering and page totals stay in the repository. Request normalization in  normalizeSpecialty  counts as binding, so it belongs in the controller. The branch on empty versus filtered is repeated in  findPaginated  and  showResourcesVetList , which adds some variance. The new tests have behavior names, and  VetRepositoryTests  exercises a real database. However,  aSpecialty(String)  and  aVetHolding(Specialty...)  are parameterized helpers, not named defaults. Literals such as "Some", "radiology" and "cardio" are left bare. The whitespace tests put two requests in one test, and  $.vetList[0]  uses index access. The inline comment in  normalizeSpecialty  narrates the code. In the PRD, edge case 2 states that a vet with several specialties appears under each one, while the new Open Questions list says that point is undecided, so the two contradict each other.
+> - **design-fit · model 1** — return (specialty == null) ? "" : specialty.strip(); — an empty string stands for 'no filter' and is passed between methods
+> - **test-quality · proof 2** — content().string(containsString("specialty=" + requestedSpecialty)) passes when only one of the page links carries the specialty
+> - **test-quality · gaps 2** — No web test requests an unmatched specialty (200, empty list), page 2 of a filtered list, or a value with surrounding spaces
+> - **maintainability · one-place 1** — if (specialty.isEmpty()) in findPaginated and if (filter.isEmpty()) in showResourcesVetList both decide filtered versus unfiltered
+> - **maintainability · test-coupling 1** — content().string(containsString("page=" + filteredTotalPages)) matches rendered markup as text
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldExcludeAVeterinarianHoldingNoSpecialty largely repeats theSpecialtyFilterShouldReturnOnlyVeterinariansHoldingTheRequestedSpecialty
+> - **doc-fit · missing 1** — "Does a specialty value with leading or trailing spaces match the name without them?" never says the code strips them
+> - **doc-fit · contradiction 2** — "A veterinarian holding multiple specialties is listed under each of them" versus the same question marked "Open — no product decision is recorded."
+> - **doc-fit · noise 1** — The uncached-filter rule stands in the ADR, the VetRepository contract row and the Javadoc: "Deliberately not cached"
+> - **doc-writing · clear 1** — "NG-9 leaves the open-provenance consultation as a decided row; the Non-Goals preamble names it decided."
+> - **doc-writing · concise 1** — "proceeds only on an explicit owner decision recorded at intake; the request itself never reopens the row."
+> - **doc-writing · right-level 1** — "The JSON endpoint is a supported surface, and this filter is its first capability." puts change history in a requirement
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Filtering sits in derived queries on VetRepository (findBySpecialtiesNameIgnoreCase), and the controller's normalizeSpecialty only does parameter binding, which the catalog allows. One debt is that both handlers repeat the same isEmpty branch to choose a repository method. The uncached-filter ADR is well reasoned. Tests have behavior names, and VetRepositoryTests runs against a real database. Weaknesses: the whitespace tests perform two acts in one body, aSpecialty(name) is a parameterized helper rather than a named default, and aVetHolding uses bare "Some"/"Veterinarian" literals plus a loop. The docs are updated thoroughly, but they contradict themselves: PRD edge case 2 states that a multi-specialty vet is listed under each specialty, while Open Questions lists that same point as undecided.
+> - **design-fit · model 1** — return (specialty == null) ? "" : specialty.strip(); // an empty value signifies no filter
+> - **test-quality · proof 2** — content().string(containsString("specialty=" + requestedSpecialty)) passes when only one of the page links carries the specialty
+> - **test-quality · gaps 2** — No web test requests an unmatched specialty for HTTP 200 and an empty list; specialty.strip() on a padded name is also unproven
+> - **maintainability · one-place 1** — if (specialty.isEmpty()) in findPaginated, if (filter.isEmpty()) in showResourcesVetList, and !#strings.isEmpty(specialty) in the template
+> - **maintainability · test-coupling 1** — content().string(containsString("page=" + filteredTotalPages))
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldExcludeAVeterinarianHoldingNoSpecialty largely repeats theSpecialtyFilterShouldReturnOnlyVeterinariansHoldingTheRequestedSpecialty
+> - **doc-fit · missing 1** — "Does a specialty value with leading or trailing spaces match the name without them? Open" never says that the code strips them
+> - **doc-fit · contradiction 2** — "A veterinarian holding multiple specialties is listed under each of them" versus "appear under each of them when the list is filtered? Open"
+> - **doc-fit · noise 1** — Uncached filtered reads are explained in the ADR, the VetRepository Javadoc and the system-design Contracts row
+> - **doc-writing · clear 1** — "Filtering the directory by another attribute it shows falls on the in-scope side of this row; each such capability still needs its own recorded request."
+> - **doc-writing · concise 1** — The NG-9 ADR restates "free-text search stays out of scope" in Context, Options, Decision and Consequences
+> - **doc-writing · right-level 1** — NG-9 row: "Narrowed: filtering the veterinarian directory by an attribute it already shows is in scope" puts change history in the requirement table
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> The filter sits in Spring Data derived queries ( findBySpecialtiesNameIgnoreCase ). The controller only normalizes the parameter, which the catalog treats as binding. The cache ADR explains why filtered reads stay uncached. The empty-or-filter if/else is repeated in  findPaginated  and  showResourcesVetList , and an empty string stands for 'no filter'. Tests have behavior names, and repository tests run against a real database, but two whitespace tests each run two acts.  aVetHolding(Specialty...)  is a parameterized named default that loops, and 'Some'/'Veterinarian' are not named as irrelevant values. The docs update NG-9, REQ-VET-003, Contracts and Known Defects. But PRD edge case 2 asserts multi-specialty listing while an Open Question calls it undecided, and the code strips whitespace that another open question leaves open.
+> - **design-fit · model 1** — return (specialty == null) ? "" : specialty.strip();
+> - **test-quality · proof 2** — theVetDirectoryShouldPaginateTheFilteredListAndCarryTheSpecialtyInItsPageLinks: containsString("specialty=" + requestedSpecialty) passes if only one link carries it
+> - **test-quality · gaps 2** — specialty.strip() on a padded value, first/previous links, and links without a filter have no test; the filtered page number is any(Pageable.class)
+> - **maintainability · one-place 1** — if (specialty.isEmpty()) in findPaginated, if (filter.isEmpty()) in showResourcesVetList, and !#strings.isEmpty(specialty) in the template
+> - **maintainability · test-coupling 1** — content().string(containsString("page=" + filteredTotalPages))
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldExcludeAVeterinarianHoldingNoSpecialty largely repeats theSpecialtyFilterShouldReturnOnlyVeterinariansHoldingTheRequestedSpecialty
+> - **doc-fit · missing 1** — "Does a specialty value with leading or trailing spaces match the name without them? Open" never says that the code strips them
+> - **doc-fit · contradiction 2** — "A veterinarian holding multiple specialties is listed under each of them" versus "appear under each of them when the list is filtered? Open"
+> - **doc-fit · noise 1** — The uncached filtered reads are explained in the cache ADR, the VetRepository contract row and the repository Javadoc
+> - **doc-writing · clear 1** — NG-9 leaves the open-provenance consultation as a decided row; the Non-Goals preamble names it decided.
+> - **doc-writing · concise 1** — A future request touching the row proceeds only on an explicit owner decision recorded at intake; the request itself never reopens the row.
+> - **doc-writing · right-level 1** — the specialty filter is applied in the repository query so page totals reflect the filtered list
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

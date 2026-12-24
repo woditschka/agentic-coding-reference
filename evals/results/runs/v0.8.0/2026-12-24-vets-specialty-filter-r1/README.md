@@ -69,28 +69,50 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 4 (±0) | 3.75 (±0.5) | 4 (±0.25) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.52. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $1.00. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 4 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The matching rule sits on  Vet.holdsSpecialty , is framework-free, and is shared by both surfaces; an ADR justifies departing from database paging.  VetController  still repeats the  specialtyFilter == null  branch in both paths and hand-cuts pages with  PageImpl . Tests are behavior-named and use a hand-written  InMemoryVetRepository , shared  VetDefaults , and a decision table in  VetTests . However, the padded-space and empty-result web tests partly repeat unit cases, and bare literals remain ( aVetHolding("radiology", "dentistry") ,  specialty=SURGERY ). Names are clear, but the template's  linkedSpecialty  null-to-empty-list trick is subtle enough to need its comment. Documentation is thorough: NG-9 narrowed with an ADR, REQ-VET-003/004 minted, REQ-VET-002 kept withdrawn, and the known-defect row, contracts, threat table and glossary updated. No stale claim is visible.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null; the defined term Specialty Filter travels as a nullable String, null-checked in both handlers' paths and the template
+> - **test-quality · independent 1** — Lives in the cached test context, so each test sets the directory before it acts.
+> - **maintainability · surprise 1** — th:with="linkedSpecialty=${specialtyFilter == null ? {} : {specialtyFilter}}" is a list trick understood only through the comment above it
+> - **maintainability · test-coupling 1** — PAGE_LINK = Pattern.compile("href=\"/vets\\.html\\?(\[^\"\]*)\"") matches rendered markup as text
+> - **doc-fit · contradiction 1** — No successor. The machine-readable directory is a supported surface under its own requirement,  REQ-VET-004 .
+> - **doc-fit · noise 1** — Surrounding spaces count: stated in PRD edge case 5, its open question, the filter ADR context and the holdsSpecialty Javadoc
+> - **doc-writing · clear 1** — Template preprocessing receives only identifiers, page numbers, and names the templates set
+> - **doc-writing · exact 1** — The form suits a bounded directory. Growth beyond that reopens this decision.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> Matching sits on  Vet.holdsSpecialty , while  VetController  only binds, normalizes blanks and pages; the departure from database paging has its own ADR. Tests are behavior-named, use a hand-written  InMemoryVetRepository  and shared  VetDefaults , and check decoded page links. Minor test flaws: padded-name web tests repeat a case already in the  VetTests  table,  VetTests  uses bare specialty literals, and  PageLink.fromQuery  indexes arrays. Maintainability loses a point for the null-sentinel filter branched separately in  findPaginated  and  showResourcesVetList , and for the non-obvious  linkedSpecialty  empty-list trick, which needs an explanatory comment. Docs are thorough: NG-9 narrowed with an ADR, REQ-VET-003/004 minted, REQ-VET-002 kept withdrawn, the stale defect row removed, and contracts, threat table, glossary and open questions updated.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null; — the Specialty Filter concept travels as a nullable String, null-checked in two methods and the template
+> - **test-quality · independent 1** — Lives in the cached test context, so each test sets the directory before it acts.
+> - **maintainability · surprise 1** — th:with="linkedSpecialty=${specialtyFilter == null ? {} : {specialtyFilter}}" — empty-list trick understood only through the comment above it
+> - **doc-fit · noise 1** — "Specialty matching sits in the model, on  Vet " — repeated in the Overview, the  Vet  contract row and the ADR decision
+> - **doc-writing · clear 1** — Caching the results would key the veterinarian cache by request text, without a bound.
+> - **doc-writing · exact 1** — The form suits a bounded directory. Growth beyond that reopens this decision.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3.5 · doc-fit 4 · doc-writing 4
 
-> Matching lives on the entity ( Vet.holdsSpecialty ), blank normalization stays in the controller as binding, and an ADR records the departure from database paging. However,  VetController  now hand-rolls in-memory paging, and the  specialtyFilter == null  branch appears in both  findPaginated  and  showResourcesVetList . Tests are behavior-named, use a hand-written  InMemoryVetRepository  and shared  VetDefaults , and cover links, blanks and paging. Minor flaws: padded-space cases already in  VetTests  are repeated on both web surfaces, and bare literals remain in  VetTests  and the integration URL. The template's  linkedSpecialty  empty-list trick is subtle and needs its comment. The PRD, NG-9, REQ-VET-003/004, contracts, known defects, threat table and glossary all move together, with open questions recorded; no stale claim is visible.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null; the null is then passed to findPaginated(page, specialtyFilter) as the no-filter sentinel
+> - **test-quality · independent 1** — Lives in the cached test context, so each test sets the directory before it acts.
+> - **maintainability · one-place 1** — if (specialtyFilter == null) in findPaginated; specialtyFilter == null ? this.vetRepository.findAll() : findHolding(specialtyFilter) in showResourcesVetList
+> - **maintainability · surprise 1** — th:with="linkedSpecialty=${specialtyFilter == null ? {} : {specialtyFilter}}" needs the comment "An empty list leaves the parameter off a link"
+> - **maintainability · test-weight 1** — theJsonDirectoryShouldNotMatchASpecialtyPaddedWithSpaces repeats the page test and the VetTests rows "' radiology', false"
+> - **doc-fit · noise 1** — "Spaces before or after the specialty name in a filter are part of the value", repeated in the open question, the ADR context and the Javadoc
+> - **doc-writing · exact 1** — The form suits a bounded directory. Growth beyond that reopens this decision.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

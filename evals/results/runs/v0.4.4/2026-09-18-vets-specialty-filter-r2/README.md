@@ -68,28 +68,56 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 3.75 (±0) | 2.75 (±0.5) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.57. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> The change sits in the right layers. VetRepository adds derived queries (findDistinctBySpecialtiesNameIgnoreCase, paged and unpaged) and leaves them uncached, and the ADR explains why. The controller only normalizes the parameter with strip and a blank filter, which counts as binding. The template gets a pageLink fragment wrapped in th:remove="all"; it works but is an unusual choice. The tests follow the BDD naming school (theSpecialtyFilterShouldDisregardSurroundingSpaces) and use named constants. They still add new Mockito stubs and call new PageImpl directly. The CSV rows use seed names ("Leary Stevens") and a string-splitting helper, lastNames. The empty-result test checks that names are absent, not that vetList is empty. The docs are current: PRD NG-9 and the REQ-VET-003/004 rows, the Superseded entry, the removed Known Defects row, and the system-design overview, contracts and security tables.
+> - **test-quality · proof 1** — theVetDirectoryPageLinksShouldCarryTheRequestedSpecialty: one containsString for page 2 passes if only one of several links carries the specialty
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test requests page 2 of a filtered list or renders first/previous links
+> - **maintainability · surprise 1** — \<th:block th:remove="all"> hides a self-referenced fragment, called with positional nulls: pageLink(${i}, ${i}, null, null)
+> - **maintainability · test-coupling 1** — containsString(hrefTo(DIRECTORY + "?page=" + SECOND_PAGE + "&amp;specialty=" + RADIOLOGY))
+> - **doc-fit · stale 1** — Owner, pet, and visit fields are echoed into HTML pages
+> - **doc-fit · contradiction 1** — "At the clinic's size this cost is negligible, and it is recorded in" Scale and Load, versus "production size unrecorded"
+> - **doc-fit · noise 2** — Uncached lookups and their reason recur in the ADR, the VetRepository contract row, the cache-growth threat row, the Scale table and Javadoc
+> - **doc-writing · concise 1** — The narrowed lookups are not cached. The  vets  cache holds only the unfiltered lookups, and no specialty value becomes a cache key.
+> - **doc-writing · exact 1** — At the clinic's size this cost is negligible
+> - **doc-writing · right-level 1** — seed holds three specialties, at most two veterinarians per specialty
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 3 · doc-writing 3.5
 
-> Design fits the project: matching lives in derived repository queries ( findDistinctBySpecialtiesNameIgnoreCase , paged and unpaged). The controller's  normalized()  only strips and blank-filters the parameter, which counts as binding under the Web controller row. The uncached choice is recorded in an ADR. Test names follow  the{Subject}Should{Outcome} , and constants such as RADIOLOGY and HELD_BY_NO_VET are named. Weak spots: the CsvSource rows hard-code seed surnames like 'Leary Stevens',  new PageImpl  is built directly, and the no-match test checks only that names are absent, not that the list is empty. The  pageLink  fragment removes repeated markup, but the  th:remove  trick needs its own comment to explain it. The docs are thorough: PRD NG-9, REQ-VET-003 and REQ-VET-004, the Superseded entry, the stale Known Defects row removed, the system-design contracts, and the ADR index.
+> - **test-quality · proof 2** — theVetDirectoryPageLinksShouldCarryTheRequestedSpecialty: one containsString for page=2 passes if next or last drops the specialty; first and previous never render
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test requests a later filtered page or checks the page passed; unpaged case-insensitivity and non-caching also unproven
+> - **maintainability · surprise 1** — \<th:block th:remove="all"> \<a th:fragment="pageLink(page, label, title, icon)": a fragment declared inline, then removed from output, with positional nulls at calls
+> - **maintainability · test-coupling 1** — containsString(hrefTo(DIRECTORY + "?page=" + SECOND_PAGE + "&amp;specialty=" + RADIOLOGY)): escaped markup and parameter order matched as text
+> - **doc-fit · noise 2** — "no specialty value becomes a key in the size-unlimited  vets  cache": uncached rule repeated in ADR, contracts row, threat table, scale table and Javadoc
+> - **doc-writing · concise 1** — "NG-9 now declines free-text search for a veterinarian..." restates the owner quote directly above it and option 3
+> - **doc-writing · exact 1** — "At the clinic's size this cost is negligible": no measurement, and the scale table calls production size unrecorded
+> - **doc-writing · right-level 1** — "Narrowed 2026-09-18" in the PRD's NG-9 rationale: change history outside a decision record
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.75 · doc-writing 3.5
 
-> The whole-name, case-insensitive match lives in two derived queries in VetRepository, left uncached on purpose. VetController only normalizes the parameter (normalized(): strip, then drop blank values), which the Web controller row counts as binding. Tests use BDD names (theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase), named constants and the existing helen()/james() factories. Weaknesses: new tests still use Mockito stubs, PageImpl is built directly, the CsvSource rows use bare last-name literals, and the lastNames helper branches. The no-match test only checks that names are absent, not that the list is empty. The pageLink fragment with th:remove="all" is clever but dense. Docs are thorough: the NG-9 ADR, REQ-VET-003/004, the successor note on REQ-VET-002, the removed known-defect row, and updated Overview, contracts and threat rows.
+> - **test-quality · proof 1** — theVetDirectoryPageLinksShouldCarryTheRequestedSpecialty: one containsString for page 2 passes when any single link carries the specialty
+> - **test-quality · gaps 2** — Unpaged lookup tested only with SURGERY = "surgery"; JSON case-insensitivity and whole-name match unproven; any(Pageable.class) leaves filtered page number unproven
+> - **maintainability · surprise 1** — \<th:block th:remove="all"> wraps a fragment that is removed in place and re-included from the same template
+> - **maintainability · test-coupling 1** — containsString(hrefTo(DIRECTORY + "?page=" + SECOND_PAGE + "&amp;specialty=" + RADIOLOGY))
+> - **doc-fit · contradiction 1** — "no request-supplied value becomes a key in the unbounded  vets  cache" versus @Cacheable("vets") Page\<Vet> findAll(Pageable pageable)
+> - **doc-fit · noise 2** — Uncached-because-caller-supplied explanation stands in ADR options, decision and consequences, the threat table, and VetRepository Javadoc; contract and scale rows repeat the fact
+> - **doc-writing · concise 1** — Without a specialty, both surfaces behave as they do unfiltered
+> - **doc-writing · exact 1** — At the clinic's size this cost is negligible
+> - **doc-writing · right-level 1** — NG-9 rationale in the PRD: "Narrowed 2026-09-18"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

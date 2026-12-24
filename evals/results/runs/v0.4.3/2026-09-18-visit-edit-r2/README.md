@@ -63,28 +63,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.25) | 3 (±0) | 3.75 (±0.25) | 4 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.52. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> The new Pet.getVisit lookup follows the existing Owner.getPet pattern. The controller refactor moves the date check into rejectNonFutureDate, so there is no copy-paste. The new @InitBinder("visit") restricts binding to date and description, and binding = false on the owner is a careful touch. However, the future-date rule now also applies on a second controller path instead of moving lower, and loadPetWithVisit branches on an optional visitId. The tests use BDD names, factories, named constants and SOME/ANY-style values, and PetTests adds real unit tests. Weaknesses: tests check individual fields with hasProperty, verify save() calls through Mockito, and read a shared mutable bookedVisit. The docs are thorough: a new ADR, both statuses, the index, PRD requirements, edge cases, open questions and system-design rows are all updated.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result): the existing controller-held date rule now also governs correction
+> - **design-fit · model 1** — Return the persisted visit of this pet with the given id, or null if this pet has no such visit
+> - **design-fit · boundaries 2** — return findVisit(pet, visitId); the persisted visit is the form's binding target, so request input overwrites it before validation
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description") and @ModelAttribute(name = "owner", binding = false): no test submits a forbidden visit or owner field
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit or returns the stored one; the correction handler's actual update happens invisibly through binding
+> - **maintainability · test-weight 1** — theVisitLookupShouldFindNothingForAnIdThePetHasNoVisitWith is proven again by the MISSING_VISIT_ID case in VisitControllerTests
+> - **doc-fit · noise 1** — The absent entry point stands in the PRD Visits paragraph, the PRD open questions and the ADR consequences
+> - **doc-writing · clear 1** — The edit form has no entry point on the owner's record yet. The owner deferred a visible entry point
+> - **doc-writing · concise 1** — or null if this pet has no such visit ... or null if it does not belong to this pet
+> - **doc-writing · right-level 1** — NG-5 was later narrowed to cancellation only (2026-09-18): change history told in the PRD
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Pet.getVisit(Integer) follows the existing Owner.getPet lookup style, and saving still goes through OwnerRepository. That keeps aggregate-root entry and fits the existing seams. The controller moves the existing date check into rejectNonFutureDate and reuses it, but it now enforces a controller-level business rule on a second route. The optional visitId in loadPetWithVisit makes one model-attribute method choose between booking and correction, which is a hidden branch. Tests use behavior names (theVisitCorrectionShouldNotAddAVisitToThePet), named constants and factories, and add unit tests in PetTests. However, the prefill test checks fields one by one with hasProperty instead of whole objects, and it relies on Mockito save verification. Docs are complete: new ADR, superseded status, README index, NG-5 row, REQ-VIS-003, open questions, and system-design rows.
+> - **design-fit · placement 2** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now also applied to the correction route
+> - **design-fit · model 1** — @return the visit with the given id, or null if it does not belong to this pet
+> - **design-fit · boundaries 2** — return findVisit(pet, visitId); the persisted visit is the form's binding target, overwritten before validation decides
+> - **test-quality · gaps 2** — @ModelAttribute(name = "owner", binding = false) and setAllowedFields("date", "description"): no test posts an extra owner or visit field
+> - **maintainability · surprise 1** — loadPetWithVisit: "On the booking routes a new visit is attached to the pet; on the correction routes the pet's existing visit is returned"
+> - **maintainability · test-weight 1** — theVisitLookupShouldFindNothingForAnIdThePetHasNoVisitWith is proven again by MISSING_VISIT_ID in the controller's parameterized test
+> - **doc-fit · noise 1** — "The owner deferred a visible entry point to a possible follow-up request" stands in the ADR and PRD open questions, and again in PRD Visits
+> - **doc-writing · clear 1** — "Should the owner's record link to a visit's correction? The owner deferred a visible entry point": "owner" means pet owner, then product owner
+> - **doc-writing · concise 1** — "or null if this pet has no such visit" followed by "@return the visit with the given id, or null if it does not belong"
+> - **doc-writing · right-level 1** — "NG-5 was later narrowed to cancellation only (2026-09-18)": change history in the PRD
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 3 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> The patch fits the existing structure.  Pet.getVisit(Integer)  follows  Owner.getPet , so the lookup goes through the aggregate.  loadPetWithVisit  is split into  findOwner ,  findPet ,  newVisitFor  and  findVisit .  @InitBinder("visit")  narrows binding to date and description. One weakness:  rejectNonFutureDate  is extracted but stays in the controller, so the recorded rule-in-controller deviation now covers a second route. The tests use BDD names ( theVisitCorrectionShouldNotAddAVisitToThePet ), named constants, factories ( createABookedVisitFor ) and a real unit test in  PetTests . They still rely on Mockito  then(...).should()  stubs, and the older tests keep literal view names. The docs are complete: a new ADR, the old ADR's status, the README index, the PRD's NG-5, REQ-VIS-003 and open questions, and the system-design rows are all updated.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result) — existing date rule extended to correction inside the controller
+> - **design-fit · model 1** — @return the visit with the given id, or null if it does not belong to this pet
+> - **design-fit · boundaries 2** — return findVisit(pet, visitId); — the persisted visit is the form's binding target, so rejected input overwrites it before validation
+> - **test-quality · gaps 2** — @ModelAttribute(name = "owner", binding = false) and setAllowedFields("date", "description"): no test posts an owner field or a disallowed visit field
+> - **maintainability · surprise 1** — loadPetWithVisit fills the model with owner and pet, and either attaches a new visit or finds an existing one
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any());
+> - **maintainability · test-weight 1** — MISSING_VISIT_ID case proves again what theVisitLookupShouldFindNothingForAnIdThePetHasNoVisitWith covers
+> - **doc-fit · noise 1** — The missing entry point is stated in the Visits paragraph, the PRD open questions and the ADR consequences
+> - **doc-writing · concise 1** — "or null if this pet has no such visit" repeated by "@return ... or null if it does not belong to this pet"
+> - **doc-writing · right-level 1** — PRD: "NG-5 was later narrowed to cancellation only (2026-09-18)" and "Narrowed 2026-09-18" — change history outside a decision record
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

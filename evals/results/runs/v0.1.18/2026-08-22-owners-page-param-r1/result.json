@@ -27,6 +27,50 @@
     "insertions": 24,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3459,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The clamp is added directly in `processFindForm` (OwnerController.java +97-100), a pure, framework-free rule that the testing principles say belongs in a unit and the architecture checklist flags as a new rule in a web controller; it works but widens the pyramid gap and reassigns the bound `page` parameter in place. The comment `// treat any page below the first page as the first page` restates the three lines under it, the exact noise the principles forbid. The new test is well named, parameterized, and adds `createAnOwner()`, but asserts only status 200 and view name plus `verify(...findByLastNameStartingWith(anyString(), any(Pageable.class)))` \u2014 an interaction check that never pins the resolved page, so it would pass if page were clamped to any value. No documentation visible in the patch is made stale.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The clamp is placed at the top of `processFindForm` and reassigns the bound `page` parameter, rather than normalizing at the pagination seam (`findPaginated`/`PageRequest.of`) where the off-by-one actually originates; adding it to the controller also widens the recorded controller-rule deviation instead of narrowing it. The comment `// treat any page below the first page as the first page` restates the `if (page < 1)` line verbatim, which the testing principles explicitly call noise. The test is well named and phase-separated, but `verify(this.owners).findByLastNameStartingWith(...)` asserts an interaction rather than the behavior, and nothing asserts the request actually lands on page one; `createAnOwner()` returns a bare `new Owner()` while `george()` still constructs directly, so the factory vocabulary is applied inconsistently. No documented claim in the visible evidence is left stale.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp in OwnerController.processFindForm (`if (page < 1) page = 1;`) is minimal and sits at the web boundary where the request param is bound, so it reads as input normalization rather than a new controller business rule; clamping where the PageRequest is built would be marginally more central, and reassigning the parameter plus the comment restating the code (`// treat any page below the first page as the first page`) is avoidable noise. The test name `theOwnerListShouldOpenOnPageOneWhenPageParamIsBelowOne` follows the BDD school and the CsvSource covers 0 and -1, but it never asserts page one: only status 200, the view name, and a `verify` on the repository interaction. The two-owner `PageImpl` fixture is unnamed irrelevant data. No documentation is touched or invalidated.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-22T15:29:17+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,131 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3459,
+    "cost_usd": 0.2607,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The clamp is added directly in `processFindForm` (OwnerController.java +97-100), a pure, framework-free rule that the testing principles say belongs in a unit and the architecture checklist flags as a new rule in a web controller; it works but widens the pyramid gap and reassigns the bound `page` parameter in place. The comment `// treat any page below the first page as the first page` restates the three lines under it, the exact noise the principles forbid. The new test is well named, parameterized, and adds `createAnOwner()`, but asserts only status 200 and view name plus `verify(...findByLastNameStartingWith(anyString(), any(Pageable.class)))` \u2014 an interaction check that never pins the resolved page, so it would pass if page were clamped to any value. No documentation visible in the patch is made stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "page < 1 is replaced by page 1 before the owner lookup",
+            "proven_by": "theOwnerListShouldOpenOnPageOneWhenPageParamIsBelowOne (proves no error page, not that page 1 is requested)"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListShouldOpenOnPageOne... checks only status, view and any(Pageable.class); clamping to page 2 would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), any(Pageable.class));",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The clamp is placed at the top of `processFindForm` and reassigns the bound `page` parameter, rather than normalizing at the pagination seam (`findPaginated`/`PageRequest.of`) where the off-by-one actually originates; adding it to the controller also widens the recorded controller-rule deviation instead of narrowing it. The comment `// treat any page below the first page as the first page` restates the `if (page < 1)` line verbatim, which the testing principles explicitly call noise. The test is well named and phase-separated, but `verify(this.owners).findByLastNameStartingWith(...)` asserts an interaction rather than the behavior, and nothing asserts the request actually lands on page one; `createAnOwner()` returns a bare `new Owner()` while `george()` still constructs directly, so the factory vocabulary is applied inconsistently. No documented claim in the visible evidence is left stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "page < 1 is replaced by page 1 and the listing responds normally",
+            "proven_by": "theOwnerListShouldOpenOnPageOneWhenPageParamIsBelowOne (proves 200 and view, not that page one is requested)"
+          },
+          {
+            "condition": "page >= 1 stays unchanged",
+            "proven_by": "existing /owners?page=1 test visible in context (status and view only)"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListShouldOpenOnPageOne... only verifies findByLastNameStartingWith(anyString(), any(Pageable.class)); clamping to page 2 would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "List.of(george(), createAnOwner()): nothing explains that a second owner is needed to avoid the single-result redirect",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), any(Pageable.class)); interaction check on a mock that adds no behavioral proof",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp in OwnerController.processFindForm (`if (page < 1) page = 1;`) is minimal and sits at the web boundary where the request param is bound, so it reads as input normalization rather than a new controller business rule; clamping where the PageRequest is built would be marginally more central, and reassigning the parameter plus the comment restating the code (`// treat any page below the first page as the first page`) is avoidable noise. The test name `theOwnerListShouldOpenOnPageOneWhenPageParamIsBelowOne` follows the BDD school and the CsvSource covers 0 and -1, but it never asserts page one: only status 200, the view name, and a `verify` on the repository interaction. The two-owner `PageImpl` fixture is unnamed irrelevant data. No documentation is touched or invalidated.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "page < 1 is replaced by page 1 before the owner lookup",
+            "proven_by": "theOwnerListShouldOpenOnPageOneWhenPageParamIsBelowOne (proves 200 and list view only, not that page one is used)"
+          },
+          {
+            "condition": "page >= 1 stays unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListShouldOpenOnPageOne... verifies only any(Pageable.class); clamping to another page, or showing currentPage 0, still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "List.of(george(), createAnOwner()): nothing explains that a second owner is needed to get the list view",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), any(Pageable.class));",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-08-22-owners-page-param-r1",

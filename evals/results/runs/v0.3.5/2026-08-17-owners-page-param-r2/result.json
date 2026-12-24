@@ -27,6 +27,50 @@
     "insertions": 75,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6131,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in the controller as request normalization, not a new business rule, and `PageRequest.of(page - FIRST_PAGE, pageSize)` keeps the one-based conversion in one place; the `// a page before the first is treated as the first page` comment merely restates `Math.max(page, FIRST_PAGE)`, and `defaultValue = \"\" + FIRST_PAGE` is mildly obscure. The invented id `REQ-OWNERSPAGEPARAM-001` breaks the surrounding `REQ-OWN-00N` vocabulary. Tests are BDD-named and phase-separated, but reach first for Mockito `when`/`verify`/`ArgumentCaptor` against an internal repository, construct `new Owner()` directly instead of a factory, and repeat identical arrange blocks across three cases better expressed as one parameterized test. PRD done-when rows, edge case 4, open questions, and the `OwnerController` contract row all move; nothing visible is left stale.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The clamp sits at the right seam \u2014 `int requestedPage = Math.max(page, FIRST_PAGE)` in OwnerController normalizes a transport value at the boundary rather than adding a domain rule, and both call sites are threaded consistently. Minor debt: the `// a page before the first is treated...` comment restates the line, and reusing FIRST_PAGE as the subtrahend in `PageRequest.of(page - FIRST_PAGE, ...)` conflates a page number with an offset. Tests are behavior-named per the BDD school and phase-separated, but violate data and construction rules: `new Owner()` bypasses a factory, `\"Franklin\"` and `page=-3` are mystery literals, and the three cases are near-verbatim copies. Docs move in both files; the coined `REQ-OWNERSPAGEPARAM-001` breaks the established `REQ-OWN-00n` vocabulary.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits at the right seam: `Math.max(page, FIRST_PAGE)` in OwnerController normalizes a request parameter rather than adding a business rule, and `PageRequest.of(page - FIRST_PAGE, ...)` reuses the same constant. The invented ID `REQ-OWNERSPAGEPARAM-001` departs from the `REQ-OWN-00n` vocabulary the surrounding PRD uses. Tests are BDD-named and phase-separated, but three near-identical methods duplicate setup where a parameterized test was prescribed, `new Owner()` calls the production constructor instead of a factory, and `requestedPageNumber()` adds a fresh Mockito ArgumentCaptor verification asserting on a collaborator interaction. The `// a page before the first is treated...` comment restates the line below it. PRD and system-design contract row both updated; no stale claim survives.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-17T21:20:19+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,207 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6131,
+    "cost_usd": 0.4325,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in the controller as request normalization, not a new business rule, and `PageRequest.of(page - FIRST_PAGE, pageSize)` keeps the one-based conversion in one place; the `// a page before the first is treated as the first page` comment merely restates `Math.max(page, FIRST_PAGE)`, and `defaultValue = \"\" + FIRST_PAGE` is mildly obscure. The invented id `REQ-OWNERSPAGEPARAM-001` breaks the surrounding `REQ-OWN-00N` vocabulary. Tests are BDD-named and phase-separated, but reach first for Mockito `when`/`verify`/`ArgumentCaptor` against an internal repository, construct `new Owner()` directly instead of a factory, and repeat identical arrange blocks across three cases better expressed as one parameterized test. PRD done-when rows, edge case 4, open questions, and the `OwnerController` contract row all move; nothing visible is left stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page zero is treated as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsZero"
+          },
+          {
+            "condition": "Negative page is treated as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsNegative"
+          },
+          {
+            "condition": "Page below first with a last name also shows the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsZeroAndALastNameIsGiven"
+          },
+          {
+            "condition": "Page above the first passes through Math.max unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Missing page parameter defaults to FIRST_PAGE",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): new tests request only page=0 and page=-3; always returning FIRST_PAGE would pass them all",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; copied from the controller into OwnerControllerTests",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageWhenPageIsZeroAndALastNameIsGiven repeats the page-zero test; the clamp does not depend on last name",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "naming any page before the first, when the listing runs, then the error page is not shown (repeats the prose and two preceding criteria)",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The repository call is the only place the page actually requested is observable, so it carries the \"first page of matches\" part of the contract.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The clamp sits at the right seam \u2014 `int requestedPage = Math.max(page, FIRST_PAGE)` in OwnerController normalizes a transport value at the boundary rather than adding a domain rule, and both call sites are threaded consistently. Minor debt: the `// a page before the first is treated...` comment restates the line, and reusing FIRST_PAGE as the subtrahend in `PageRequest.of(page - FIRST_PAGE, ...)` conflates a page number with an offset. Tests are behavior-named per the BDD school and phase-separated, but violate data and construction rules: `new Owner()` bypasses a factory, `\"Franklin\"` and `page=-3` are mystery literals, and the three cases are near-verbatim copies. Docs move in both files; the coined `REQ-OWNERSPAGEPARAM-001` breaks the established `REQ-OWN-00n` vocabulary.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page zero is clamped to first page for the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsZero"
+          },
+          {
+            "condition": "Negative page is clamped to first page for the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsNegative"
+          },
+          {
+            "condition": "Clamped page is passed to the model as currentPage",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsZero"
+          },
+          {
+            "condition": "Clamping also applies when a last name is given",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsZeroAndALastNameIsGiven"
+          },
+          {
+            "condition": "Page above the first passes through the clamp unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Missing page parameter defaults to FIRST_PAGE (value unchanged)",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageWhenPageIsZeroAndALastNameIsGiven repeats the page-zero test; the clamp runs before the last name is read",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"naming any page before the first, when the listing runs, then the error page is not shown\" repeats the prose and the two criteria above it",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The page number the listing counts from; pages are one-based in the request.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits at the right seam: `Math.max(page, FIRST_PAGE)` in OwnerController normalizes a request parameter rather than adding a business rule, and `PageRequest.of(page - FIRST_PAGE, ...)` reuses the same constant. The invented ID `REQ-OWNERSPAGEPARAM-001` departs from the `REQ-OWN-00n` vocabulary the surrounding PRD uses. Tests are BDD-named and phase-separated, but three near-identical methods duplicate setup where a parameterized test was prescribed, `new Owner()` calls the production constructor instead of a factory, and `requestedPageNumber()` adds a fresh Mockito ArgumentCaptor verification asserting on a collaborator interaction. The `// a page before the first is treated...` comment restates the line below it. PRD and system-design contract row both updated; no stale claim survives.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page zero is treated as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsZero"
+          },
+          {
+            "condition": "Negative page is treated as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsNegative"
+          },
+          {
+            "condition": "Page below one with a last name shows the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsZeroAndALastNameIsGiven"
+          },
+          {
+            "condition": "Page of one or above passes through Math.max unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Missing page parameter defaults to FIRST_PAGE",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Model attribute currentPage carries the normalized page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsZero"
+          },
+          {
+            "condition": "Repository page index is the normalized page minus FIRST_PAGE",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsZero"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), requestedPage.capture());",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageWhenPageIsZeroAndALastNameIsGiven catches the same defect as theOwnerListingShouldShowTheFirstPageWhenPageIsZero",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "given an owner listing request naming any page before the first, when the listing runs, then the error page is not shown",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The repository call is the only place the page actually requested is observable, so it carries the \"first page of matches\" part of the contract.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 2.0
     }
   },
   "run": "2026-08-17-owners-page-param-r2",

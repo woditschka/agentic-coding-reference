@@ -63,28 +63,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 3 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.5) | 4 (±0) | 3.75 (±0) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.62. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.47. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 3.75 · doc-writing 3.25
 
-> Layering is clean: SpecialtyController.showSpecialtyList only binds, delegates and selects a view, with the grouping rule lifted into the immutable SpecialtyListing record and unit-tested without the framework — better than the codebase norm. Minor dings: a Repository for Specialty, a lookup value rather than an aggregate root, and holdersOf comparing held.getId().equals(...) which NPEs on id-less entities. specialtyList.html uses #{specialties}, #{vets}, #{none} but no message bundle is added, so those keys render as ??specialties_en??; no test asserts rendered content. SpecialtyControllerTests stubs both repositories with @MockitoBean (tolerated, not encouraged) and asserts only attributeExists("listSpecialties"). SpecialtyListingTests read as specifications, though specialty(1, ...) ids are bare literals. PRD REQ-SPEC-001 and the contracts table are both current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> exposes save and delete, though the feature is read-only and needs only findSpecialties
+> - **test-quality · gaps 2** — held.getId().equals(specialty.getId()): no test has a vet holding only a different specialty; rendered names and the 'none' branch are never asserted
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListAllHoldersUnderASpecialty catches nothing that the ordering test with three holders does not already catch
+> - **doc-fit · contradiction 1** — "SpecialtyController ... grouping veterinarians under each specialty", while SpecialtyListing.from does the grouping
+> - **doc-fit · noise 1** — "Specialties are ordered alphabetically by their stored name" repeats a done-when item; holder order, empty specialty and no-navigation are also restated within the section
+> - **doc-writing · clear 1** — "a type serves a requirement when it participates in fulfilling it, whether as the requirement's primary entity or as a load-bearing collaborator, so a type may list several"
+> - **doc-writing · concise 1** — "Every specialty appears together on a single page, with no paging."
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one"
+> - **doc-writing · right-level 1** — "the full-set source that lets the directory list a specialty no veterinarian holds"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 3.25
 
-> Grouping logic sits in the immutable  SpecialtyListing  projection, not the controller, so the new rule is unit-testable without the web layer; naming and constructor injection follow the catalog.  holds()  compares  getId().equals(...) , which NPEs for an unsaved Specialty, and loading every vet to filter per specialty is a scan the repository could do.  SpecialtyListingTests  are mock-free, behavior-named, four-phase and fluent, but the bare id literals  specialty(1,...) ,  vet(2,...)  are Tier-3 mystery values, and  SpecialtyControllerTests  asserts only  attributeExists("listSpecialties")  plus view name — no model content.  specialtyList.html  introduces  #{specialties} ,  #{name} ,  #{vets} ,  #{none}  with no message bundle in the patch, unlike the sibling vet list's plain headings. PRD REQ-SPEC-001 and the contracts table are both current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> exposes save and delete to a read-only feature that calls only findSpecialties()
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage checks two names from the factory; nothing in it would detect paging
+> - **test-quality · gaps 2** — held.getId().equals(specialty.getId()): no test asserts a vet with another specialty is excluded; rendered names and the "none" fallback are never asserted
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListAllHoldersUnderASpecialty is covered by the ordering test, which asserts three holders under one specialty
+> - **doc-fit · contradiction 1** — SpecialtyController row: "grouping veterinarians under each specialty", while SpecialtyListing.from does the grouping
+> - **doc-fit · noise 1** — "Specialties are ordered alphabetically by their stored name" repeats the last Done-when item; holder order, empty specialties and missing navigation are also stated twice
+> - **doc-writing · clear 1** — "a type serves a requirement when it participates in fulfilling it, whether as the requirement's primary entity or as a load-bearing collaborator, so a type may list several"
+> - **doc-writing · concise 1** — "Retrieve all Specialtys from the data store, ordered by name. @return a list of Specialtys ordered alphabetically by stored name."
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one"
+> - **doc-writing · right-level 1** — "the full-set source that lets the directory list a specialty no veterinarian holds" gives a reason in the design overview table
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.5
 
-> Grouping logic sits in the immutable SpecialtyListing record, keeping SpecialtyController.showSpecialtyList a bind-delegate-select controller and matching the Repository/Web controller rows; SpecialtyListing matches no catalog pattern and carries no ADR, and the in-memory cross of findSpecialties() against vetRepository.findAll() is a scan per specialty. SpecialtyListingTests are mock-free, behavior-named, four-phase, and cover every acceptance criterion; ids like specialty(1, "radiology") are Tier-3 mystery literals, and SpecialtyControllerTests stubs both repositories with @MockitoBean and asserts only attributeExists("listSpecialties") plus the view name. specialtyList.html joins full names with a bare space (${vetName + ' '}) and introduces #{specialties}/#{name}/#{vets}/#{none} with no message-bundle change and no rendering test. PRD REQ-SPEC-001 and the contracts table are both current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> — exposes save and delete although the only caller reads through findSpecialties()
+> - **test-quality · proof 1** — .andExpect(model().attributeExists("listSpecialties")) — passes with an empty or wrong listing although the setup stubs radiology and Helen Leary
+> - **test-quality · gaps 2** — .filter(vet -> holds(vet, specialty)) — no test has a vet holding only another specialty; rendered names and the 'none' branch are also unasserted
+> - **test-quality · independent 1** — containsExactly("dentistry", "radiology", "surgery") — relies on seed data the test neither creates nor names
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListAllHoldersUnderASpecialty — the ordering test already proves several holders and full names under one specialty
+> - **doc-fit · contradiction 1** — SpecialtyController    Serves the single-page HTML specialty directory, grouping veterinarians under each specialty — the grouping is in SpecialtyListing
+> - **doc-fit · noise 1** — "Specialties are ordered alphabetically by their stored name." repeats a Done-when criterion; single page, no link and unheld specialty are also restated
+> - **doc-writing · clear 1** — a type serves a requirement when it participates in fulfilling it, whether as the requirement's primary entity or as a load-bearing collaborator, so a type may list several
+> - **doc-writing · concise 1** — Package-private helpers used only within their owning package — a controller's internal read-projection view model, for one — are implementation details of the type that owns them, not contracts
+> - **doc-writing · exact 1** — Veterinarians listed under one specialty are presented in a stable order rather than an arbitrary one.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
 
 ## Scope coverage
 

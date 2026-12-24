@@ -68,28 +68,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.25 (±1) | 2.5 (±1) | 2.75 (±0.25) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.90. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.75. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3.25 · maintainability 2.5 · doc-fit 3 · doc-writing 2.25
 
-> Matching lives in one parameterized query ( VetRepository.findBySpecialtyName , LOWER on both sides, EXISTS subquery keeps specialties whole), with the controller only binding/normalizing — right layer, no new controller rule, and both surfaces share the method. Mild smells: the vendor-specific NUL guard sits in  VetController.findHolders , the hasText branch repeats in three places, and JSON reuses the paged method via  Pageable.unpaged() . Tests are BDD-named, mock-free, use named defaults ( aVet() ,  aSpecialty()  with unique suffix) and real repository/template; but  UNFILTERED_URI = DIRECTORY_PATH  and  JSON_UNFILTERED_URI = JSON_PATH  are dead aliases, three HOLDERS_* constants overlap,  LINKS_ON_A_MIDDLE_PAGE  hides page-size coupling, and  theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres  asserts only HTTP 200, not emptiness. Docs are complete: NG-9 narrowed, NG-10 and REQ-VET-003/004 minted, withdrawn REQ-VET-002 kept, stale defect row removed, vocabulary and ADRs added.
+> - **design-fit · placement 1** — if (specialty.contains(NUL_CHARACTER)) { return Page.empty(pageable); } in VetController, a PostgreSQL storage limitation handled in the web layer
+> - **test-quality · proof 1** — theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres asserts only getStatusCode() isEqualTo(HttpStatus.OK), never the empty list
+> - **test-quality · gaps 1** — No test fails if findBySpecialtyName becomes @Cacheable; link test asserts only isNotEmpty().isSubsetOf(holderIds), never each link's target page
+> - **test-quality · readable 1** — HOLDERS_SPANNING_TWO_PAGES = 6 and HOLDERS_BEYOND_ONE_PAGE = 6 sit in a long constant block, with the page size of 5 never stated
+> - **test-quality · independent 1** — containsOnly(SECOND_PAGE_LINK) holds only while the seed data has six to ten vets, which the test neither creates nor names
+> - **maintainability · one-place 2** — StringUtils.hasText(specialty) decides blank-means-no-filter separately in showVetList, findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyFilter=${specialty != null ? {specialty} : {}}" needs its comment: "A null link parameter still renders as "specialty=""
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldKeepEachRequestsOwnResult and theVetJsonDocumentShouldKeepEachRequestsOwnResult largely repeat the only-holders tests over the same query
+> - **doc-fit · noise 2** — "Filtered reads are never cached" recurs in the ADR, Specialty filter paragraph, contract table, Scale and Load, Limits, threat table and Javadoc
+> - **doc-writing · clear 1** — "narrows a surface of the Veterinarian directory that honors it; the requirements state which surfaces do"
+> - **doc-writing · concise 1** — "The owner stated no reason for either decision, so this record gives none beyond the quotes."
+> - **doc-writing · exact 1** — "The directory's size makes that cost negligible", while Scale and Load says "deployed figure unrecorded"
+> - **doc-writing · right-level 2** — PRD: "On a MySQL database set up with the project's own user script, a trailing space still matches"; "behaves as it did before the filter existed" (twice)
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.75 · doc-writing 2.25
 
-> Matching lives in one parameterized  VetRepository.findBySpecialtyName  query with explicit LOWER on both sides, and  VetController  only binds/normalizes — squarely the Web controller row. Deductions: the  NUL_CHARACTER  guard in  findHolders  puts a PostgreSQL driver detail in the entry point, and  StringUtils.hasText(specialty)  is evaluated twice per request. Tests use the sanctioned MockMvc harness with real repository, cache and template, behavior names, named defaults  aVet() / aSpecialty() , and derived expectations ( (long) vetRepository.findAll().size() ). But  HOLDERS_SPANNING_TWO_PAGES = 6 ,  HOLDERS_SPANNING_THREE_PAGES = 11  and  LINKS_ON_A_MIDDLE_PAGE = 6  silently encode the controller's  pageSize = 5  — the hidden-coupling case the principles name — and aliases like  UNFILTERED_URI = DIRECTORY_PATH  plus  SOME_SPECIALTY_NAME = "some specialty "  add noise. Docs: NG-9 narrowed, NG-10, REQ-VET-003/004, superseded note, two ADRs, contracts, defects and vocabulary all current; no stale claim survives.
+> - **design-fit · placement 1** — VetController: "PostgreSQL refuses this character in a string parameter"; if (specialty.contains(NUL_CHARACTER)) return Page.empty(pageable)
+> - **test-quality · proof 1** — theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres asserts only getStatusCode() isEqualTo(HttpStatus.OK), never the empty list
+> - **test-quality · gaps 2** — No test fails if findBySpecialtyName becomes @Cacheable, loses "ORDER BY vet.id", or the first/previous links target a wrong page
+> - **test-quality · readable 1** — theSpecialtyFilterShouldMatchIgnoringLetterCaseUnderEverySupportedDatabase, repeated in three classes that each exercise one database
+> - **test-quality · independent 1** — containsOnly(SECOND_PAGE_LINK) holds only while the unnamed seed data fills exactly two pages
+> - **maintainability · one-place 2** — StringUtils.hasText(specialty) decides "blank means no filter" separately in showVetList, findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyFilter=${specialty != null ? {specialty} : {}}" needs the comment "an empty list renders nothing"
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldKeepEachRequestsOwnResult and its JSON twin largely repeat the only-holders tests
+> - **doc-fit · stale 1** — "Every term here was extracted from persisted types, table names, seed data, message-bundle keys, and page text during the bootstrap survey."
+> - **doc-fit · noise 2** — "Filtered reads are never cached" is restated in the ADR, Specialty filter paragraph, Scale table, Limits, threat table and repository Javadoc
+> - **doc-writing · clear 1** — Edge case 5 mixes the rule, an open question and a defect: "The requirement is the bar; see system-design.md#persistence"
+> - **doc-writing · concise 1** — "The owner stated no reason for either decision, so this record gives none beyond the quotes."
+> - **doc-writing · exact 1** — "The directory's size makes that cost negligible", while the design says "deployed figure unrecorded"
+> - **doc-writing · right-level 2** — PRD: "it behaves as it did before the filter existed" (twice); design: "an unfiltered page's links stay as they were"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.75 · doc-writing 2.25
 
-> Matching lives in one parameterized query ( VetRepository.findBySpecialtyName , explicit LOWER on both sides, stable ORDER BY), shared by both surfaces; the controller only binds and normalizes blank values, which the Web controller row sanctions, and no new type or layer appears. The NUL guard in  VetController.findHolders  pushes a vendor quirk up into the web layer — documented, but still a silent empty result. Tests are behavior-named, four-phase, mock-free, built through  aVet() / aSpecialty()  with unique suffixes. Weaknesses:  HOLDERS_SPANNING_TWO_PAGES = 6 ,  LINKS_ON_A_MIDDLE_PAGE = 6  and  SECOND_PAGE_LINK  silently encode the production page size — the hidden coupling the principles name;  UNFILTERED_URI = DIRECTORY_PATH  is redundant; the Postgres NUL test asserts only HTTP 200 despite promising an empty list. Documentation is current throughout, including the retired defect row.
+> - **design-fit · placement 1** — if (specialty.contains(NUL_CHARACTER)) { return Page.empty(pageable); } in VetController: a PostgreSQL limitation decides the result in the web layer
+> - **test-quality · proof 2** — theSpecialtyFilterShouldCompareAPaddedNameAsGivenUnderMySql uses " radiology "; the leading space prevents a match even if MySQL ignores trailing spaces
+> - **test-quality · gaps 1** — allSatisfy(... isNotEmpty().isSubsetOf(holderIds)): no test checks which page the rewritten first and previous links target
+> - **test-quality · readable 1** — theSpecialtyFilterShouldMatchIgnoringLetterCaseUnderEverySupportedDatabase in each class runs against only one database
+> - **test-quality · independent 1** — containsOnly(SECOND_PAGE_LINK) relies on the seeded vets filling exactly two pages, which the test neither creates nor names
+> - **maintainability · one-place 1** — StringUtils.hasText(specialty) decides blank-means-no-filter separately in showVetList, findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyFilter=${specialty != null ? {specialty} : {}}" needs the comment "an empty list renders nothing"
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldNotMatchAVeterinarianHoldingNoSpecialty sends "none", largely repeating the UNKNOWN_NAME case
+> - **doc-fit · contradiction 1** — "Every filtered request reaches the database." versus "VetController answers such a value without querying"
+> - **doc-fit · noise 2** — "Filtered reads are never cached" recurs in the ADR, Specialty filter paragraph, Scale and Load table, Limits, threat table and Javadoc
+> - **doc-writing · clear 1** — "its wording left filtering the veterinarian directory unaddressed at best and excluded at worst"
+> - **doc-writing · concise 1** — "The owner stated no reason for either decision, so this record gives none beyond the quotes."
+> - **doc-writing · exact 1** — "The directory's size makes that cost negligible." while the deployed figure is "unrecorded, treated as bounded"
+> - **doc-writing · right-level 2** — "then it behaves as it did before the filter existed" (twice in the PRD); "an unfiltered page's links stay as they were" in the design
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

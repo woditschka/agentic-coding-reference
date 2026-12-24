@@ -38,28 +38,45 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 4 (±0.25) | 4 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.63. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.36. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The fix clamps at the handler entry ( int currentPage = Math.max(page, FIRST_PAGE) ) — request normalization at the web boundary, the controller's proper job — and threads one normalized value into both  findPaginatedForOwnersLastName  and  addPaginationModel , avoiding duplicate clamping; the rename page→currentPage is consistent. Reusing FIRST_PAGE as the index offset ( currentPage - FIRST_PAGE ) conflates page number with offset, and the PRD elevates the clamp to  REQ-OWNERSPAGEPARAM-001 , a rule now living in a controller without a recorded deviation; the ID also breaks the  REQ-OWN-00X  scheme. Tests are behavior-named, parameterized, factory-built ( aPageOfSeveralOwners ), with named constants and an Integer.MIN_VALUE overflow case; they still stub the internal repository via a mock framework, and the first test asserts only status/view. Docs: PRD done-when, edge case, open questions, and the system-design contract row all updated.
+> - **test-quality · proof 2** — "ShouldShowTheFirstPage" stubs findByLastNameStartingWith(eq(matchingLastName), any(Pageable.class)); querying the second page would still pass every new test
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowEveryOwnerOnTheFirstPageWhenAnEmptySearchRequestsAPageBelowTheFirst repeats the status and view checks for the same clamp over the same three values
+> - **doc-fit · noise 1** — "it shows the first page instead of an error page" is restated in two near-identical Done-when lines ending "rather than an error page"
+> - **doc-writing · clear 1** — "Clamping here, where the value enters the handler, keeps the most negative page from overflowing ... and lets the one normalized value feed both"
+> - **doc-writing · right-level 1** — "the same way the owner listing now does?** The bug report named the owner listing only."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The clamp lands where the value enters the handler ( int currentPage = Math.max(page, FIRST_PAGE) ), reuses the existing seams, and renames the downstream parameters consistently; it is normalization rather than a new business rule, though  PageRequest.of(currentPage - FIRST_PAGE, pageSize)  reuses FIRST_PAGE as an offset base, conflating two meanings. The four-line comment restates the code as much as it explains the overflow motive, which the principles' no-narration rule flags. Tests are behavior-named ( theOwnerListingShouldReportTheFirstPage... ), parameterized over 0/-1/MIN_VALUE, and use factories ( aPageOfSeveralOwners() ), but the first two cases largely overlap, the helpers carry Javadoc narration, and the rule stays framework-bound, widening the pyramid gap. Both prd.md and the system-design contracts row are updated; no stale claim survives.
+> - **test-quality · proof 2** — findByLastNameStartingWith(eq(matchingLastName), any(Pageable.class)) returns the same page for any index, so ShouldShowTheFirstPage passes when the second page is queried
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
+> - **maintainability · test-weight 1** — The Franklin test and the empty-search test both assert isOk and view owners/ownersList over the same three pages, catching the same missing clamp
+> - **doc-fit · noise 1** — "shows the first page instead of an error page" in the PRD paragraph, then again in both REQ-OWNERSPAGEPARAM-001 acceptance criteria
+> - **doc-writing · clear 1** — "Clamping here, where the value enters the handler, keeps the most negative page from overflowing... and lets the one normalized value feed both"
+> - **doc-writing · right-level 1** — "the same way the owner listing now does? The bug report named the owner listing only."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The clamp sits at the binding seam ( int currentPage = Math.max(page, FIRST_PAGE) ), touches one handler, and the  page → currentPage  renames align the helper signatures with the model attribute — no duplication, no new type. It is arguably request adaptation rather than a controller-resident business rule, but it is still a rule verifiable without framework context, so the three new tests boot the web slice and widen the pyramid gap. Tests are behavior-named ( theOwnerListingShouldReportTheFirstPageWhenTheRequestedPageIsBelowTheFirst ), construct through  anOwner() / aPageOfSeveralOwners() , and name data ( BROADEST_SEARCH ,  matchingLastName ); the first case asserts only status and view, under-delivering on its name.  FIRST_PAGE  doubles as the offset base in  PageRequest.of(currentPage - FIRST_PAGE, ...) . Both docs updated; the  REQ-OWNERSPAGEPARAM-001  id breaks the  REQ-OWN-00n  convention.
+> - **test-quality · proof 2** — findByLastNameStartingWith(eq(matchingLastName), any(Pageable.class)) in ...ShouldShowTheFirstPage...: passes if the second page is queried
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowEveryOwnerOnTheFirstPageWhenAnEmptySearchRequestsAPageBelowTheFirst repeats the status and view checks for the same clamp and same three values
+> - **doc-fit · noise 1** — "shows the first page instead of an error page", then twice in Done when: "is listed rather than an error page"
+> - **doc-writing · clear 1** — "Clamping here, where the value enters the handler, keeps the most negative page from overflowing into a positive index once it is decremented, and lets..."
+> - **doc-writing · right-level 1** — "the same way the owner listing now does?** The bug report named the owner listing only."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

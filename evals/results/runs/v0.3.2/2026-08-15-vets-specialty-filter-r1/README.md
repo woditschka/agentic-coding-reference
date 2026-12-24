@@ -68,28 +68,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 4 (±0) | 2.5 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.00. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.67. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 2.25 · doc-writing 3.5
 
-> The narrowing lands in the Repository as derived  findBySpecialtiesNameIgnoreCase  methods with the cache deliberately withheld, and the controller only selects between reads — but the blank-value rule ( narrows()  via  StringUtils.hasText ) is a new rule inside a web controller, the exact case the catalog says the existing deviation does not cover, and it is untestable without booting the framework. Tests are BDD-named, four-phase, and use named tiers ( SPECIALTY_HELEN_HOLDS ,  firstOfTwoPages() ), but new stubs reach for the mock framework and  assertThat(...isEqualTo(2))  plus seeded names "Douglas", "Ortega" are undeclared literals; no JSON empty-result case. Docs are complete: NG-9 narrowed, REQ-VET-003 minted, the withdrawn defect row removed, Caching section added, both ADRs indexed.
+> - **test-quality · proof 1** — theNarrowedVetDirectoryShouldPageOverOnlyTheVeterinariansHoldingTheSpecialty: assertThat(firstOfOnePerPage.getContent()).hasSize(1) checks a count, never which vet is listed
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${currentPage - 1}, specialty=${specialty})}": first and previous links are never rendered in a test; empty JSON result is also unproven
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology%20%26%20surgery"))
+> - **doc-fit · stale 1** — Every individual requirement remains provisional, and further questions stay open
+> - **doc-fit · contradiction 2** — "The whole key set is application-controlled" against PageRequest.of(page - 1, pageSize), where page is a request parameter
+> - **doc-fit · noise 2** — The unbounded  vets  cache explanation stands in the ADR context and options, system-design Caching, open question 5, and the VetRepository Javadoc
+> - **doc-writing · clear 1** — Narrowed 2026-08-15: narrowing the veterinarian directory to one specialty it already shows is in scope
+> - **doc-writing · concise 1** — Only reads whose key set the application controls are cached under  vets  (repeats the preceding paragraph of the Caching section)
+> - **doc-writing · right-level 1** — That list is a supported surface again, and the narrowing is the first capability asked of it.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 2.5 · doc-writing 3.5
 
-> Derived, uncached  findBySpecialtiesNameIgnoreCase  queries keep matching in the repository and leave the controller selecting between two reads (VetController.findPaginated/findVets);  narrows()  is a thin binding rule, but it is still a branch living in a controller the catalog says holds none. Template links move to Thymeleaf URL syntax, and a test pins the encoding ( page=2&amp;specialty=radiology%20%26%20surgery ). New tests are BDD-named and phase-separated, and VetControllerTests names its data (SPECIALTY_HELEN_HOLDS); the ClinicServiceTests additions regress on that with bare literals "surgery", "Douglas", "Ortega", isEqualTo(2), and no factory, and page assertions check only hasSize rather than which vet. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 left withdrawn, the defect row and its "four behaviors" count both retired, contracts and caching updated, open questions recorded.
+> - **test-quality · proof 1** — theVetDirectoryPageShouldListOnlyVeterinariansHoldingTheNamedSpecialty asserts only  hasSize(1) , a count in place of which veterinarian is listed
+> - **test-quality · gaps 2** — Only  page=2&amp;specialty=  is asserted from page 1: first and previous links are never rendered; numbered, next and last mask each other; JSON unheld specialty untested
+> - **test-quality · readable 1** — jsonPath("$.vetList.length()").value(2)  and  hasSize(2)  rest on two vets stubbed in the shared setup, unexplained in the tests
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology%20%26%20surgery"))  matches markup text, escaping and parameter order
+> - **doc-fit · contradiction 2** — "The whole key set is application-controlled" and "no caller can grow it", but the cached key uses the request's  page  parameter
+> - **doc-fit · noise 2** — Narrowed reads uncached because the cache is unbounded: stated in the ADR, twice in § Caching, the contracts table and the VetRepository Javadoc
+> - **doc-writing · clear 1** — "Narrowed 2026-08-15: narrowing the veterinarian directory to one specialty it already shows is in scope" uses one word for two different things
+> - **doc-writing · concise 1** — "A read keyed on request-supplied text stays uncached while the cache has no bound." restates the sentence before it
+> - **doc-writing · right-level 1** — system-design § Caching: "with statistics enabled and no size limit, expiry, or eviction" and "carry no  @Cacheable " transcribe configuration and annotations
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 2.5 · doc-writing 3.5
 
-> Narrowing lands in  VetRepository  as derived  findBySpecialtiesNameIgnoreCase  queries (Repository pattern, case folding in query text rather than collation), and the controller only selects between reads; the template switch to  @{/vets.html(page=..., specialty=...)}  fixes encoding while carrying the parameter. Minor debt: the blank-versus-narrowed decision in  VetController.narrows  is a request rule added to a controller, which the catalog's Web controller row bars for new rules. Tests are BDD-named, phase-structured, and add the  firstOfTwoPages  factory and named specialty constants, but  ClinicServiceTests  leans on bare seeded literals ("surgery", "Douglas",  isEqualTo(2) ) and the controller tests assert only  hasSize(1)  over stubbed repositories. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, the withdrawn REQ-VET-002 defect row retired, Caching section and open questions added, both ADRs indexed; no stale claim visible survives.
+> - **test-quality · proof 1** — theNarrowedVetDirectoryShouldPageOverOnlyTheVeterinariansHoldingTheSpecialty asserts only getTotalElements() 2 and hasSize(1), never which vet is returned
+> - **test-quality · gaps 2** — firstOfTwoPages() renders page 1 only: first/previous links never appear, and the page-number link alone satisfies the assertion; JSON unheld specialty is also untested
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology%20%26%20surgery"))
+> - **doc-fit · contradiction 2** — "The whole key set is application-controlled." versus PageRequest.of(page - 1, pageSize) built from the request's  page  parameter
+> - **doc-fit · noise 2** — The uncached-because-unbounded explanation stands in the ADR, the system-design Caching section, the VetRepository Javadoc, and partly in open question 5
+> - **doc-writing · clear 1** — "The  vets  cache keeps its current eviction question, neither widened nor settled."
+> - **doc-writing · concise 1** — "Only reads whose key set the application controls are cached under  vets " follows "The whole key set is application-controlled" in the same section
+> - **doc-writing · right-level 1** — PRD requirement prose: "That list is a supported surface again, and the narrowing is the first capability asked of it."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

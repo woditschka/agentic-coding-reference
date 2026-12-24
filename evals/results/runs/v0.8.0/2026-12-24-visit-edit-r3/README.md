@@ -64,28 +64,63 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±0.75) | 3.75 (±0) | 2.25 (±0) | 3.75 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.51. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $1.06. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 3 · test-quality 3.75 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.75
 
-> Placement is strong: the date rule moves to  Visit.isDateAcceptableOn(today) ,  Owner.correctVisit  updates through the aggregate root, and a detached binding target protects the stored visit. Some debt remains: the not-found check and message are duplicated in  loadPetWithVisit  and  correctVisit , and  emptyCorrectionOf  plus the GET handler's  model.put("visit", ...)  override is subtle, needing explanatory comments. Tests are behavior-named, use real persistence, registered cleanup and named defaults, and cover boundaries. However,  VisitCorrectionTest  boots the full context for eleven tests, repeats arrange blocks, and overlaps between stored-visit cases. Docs are thorough: ADR, index, PRD and system design all move. The principles' claim that a handler 'compares a date with the current day' is left partly stale, since the visit rule moved to  Visit .
+> - **design-fit · boundaries 2** — public void correctVisit(...), public Optional\<Visit> getVisit(int id), public boolean isDateAcceptableOn(...): every caller is in the owner package
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description") and @ModelAttribute(name = "pet", binding = false): no test fails without them
+> - **test-quality · independent 1** — pet.setType(this.types.findPetTypes().getFirst()); relies on unnamed seeded pet types
+> - **maintainability · one-place 1** — "Visit with id " + visitId + " not found for pet with id " + petId: check and message in both VisitController and Owner.correctVisit
+> - **maintainability · surprise 2** — loadPetWithVisit returns a new visit or emptyCorrectionOf(visitId), with cleared date and borrowed id; GET then "Replaces the loader's empty correction"
+> - **maintainability · test-coupling 1** — .containsPattern("\<h2>\\s*Visit\\s*\</h2>") and .contains("value=\"" + PAST_DATE + "\"") match markup as text
+> - **maintainability · test-weight 1** — theCorrectedVisitShouldBeStoredAndTheOwnerShown: stored values are proven again by thePetShouldKeepItsOtherVisitsAndGainNone
+> - **doc-fit · stale 1** — business rules that a domain-centric design would place inside the model live instead in the controllers
+> - **doc-fit · noise 1** — PRD states the missing link in the prose ("carries no link to it"), a Done-when bullet, and an open question
+> - **doc-writing · clear 1** — The constructor's default date is cleared, or a correction submitted without a date would store tomorrow. It carries the visit's id
+> - **doc-writing · right-level 1** — A correction binds to a request-scoped  Visit , so a refused one leaves the stored visit untouched
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 3.75 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.75
 
-> The date rule moves from the controller to  Visit.isDateAcceptableOn(today) , and edits enter through the root via  Owner.correctVisit , fitting the catalog. Debt remains: the visit lookup and its not-found message are duplicated in  loadPetWithVisit  and  Owner.correctVisit .  emptyCorrectionOf  needs a long comment to justify  setId / setDate(null) , and  initCorrectionForm  overwrites the loader's model attribute. Tests are behavior-named, use a real database, named defaults and registered cleanup, with date boundaries unit-tested. However,  theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave  makes two assertions over its table, and the framework-level suite is heavy, repeating setup across eleven tests. Documentation is thorough: a new non-goal ADR, amended predecessor and index, narrowed NG-5, REQ-VIS-003 with criteria, open questions, and updated system-design contracts and threats.
+> - **design-fit · model 1** — emptyCorrectionOf:  correction.setId(visitId); correction.setDate(null);  — a hollow Visit entity stands in for a correction
+> - **design-fit · boundaries 1** — public void correctVisit(...) ,  public Optional\<Visit> getVisit(int id) : public, with callers only inside the owner package
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description")  has no test that fails when it is removed
+> - **test-quality · independent 1** — pet.setType(this.types.findPetTypes().getFirst())  relies on seeded pet types the test neither creates nor names
+> - **maintainability · one-place 1** — "Visit with id " + visitId + " not found for pet with id " stands in both Owner.correctVisit and VisitController.loadPetWithVisit
+> - **maintainability · surprise 2** — "Replaces the loader's empty correction"; "It carries the visit's id so that a redisplayed form is not headed as a new visit"; date cleared against constructor default
+> - **maintainability · test-coupling 1** — .contains("value=\"" + PAST_DATE + "\"", ...)  and  .containsPattern("\<h2>\\s*Visit\\s*\</h2>")  match markup as text
+> - **maintainability · test-weight 1** — thePetShouldKeepItsOtherVisitsAndGainNone asserts the same stored date and description as theCorrectedVisitShouldBeStoredAndTheOwnerShown
+> - **doc-fit · stale 1** — "business rules that a domain-centric design would place inside the model live instead in the controllers and in the framework's validation machinery"
+> - **doc-fit · noise 1** — PRD states the absent link three times: "carries no link to it", "offers no link for correcting a visit", "reachable by address alone"
+> - **doc-writing · clear 1** — "The constructor's default date is cleared, or a correction submitted without a date would store tomorrow. It carries the visit's id"
+> - **doc-writing · right-level 1** — "A correction binds to a request-scoped  Visit , so a refused one leaves the stored visit untouched" in the component table
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3 · test-quality 3.75 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.75
 
-> The date rule moves from the controller to Visit.isDateAcceptableOn(today), and Owner.correctVisit updates through the aggregate root, with no new repository or service. Both match the architecture brief. Tests are behavior-named, use real persistence, named defaults and registered cleanup, and split unit rules from integration. Minor flaws: bare 'Pet with id ' literals, a new test in the Mockito-backed VisitControllerTests, and repeated blank/invalid-date setups. Maintainability suffers from the loader's dual role: emptyCorrectionOf sets an id and nulls the date, needing long comments, initCorrectionForm then overwrites that model entry, and the not-found check is duplicated in loadPetWithVisit and correctVisit. The ADR, index, PRD and system-design move together, but system-design still says cross-entity rules live in controllers, and the original PRD NG-5 confirmation sentence survives beside its narrowing.
+> - **design-fit · boundaries 2** — public Optional\<Visit> getVisit(int id); public void correctVisit(...); public boolean isDateAcceptableOn(...): all called only inside the owner package
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"): no test fails if this restriction is removed
+> - **test-quality · independent 1** — pet.setType(this.types.findPetTypes().getFirst()); relies on seeded pet types the test neither creates nor names
+> - **maintainability · one-place 1** — "Visit with id " + visitId + " not found for pet with id " + petId: same check and message in VisitController and Owner.correctVisit
+> - **maintainability · surprise 2** — loadPetWithVisit branches on null visitId, returns an empty Visit with id set and date cleared, which the GET handler then replaces
+> - **maintainability · test-coupling 1** — .contains("value=\"" + PAST_DATE + "\"", ...) and .containsPattern("\<h2>\\s*Visit\\s*\</h2>")
+> - **maintainability · test-weight 1** — thePetShouldKeepItsOtherVisitsAndGainNone already asserts the stored values that theCorrectedVisitShouldBeStoredAndTheOwnerShown checks
+> - **doc-fit · stale 1** — business rules that a domain-centric design would place inside the model live instead in the controllers
+> - **doc-fit · noise 1** — "the owner's record carries no link to it", repeated in a Done-when bullet and again in Open Questions
+> - **doc-writing · clear 1** — The constructor's default date is cleared, or a correction submitted without a date would store tomorrow. It carries the visit's id
+> - **doc-writing · right-level 1** — A correction binds to a request-scoped  Visit , so a refused one leaves the stored visit untouched
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

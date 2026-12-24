@@ -28,6 +28,51 @@
     "insertions": 51,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4074,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 5,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix is `int page = Math.max(requestedPage, 1);` in `OwnerController.processFindForm`. The Web controller row says normalizing a request parameter to its permitted range is binding, so this is the right layer and adds no business rule. Binding to `requestedPage` with `name = \"page\"` names the raw and normalized values clearly. The tests follow `the{Subject}Should{Outcome}`, use blank lines between phases, cover the boundary in a parameterized test and cover the search path. They have flaws: bare literals (`\"Franklin\"`, `\"2\"`, page number `1`), stub setup repeated across three tests, and an `argThat` page-number verify that partly repeats the `currentPage` assertion. The docs stay current: the PRD adds REQ-OWN-005 with done-when criteria, and system-design updates the OwnerController row.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix is the single line `int page = Math.max(requestedPage, 1);` in OwnerController.processFindForm. The Web controller catalog row sanctions this kind of parameter normalization as binding, so it sits in the right layer with no duplication. Tests are web-level, behavior-named (`theOwnerListShouldShowTheFirstPage...`, `theLastNameSearchShouldQuery...`) and phase-separated, and they use a parameterized table for 0 and -1. Deductions: the bare literals \"Franklin\", \"2\" and `getPageNumber() == 1` are mystery values. The `verify(...argThat(...))` interaction checks partly restate the `currentPage` model assertion. The above-one test largely repeats an existing class. Docs stay current: prd.md adds REQ-OWN-005 with acceptance criteria, and the OwnerController row in system-design.md records the normalization and the new requirement.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix `int page = Math.max(requestedPage, 1);` stays in `OwnerController.processFindForm`. The architecture principles call this kind of parameter normalization binding, not a business rule, so the controller is the right layer and nothing is duplicated. The tests use the `the{Subject}Should{Outcome}` naming and a `@ParameterizedTest` over 0 and -1. However, every test ends with a `verify(...argThat(pageable -> pageable.getPageNumber() == 0))` interaction assertion that repeats the observable `currentPage` model check. They also use bare literals (\"Franklin\", \"2\") and repeat the same `twoOwners` stubbing in each test. The above-one test probably repeats existing coverage. The PRD gains REQ-OWN-005 with acceptance criteria, and the system-design `OwnerController` row records the normalization. No visible claim is left stale.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-19T00:37:13+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,46 +97,186 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4074,
+    "cost_usd": 0.5698,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 5,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix is `int page = Math.max(requestedPage, 1);` in `OwnerController.processFindForm`. The Web controller row says normalizing a request parameter to its permitted range is binding, so this is the right layer and adds no business rule. Binding to `requestedPage` with `name = \"page\"` names the raw and normalized values clearly. The tests follow `the{Subject}Should{Outcome}`, use blank lines between phases, cover the boundary in a parameterized test and cover the search path. They have flaws: bare literals (`\"Franklin\"`, `\"2\"`, page number `1`), stub setup repeated across three tests, and an `argThat` page-number verify that partly repeats the `currentPage` assertion. The docs stay current: the PRD adds REQ-OWN-005 with done-when criteria, and system-design updates the OwnerController row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below 1 becomes page 1 for the full owner listing",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberOfZeroOrNegative"
+          },
+          {
+            "condition": "Requested page below 1 becomes page 1 for a last-name search",
+            "proven_by": "theLastNameSearchShouldQueryTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Requested page above 1 stays unchanged",
+            "proven_by": "theOwnerListShouldQueryTheRequestedPageForAPageNumberAboveOne"
+          },
+          {
+            "condition": "Request parameter \"page\" binds explicitly to requestedPage",
+            "proven_by": "theOwnerListShouldQueryTheRequestedPageForAPageNumberAboveOne"
+          },
+          {
+            "condition": "Current page shown for a page below 1 is 1",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberOfZeroOrNegative"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(eq(\"\"), argThat(pageable -> pageable.getPageNumber() == 0));",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theLastNameSearchShouldQueryTheFirstPageForAPageNumberBelowOne repeats the page=0 normalization, which runs before any last-name handling",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded | Grows with the clinic's owners",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix is the single line `int page = Math.max(requestedPage, 1);` in OwnerController.processFindForm. The Web controller catalog row sanctions this kind of parameter normalization as binding, so it sits in the right layer with no duplication. Tests are web-level, behavior-named (`theOwnerListShouldShowTheFirstPage...`, `theLastNameSearchShouldQuery...`) and phase-separated, and they use a parameterized table for 0 and -1. Deductions: the bare literals \"Franklin\", \"2\" and `getPageNumber() == 1` are mystery values. The `verify(...argThat(...))` interaction checks partly restate the `currentPage` model assertion. The above-one test largely repeats an existing class. Docs stay current: prd.md adds REQ-OWN-005 with acceptance criteria, and the OwnerController row in system-design.md records the normalization and the new requirement.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below 1 is normalized to page 1",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberOfZeroOrNegative"
+          },
+          {
+            "condition": "Page below 1 combined with a last-name search queries the first page",
+            "proven_by": "theLastNameSearchShouldQueryTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Page above 1 stays unchanged",
+            "proven_by": "theOwnerListShouldQueryTheRequestedPageForAPageNumberAboveOne"
+          },
+          {
+            "condition": "Request parameter \"page\" binds explicitly to requestedPage",
+            "proven_by": "theOwnerListShouldQueryTheRequestedPageForAPageNumberAboveOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(eq(\"\"), argThat(pageable -> pageable.getPageNumber() == 0));",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theLastNameSearchShouldQueryTheFirstPageForAPageNumberBelowOne repeats the page=0 normalization already caught by the parameterized test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded | Grows with the clinic's owners",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix `int page = Math.max(requestedPage, 1);` stays in `OwnerController.processFindForm`. The architecture principles call this kind of parameter normalization binding, not a business rule, so the controller is the right layer and nothing is duplicated. The tests use the `the{Subject}Should{Outcome}` naming and a `@ParameterizedTest` over 0 and -1. However, every test ends with a `verify(...argThat(pageable -> pageable.getPageNumber() == 0))` interaction assertion that repeats the observable `currentPage` model check. They also use bare literals (\"Franklin\", \"2\") and repeat the same `twoOwners` stubbing in each test. The above-one test probably repeats existing coverage. The PRD gains REQ-OWN-005 with acceptance criteria, and the system-design `OwnerController` row records the normalization. No visible claim is left stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Requested page below 1 is raised to page 1",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberOfZeroOrNegative"
+          },
+          {
+            "condition": "Page below 1 with a last-name search queries the first page",
+            "proven_by": "theLastNameSearchShouldQueryTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Requested page above 1 stays unchanged",
+            "proven_by": "theOwnerListShouldQueryTheRequestedPageForAPageNumberAboveOne"
+          },
+          {
+            "condition": "Request parameter named page binds to requestedPage",
+            "proven_by": "theOwnerListShouldQueryTheRequestedPageForAPageNumberAboveOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Owner list and last-name search: realistic size \"Unrecorded, treated as bounded\"",
+            "why_false": "The growth cell of the same row says it grows with the clinic's owners; only the page held per request is bounded."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(eq(\"\"), argThat(pageable -> pageable.getPageNumber() == 0));",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theLastNameSearchShouldQueryTheFirstPageForAPageNumberBelowOne repeats the same clamp already proven by the parameterized test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded | Grows with the clinic's owners",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "A request for a page numbered below 1 of the owner list shows the first page",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "with a fixed page size; one page of owners is held per request, so memory is bounded by the page size",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-19-owners-page-param-r3",

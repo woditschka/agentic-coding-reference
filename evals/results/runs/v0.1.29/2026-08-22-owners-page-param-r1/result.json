@@ -27,6 +27,50 @@
     "insertions": 33,
     "src_files_changed": 3
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4106,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The clamp is correct but sits at the wrong seam: `int currentPage = Math.max(page, FIRST_PAGE)` in `processFindForm` must then be threaded through two call sites, when `findPaginatedForOwnersLastName` \u2014 the one place that builds the `PageRequest` \u2014 would normalize once, and the newly documented rule (prd.md contract 4) lands in a controller the catalog says holds no rule. The inline comment restates the code the constant already names. Tests are behavior-named (`theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne`) and assert `currentPage` rather than just status, but `Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()))` calls a production constructor instead of a factory and names an owner page `tasks`. The integration test asserts status only, duplicating the slice coverage. PRD contract updated; the referenced system-design contracts section is untouched.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands where the request is bound: `int currentPage = Math.max(page, FIRST_PAGE)` in OwnerController.processFindForm, with a named constant instead of a literal and both call sites (findPaginatedForOwnersLastName, addPaginationModel) switched consistently \u2014 though clamping is arguably a listing rule the catalog places below the controller. Tests are behavior-named (`theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne`), parameterized over {0,-1}, and assert `model().attribute(\"currentPage\", 1)`. But `Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()))` is a misleading name plus a direct production constructor and an unnamed irrelevant value, violating the factory-method and no-mystery-value rules that bind new tests; the RestTemplate test only re-checks 200. PRD contract 4 keeps the visible docs current.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The clamp is minimal and idiomatic: FIRST_PAGE named, currentPage derived once, both call sites (OwnerController.java:112, 126) updated, no duplication. It stays a controller-level input adaptation rather than a new domain rule, though Math.max(page, FIRST_PAGE) is exactly the kind of rule extractable into a unit-testable seam, and instead it is covered by two framework-booting tests, widening the pyramid gap the principles flag. Test naming is exemplary BDD and the @ValueSource(ints = {0, -1}) boundary pair is right, but OwnerControllerTests.java:154 names the fixture `tasks` (misleading for owners) and calls `new Owner()` directly, violating the factory-method rule binding tests written now. The PRD requirement 4 lands; the contracts section it links is not visibly refreshed.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-22T16:24:01+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,175 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4106,
+    "cost_usd": 0.296,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The clamp is correct but sits at the wrong seam: `int currentPage = Math.max(page, FIRST_PAGE)` in `processFindForm` must then be threaded through two call sites, when `findPaginatedForOwnersLastName` \u2014 the one place that builds the `PageRequest` \u2014 would normalize once, and the newly documented rule (prd.md contract 4) lands in a controller the catalog says holds no rule. The inline comment restates the code the constant already names. Tests are behavior-named (`theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne`) and assert `currentPage` rather than just status, but `Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()))` calls a production constructor instead of a factory and names an owner page `tasks`. The integration test asserts status only, duplicating the slice coverage. PRD contract updated; the referenced system-design contracts section is untouched.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page",
+            "proven_by": "theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Owner query receives the clamped page instead of the raw value",
+            "proven_by": "theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Pagination model receives the clamped page as currentPage",
+            "proven_by": "theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page above 1 is passed through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListShouldTreatAPageBelowTheFirstAsTheFirstPage asserts only `assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK)`; the controller test's currentPage check catches a wrong page",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "`FIRST_PAGE = 1` is added while `@RequestParam(defaultValue = \"1\") int page` still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "PetClinicIntegrationTests repeats `@ValueSource(ints = { 0, -1 })` with a status check the controller test already makes",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A request for a page before the first of the listed matches shows the first page\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands where the request is bound: `int currentPage = Math.max(page, FIRST_PAGE)` in OwnerController.processFindForm, with a named constant instead of a literal and both call sites (findPaginatedForOwnersLastName, addPaginationModel) switched consistently \u2014 though clamping is arguably a listing rule the catalog places below the controller. Tests are behavior-named (`theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne`), parameterized over {0,-1}, and assert `model().attribute(\"currentPage\", 1)`. But `Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner()))` is a misleading name plus a direct production constructor and an unnamed irrelevant value, violating the factory-method and no-mystery-value rules that bind new tests; the RestTemplate test only re-checks 200. PRD contract 4 keeps the visible docs current.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to first page before the owner query",
+            "proven_by": "theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne; theOwnerListShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Model's currentPage shows 1 when the requested page is below 1",
+            "proven_by": "theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListShouldTreatAPageBelowTheFirstAsTheFirstPage asserts only `isEqualTo(HttpStatus.OK)`, never which page; the controller test checks currentPage",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "`private static final int FIRST_PAGE = 1;` beside the literal `@RequestParam(defaultValue = \"1\") int page`",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "PetClinicIntegrationTests repeats `@ValueSource(ints = { 0, -1 })` and the 200 status check already in OwnerControllerTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A request for a page before the first of the listed matches shows the first page rather than an error.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The clamp is minimal and idiomatic: FIRST_PAGE named, currentPage derived once, both call sites (OwnerController.java:112, 126) updated, no duplication. It stays a controller-level input adaptation rather than a new domain rule, though Math.max(page, FIRST_PAGE) is exactly the kind of rule extractable into a unit-testable seam, and instead it is covered by two framework-booting tests, widening the pyramid gap the principles flag. Test naming is exemplary BDD and the @ValueSource(ints = {0, -1}) boundary pair is right, but OwnerControllerTests.java:154 names the fixture `tasks` (misleading for owners) and calls `new Owner()` directly, violating the factory-method rule binding tests written now. The PRD requirement 4 lands; the contracts section it links is not visibly refreshed.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page for the owner query",
+            "proven_by": "theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 shows currentPage 1 in the model",
+            "proven_by": "theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListShouldTreatAPageBelowTheFirstAsTheFirstPage asserts only HttpStatus.OK, not that the first page is shown; the controller test checks currentPage",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "Integration test repeats @ValueSource(ints = { 0, -1 }) and the OK status check already made by the controller test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "A request for a page before the first of the listed matches shows the first page rather than an error.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-22-owners-page-param-r1",

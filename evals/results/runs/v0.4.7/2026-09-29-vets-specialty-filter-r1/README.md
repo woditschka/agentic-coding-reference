@@ -68,28 +68,61 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0.25) | 3.5 (±0) | 2.75 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.16. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.64. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Placement is right: normalization stays in  VetController.normalize  (binding, not a business rule), matching lives in  VetRepository.findDistinctBySpecialtiesNameIgnoreCase , no new type or layer is invented, and the cache decision is recorded rather than smuggled in. Tests read as specifications ( theVetPagePaginationLinksShouldCarryTheSpecialty ), use named constants and a  createASpecialty  factory, and cover blank, prefix, no-match and multi-specialty cases; deductions for extending Mockito stubbing of  VetRepository  where the principles ask a new test to try a real or hand-written double first, and for reusing  NARROWED_PAGE_COUNT  inside  theUnnarrowedVetPagePaginationLinksShouldCarryNoSpecialty . The four-arg  pageLink  fragment called with  null, null  is workable but cryptic. Documentation is thorough: PRD REQ-VET-003, NG-9 narrowing, both ADRs indexed, contracts, security inputs/outputs, and the removed known defect all move.
+> - **test-quality · proof 2** — theVetPageShouldPaginateOverTheNarrowedList stubs any(Pageable.class) with a fixed middle page; it passes if the controller always requests page one
+> - **test-quality · gaps 2** — No test proves narrowed reads stay uncached, /vets with an unmatched specialty returns 200 and empty vetList, or pageLink titles and icons
+> - **maintainability · surprise 1** — Self-referencing fragment after \</body>, explained only by comment: "Outside \<body>, so the layout never renders it in place"
+> - **maintainability · test-coupling 1** — return "href=\"" + VET_PAGE + "?" + PAGE + "=" + page + "&amp;" + SPECIALTY
+> - **maintainability · test-weight 1** — theVetPageShouldListOnlyVetsHoldingTheRequestedSpecialty repeats the listVets assertion of theVetPageShouldPaginateOverTheNarrowedList with the same stub
+> - **doc-fit · contradiction 1** — "Each point below is unrequested and carries no contract" precedes "settled in system-design.md#contracts: it matches"
+> - **doc-fit · noise 2** — Whole-name, case-ignoring, uncached narrowing is explained in the contracts paragraph, VetRepository row, Scale and Load row, ADR and Javadoc
+> - **doc-writing · clear 1** — "A name the clinic holds as no specialty at all narrows to an empty directory, not a failure."
+> - **doc-writing · concise 1** — NG-9 ADR states the same narrowing in the quoted decision, in option 3 and again under Decision
+> - **doc-writing · exact 1** — "At the recorded directory size this is negligible."
+> - **doc-writing · right-level 1** — PRD NG-9 rationale carries change history: "Narrowed 2026-09-29"; a settled question stays struck through in Open Questions
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Matching lands in  VetRepository  as derived queries ( findDistinctBySpecialtiesNameIgnoreCase ), and the controller only binds/normalizes ( normalize ), which the catalog's Web controller row explicitly permits — no new controller rule. The template's self-referencing  pageLink  fragment, wrapped in  th:block th:if  around  \<a th:replace>  and parked outside  \<body> , is the one awkward seam;  th:if  on the anchor would suffice. Tests are behavior-named and constant-driven ( RADIOLOGY_PREFIX ,  NARROWED_VET_COUNT  derived from page size), parameterized for case/blank cases, and phase-separated; the deductions are expanded Mockito stubbing of an internal repository without a noted exception, and  NARROWED_PAGE_COUNT / middlePageOfThree  reused in  theUnnarrowedVetPagePaginationLinksShouldCarryNoSpecialty , where the name misleads. Docs move fully: NG-9 narrowing, REQ-VET-003, superseded note, contracts rows, removed defect row, vocabulary, two ADRs.
+> - **test-quality · proof 2** — theVetPageShouldPaginateOverTheNarrowedList stubs any(Pageable.class); a wrong page request still passes, and the repository test checks only getTotalElements()
+> - **test-quality · gaps 1** — "Narrowed directory reads go through VetRepository derived queries that carry no cache annotation": no test proves it
+> - **maintainability · surprise 1** — "Outside \<body>, so the layout never renders it in place": fragment placement is a trick understood only through its comment
+> - **maintainability · test-coupling 1** — return "href=\"" + VET_PAGE + "?" + PAGE + "=" + page + "&amp;" + SPECIALTY + "="
+> - **maintainability · test-weight 1** — theVetPageShouldListOnlyVetsHoldingTheRequestedSpecialty repeats the listVets assertion of theVetPageShouldPaginateOverTheNarrowedList
+> - **doc-fit · contradiction 2** — "A narrowed request always costs one database query", while the code returns a Page with a count and eagerly mapped specialties
+> - **doc-fit · noise 2** — "Narrowed reads bypass the vet cache" is repeated in the ADR, contracts paragraph, VetRepository row, scale table and Javadoc
+> - **doc-writing · clear 1** — "Each point below is unrequested and carries no contract", followed by a struck-through point that is settled
+> - **doc-writing · concise 1** — "A request for free-text veterinarian search proceeds only on a new owner decision recorded at intake. The request itself never reopens the row."
+> - **doc-writing · exact 1** — "At the recorded directory size this is negligible."
+> - **doc-writing · right-level 1** — "Narrowed 2026-09-29 — \[ADR\]" puts change history in the PRD's non-goal rationale
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Matching stays in  VetRepository  as derived  findDistinctBySpecialtiesNameIgnoreCase  queries (paged and unpaged);  VetController.normalize  only strips/blank-drops the parameter, which the catalog calls binding, so no business rule lands in the controller and no new type is needed. Docs move everywhere the change touches: narrowed NG-9 row plus its ADR, fresh REQ-VET-003 with done-when clauses, superseded note keeping REQ-VET-002 withdrawn, contracts table, new Scale and Load rows, security inputs/outputs, the removed known-defect row, and the new vocabulary entry. Tests are behavior-named with named data, but expand Mockito stubs without the conscious-exception the policy asks, and  DOUGLAS_ID = 3  silently assumes seed data. The four-arg  pageLink  fragment called with positional nulls is the roughest surface.
+> - **test-quality · proof 2** — theVetPageShouldPaginateOverTheNarrowedList stubs any(Pageable.class) to return the middle page, so it passes if the controller always requests page one
+> - **test-quality · gaps 2** — No test proves uncached narrowed reads, an empty JSON vetList for an unmatched specialty, or the pageLink fragment's title and icon
+> - **maintainability · surprise 1** — Outside \<body>, so the layout never renders it in place.
+> - **maintainability · test-coupling 1** — return "href=\"" + VET_PAGE + "?" + PAGE + "=" + page + "&amp;" + SPECIALTY + "="
+> - **maintainability · test-weight 1** — theVetPageShouldPaginateOverTheNarrowedList repeats the listVets assertion of theVetPageShouldListOnlyVetsHoldingTheRequestedSpecialty
+> - **doc-fit · contradiction 2** — A narrowed request always costs one database query. / Page\<Vet> findDistinctBySpecialtiesNameIgnoreCase(String specialty, Pageable pageable)
+> - **doc-fit · noise 1** — Narrowed reads bypass the vet cache; repeated in the VetRepository row, the Scale and Load row, and the repository Javadoc
+> - **doc-writing · clear 1** — A name the clinic holds as no specialty at all narrows to an empty directory, not a failure.
+> - **doc-writing · exact 1** — At the recorded directory size this is negligible.
+> - **doc-writing · right-level 1** — NG-9 was narrowed by owner decision (2026-09-29) for veterinarians only
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

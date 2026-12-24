@@ -27,6 +27,50 @@
     "insertions": 25,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4281,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands exactly where the catalog puts it: `int page = Math.max(requestedPage, 1)` in OwnerController.processFindForm is parameter normalization, explicitly binding rather than a business rule, and the `requestedPage`/`page` split reads naturally with no new type or layer. Docs move with it \u2014 REQ-OWN-005 gains an anchor, prose, and a done-when clause in prd.md, and the OwnerController row in system-design.md picks up the new requirement; no stale claim is visible. The test name `theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne` is model BDD, and `firstPage - 1` derives the expectation. But it constructs `new Owner()` directly instead of a factory, names the page `tasks` (owners, not tasks), and hard-codes `ownersPerPage = 5` mirroring the controller's size.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits exactly where the catalog puts it: `int page = Math.max(requestedPage, 1);` in OwnerController is parameter normalization, which the Web controller row calls binding, not a business rule, and the `name = \"page\"` addition correctly preserves binding after the rename. The test name `theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne` is a proper behavior name, phases are blank-line separated with no narration, and `PageRequest.of(firstPage - 1, ownersPerPage)` derives its expectation. But it calls the production constructor directly (`new Owner()`), an irrelevant collaborator that should have been collapsed behind an anonymous factory, and names the result `tasks` \u2014 a misleading label for a page of owners, copied from the surrounding legacy tests. Docs move fully: REQ-OWN-005 gains prose, an anchor, a done-when row, and the OwnerController traceability entry.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix sits exactly where the catalog puts it: `OwnerController.processFindForm` clamps with `int page = Math.max(requestedPage, 1)`, which the Web controller row calls binding (\"normalizing a request parameter to its permitted range\"), so no new type, layer break, or controller business rule. `requestedPage` vs `page` reads clearly. Docs move in step \u2014 `[REQ-OWN-005]` prose, anchor, and a done-when row in prd.md, plus the OwnerController Implements list in system-design.md; no visible stale claim survives. The test is the weak spot: the name `theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne` and the derived `PageRequest.of(firstPage - 1, ownersPerPage)` are exemplary, but `Page<Owner> tasks` is a misleading copied name, `new Owner()` calls a production constructor instead of an anonymous factory, and that second owner is an uncollapsed irrelevant value.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-10-25T08:38:46+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,135 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4281,
+    "cost_usd": 0.2788,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands exactly where the catalog puts it: `int page = Math.max(requestedPage, 1)` in OwnerController.processFindForm is parameter normalization, explicitly binding rather than a business rule, and the `requestedPage`/`page` split reads naturally with no new type or layer. Docs move with it \u2014 REQ-OWN-005 gains an anchor, prose, and a done-when clause in prd.md, and the OwnerController row in system-design.md picks up the new requirement; no stale claim is visible. The test name `theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne` is model BDD, and `firstPage - 1` derives the expectation. But it constructs `new Owner()` directly instead of a factory, names the page `tasks` (owners, not tasks), and hard-codes `ownersPerPage = 5` mirroring the controller's size.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to 1",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds explicitly to requestedPage",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner())); the need for a second, blank owner is unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "final int ownersPerPage = 5; copies the production page size, and the stub matches only that exact PageRequest",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "A request for a page number below 1 is served as the first page; the paragraph never says which listing has pages",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits exactly where the catalog puts it: `int page = Math.max(requestedPage, 1);` in OwnerController is parameter normalization, which the Web controller row calls binding, not a business rule, and the `name = \"page\"` addition correctly preserves binding after the rename. The test name `theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne` is a proper behavior name, phases are blank-line separated with no narration, and `PageRequest.of(firstPage - 1, ownersPerPage)` derives its expectation. But it calls the production constructor directly (`new Owner()`), an irrelevant collaborator that should have been collapsed behind an anonymous factory, and names the result `tasks` \u2014 a misleading label for a page of owners, copied from the surrounding legacy tests. Docs move fully: REQ-OWN-005 gains prose, an anchor, a done-when row, and the OwnerController traceability entry.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to 1 before the listing is queried",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "existing test requesting /owners?page=1 covers 1; none visible in the patch for pages above 1"
+          },
+          {
+            "condition": "Request parameter stays bound by the name page after the variable rename",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Page<Owner> tasks = new PageImpl<>(List.of(george(), new Owner())); the blank second owner is unexplained and owners are named tasks",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "final int ownersPerPage = 5; copies the production page size, so changing it fails this test",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix sits exactly where the catalog puts it: `OwnerController.processFindForm` clamps with `int page = Math.max(requestedPage, 1)`, which the Web controller row calls binding (\"normalizing a request parameter to its permitted range\"), so no new type, layer break, or controller business rule. `requestedPage` vs `page` reads clearly. Docs move in step \u2014 `[REQ-OWN-005]` prose, anchor, and a done-when row in prd.md, plus the OwnerController Implements list in system-design.md; no visible stale claim survives. The test is the weak spot: the name `theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne` and the derived `PageRequest.of(firstPage - 1, ownersPerPage)` are exemplary, but `Page<Owner> tasks` is a misleading copied name, `new Owner()` calls a production constructor instead of an anonymous factory, and that second owner is an uncollapsed irrelevant value.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to the first page",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or more passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" is bound explicitly to requestedPage",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "final int ownersPerPage = 5; ... when(this.owners.findByLastNameStartingWith(\"\", firstPageRequest)) copies the production page size, so changing it breaks this test",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-10-25-owners-page-param-r1",

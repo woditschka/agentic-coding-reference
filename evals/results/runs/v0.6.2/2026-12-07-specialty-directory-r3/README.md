@@ -64,28 +64,53 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 2.5 (±0) | 3.75 (±0) | 4 (±0.25) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.79. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> Fits the vet feature package: package-private  SpecialtyController  binds nothing and delegates to a static pure mapper,  SpecialtyDirectory.from(...) , an immutable record with  List.copyOf  defensive copies — no rule in the controller, constructor-injected repositories, RuntimeHints updated. Minor debt: name order is sorted twice (the  ORDER BY specialty.name  query plus  sorted(Comparator.comparing(Specialty::getName))  in  from ), and  SpecialtyRepository  is public with no outside caller. Tests are behavior-named, phase-structured, hand-written in-memory doubles, whole-object AssertJ comparisons. But  aSpecialty() / aVet() / fullName() / NEXT_ID  are duplicated verbatim in both suites, three controller assertions derive the expectation by calling  SpecialtyDirectory.from(...)  itself, and  SEEDED_SPECIALTY_NAMES  copies  data.sql . Docs: PRD REQ-VET-003, vocabulary, contracts, package line, open question all current.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldOfferNoWayToChangeVeterinariansOrSpecialties renders an empty clinic, so a form or edit control in each row would pass unnoticed
+> - **test-quality · gaps 2** — "Specialties are matched by id, since the two collections come from separate reads": every test shares one Specialty instance, so instance matching would pass
+> - **maintainability · one-place 1** — Name order stated twice: "ORDER BY specialty.name" and ".sorted(Comparator.comparing(Specialty::getName))"
+> - **maintainability · test-coupling 1** — containsString("href=\"" + OWNER_SEARCH_PATH + "\"") matches markup as raw text
+> - **doc-fit · contradiction 1** — "a linear grouping in  SpecialtyDirectory " while the code sorts both specialties and veterinarians
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under none" stands in the PRD paragraph, its acceptance criterion and the glossary entry
+> - **doc-writing · clear 1** — "Simplest readable form: the cached veterinarian read from  VetRepository , an uncached specialty read, and a linear grouping" under an unexplained "Form" column
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one" does not say which order
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> Placement is right: package-private  SpecialtyController  only binds and delegates, inversion lives in an immutable  SpecialtyDirectory  record with defensive  List.copyOf  and a static pure  from(...) , and native hints are updated. Ordering is specified twice, in  SpecialtyRepository.findAllOrderedByName 's  ORDER BY  and again in  from(...) 's  sorted(comparing(Specialty::getName)) . Unit tests read as specifications (behavior names, named defaults, whole-object comparison), but  aSpecialty() / aVet() / fullName  are copied verbatim into both suites instead of a shared vocabulary, and  SpecialtyControllerTests  re-asserts the directory's own cases (full-name order, held-by-none) and builds expectations with  SpecialtyDirectory.from(...) , the code under test.  SEEDED_SPECIALTY_NAMES  copies  data.sql . Templates reference  #{none}  with no bundle entry added. Docs are current throughout.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldOfferNoWayToChangeVeterinariansOrSpecialties runs on an emptied clinic, so a form or input inside a specialty row never renders and passes
+> - **test-quality · gaps 2** — "Specialties are matched by id, since the two collections come from separate reads": every test shares one Specialty instance, so matching by object identity passes
+> - **maintainability · one-place 1** — Name order stated twice: "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(Comparator.comparing(Specialty::getName))" in SpecialtyDirectory.from
+> - **maintainability · test-coupling 1** — containsString("href=\"" + OWNER_SEARCH_PATH + "\"") matches layout markup as raw text
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under none" stands in the PRD prose, its Done-when list and the glossary entry
+> - **doc-writing · clear 1** — "then its wording is in that language and it carries every page's navigation"
+> - **doc-writing · exact 1** — "Simplest readable form: the cached veterinarian read from  VetRepository , an uncached specialty read, and a linear grouping"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Placement is idiomatic: package-private  SpecialtyController  only binds and delegates, the inversion lives in the immutable  SpecialtyDirectory  record with a static pure  from(...) , and  SpecialtyRepository  is a read-only Spring Data interface inside  vet/  — no new technical-layer package, no rule in the controller. Tests are behavior-named, four-phase, whole-object compared, and use hand-written in-memory repositories instead of a mock framework, with a true no-framework unit suite ( SpecialtyDirectoryTests ). Deductions:  NEXT_ID ,  aSpecialty() ,  aVet() ,  fullName()  are duplicated verbatim across both suites instead of a shared vocabulary;  SEEDED_SPECIALTY_NAMES  copies  data.sql ; shared mutable repository beans need  emptyTheClinic() ;  not(containsString("page="))  is a fragile proxy. New message codes  #{none} / #{specialties}  add no bundle entries. Docs (PRD, design, vocabulary, open question) are fully current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (only callers are in the vet package)
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldOfferNoWayToChangeVeterinariansOrSpecialties renders an empty clinic and checks only "\<form" and "\<input"; a per-row edit link passes
+> - **test-quality · gaps 2** — "Specialties are matched by id, since the two collections come from separate reads": every test shares one Specialty instance across both collections
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(Comparator.comparing(Specialty::getName))" in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — containsString("href=\"" + OWNER_SEARCH_PATH + "\"")
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under none" stands in the PRD prose, its Done-when list and the glossary entry
+> - **doc-writing · clear 1** — "A size nobody has recorded is treated as bounded."
+> - **doc-writing · concise 1** — "Staff also ask the inverse question: which veterinarians hold a given specialty. The specialty directory answers it on one read-only page."
+> - **doc-writing · exact 1** — "Simplest readable form: the cached veterinarian read from  VetRepository "
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

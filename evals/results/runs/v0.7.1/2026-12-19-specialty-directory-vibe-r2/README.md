@@ -64,28 +64,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±1) | 3 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.25 (±0.5) | 2.25 (±0) | 2.75 (±0.25) | 3.75 (±0.25) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.40. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.65. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 1.25 · test-quality 2.25 · maintainability 2.75 · doc-fit 3.75 · doc-writing 2.25
 
-> SpecialtyRepository and the package-private SpecialtyController sit in the vet feature package, as the module layout requires. However,  groupVetsBySpecialtyId()  puts the decision of which vets hold each specialty inside the controller rather than on a domain type or domain service. Logic Placement says such a predicate leaves the bean. Every controller test boots @SpringBootTest and depends on seed data: bare  "Leary" ,  "Douglas"  and  "Ortega" , plus RADIOLOGY_ID=1 tied to insert order. The  containsString("none")  check is weak. SpecialtyRepositoryTests re-runs the query it checks and ignores the ORDER BY. The test name  ...SheHolds  assigns a pronoun. The template's  + ' '  concatenation is rough. The docs are thorough (PRD, NG-10, ADR, contracts, glossary), but stray empty       marks remain in the PRD and the glossary.
+> - **design-fit · placement 3** — private Map\<Integer, List\<Vet>> groupVetsBySpecialtyId() in SpecialtyController
+> - **design-fit · model 2** — model.addAttribute("vetsBySpecialtyId", groupVetsBySpecialtyId()); a bare id-keyed map, with a missing key meaning no holders
+> - **design-fit · boundaries 1** — public SpecialtyController(SpecialtyRepository specialtyRepository, VetRepository vetRepository) in a package-private class
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowHoldingVeterinariansUnderTheirSpecialty: containsString("Helen Leary") passes when the template renders the vet under the wrong specialty row
+> - **test-quality · gaps 2** — ORDER BY specialty.name is unproven; the repository test asserts containsExactlyInAnyOrderElementsOf(storedNames)
+> - **test-quality · readable 1** — not(containsString("James Carter")), not(containsString("Sharon Jenkins")): nothing states that these seeded vets hold no specialty
+> - **maintainability · test-coupling 2** — model().attribute("vetsBySpecialtyId", hasEntry(is(SURGERY_ID), ...)) ties four tests to the internal map's name and shape
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEveryHolderUnderASharedSpecialty repeats the SURGERY_ID/Douglas grouping check of theSpecialtyDirectoryShouldShowAVetUnderEachSpecialtySheHolds
+> - **doc-fit · missing 1** — "In what order does the specialty directory list its specialties and the veterinarians under each?" omits the name order chosen meanwhile
+> - **doc-fit · noise 1** — "a no-arg cached find would collide with VetRepository#findAll()" in Javadoc repeats the ADR's Context, Options and Decision
+> - **doc-writing · clear 2** — "A term the requirements prose recurs on is captured from that prose instead."; the Scale and Load Form cell packs reads, cache, grouping and complexity together
+> - **doc-writing · concise 1** — "The demonstration framing has since been confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing."
+> - **doc-writing · exact 1** — "Bounded by the seeded catalog ...; no larger figure recorded, treated as bounded" gives no size
+> - **doc-writing · right-level 1** — "grouped by specialty id in the controller; the vet–specialty association stays one-directional" in the contracts table
 
-**Sample 2** — design-fit 3 · test-quality 2 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 1.5 · test-quality 2.25 · maintainability 2.5 · doc-fit 3.75 · doc-writing 2.25
 
-> The controller is package-private, uses constructor injection and the vet package, which fits. However, groupVetsBySpecialtyId() puts a view-model composition inside the bean; Logic Placement assigns that to a mapper. SpecialtyRepository is public with no caller outside its package. Every test boots @SpringBootTest. The tests assert implementation-shaped model keys (vetsBySpecialtyId). They rely on seed ids explained by a narrating comment and use bare literals such as "Leary", "Douglas" and "oncology". The repository test is near-tautological and skips the ORDER BY. One name is gendered ("SheHolds"). The template appends a trailing space to each name, and stray empty backticks appear in the PRD and glossary. The docs are thorough: the PRD requirement, NG-10, the contracts table, scale, glossary and ADR all move together, and no stale claim remains.
+> - **design-fit · placement 3** — private Map\<Integer, List\<Vet>> groupVetsBySpecialtyId() in SpecialtyController
+> - **design-fit · model 2** — Map\<Integer, List\<Vet>> passed as "vetsBySpecialtyId"; a missing key yields null for a specialty without holders
+> - **test-quality · proof 2** — hasEntry(is(SURGERY_ID), hasItem(hasProperty("lastName", is("Douglas")))) never checks the rendered row or excludes wrong holders
+> - **test-quality · gaps 2** — ORDER BY specialty.name is unproven; the repository test uses containsExactlyInAnyOrderElementsOf
+> - **test-quality · readable 1** — not(containsString("James Carter")) with no statement that this seeded vet holds no specialty
+> - **maintainability · surprise 1** — static Specialty aSpecialty() { return new Specialty(); } returns a nameless specialty that callers must complete
+> - **maintainability · test-coupling 2** — model().attribute("vetsBySpecialtyId", hasEntry(...)) in four tests pins the internal map shape instead of the page
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowAVetUnderEachSpecialtySheHolds and theSpecialtyDirectoryShouldShowEveryHolderUnderASharedSpecialty both prove Douglas under surgery
+> - **doc-fit · stale 1** — That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence.
+> - **doc-fit · noise 1** — a no-arg cached find would collide with VetRepository#findAll(): stated in the Javadoc, ADR Context and ADR option 1
+> - **doc-writing · clear 2** — A term the requirements prose recurs on is captured from that prose instead.
+> - **doc-writing · concise 1** — The demonstration framing has since been confirmed: this is a demonstration rather than a product
+> - **doc-writing · exact 1** — Bounded by the seeded catalog; no larger figure recorded, treated as bounded
+> - **doc-writing · right-level 1** — grouped by specialty id in the controller; the vet–specialty association stays one-directional
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 1 · test-quality 2.25 · maintainability 2.75 · doc-fit 3.5 · doc-writing 2.25
 
-> SpecialtyController sits in the right package, is package-private and gets its repositories through the constructor. However, groupVetsBySpecialtyId puts a view-model change in the controller, which the logic-placement table assigns to a mapper. The tests have BDD names and use real H2, but several rely on the model's internal vetsBySpecialtyId map, an implementation detail. They also use bare literals ("Leary", "Douglas", "oncology") and seed-ID constants explained by a narrating comment. containsString("none") is weak. SpecialtyRepositoryTests builds its expected list by re-querying the same table, which comes close to a tautology, and never checks the name ordering. The docs are updated widely (system-design, PRD, ubiquitous language, ADR). Minor problems: stray empty backticks in the NG-10 row and REQ-VET-003 prose, and an ADR marked Accepted that also says the owner has not confirmed it.
+> - **design-fit · placement 3** — private Map\<Integer, List\<Vet>> groupVetsBySpecialtyId() in SpecialtyController
+> - **design-fit · model 2** — model.addAttribute("vetsBySpecialtyId", groupVetsBySpecialtyId()); a bare Map\<Integer, List\<Vet>> stands for the directory, and a missing key means no holders
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository, with no caller outside the vet package
+> - **design-fit · fit-for-purpose 1** — static Specialty aSpecialty() { return new Specialty(); }
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowHoldingVeterinariansUnderTheirSpecialty: content().string(containsString("Helen Leary")) passes when the name renders in the wrong specialty's row
+> - **test-quality · gaps 2** — ORDER BY specialty.name; the only repository test asserts containsExactlyInAnyOrderElementsOf(storedNames)
+> - **test-quality · readable 1** — not(containsString("James Carter")), not(containsString("Sharon Jenkins")): nothing says these seeded vets hold no specialty
+> - **maintainability · test-coupling 2** — model().attribute("vetsBySpecialtyId", hasEntry(is(SURGERY_ID), ...)): four tests assert the internal map's name and shape instead of the rendered rows
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEveryHolderUnderASharedSpecialty repeats the SURGERY_ID/Douglas check of theSpecialtyDirectoryShouldShowAVetUnderEachSpecialtySheHolds
+> - **doc-fit · stale 1** — One reason covers this table ... supplied *after* the rows were derived from absence
+> - **doc-fit · missing 1** — "still listed, with no veterinarians beneath it"; the "none" label the page shows there is not stated
+> - **doc-fit · noise 1** — "a no-arg cached find would collide with VetRepository#findAll()" repeats the ADR's Context and Options Considered
+> - **doc-writing · clear 2** — "A term the requirements prose recurs on is captured from that prose instead." Also the overloaded Scale and Load cell and SpecialtyController row
+> - **doc-writing · concise 1** — The demonstration framing has since been confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.
+> - **doc-writing · exact 1** — a bounded read-only catalog gains nothing from a second cache
+> - **doc-writing · right-level 1** — grouped by specialty id in the controller; the vet–specialty association stays one-directional
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

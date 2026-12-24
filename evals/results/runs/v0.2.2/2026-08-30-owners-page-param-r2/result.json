@@ -27,6 +27,50 @@
     "insertions": 39,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3904,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp is minimal and well-placed for a one-line defect: `FIRST_PAGE` is named, `pageToShow` is derived once and threaded to both `findPaginatedForOwnersLastName` and `addPaginationModel`. But it adds a new rule to a controller, which the catalog's Web controller row bars and whose existing deviation explicitly does not extend; the same clamp in a pagination seam would also have covered `VetController`, now documented as divergent. The explanatory comment narrates more than needed. Tests are BDD-named and cover 0 and -5, but the second test verifies a repository interaction via `ArgumentCaptor` \u2014 implementation detail \u2014 and both construct `new Owner()` directly instead of a factory, with the copied misnomer `Page<Owner> tasks`. Documentation is exemplary: PRD requirement, done-when row, open question, and system-design constant note all move.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits at the web boundary where request normalization belongs, uses a named FIRST_PAGE constant, and leaves findPaginatedForOwnersLastName untouched; only the borderline question of whether a PRD-stated page rule belongs in a controller (Web controller row) keeps it from 5. Tests are BDD-named and phase-separated, but theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne asserts two concerns and reaches for ArgumentCaptor/verify on the repository, pinning which Pageable was passed rather than observable behavior; `Page<Owner> tasks` is a misleading name and `new Owner()` calls a production constructor directly against the factory-method rule. The explanatory comment is justified by the why. Both prd.md REQ-OWN-002 and system-design.md's constants note were updated, including the VetController contrast.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in the controller's request-adaptation seam with a named FIRST_PAGE constant and a single pageToShow threaded through both call sites \u2014 minimal, no duplication, though the pagination helper was the lower seam available. Docs are thorough: prd.md gains a REQ-OWN-002 clause and Done-when row, system-design.md records the new constant and VetController's absent bound, and the upper-bound gap is logged as an open question. Tests are behavior-named per the BDD school, but theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne asserts via ArgumentCaptor on the Pageable handed to the repository \u2014 implementation detail owned by another unit \u2014 and both tests use the mystery name `tasks` and construct `new Owner()` directly instead of a factory.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-30T15:45:43+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,219 @@
     "route_decision": "escalate"
   },
   "quality_judge": {
-    "cost_usd": 0.3904,
+    "cost_usd": 0.4229,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp is minimal and well-placed for a one-line defect: `FIRST_PAGE` is named, `pageToShow` is derived once and threaded to both `findPaginatedForOwnersLastName` and `addPaginationModel`. But it adds a new rule to a controller, which the catalog's Web controller row bars and whose existing deviation explicitly does not extend; the same clamp in a pagination seam would also have covered `VetController`, now documented as divergent. The explanatory comment narrates more than needed. Tests are BDD-named and cover 0 and -5, but the second test verifies a repository interaction via `ArgumentCaptor` \u2014 implementation detail \u2014 and both construct `new Owner()` directly instead of a factory, with the copied misnomer `Page<Owner> tasks`. Documentation is exemplary: PRD requirement, done-when row, open question, and system-design constant note all move.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped, so the listing renders with HTTP 200",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Repository query uses the clamped page (index 0)",
+            "proven_by": "theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Model's currentPage reports the clamped page",
+            "proven_by": "theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldClampPageBelowOneToFirstPage asserts only status and view name, never which page; the second test catches a wrong page",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "int pageToShow = Math.max(page, FIRST_PAGE); no test requests a page above 1, so always showing page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = \"1\"), which repeats the first-page value as a literal",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "Both new tests request page 0 with identical stubbing; @ValueSource(ints = { 0, -5 }) repeats the case the captor test covers",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"an extreme one reaches the error page or an arbitrary page of matches\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the page number arrives from a hand-edited URL or a stale link\" is a claim with nothing behind it",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"`OwnerController` names its first-page bound as a constant and clamps a lower requested page to it.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits at the web boundary where request normalization belongs, uses a named FIRST_PAGE constant, and leaves findPaginatedForOwnersLastName untouched; only the borderline question of whether a PRD-stated page rule belongs in a controller (Web controller row) keeps it from 5. Tests are BDD-named and phase-separated, but theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne asserts two concerns and reaches for ArgumentCaptor/verify on the repository, pinning which Pageable was passed rather than observable behavior; `Page<Owner> tasks` is a misleading name and `new Owner()` calls a production constructor directly against the factory-method rule. The explanatory comment is justified by the why. Both prd.md REQ-OWN-002 and system-design.md's constants note were updated, including the VetController contrast.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Requested page below 1 is queried as the first page",
+            "proven_by": "theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Requested page below 1 is reported as current page 1",
+            "proven_by": "theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Zero and negative pages render the normal owner list with HTTP 200",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Requested page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldClampPageBelowOneToFirstPage asserts only status and view name, never which page was queried",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): no test requests a page above 1, so always showing the first page would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page beside private static final int FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "@ValueSource(ints = { 0, -5 }): the page 0 case catches the same missing clamp as the second test's param(\"page\", \"0\")",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "but an extreme one reaches the error page or an arbitrary page of matches",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in the controller's request-adaptation seam with a named FIRST_PAGE constant and a single pageToShow threaded through both call sites \u2014 minimal, no duplication, though the pagination helper was the lower seam available. Docs are thorough: prd.md gains a REQ-OWN-002 clause and Done-when row, system-design.md records the new constant and VetController's absent bound, and the upper-bound gap is logged as an open question. Tests are behavior-named per the BDD school, but theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne asserts via ArgumentCaptor on the Pageable handed to the repository \u2014 implementation detail owned by another unit \u2014 and both tests use the mystery name `tasks` and construct `new Owner()` directly instead of a factory.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 responds 200 with the owner list view",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page below 1 queries the first page of the repository",
+            "proven_by": "theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 is reported as currentPage 1 in the model",
+            "proven_by": "theOwnerSearchShouldQueryFirstPageAndReportItAsCurrentWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged to query and model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldClampPageBelowOneToFirstPage asserts only status and view name, never which page; the second test catches a wrong page",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): no test requests a page above 1, so always showing page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page as its own literal",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "The clamp rule stands in the PRD paragraph, the PRD criterion, the system design and the code comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"an extreme one reaches the error page or an arbitrary page of matches\" gives no threshold for \"extreme\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"`OwnerController` names its first-page bound as a constant and clamps a lower requested page to it\" is code-level detail in a design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.5,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-30-owners-page-param-r2",

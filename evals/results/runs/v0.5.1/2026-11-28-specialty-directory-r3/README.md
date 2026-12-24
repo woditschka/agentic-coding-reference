@@ -63,28 +63,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0) | 3.75 (±0) | 4 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.55. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> Production code reads as native: grouping/ordering live in the immutable  SpecialtyDirectory  record (List.copyOf, static  of ) rather than in the package-private  SpecialtyController , which only binds and selects a view;  SpecialtyRepository  is one read-only repository per root in the  vet  feature package. Docs move thoroughly — PRD REQ-VET-003 with done-when and the recorded open question, the package tree, contracts rows, the invariants paragraph, and a Scale-and-Load row. Tests are behavior-named, hand-written doubles, no mocks. Deductions:  VetTestData.aVet(first,last,specialties...)  is a parameterized test-only factory with a loop, against One Construction API;  matchesPattern("(?s).*\<td>...")  couples to markup;  shouldRenderEachVeterinarianUnderItsSpecialty  asserts only that the name appears; template adds  #{none}  with no bundle entry visible.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) — its only callers are in the vet package
+> - **test-quality · proof 2** — theOtherPagesShouldCarryNoLinkToTheSpecialtyDirectory requests only "/vets.html"; a link in the welcome or owner page body would pass
+> - **test-quality · gaps 2** — th:if="${#lists.isEmpty(entry.veterinarians)}" — no test fails if 'none' also appears beside a held specialty's veterinarians
+> - **maintainability · test-coupling 1** — "\</td>\\s*\<td>\\s*\<span>" + Pattern.quote(none) + "\</span>.*"
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName repeats the name check made by theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold
+> - **doc-fit · missing 1** — Open questions record only the entry point; the author-chosen sort orders and 'shown as having none' are not recorded as open
+> - **doc-fit · noise 1** — "no navigation entry and no link from another page points to it" — repeated in the Done-when list and the open question
+> - **doc-writing · clear 1** — Grouping and sorting are O((S + H) log(S + H)) time and O(S + H) space worst-case, for S specialties and H vet–specialty pairs.
+> - **doc-writing · exact 1** — "Simplest readable form, no pagination"; "through the setter sequence the persistence framework uses"
+> - **doc-writing · right-level 1** — the seed holds three specialties and six vets
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> SpecialtyController is package-private, binds nothing, and delegates; grouping/ordering live in the immutable SpecialtyDirectory record with List.copyOf in both canonical constructors — right layer, right seams. Two small deviations: SpecialtyRepository is a repository over Specialty, not an aggregate root, and SpecialtyDirectory.of also composes the display string "first last", a change of representation the catalog assigns to a mapper. Tests are behavior-named, phase-separated, mock-free with a hand-written VetRepository double, and compare whole Entry objects. But VetTestData.aVet(first, last, specialties...) is exactly the parameterized test-only factory "One Construction API" forbids; SpecialtyControllerTests repeats the unit's none/no-pagination cases and asserts rendered markup via matchesPattern, with MORE_SPECIALTIES_THAN_ONE_VET_PAGE and derived constants coupling to page size. Docs: prd REQ-VET-003, contracts rows, package structure, and a scale row all updated; no stale claim visible.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) — only the package-private SpecialtyController and same-package tests use it
+> - **test-quality · proof 2** — theOtherPagesShouldCarryNoLinkToTheSpecialtyDirectory requests only "/vets.html"; a link on the welcome or owner pages would pass
+> - **test-quality · gaps 2** — th:if="${#lists.isEmpty(entry.veterinarians)}" — no test proves "none" stays hidden for a held specialty
+> - **maintainability · test-coupling 1** — "\</td>\\s*\<td>\\s*\<span>" + Pattern.quote(none) + "\</span>.*"; PAGE_CONTROL_ICON = "fa-step-forward"
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName repeats the full-name assertion already made by theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold
+> - **doc-fit · noise 1** — "no navigation entry and no link from another page points to it" recurs in the PRD acceptance criteria and the open question
+> - **doc-writing · clear 1** — Grouping and sorting are O((S + H) log(S + H)) time and O(S + H) space worst-case, for S specialties and H vet–specialty pairs.
+> - **doc-writing · concise 1** — Simplest readable form, no pagination
+> - **doc-writing · right-level 1** — the seed holds three specialties and six vets
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Placement is idiomatic:  SpecialtyDirectory  keeps grouping/ordering out of the package-private  SpecialtyController , which only binds and selects a view, and both new types sit in the  vet  feature package with catalog-sanctioned shapes (immutable record, Spring Data  Repository ). The record doubles as a view-model mapper via  of(...)  rather than the catalog's  from{Source}()  mapper, and  Entry.veterinarians  holds pre-formatted strings under a domain name. Unit tests are behavior-named, phase-structured, whole-object asserted, with hand-written in-memory repositories instead of mock stubs. But  VetTestData.aVet(firstName, lastName, specialties...)  is a parameterized test-only factory with a loop, not the no-argument named default the entity exception sanctions, and the controller test couples to markup ( matchesPattern("...\<td>...\<span>") ,  fa-step-forward ,  MORE_SPECIALTIES_THAN_ONE_VET_PAGE = 12  mirroring the vet page size). PRD and system-design are updated consistently; no stale claim visible.
+> - **design-fit · boundaries 1** — public static SpecialtyDirectory of(Collection\<Vet> vets, Collection\<Specialty> specialties) is called only by the package-private SpecialtyController
+> - **test-quality · proof 2** — theOtherPagesShouldCarryNoLinkToTheSpecialtyDirectory requests only /vets.html; RenderEachVeterinarianUnderItsSpecialty asserts only containsString(FIRST_NAME + " " + LAST_NAME)
+> - **test-quality · gaps 1** — th:if="${#lists.isEmpty(entry.veterinarians)}": no test proves "none" is absent for a held specialty; id-over-name matching is also unproven
+> - **test-quality · readable 1** — UNHELD_SPECIALTY = SOME_SPECIALTY_NAME_PREFIX + (HELD_SPECIALTY_ID + 1); the data that decides it sits in InMemoryRepositories at the file's end
+> - **maintainability · test-coupling 1** — Matchers.matchesPattern("(?s).*\<td>" + Pattern.quote(UNHELD_SPECIALTY) + "\</td>\\s*\<td>\\s*\<span>"
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName repeats the name-order check made by ListAVeterinarianUnderEachSpecialtyTheyHold
+> - **doc-fit · noise 1** — "no navigation entry and no link from another page points to it" is repeated in a Done-when criterion and in the open question
+> - **doc-writing · clear 1** — One cached vet read and one specialty read per view. Grouping and sorting are O((S + H) log(S + H)) time and O(S + H) space worst-case
+> - **doc-writing · exact 1** — "Simplest readable form, no pagination"; "through the setter sequence the persistence framework uses"
+> - **doc-writing · right-level 1** — the seed holds three specialties and six vets
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

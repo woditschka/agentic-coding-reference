@@ -68,28 +68,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 3 (±0.5) | 3.25 (±0.5) | 2.75 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.58. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.25
 
-> The filter sits in the right layer.  VetRepository  gains two derived queries,  findDistinctBySpecialtiesNameIgnoreCase , paged in the database, and the controller only normalizes the blank value in  namedSpecialty() , which counts as binding under the Web controller row. The template's shared  pageLink  fragment removes five nearly identical links. Tests use BDD names and named constants, derive expectations such as  RADIOLOGY_VET_LAST_NAMES.size() / oneVetPerPage , and cover whole-name matching, letter case, prefixes, empty results, blank values, and paging. Weaknesses: the  @ValueSource  literals ("%", "radiolog_") have no names, a comment explains the six expected link matches,  SECOND_PAGE  and  MIDDLE_PAGE  duplicate the value 2, and the private  findAll  reuses the repository method's name. On docs, the PRD's NG-9 row, the Superseded entry, the contracts table, the threat model and Known Defects are all updated, with no stale claim left.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null; the null sentinel travels through two finders and the template
+> - **test-quality · gaps 2** — No test proves the cache bypass, the untrimmed value, the filtered page number (any(Pageable.class)), or link titles and icons
+> - **maintainability · one-place 1** — if (namedSpecialty == null) { return vetRepository.findAll... repeated in findPaginated and findAll
+> - **maintainability · surprise 1** — \<span th:remove="all"> ... The branch exists because Thymeleaf renders a null parameter as a bare name
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" + SPECIALTY_NEEDING_URL_ENCODING_ENCODED + "\"";
+> - **maintainability · test-weight 1** — VetControllerTests.theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsIt stubs empty results and exercises the same branches as the two named-specialty tests
+> - **doc-fit · contradiction 2** — The  vets  cache key space stays bounded, so an open route cannot grow the heap.
+> - **doc-fit · noise 2** — Cache bypass is explained in the ADR, the VetRepository Javadoc, the Contracts row, the Scale and Load row and the Threat Model row
+> - **doc-writing · clear 1** — Unfiltered reads are cached; reads narrowed to one Specialty match its whole name ignoring case, are paged in the database, and are never cached
+> - **doc-writing · concise 1** — Free-text search for a veterinarian stays out of scope. Filtering the veterinarian directory by an attribute the directory already shows is in scope.
+> - **doc-writing · exact 1** — this costs one small join per request
+> - **doc-writing · right-level 1** — Narrowed 2026-09-18: filtering the veterinarian directory by an attribute it already shows is in scope
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.75 · doc-writing 3.25
 
-> The change fits the existing structure. VetController only normalizes the blank parameter (namedSpecialty via StringUtils.hasText), which the catalog classes as binding. Matching is done by derived queries in VetRepository (findDistinctBySpecialtiesNameIgnoreCase), and the ADR explains why those reads skip the cache. The Thymeleaf pageLink fragment removes repeated links, though its null branch adds some complexity. Tests follow the BDD naming style, derive expected values (RADIOLOGY_VET_LAST_NAMES.size()) and cover case, prefix, wildcard and blank edge cases. However, the new controller tests still use Mockito stubs, some tests check both surfaces at once, a comment explains the six-link count, and "everyFilteredVetDirectoryPageLink..." breaks the naming pattern. The docs are complete: NG-9 narrowed with its ADR, REQ-VET-004 added while REQ-VET-002 stays withdrawn, the known-defect row removed, and the contracts, threat model and open questions updated.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null; the null sentinel is then branched on in two controller methods and the template
+> - **test-quality · proof 1** — theUnfilteredVetDirectoryPageLinksShouldCarryNoSpecialty: containsString for one page-2 link passes if any other link carries a specialty
+> - **test-quality · gaps 2** — "Deliberately not cached", "passed on exactly as bound", and the rewritten links' label, title and icon have no test
+> - **test-quality · readable 1** — @ValueSource(strings = { "cardiology", "none", "%", "radiolog_" }) does not explain the wildcard and "none" cases
+> - **maintainability · surprise 1** — \<span th:remove="all"> hides the fragment definition, and th:block wraps each th:replace; neither trick is explained
+> - **maintainability · test-coupling 1** — content().string(stringContainsInOrder(filteredPageLink(FIRST_PAGE), ... matches raw href markup, attribute order and link order as text
+> - **doc-fit · contradiction 2** — "The  vets  cache key space stays bounded, so an open route cannot grow the heap" while any caller-chosen page number is cached
+> - **doc-fit · noise 1** — Cache-growth reason stands in the ADR, the threat-model row and the VetRepository Javadoc: "would let any caller grow the unbounded vets cache"
+> - **doc-writing · clear 1** — "A size nobody has measured reads "unrecorded, treated as bounded"; the simplest correct form then stands until the owner corrects the row."
+> - **doc-writing · concise 1** — Non-goal ADR states "Free-text ... stays out of scope. Filtering ... is in scope" in the quote, option 3 and again in the Decision
+> - **doc-writing · exact 1** — "At the recorded directory size this costs one small join per request."
+> - **doc-writing · right-level 1** — PRD NG-9 rationale: "Narrowed 2026-09-18: filtering the veterinarian directory by an attribute it already shows is in scope"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 3 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.5
 
-> The design is sound. The filter lives in derived  VetRepository  queries ( findDistinctBySpecialtiesNameIgnoreCase ), paged in the database and deliberately uncached, with an ADR explaining why. The controller only normalizes blank values through  namedSpecialty , which the catalog counts as binding. The main weakness is that each handler now branches between  findAll  and the filtered query. The  pageLink  template fragment removes duplicated link markup but is fairly intricate. Tests use behavior names and cover case-insensitivity, the prefix case, empty results, blank values and page-link preservation. However,  @ValueSource  literals such as "%" and "radiolog_" are unnamed, several tests assert on both surfaces at once, and one test carries a narrating comment. The docs are thorough: NG-9 is narrowed with its own ADR, REQ-VET-004 is minted, the superseded REQ-VET-002 entry is annotated, the obsolete known-defect row is removed, and the contracts and threat model are updated.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null;
+> - **test-quality · gaps 2** — "A  VetRepository  read that takes a caller-named value is not cached." No test fails if @Cacheable is added; filtered page number is matched with any(Pageable.class)
+> - **maintainability · one-place 1** — if (namedSpecialty == null)  is repeated in findPaginated and findAll
+> - **maintainability · surprise 1** — \<span th:remove="all"> holds the pageLink fragment; its null branch needs the comment "Thymeleaf renders a null parameter as a bare name"
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=\" + page + \"&amp;specialty=\" + SPECIALTY_NEEDING_URL_ENCODING_ENCODED
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsIt in VetControllerTests repeats the repository rule with mocked empty results
+> - **doc-fit · contradiction 2** — "The  vets  cache key space stays bounded, so an open route cannot grow the heap." The caller-chosen page number still keys cached reads
+> - **doc-fit · noise 1** — "caching it would let any caller grow the unbounded vets cache" also stands in the ADR and the Threat Model row
+> - **doc-writing · clear 1** — its provenance stays part of the open consultation on derived rows
+> - **doc-writing · exact 1** — At the recorded directory size this costs one small join per request.
+> - **doc-writing · right-level 1** — Narrowed 2026-09-18: filtering the veterinarian directory by an attribute it already shows is in scope
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

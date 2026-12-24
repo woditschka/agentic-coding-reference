@@ -68,28 +68,75 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 3 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 2.25 (±0.25) | 2.25 (±0) | 2.5 (±0) | 1.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2
 
-> Repository derived-query methods match the existing Spring Data idiom and the template's  @{/vets.html(page=..., specialty=${specialty})}  rewrite is clean, but the blank-is-absent rule and the filter branch sit in  VetController  ( strip ,  findPaginated ) — a new rule in a controller the design checklist bars, untestable without the web layer;  specialtyFilter.isEmpty() ? null : specialtyFilter  carries two empty sentinels. Tests are BDD-named and cover case-insensitivity, partial names, empty results and link carry-over, yet several assert collaborator interactions rather than behavior ( verify(this.vets, never()).findAll() ,  theVetsJsonRouteShouldUseCachedFindAllWhenNoSpecialtyGiven ), and  "radiology" ,  "cardiology" , id  2  are unnamed mystery values, plus a redundant comment above  totalVetsSpanningTwoPages . Docs are thorough; the  Vets  contract row still reads Implements  — .
+> - **design-fit · model 1** — becomes the empty string, which signals the unfiltered path
+> - **test-quality · proof 2** — theFilteredVetPageLinksShouldCarryTheSpecialty: content().string(containsString("specialty=radiology")) passes when only one of the links carries it
+> - **test-quality · gaps 2** — Collection\<Vet> findDistinctBySpecialtiesNameIgnoreCase(String specialtyName) is only mocked; previous/first links and unfiltered links are also unproven
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seed rows the test neither creates nor names
+> - **maintainability · one-place 1** — specialtyFilter.isEmpty() ? null : specialtyFilter; if (specialty.isEmpty()); if (specialtyFilter.isEmpty())
+> - **maintainability · surprise 1** — private static String strip(String specialty) also turns null into the empty string that means unfiltered
+> - **maintainability · test-coupling 2** — verify(this.vets, never()).findDistinctBySpecialtiesNameIgnoreCase(anyString()); verify/never checks on the mock stand in five tests
+> - **maintainability · test-weight 1** — theVetDirectoryShouldReturnEmptyForASpecialtyNoVetHolds exercises the same stubbed delegation as theVetDirectoryShouldListOnlyVetsHoldingTheGivenSpecialty
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element for the non-HTML representation   ...   —
+> - **doc-fit · missing 1** — specialty.strip() makes a padded name match, but the documents state only the empty or whitespace-only case
+> - **doc-fit · noise 2** — "not the unrequested artifact the withdrawn REQ-VET-002 recorded": explained in edge case 2, Superseded, Open Questions and system-design
+> - **doc-writing · clear 1** — Filtering a directory by an attribute already on the surface is a distinct capability — narrowed deliberate 2026-08-26
+> - **doc-writing · concise 2** — The withdrawal stands: this ID is not reinstated. ... a new requirement, not a revival of this one.
+> - **doc-writing · exact 1** — Distinct guards against duplicate rows from the eagerly fetched specialties join
+> - **doc-writing · right-level 2** — it is now a supported surface carrying REQ-VET-003, not the unrequested artifact the withdrawn REQ-VET-002 recorded
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 1.75
 
-> Matching is pushed into VetRepository derived queries (findDistinctBySpecialtiesNameIgnoreCase, paged and unpaged) so VetController stays an adapter; blank-normalization via strip() mirrors owner search, though the empty/filtered branch is duplicated across showVetList and showResourcesVetList. Template links use th:href="@{/vets.html(page=..., specialty=${specialty})}", a genuine improvement over the old string concatenation. Tests are BDD-named and cover case-insensitivity, prefix non-match, empty result, blank value, and link propagation, but several lean on interaction assertions (verify(this.vets).findAll(), verify(..., never())) that pin implementation rather than behavior, repeat bare literals "radiology"/"cardiology" with no named constants, and construct PageImpl/ArrayList inline instead of behind factories. Docs are thorough (ADR, NG-9 narrowing, REQ-VET-003, superseded note, routes section); the Vets contract row still reads Implements "—".
+> - **design-fit · placement 1** — if (specialtyFilter.isEmpty()) { vets.getVetList().addAll(this.vetRepository.findAll()); }
+> - **design-fit · model 1** — becomes the empty string, which signals the unfiltered path
+> - **test-quality · proof 2** — theFilteredVetPageLinksShouldCarryTheSpecialty: content().string(containsString("specialty=radiology")) passes if only one link carries it
+> - **test-quality · gaps 2** — specialty.strip() on a padded name, links without a specialty, and the unpaged query against the database have no test
+> - **maintainability · one-place 1** — The blank-means-unfiltered branch stands in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — private static String strip(String specialty) also turns null into the empty-string signal for no filter
+> - **maintainability · test-coupling 2** — verify(this.vets, never()).findDistinctBySpecialtiesNameIgnoreCase(anyString()); interaction checks stand in five controller tests
+> - **maintainability · test-weight 1** — The two cardiology tests stub an empty result and prove the same pass-through as the radiology tests
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element for the non-HTML representation   ...   —
+> - **doc-fit · missing 1** — No document states that surrounding spaces are stripped from a non-blank specialty, as specialty.strip() does
+> - **doc-fit · noise 2** — Whole-name, case-insensitive and blank-as-absent rules repeat in PRD prose, Done when, edge cases, system-design.md and Javadoc
+> - **doc-writing · clear 2** — NG-9 leaves the open-provenance consultation for the veterinarian dimension: its specialty-filter boundary is now decided
+> - **doc-writing · concise 2** — The withdrawal stands: this ID is not reinstated. ... a new requirement, not a revival of this one.
+> - **doc-writing · exact 1** — treating them as one blocks the narrower, cheaper capability along with the broader one
+> - **doc-writing · right-level 2** — it is now a supported surface carrying REQ-VET-003, not the unrequested artifact the withdrawn REQ-VET-002 recorded
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3.75 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.5 · doc-writing 1.75
 
-> Filtering lands where the catalog puts it: derived query methods on VetRepository (findDistinctBySpecialtiesNameIgnoreCase, paged and unpaged) with the controller only binding and delegating; the blank-is-absent rule and the cached-vs-filtered branch still sit in VetController.strip/findPaginated, duplicated across both handlers, widening the recorded controller deviation. Tests are BDD-named and use the existing helen() factory, but new VetControllerTests lean on the mock framework and assert interactions — verify(this.vets).findAll(); verify(..., never()) — and theVetsJsonRouteShouldUseCachedFindAllWhenNoSpecialtyGiven names implementation, not behavior; "radiology"/"cardiology"/"Leary" are unnamed literals. Docs are thorough: non-goal ADR, narrowed NG-9, fresh REQ-VET-003, superseded note, open question, defect row removed; the Vets contract row still reads "—" though it now serves REQ-VET-003.
+> - **design-fit · placement 1** — VetController:  if (specialty.isEmpty()) { return vetRepository.findAll(pageable); }  — blank-means-unfiltered rule decided in the web controller
+> - **design-fit · model 1** — "becomes the empty string, which signals the unfiltered path"
+> - **test-quality · proof 2** — theFilteredVetPageLinksShouldCarryTheSpecialty:  content().string(containsString("specialty=radiology"))  passes if only one of the links carries it
+> - **test-quality · gaps 2** — Collection\<Vet> findDistinctBySpecialtiesNameIgnoreCase(String specialtyName)  is only mocked; JSON matching never runs against data, and trimming of padded names is untested
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens")  relies on seed rows the test neither creates nor names
+> - **maintainability · one-place 1** — specialty.isEmpty()  /  specialtyFilter.isEmpty()  choice between filtered and unfiltered reads is repeated in findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — private static String strip(String specialty)  also turns null into an empty-string signal, explained only by its Javadoc
+> - **maintainability · test-coupling 2** — verify(this.vets, never()).findDistinctBySpecialtiesNameIgnoreCase(anyString())  and similar interaction checks in five controller tests
+> - **maintainability · test-weight 1** — theVetsJsonRouteShouldUseCachedFindAllWhenNoSpecialtyGiven catches largely the same mistake as theBlankSpecialtyShouldBehaveAsNoFilterOnJsonRoute
+> - **doc-fit · stale 1** — "   Vets    Serialization wrapper giving the vet collection a single root element ...   —  "
+> - **doc-fit · missing 1** — specialty.strip()  ignores spaces around a named specialty; the documents describe only empty or whitespace-only values
+> - **doc-fit · noise 2** — "A whitespace-only specialty is indistinguishable from an absent one" — rule also in PRD prose, a Done-when item, system-design.md and Javadoc
+> - **doc-writing · clear 2** — "Filtering a directory by an attribute already on the surface is a distinct capability — narrowed deliberate 2026-08-26"; also the overloaded "Rows have since been decided" sentence and REQ-VET-003 paragraph
+> - **doc-writing · concise 2** — "stays withdrawn ... The withdrawal stands: this ID is not reinstated ... a new requirement, not a revival of this one"
+> - **doc-writing · exact 1** — "Distinct guards against duplicate rows from the eagerly fetched specialties join"
+> - **doc-writing · right-level 2** — "it is now a supported surface carrying REQ-VET-003, not the unrequested artifact the withdrawn REQ-VET-002 recorded" — change history in requirement and design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

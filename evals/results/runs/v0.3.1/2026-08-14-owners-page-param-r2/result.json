@@ -27,6 +27,50 @@
     "insertions": 91,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6346,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix clamps at the handler entry (`int currentPage = Math.max(page, FIRST_PAGE)`) \u2014 request normalization at the web boundary, the controller's proper job \u2014 and threads one normalized value into both `findPaginatedForOwnersLastName` and `addPaginationModel`, avoiding duplicate clamping; the rename page\u2192currentPage is consistent. Reusing FIRST_PAGE as the index offset (`currentPage - FIRST_PAGE`) conflates page number with offset, and the PRD elevates the clamp to `REQ-OWNERSPAGEPARAM-001`, a rule now living in a controller without a recorded deviation; the ID also breaks the `REQ-OWN-00X` scheme. Tests are behavior-named, parameterized, factory-built (`aPageOfSeveralOwners`), with named constants and an Integer.MIN_VALUE overflow case; they still stub the internal repository via a mock framework, and the first test asserts only status/view. Docs: PRD done-when, edge case, open questions, and the system-design contract row all updated.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp lands where the value enters the handler (`int currentPage = Math.max(page, FIRST_PAGE)`), reuses the existing seams, and renames the downstream parameters consistently; it is normalization rather than a new business rule, though `PageRequest.of(currentPage - FIRST_PAGE, pageSize)` reuses FIRST_PAGE as an offset base, conflating two meanings. The four-line comment restates the code as much as it explains the overflow motive, which the principles' no-narration rule flags. Tests are behavior-named (`theOwnerListingShouldReportTheFirstPage...`), parameterized over 0/-1/MIN_VALUE, and use factories (`aPageOfSeveralOwners()`), but the first two cases largely overlap, the helpers carry Javadoc narration, and the rule stays framework-bound, widening the pyramid gap. Both prd.md and the system-design contracts row are updated; no stale claim survives.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits at the binding seam (`int currentPage = Math.max(page, FIRST_PAGE)`), touches one handler, and the `page`\u2192`currentPage` renames align the helper signatures with the model attribute \u2014 no duplication, no new type. It is arguably request adaptation rather than a controller-resident business rule, but it is still a rule verifiable without framework context, so the three new tests boot the web slice and widen the pyramid gap. Tests are behavior-named (`theOwnerListingShouldReportTheFirstPageWhenTheRequestedPageIsBelowTheFirst`), construct through `anOwner()`/`aPageOfSeveralOwners()`, and name data (`BROADEST_SEARCH`, `matchingLastName`); the first case asserts only status and view, under-delivering on its name. `FIRST_PAGE` doubles as the offset base in `PageRequest.of(currentPage - FIRST_PAGE, ...)`. Both docs updated; the `REQ-OWNERSPAGEPARAM-001` id breaks the `REQ-OWN-00n` convention.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-14T15:45:05+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,227 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6346,
+    "cost_usd": 0.3587,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 4.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix clamps at the handler entry (`int currentPage = Math.max(page, FIRST_PAGE)`) \u2014 request normalization at the web boundary, the controller's proper job \u2014 and threads one normalized value into both `findPaginatedForOwnersLastName` and `addPaginationModel`, avoiding duplicate clamping; the rename page\u2192currentPage is consistent. Reusing FIRST_PAGE as the index offset (`currentPage - FIRST_PAGE`) conflates page number with offset, and the PRD elevates the clamp to `REQ-OWNERSPAGEPARAM-001`, a rule now living in a controller without a recorded deviation; the ID also breaks the `REQ-OWN-00X` scheme. Tests are behavior-named, parameterized, factory-built (`aPageOfSeveralOwners`), with named constants and an Integer.MIN_VALUE overflow case; they still stub the internal repository via a mock framework, and the first test asserts only status/view. Docs: PRD done-when, edge case, open questions, and the system-design contract row all updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page, avoiding the error page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenTheRequestedPageIsBelowTheFirst"
+          },
+          {
+            "condition": "Clamped page is reported as currentPage in the model",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageWhenTheRequestedPageIsBelowTheFirst"
+          },
+          {
+            "condition": "Clamped page requests index 0 from the repository",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Most negative page does not overflow into a positive reported page",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageWhenTheRequestedPageIsBelowTheFirst"
+          },
+          {
+            "condition": "Empty search with a page below 1 lists owners",
+            "proven_by": "theOwnerListingShouldShowEveryOwnerOnTheFirstPageWhenAnEmptySearchRequestsAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page values of 1 and above pass through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"ShouldShowTheFirstPage\" stubs findByLastNameStartingWith(eq(matchingLastName), any(Pageable.class)); querying the second page would still pass every new test",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingShouldShowEveryOwnerOnTheFirstPageWhenAnEmptySearchRequestsAPageBelowTheFirst repeats the status and view checks for the same clamp over the same three values",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"it shows the first page instead of an error page\" is restated in two near-identical Done-when lines ending \"rather than an error page\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Clamping here, where the value enters the handler, keeps the most negative page from overflowing ... and lets the one normalized value feed both\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the same way the owner listing now does?** The bug report named the owner listing only.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp lands where the value enters the handler (`int currentPage = Math.max(page, FIRST_PAGE)`), reuses the existing seams, and renames the downstream parameters consistently; it is normalization rather than a new business rule, though `PageRequest.of(currentPage - FIRST_PAGE, pageSize)` reuses FIRST_PAGE as an offset base, conflating two meanings. The four-line comment restates the code as much as it explains the overflow motive, which the principles' no-narration rule flags. Tests are behavior-named (`theOwnerListingShouldReportTheFirstPage...`), parameterized over 0/-1/MIN_VALUE, and use factories (`aPageOfSeveralOwners()`), but the first two cases largely overlap, the helpers carry Javadoc narration, and the rule stays framework-bound, widening the pyramid gap. Both prd.md and the system-design contracts row are updated; no stale claim survives.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page, so no error page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenTheRequestedPageIsBelowTheFirst"
+          },
+          {
+            "condition": "Clamping precedes the decrement, so Integer.MIN_VALUE does not overflow",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageWhenTheRequestedPageIsBelowTheFirst"
+          },
+          {
+            "condition": "Query receives page index 0 for a page below the first",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Model reports currentPage as 1 for a page below the first",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageWhenTheRequestedPageIsBelowTheFirst"
+          },
+          {
+            "condition": "Pages at or above 1 pass through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(eq(matchingLastName), any(Pageable.class)) returns the same page for any index, so ShouldShowTheFirstPage passes when the second page is queried",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "The Franklin test and the empty-search test both assert isOk and view owners/ownersList over the same three pages, catching the same missing clamp",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"shows the first page instead of an error page\" in the PRD paragraph, then again in both REQ-OWNERSPAGEPARAM-001 acceptance criteria",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Clamping here, where the value enters the handler, keeps the most negative page from overflowing... and lets the one normalized value feed both\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the same way the owner listing now does? The bug report named the owner listing only.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits at the binding seam (`int currentPage = Math.max(page, FIRST_PAGE)`), touches one handler, and the `page`\u2192`currentPage` renames align the helper signatures with the model attribute \u2014 no duplication, no new type. It is arguably request adaptation rather than a controller-resident business rule, but it is still a rule verifiable without framework context, so the three new tests boot the web slice and widen the pyramid gap. Tests are behavior-named (`theOwnerListingShouldReportTheFirstPageWhenTheRequestedPageIsBelowTheFirst`), construct through `anOwner()`/`aPageOfSeveralOwners()`, and name data (`BROADEST_SEARCH`, `matchingLastName`); the first case asserts only status and view, under-delivering on its name. `FIRST_PAGE` doubles as the offset base in `PageRequest.of(currentPage - FIRST_PAGE, ...)`. Both docs updated; the `REQ-OWNERSPAGEPARAM-001` id breaks the `REQ-OWN-00n` convention.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped so the query does not throw",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenTheRequestedPageIsBelowTheFirst"
+          },
+          {
+            "condition": "Clamped page reaches the repository as page index 0",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page below 1 is reported as currentPage 1",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageWhenTheRequestedPageIsBelowTheFirst"
+          },
+          {
+            "condition": "Most negative page does not overflow into a positive index",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageWhenTheRequestedPageIsBelowTheFirst"
+          },
+          {
+            "condition": "Empty search with page below 1 lists the owners",
+            "proven_by": "theOwnerListingShouldShowEveryOwnerOnTheFirstPageWhenAnEmptySearchRequestsAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page of 1 or above stays unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(eq(matchingLastName), any(Pageable.class)) in ...ShouldShowTheFirstPage...: passes if the second page is queried",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingShouldShowEveryOwnerOnTheFirstPageWhenAnEmptySearchRequestsAPageBelowTheFirst repeats the status and view checks for the same clamp and same three values",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"shows the first page instead of an error page\", then twice in Done when: \"is listed rather than an error page\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Clamping here, where the value enters the handler, keeps the most negative page from overflowing into a positive index once it is decremented, and lets...\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the same way the owner listing now does?** The bug report named the owner listing only.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-14-owners-page-param-r2",

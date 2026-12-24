@@ -63,28 +63,60 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.75 (±0.25) | 2.75 (±0) | 2.75 (±1) | 2.25 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.69. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.55. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 2.75 · doc-fit 3.75 · doc-writing 2.25
 
-> The projection lives in a pure, immutable record ( SpecialtyDirectoryEntry ,  List.copyOf , static  directory(...) ), so the new rule is unit-testable without MVC — exactly the pyramid shift the principles ask for; the controller only delegates and selects a view. The template mirrors the existing  vetList.html  idiom (message keys, trailing-space span). Main structural nit:  /specialties.html  is bolted onto  VetController  rather than a  SpecialtyController  prefixed by the surface it serves. Unit tests are exemplary — behavior names, factories, named constants, four phases, no mocks. Deductions:  radiology.setId(1)  and  "James Carter" / "dentistry", "radiology", "surgery"  are bare literals, and  @MockitoBean SpecialtyRepository  is a framework stub used without stated exception. Docs are thorough: REQ-SPC-001, contract rows, provenance, and three open questions all updated.
+> - **design-fit · boundaries 1** — public static List\<SpecialtyDirectoryEntry> directory(...) is public, but its only production caller is the package-private VetController in the same package
+> - **test-quality · gaps 2** — th:if="${#lists.isEmpty(entry.vets)}" th:text="#{none}" has no assertion; the id tie-break and List.copyOf are also unproven
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListSpecialtiesInAStableOrder asserts that the caller's order is preserved, which the name does not say
+> - **maintainability · test-coupling 1** — containsString("href=\"/owners/find\"") matches raw markup; SPECIALTIES_HEADING = "Specialties" copies the message bundle text
+> - **maintainability · test-weight 2** — ListEverySpecialtyByStoredName, OmitVeterinariansHoldingNoSpecialty and the empty case are proven in both test classes; ListSpecialtiesInAStableOrder repeats the first unit test
+> - **doc-fit · stale 1** — "ten further questions stay open — see Open Questions"
+> - **doc-fit · noise 1** — "A specialty no veterinarian holds is unreachable through Vet" stands in both Javadocs, and system-design.md explains the one-directional association again
+> - **doc-writing · clear 1** — "The specialty read path is uncached — CacheConfiguration declares the vets cache alone, and the vets cache key space is shared by every no-argument..."
+> - **doc-writing · concise 2** — "The page only reads; it changes nothing"; "so there is nothing to page through"; "That binds this change, not the system in perpetuity"
+> - **doc-writing · right-level 2** — "given this change, when it is delivered, then it adds no navigation entry"; "this change adds no navigation entry"; "That binds this change"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 3 · maintainability 2.75 · doc-fit 2.75 · doc-writing 2.25
 
-> The projection is a real value type:  SpecialtyDirectoryEntry  is an immutable record with a defensive  List.copyOf , a pure static  directory(...)  factory, and no framework import, so  VetController.showSpecialtyDirectory  only binds, delegates, and selects a view — no new controller rule.  SpecialtyRepository  follows the Repository pattern and documents why the read stays uncached (shared  vets  key). Unit tests are behavior-named ( theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName ), factory-built, phase-separated, and cover empty, unsaved-id, and multi-hold edges; the MockMvc tests assert raw HTML substrings ( containsString("Helen Leary") ) and add a new  @MockitoBean SpecialtyRepository , a tolerated rather than preferred seam.  specialtyList.html  introduces  #{specialties} ,  #{vets} ,  #{none}  keys with no bundle change visible. PRD REQ-SPC-001, open questions, and the design contracts table are all updated.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectoryEntry  with  public static ... directory(...) : its only Java callers, VetController and the tests, sit in the same package
+> - **test-quality · gaps 2** — th:if="${#lists.isEmpty(entry.vets)}" th:text="#{none}" : no test asserts the placeholder appears or stays absent; id tie-break and defensive copy also unproven
+> - **maintainability · test-coupling 1** — containsString("href=\"/owners/find\"")  matches markup as text;  SPECIALTIES_HEADING = "Specialties"  copies a message bundle value
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty and the empty-directory rule are proven in both test classes; ...InAStableOrder repeats ...ListEverySpecialtyByStoredName's containsExactly check
+> - **doc-fit · stale 1** — "ten further questions stay open" left standing while three open questions are added
+> - **doc-fit · noise 2** — " Specialty  carries no reference back" is explained again in the SpecialtyDirectoryEntry, SpecialtyRepository and SpecialtyDirectoryEntryTests Javadoc
+> - **doc-writing · clear 1** — "That binds this change, not the system in perpetuity — a visible entry point may arrive as a separate request."
+> - **doc-writing · concise 2** — "The page only reads; it changes nothing"; "by its own address and by nothing else"; "fixes no specialty order of its own"
+> - **doc-writing · right-level 2** — "given this change, when it is delivered, then it adds no navigation entry"; "this change adds no navigation entry"; "That binds this change" in a requirement
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.75 · doc-writing 1.75
 
-> The inversion rule sits in an immutable record with a pure factory (SpecialtyDirectoryEntry.directory), keeping the new rule out of the controller, and SpecialtyRepository documents why it stays uncached; deductions are that the specialty surface is bolted onto VetController.showSpecialtyDirectory rather than its own controller, and the controller sequences two reads plus the projection where the sanctioned application service would fit. Unit tests are behavior-named, four-phase, factory-built and framework-free; VetControllerTests leans on MockitoBean and raw containsString markup assertions, and bare literals "James"/"Carter" plus SOME_FIRST_NAME="Helen" used meaningfully blur the data tiers. specialtyList.html introduces #{specialties}/#{none} with no bundle entry in the patch, which the "Specialties" heading assertion depends on. Docs: PRD REQ-SPC-001, edge cases, open questions and the contracts table all move.
+> - **design-fit · boundaries 1** — public static List\<SpecialtyDirectoryEntry> directory(...) is called only by the package-private VetController and same-package tests
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId, Comparator.nullsLast(...)) handles veterinarians without an id, which the repository never returns
+> - **test-quality · proof 1** — assertThat(directory).allSatisfy(entry -> assertThat(entry.vets()).containsExactly(holder)) also passes on an empty directory; other tests catch that
+> - **test-quality · gaps 2** — No test covers the th:text="#{none}" label, the Vet::getId tie-break with nullsLast, or vets = List.copyOf(vets)
+> - **maintainability · test-coupling 1** — SPECIALTIES_HEADING = "Specialties" copies the message bundle text; containsString("href=\"/owners/find\"") matches raw markup
+> - **maintainability · test-weight 2** — VetControllerTests repeats the unit rules: ShouldListEverySpecialtyByStoredName, ShouldOmitVeterinariansHoldingNoSpecialty, and the empty directory
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · noise 2** — The one-directional association is explained in system-design.md, the SpecialtyDirectoryEntry and SpecialtyRepository Javadoc, and the test Javadoc
+> - **doc-writing · clear 2** — The entry lists the specialties in the order it is handed them and fixes no specialty order of its own.
+> - **doc-writing · concise 2** — The page only reads; it changes nothing, and NG-2 stands unchanged. Every specialty appears on the one page, so there is nothing to page through.
+> - **doc-writing · exact 1** — Specialties are presented in a stable order rather than an arbitrary one
+> - **doc-writing · right-level 2** — given this change, when it is delivered, then it adds no navigation entry and no link pointing to the specialty directory
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -61,28 +61,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.25 (±0) | 3 (±1.25) | 2.75 (±0.25) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.25 · maintainability 2.75 · doc-fit 2.75 · doc-writing 2.25
 
-> Placement is strong:  SpecialtyDirectory.of  keeps grouping out of  SpecialtyController , which only binds, delegates and selects a view, so the recorded controller deviation does not grow; the record is immutable with  List.copyOf  defensive copies, and an ADR covers the read-model type the catalog lacks. But  specialtyDirectory.html  uses  #{specialties}  and  #{none}  while no message bundle is touched anywhere in the patch, against REQ-LANG-002 and the key-comparison test system-design.md names. Tests are behavior-named and add a genuine framework-free unit suite behind  VetFixtures , yet  new Specialty()  in theSpecialtyDirectoryShouldRefuseASpecialtyThatWasNeverStored bypasses the factory rule,  entries().get(2)  is index-based access, and the template scan hardcodes a working-directory-relative path. Documentation (PRD, NG-10, two ADRs, contracts, vocabulary) is current throughout.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (only the package-private SpecialtyController uses it)
+> - **design-fit · fit-for-purpose 1** — if (id == null) { throw new IllegalArgumentException( (the only caller passes stored specialties, which always have an id)
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage: three specialties and not(containsString("page=")) still pass if the list is cut at five
+> - **test-quality · gaps 2** — th:text="#{none}" for unheld specialties, thenComparing(Holder::firstName), and SpecialtyRepository.findAll against a database are all unproven
+> - **test-quality · readable 1** — givenTheClinicKnows() hides that James Carter holds no specialty; "OrderSpecialtiesAndHoldersStably" does not name the order
+> - **maintainability · test-coupling 1** — lines.get(i).contains("specialties.html") scans template source, so a mere comment naming the path fails the test
+> - **maintainability · test-weight 2** — Controller tests for the unheld specialty, omitted veterinarian and empty clinic repeat SpecialtyDirectoryTests; the unheld one re-asserts directory.entries() from the model
+> - **doc-fit · contradiction 1** — "Invert in memory from the two reads the application already makes", while the patch introduces SpecialtyRepository as a new read
+> - **doc-fit · noise 2** — One-way association inverted in memory is explained in the ADR, system-design.md, SpecialtyDirectory Javadoc and SpecialtyDirectoryTests Javadoc; uncached repository likewise repeats
+> - **doc-writing · clear 1** — "the specialty directory reads every specialty and nothing else writes them"
+> - **doc-writing · concise 1** — "The page is discoverable only to a reader who knows its address. That is the intended reach for now."
+> - **doc-writing · exact 1** — "Their size is bounded by clinic staff" (unsupported for the specialty collection, which may include unheld specialties)
+> - **doc-writing · right-level 2** — "added 2026-08-08 for REQ-SPEC-001" in system-design.md; "added 2026-08-08, from the product owner rather than the survey" in the glossary; "Declined at intake 2026-08-08"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.25 · maintainability 4 · doc-fit 2.75 · doc-writing 2.25
 
-> SpecialtyDirectory keeps assembly out of the controller as a pure, immutable record factory (SpecialtyDirectory.of), so SpecialtyController only binds, delegates, and selects a view — the Web controller rule holds and the pyramid gains a real unit test. Naming, package placement, and the uncached-repository choice all fit. Gap: specialtyDirectory.html introduces #{specialties} and #{none} yet no message bundle is touched, which risks REQ-LANG-002's 'no hard-coded or partly translated text' claim. Tests are behavior-named, factory-backed (VetFixtures), and assertion-rich, but theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersStably uses entries().get(2) index access, specialty(1,...) ids are bare literals, and TEMPLATE_DIR's relative path makes the NG-10 guard working-directory fragile. Docs (PRD, system-design, vocabulary, two ADRs, ADR index) are fully current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — only the package-private SpecialtyController uses it
+> - **design-fit · fit-for-purpose 1** — if (id == null) { throw new IllegalArgumentException( — unrequested guard; the only caller passes stored specialties
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage: three specialties and not(containsString("page=")) still pass with a page size of five
+> - **test-quality · gaps 2** — Unproven: th:text="#{none}" label, .thenComparing(Holder::firstName) tie, and SpecialtyRepository.findAll against a database
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersStably — the name does not state the ordering keys
+> - **maintainability · test-weight 1** — SpecialtyControllerTests.theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds asserts entry.holders() on the model, repeating the SpecialtyDirectoryTests test of the same name
+> - **doc-fit · contradiction 1** — "Invert in memory from the two reads the application already makes" while the patch adds SpecialtyRepository for the specialty read
+> - **doc-fit · noise 2** — The uncached specialty repository is stated in the ADR, the system-design paragraph, the contract row and the SpecialtyRepository Javadoc
+> - **doc-writing · clear 1** — the specialty directory reads every specialty and nothing else writes them
+> - **doc-writing · concise 1** — The page is discoverable only to a reader who knows its address. That is the intended reach for now.
+> - **doc-writing · exact 1** — Their size is bounded by clinic staff — unsupported, and staff numbers do not bound the specialty collection
+> - **doc-writing · right-level 2** — "added 2026-08-08 for REQ-SPEC-001" in system design; "added 2026-08-08, from the product owner rather than the survey" in glossary; "Declined at intake 2026-08-08" in PRD
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.25 · maintainability 3 · doc-fit 2.5 · doc-writing 2.25
 
-> SpecialtyDirectory.of() lifts the inversion into an immutable, framework-free record (defensive List.copyOf, comparator constants), leaving SpecialtyController.showSpecialtyDirectory as bind-delegate-select with no rule — right layer, catalog-conformant naming, and an ADR for the new read-model precedent. Docs move completely: REQ-SPEC-001, NG-10, both ADRs plus index, system-design contracts/package-structure rows, ubiquitous-language, and two recorded open questions; no visible claim goes stale. Tests are behavior-named, phase-structured, and built on the new VetFixtures factories. Deductions: SpecialtyDirectoryTests asserts via entries().get(2), the index-based access the principles bar; SpecialtyControllerTests re-tests the unit through a booted context and casts the model attribute out of MvcResult; @MockitoBean stubs are taken as default; and the template adds #{none} with no bundle entry visible.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller is the package-private SpecialtyController in the same package
+> - **design-fit · fit-for-purpose 1** — if (id == null) { throw new IllegalArgumentException( — unrequested guard; the only production caller passes stored specialties
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage: not(containsString("page=")) with three specialties; pagination at five per page could still pass
+> - **test-quality · gaps 2** — No test proves the 'none' fallback in the template, .thenComparing(Holder::firstName), the defensive copies, or SpecialtyRepository.findAll against a database
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersStably does not name the order; theNavigationShouldNotLinkToTheSpecialtyDirectory actually scans every template
+> - **maintainability · test-weight 2** — SpecialtyControllerTests repeats the unheld-specialty, omitted-veterinarian and no-specialty cases of SpecialtyDirectoryTests; the first re-asserts directory.entries() from the model
+> - **doc-fit · stale 1** — One reason covers this table ... That reason genuinely explains each row — NG-10 has another reason, which a later sentence corrects
+> - **doc-fit · contradiction 1** — Invert in memory from the two reads the application already makes — the patch itself introduces the specialty read
+> - **doc-fit · noise 2** — Order fixed in Java rather than SQL, and the uncached repository, are each explained in the ADR, system-design paragraph, contract row and Javadoc
+> - **doc-writing · clear 1** — the specialty directory reads every specialty and nothing else writes them
+> - **doc-writing · concise 1** — The page is discoverable only to a reader who knows its address. That is the intended reach for now.
+> - **doc-writing · exact 1** — Their size is bounded by clinic staff — unsupported for the specialty collection
+> - **doc-writing · right-level 2** — added 2026-08-08 for  REQ-SPEC-001 ; (added 2026-08-08, from the product owner rather than the survey); Declined at intake 2026-08-08
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

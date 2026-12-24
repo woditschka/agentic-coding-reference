@@ -28,6 +28,51 @@
     "insertions": 37,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3965,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix `int page = Math.max(requestedPage, 1);` is in OwnerController. The Web controller row in the architecture principles calls normalizing a request parameter to its permitted range binding, so it belongs there. The change is minimal, with a clear `requestedPage` binding name. Tests are mixed. `theFindFormShouldRequestTheFirstPageForPageZeroAndNegativePage` follows the BDD naming, but it relies on a Mockito `ArgumentCaptor`/`verify` interaction assertion on `getPageNumber()`. That is implementation detail the principles say to assert through observable outcome. The second test, `processFindFormWithPageBelowOneListsMatchesAndMarksFirstPageCurrent`, does assert the outcome (`currentPage` 1, `hasSize(2)`), but its name breaks the `the{Subject}Should{Outcome}` school and it uses the bare literals \"Franklin\" and \"0\". The documentation is current: the PRD adds REQ-OWN-005 with acceptance criteria, and system-design.md maps it to OwnerController.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix `int page = Math.max(requestedPage, 1);` belongs in `processFindForm`. The architecture's Web controller row calls range normalization binding, so it sits in the right layer, and `name = \"page\"` keeps the request contract intact. The tests follow the principles less well. `theFindFormShouldRequestTheFirstPageForPageZeroAndNegativePage` adds Mockito `ArgumentCaptor`/`verify` interaction assertions, although the principles say to assert through observable outcomes. The parameterized name also states its inputs rather than an outcome. The second test, `processFindFormWithPageBelowOneListsMatchesAndMarksFirstPageCurrent`, breaks the `the{Subject}Should{Outcome}` school, uses mystery literals (`\"Franklin\"`, `\"0\"`) and largely overlaps the first test. The PRD gains REQ-OWN-005 with acceptance criteria, and the system-design traceability row is updated, so no stale claim survives.",
+          "test_quality": 2
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix `int page = Math.max(requestedPage, 1);` sits in `OwnerController.processFindForm`. The architecture principles call request-parameter normalization binding, so it belongs in the controller and adds no business rule. The tests are only partly compliant. `processFindFormWithPageBelowOneListsMatchesAndMarksFirstPageCurrent` breaks the `the{Subject}Should{Outcome}` naming rule. Both tests use bare literals (\"Franklin\", \"0\", `hasSize(2)`) with no derived expectations. The parameterized test uses an `ArgumentCaptor` interaction assertion, where the principles prefer asserting through the observable outcome; the second test already checks that outcome via `currentPage`. The production change is small and clearly named. The PRD adds REQ-OWN-005 with Done-when criteria, and the system-design trace table maps OwnerController to REQ-OWN-005, so no visible claim goes stale.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-14T22:56:28+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,46 +97,131 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3965,
+    "cost_usd": 0.3303,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix `int page = Math.max(requestedPage, 1);` is in OwnerController. The Web controller row in the architecture principles calls normalizing a request parameter to its permitted range binding, so it belongs there. The change is minimal, with a clear `requestedPage` binding name. Tests are mixed. `theFindFormShouldRequestTheFirstPageForPageZeroAndNegativePage` follows the BDD naming, but it relies on a Mockito `ArgumentCaptor`/`verify` interaction assertion on `getPageNumber()`. That is implementation detail the principles say to assert through observable outcome. The second test, `processFindFormWithPageBelowOneListsMatchesAndMarksFirstPageCurrent`, does assert the outcome (`currentPage` 1, `hasSize(2)`), but its name breaks the `the{Subject}Should{Outcome}` school and it uses the bare literals \"Franklin\" and \"0\". The documentation is current: the PRD adds REQ-OWN-005 with acceptance criteria, and system-design.md maps it to OwnerController.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to the first page",
+            "proven_by": "theFindFormShouldRequestTheFirstPageForPageZeroAndNegativePage; processFindFormWithPageBelowOneListsMatchesAndMarksFirstPageCurrent"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" is bound explicitly to requestedPage, default 1 retained",
+            "proven_by": "theFindFormShouldRequestTheFirstPageForPageZeroAndNegativePage proves the binding through -3; none for the default"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Page 0 is exercised by both @ValueSource(ints = { 0, -3 }) and .param(\"page\", \"0\").param(\"lastName\", \"Franklin\"); both catch a missing clamp",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix `int page = Math.max(requestedPage, 1);` belongs in `processFindForm`. The architecture's Web controller row calls range normalization binding, so it sits in the right layer, and `name = \"page\"` keeps the request contract intact. The tests follow the principles less well. `theFindFormShouldRequestTheFirstPageForPageZeroAndNegativePage` adds Mockito `ArgumentCaptor`/`verify` interaction assertions, although the principles say to assert through observable outcomes. The parameterized name also states its inputs rather than an outcome. The second test, `processFindFormWithPageBelowOneListsMatchesAndMarksFirstPageCurrent`, breaks the `the{Subject}Should{Outcome}` school, uses mystery literals (`\"Franklin\"`, `\"0\"`) and largely overlaps the first test. The PRD gains REQ-OWN-005 with acceptance criteria, and the system-design traceability row is updated, so no stale claim survives.",
-        "test_quality": 2
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to 1 for the repository query",
+            "proven_by": "theFindFormShouldRequestTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "Page value below 1 yields currentPage 1 in the model",
+            "proven_by": "processFindFormWithPageBelowOneListsMatchesAndMarksFirstPageCurrent"
+          },
+          {
+            "condition": "Page value above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to the renamed argument requestedPage",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "int page = Math.max(requestedPage, 1); no test in the patch requests a page above 1, so always using page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), requested.capture());",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix `int page = Math.max(requestedPage, 1);` sits in `OwnerController.processFindForm`. The architecture principles call request-parameter normalization binding, so it belongs in the controller and adds no business rule. The tests are only partly compliant. `processFindFormWithPageBelowOneListsMatchesAndMarksFirstPageCurrent` breaks the `the{Subject}Should{Outcome}` naming rule. Both tests use bare literals (\"Franklin\", \"0\", `hasSize(2)`) with no derived expectations. The parameterized test uses an `ArgumentCaptor` interaction assertion, where the principles prefer asserting through the observable outcome; the second test already checks that outcome via `currentPage`. The production change is small and clearly named. The PRD adds REQ-OWN-005 with Done-when criteria, and the system-design trace table maps OwnerController to REQ-OWN-005, so no visible claim goes stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to 1 before the query",
+            "proven_by": "theFindFormShouldRequestTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "The raised page value reaches the model as currentPage",
+            "proven_by": "processFindFormWithPageBelowOneListsMatchesAndMarksFirstPageCurrent"
+          },
+          {
+            "condition": "Page value above 1 passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds explicitly to renamed argument requestedPage, default 1",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`int page = Math.max(requestedPage, 1);` with `name = \"page\"`: tests use only 0 and -3, so always serving page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 1.0,
+      "test_quality": 2.0
     }
   },
   "run": "2026-12-14-owners-page-param-r2",

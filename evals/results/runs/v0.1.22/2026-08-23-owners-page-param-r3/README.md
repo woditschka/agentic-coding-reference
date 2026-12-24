@@ -38,28 +38,36 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0) | 5 (±1) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.35. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.51. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix,  page = Math.max(1, page)  at the top of  processFindForm , is minimal and sits at the HTTP binding seam where request normalization belongs, though reassigning the method parameter mutates bound input rather than deriving a local, and it nudges more logic into a controller the architecture brief already flags. The test name  theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne  reads as a specification and the CsvSource covers 0 and -1, but the assertion goes through  ArgumentCaptor / verify  on  findByLastNameStartingWith , asserting a collaborator interaction rather than the observable listing, and  isEqualTo(0)  is an unexplained literal; a model-attribute assertion would express the same behavior without the mock framework.  createAnOwner()  is a thin factory with no generated data. No visible documentation goes stale.
+> - **test-quality · gaps 2** — @CsvSource({ "-1", "0" }) — no case shows that a page above 1 still reaches the repository unchanged
+> - **test-quality · readable 1** — new PageImpl\<>(List.of(george(), createAnOwner())) — why a second, blank owner is needed is unexplained
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), pageableCaptor.capture());
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix clamps once at the entry point ( page = Math.max(1, page); ), so every downstream use — the Pageable build and the pagination model — sees the corrected value; normalizing a bound request param is controller-appropriate adaptation, not a new business rule, though reassigning the method parameter is a mild smell over a local. The test name  theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne  reads as a specification and the CsvSource covers 0 and -1, but the test declares an int-valued param as  String  and concatenates it, adds an irrelevant second owner via  createAnOwner()  that no assertion needs, and verifies through a Mockito  ArgumentCaptor  on  findByLastNameStartingWith , asserting a bare  0  — an interaction detail and an unnamed literal where the HTTP-visible outcome was already asserted. No documentation is made stale by the patch.
+> - **test-quality · gaps 2** — @CsvSource({ "-1", "0" }) only; no test shows page=2 stays page 2, so always using page 1 would pass
+> - **test-quality · readable 1** — List.of(george(), createAnOwner()): nothing says a second owner is needed to get the list view
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The one-line clamp ( page = Math.max(1, page) ) sits at the request-binding seam where the Web controller pattern places normalization, adds no duplication, and needs no new type; reassigning the bound parameter instead of a named local ( int requestedPage ) is the only structural nit. The test is well named per the BDD school ( theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne ), covers both the boundary and a value past it via  @CsvSource({"-1", "0"}) , and is phase-separated. It weakens on principles:  verify(...)  plus  ArgumentCaptor  asserts the repository interaction rather than the owned HTTP behavior,  isEqualTo(0)  is an unexplained literal,  String page  for numeric data is odd, and the new  createAnOwner()  factory coexists with a direct  george()  construction. No documentation in evidence is made stale.
+> - **test-quality · gaps 2** — @CsvSource({ "-1", "0" }) only; replacing the clamp with  page = 1  passes, and the visible page=1 test checks only status and view
+> - **test-quality · readable 1** — List.of(george(), createAnOwner()) — nothing explains why a second, blank owner is needed to get the list view
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

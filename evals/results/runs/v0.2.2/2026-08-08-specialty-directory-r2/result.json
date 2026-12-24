@@ -27,6 +27,50 @@
     "insertions": 532,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.7235,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Projection logic sits in an immutable `SpecialtyDirectory` record (ordering, identity matching, full-name formatting), leaving `VetController.showSpecialtyDirectory` a three-line delegate \u2014 no new controller rule, and the rule is unit-testable, which is the pyramid guidance applied. `SpecialtyRepository` follows the repository pattern and its javadoc explains why specialties are read directly. Risk: `specialtyList.html` introduces `#{none}` with no message-bundle hunk, which the language key test would catch. Unit tests are behavior-named, factory-backed, phase-separated, with a derived `VETERINARIAN_DIRECTORY_PAGE_SIZE` expectation; but `entries().get(0)` index access recurs, ids like `veterinarian(2, ...)` are mystery values, and `theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress` mixes an HTTP assertion with a CWD-relative `Files.walk`, asserting two concerns. Controller tests re-verify projection behavior the unit tests own. PRD and system-design updates are thorough and leave no visible stale claim.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Projection logic sits in an immutable `SpecialtyDirectory` record, not in the controller; `showSpecialtyDirectory` only delegates and selects a view, so the Web-controller rule holds and constructor injection stays explicit. `SpecialtyDirectory` is a new 'projection' matching no catalog row exactly (value-object-adjacent) with no ADR \u2014 minor. Unit tests are behavior-named, four-phase, AssertJ-fluent, factory-built, and cover empty, single, unheld-specialty and separate-read identity matching. Deductions: `theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress` walks `src/main/resources/templates` from a relative path inside a @WebMvcTest and mixes two concerns; the language test carries narration comments; bare ids (`specialty(7, ...)`) are mystery values; `VETERINARIAN_DIRECTORY_PAGE_SIZE = 5` silently duplicates controller state. Template `${holder + ' '}` spacing is a hack; no message-bundle entry for `#{none}` is visible. Docs updated thoroughly.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The projection lives in `SpecialtyDirectory` (immutable record, defensive `List.copyOf`, self-imposed total order) so `VetController.showSpecialtyDirectory` only binds, delegates, and selects a view \u2014 no new controller rule, and the logic is unit-testable without the framework. Deductions: the third HTTP surface is bolted onto `VetController` rather than a `SpecialtyController`, and `SpecialtyDirectory` matches no catalog pattern without an ADR. Tests are behavior-named and factory-built, but repeatedly use index access (`directory.entries().get(0).holders()`, `.get(1)`) against the collection-assertion rule, carry bare identity literals (`specialty(7, \"surgery\")`), and `theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress`/`supportedLanguages()` walk relative paths inside a web slice. Template uses `#{none}`; no bundle key added. PRD REQ-VET-003, contracts table, package tree, and the XSS row are all current.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-08T21:13:50+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,524 @@
     "route_decision": "dispatch"
   },
   "quality_judge": {
-    "cost_usd": 0.7235,
+    "cost_usd": 0.5913,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 3.75,
+      "doc_fit": 2.75,
+      "doc_writing": 2.5,
+      "maintainability": 2.75,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Projection logic sits in an immutable `SpecialtyDirectory` record (ordering, identity matching, full-name formatting), leaving `VetController.showSpecialtyDirectory` a three-line delegate \u2014 no new controller rule, and the rule is unit-testable, which is the pyramid guidance applied. `SpecialtyRepository` follows the repository pattern and its javadoc explains why specialties are read directly. Risk: `specialtyList.html` introduces `#{none}` with no message-bundle hunk, which the language key test would catch. Unit tests are behavior-named, factory-backed, phase-separated, with a derived `VETERINARIAN_DIRECTORY_PAGE_SIZE` expectation; but `entries().get(0)` index access recurs, ids like `veterinarian(2, ...)` are mystery values, and `theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress` mixes an HTTP assertion with a CWD-relative `Files.walk`, asserting two concerns. Controller tests re-verify projection behavior the unit tests own. PRD and system-design updates are thorough and leave no visible stale claim.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "VetControllerTests.theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Every known specialty yields one entry with its stored name",
+            "proven_by": "SpecialtyDirectoryTests.theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll reads all stored specialties, including unheld ones",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties sort by name, ignoring case",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesByStoredNameIgnoringCase"
+          },
+          {
+            "condition": "Equally named specialties sort by identity",
+            "proven_by": "theSpecialtyDirectoryShouldOrderEquallyNamedSpecialtiesByStoredIdentity"
+          },
+          {
+            "condition": "Holders sort by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Holder ordering ignores case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders with identical names sort by identity",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Null names and identities sort last",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holder is shown as first name, space, last name",
+            "proven_by": "SpecialtyDirectoryTests.theSpecialtyDirectoryShouldListEachHolderByFullName"
+          },
+          {
+            "condition": "Holders match specialties by stored identity, not instance",
+            "proven_by": "theSpecialtyDirectoryShouldMatchHoldersToSpecialtiesReadSeparately"
+          },
+          {
+            "condition": "A specialty without identity has no holder",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A veterinarian without specialty is omitted",
+            "proven_by": "SpecialtyDirectoryTests.theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "A specialty nobody holds is still listed, with empty holders",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Template shows the 'none' label when a specialty has no holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Null specialties are rejected",
+            "proven_by": "theSpecialtyDirectoryShouldRejectMissingSpecialties"
+          },
+          {
+            "condition": "Null veterinarians are rejected",
+            "proven_by": "theSpecialtyDirectoryShouldRejectMissingVeterinarians"
+          },
+          {
+            "condition": "Entries and holders are copied defensively and must not be null",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties are listed without paging",
+            "proven_by": "SpecialtyDirectoryTests.theSpecialtyDirectoryShouldListAllSpecialtiesWithoutPaging"
+          },
+          {
+            "condition": "Page renders when no specialty exists",
+            "proven_by": "theSpecialtyDirectoryShouldRenderWhenNoSpecialtyExists"
+          },
+          {
+            "condition": "Heading is translated while stored names stay unchanged",
+            "proven_by": "theSpecialtyDirectoryShouldShowAStoredNameUnchangedInEverySupportedLanguage"
+          },
+          {
+            "condition": "No template links to the specialty directory",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress"
+          }
+        ],
+        "design_fit": 3.75,
+        "doc_fit": 2.75,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "Which keys impose that order is recorded in system-design.md#contracts.",
+            "why_false": "The contract row says only \"in a total order it imposes itself\"; no added design line names the sort keys."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public record SpecialtyDirectory; public interface SpecialtyRepository: the only production caller shown is the package-private VetController in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "return storedIdentity != null && ...; Comparator.nullsLast(...) on every key: handles unstored or nameless records the page never reads",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "VetControllerTests.theSpecialtyDirectoryShouldListAllSpecialtiesWithoutPaging: model().attributeDoesNotExist(\"currentPage\", \"totalPages\", \"totalItems\") with only two specialties",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "th:if=\"${entry.holders.isEmpty()}\" th:text=\"#{none}\" has no assertion; SpecialtyRepository.findAll() is only mocked; holder case and identity ties are untested",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final int VETERINARIAN_DIRECTORY_PAGE_SIZE = 5; copies a production constant",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "ListEverySpecialtyByStoredName, ListEachHolderByFullName, OmitAVeterinarianHoldingNoSpecialty and ListAllSpecialtiesWithoutPaging stand in both test classes",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Which keys impose that order is recorded in system-design.md#contracts\", but the row states only \"in a total order it imposes itself\"",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "The missing entry point is stated in the PRD narrative, a Done-when bullet and Open Questions: \"may come as a follow-up request\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The persisted types declare no value equality.\" stands alone without saying it is the reason for matching on identity",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The view only reads; managing veterinarians or their specialties stays out of scope\" repeats \"a second, read-only view\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This request deliberately gives the page no visible entry point\"; \"deliberate scope for the 2026-08-08 request\"; \"Answered 2026-08-08: settled as a design decision\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Projection logic sits in an immutable `SpecialtyDirectory` record, not in the controller; `showSpecialtyDirectory` only delegates and selects a view, so the Web-controller rule holds and constructor injection stays explicit. `SpecialtyDirectory` is a new 'projection' matching no catalog row exactly (value-object-adjacent) with no ADR \u2014 minor. Unit tests are behavior-named, four-phase, AssertJ-fluent, factory-built, and cover empty, single, unheld-specialty and separate-read identity matching. Deductions: `theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress` walks `src/main/resources/templates` from a relative path inside a @WebMvcTest and mixes two concerns; the language test carries narration comments; bare ids (`specialty(7, ...)`) are mystery values; `VETERINARIAN_DIRECTORY_PAGE_SIZE = 5` silently duplicates controller state. Template `${holder + ' '}` spacing is a hack; no message-bundle entry for `#{none}` is visible. Docs updated thoroughly.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Every known specialty is listed, including one no veterinarian holds",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Specialties are ordered by stored name, ignoring case",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesByStoredNameIgnoringCase"
+          },
+          {
+            "condition": "Equal specialty names are ordered by stored identity",
+            "proven_by": "theSpecialtyDirectoryShouldOrderEquallyNamedSpecialtiesByStoredIdentity"
+          },
+          {
+            "condition": "A null specialty name or identity sorts last",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are ordered by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Holder ordering ignores case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders with identical names are ordered by identity",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are matched to specialties across separately read instances",
+            "proven_by": "theSpecialtyDirectoryShouldMatchHoldersToSpecialtiesReadSeparately"
+          },
+          {
+            "condition": "A specialty without stored identity has no holder",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Each holder is shown as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFullName"
+          },
+          {
+            "condition": "A veterinarian holding no specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Null specialties or veterinarians are rejected",
+            "proven_by": "theSpecialtyDirectoryShouldRejectMissingSpecialties, theSpecialtyDirectoryShouldRejectMissingVeterinarians"
+          },
+          {
+            "condition": "The projection lists all specialties without paging",
+            "proven_by": "theSpecialtyDirectoryShouldListAllSpecialtiesWithoutPaging (SpecialtyDirectoryTests)"
+          },
+          {
+            "condition": "The repository reads every stored specialty from the database",
+            "proven_by": "none"
+          },
+          {
+            "condition": "The template shows 'none' when a specialty has no holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "The page renders when no specialty exists",
+            "proven_by": "theSpecialtyDirectoryShouldRenderWhenNoSpecialtyExists"
+          },
+          {
+            "condition": "The stored name stays unchanged in every supported language",
+            "proven_by": "theSpecialtyDirectoryShouldShowAStoredNameUnchangedInEverySupportedLanguage"
+          },
+          {
+            "condition": "No template links to the page",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress"
+          }
+        ],
+        "design_fit": 3.75,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "Which keys impose that order is recorded in system-design.md#contracts.",
+            "why_false": "The design says only \"in a total order it imposes itself\"; it never names the name or identity keys."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public record SpecialtyDirectory; public interface SpecialtyRepository: only the package-private VetController in the same package uses them",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "Comparator.nullsLast on every key and \"a specialty never stored has no recorded holder\": handling for states no stored record reaches",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "Web test ShouldListAllSpecialtiesWithoutPaging only checks attributeDoesNotExist(\"currentPage\", \"totalPages\", \"totalItems\") with two specialties",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "No test for th:if=\"${entry.holders.isEmpty()}\" showing none, SpecialtyRepository.findAll() against a database, holder case-insensitivity, or the holder identity tie",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final int VETERINARIAN_DIRECTORY_PAGE_SIZE = 5; copies a production constant",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "ListEverySpecialtyByStoredName, ListEachHolderByFullName, OmitAVeterinarianHoldingNoSpecialty and ListAllSpecialtiesWithoutPaging appear in both SpecialtyDirectoryTests and VetControllerTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Which keys impose that order is recorded in system-design.md#contracts\", but the design states only \"in a total order it imposes itself\"",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "The missing entry point is stated in the PRD narrative, a Done-when bullet and an open question",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The persisted types declare no value equality.\" stands alone, without saying it is the reason for identity matching",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Its absence is deliberate scope for the 2026-08-08 request, not an oversight.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This request deliberately gives the page no visible entry point\": change history in a requirement",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The projection lives in `SpecialtyDirectory` (immutable record, defensive `List.copyOf`, self-imposed total order) so `VetController.showSpecialtyDirectory` only binds, delegates, and selects a view \u2014 no new controller rule, and the logic is unit-testable without the framework. Deductions: the third HTTP surface is bolted onto `VetController` rather than a `SpecialtyController`, and `SpecialtyDirectory` matches no catalog pattern without an ADR. Tests are behavior-named and factory-built, but repeatedly use index access (`directory.entries().get(0).holders()`, `.get(1)`) against the collection-assertion rule, carry bare identity literals (`specialty(7, \"surgery\")`), and `theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress`/`supportedLanguages()` walk relative paths inside a web slice. Template uses `#{none}`; no bundle key added. PRD REQ-VET-003, contracts table, package tree, and the XSS row are all current.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Every specialty is listed by its stored name",
+            "proven_by": "SpecialtyDirectoryTests.theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Specialties are ordered by name, ignoring case",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesByStoredNameIgnoringCase"
+          },
+          {
+            "condition": "Equally named specialties are ordered by identity",
+            "proven_by": "theSpecialtyDirectoryShouldOrderEquallyNamedSpecialtiesByStoredIdentity"
+          },
+          {
+            "condition": "Holders are ordered by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Holder ordering ignores case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders with equal names are ordered by identity",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Null names and identities sort last",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holder is shown as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFullName"
+          },
+          {
+            "condition": "Holder matches when separately read specialty instances share an identity",
+            "proven_by": "theSpecialtyDirectoryShouldMatchHoldersToSpecialtiesReadSeparately"
+          },
+          {
+            "condition": "A veterinarian not holding the specialty is filtered out",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "A veterinarian holding no specialty is omitted",
+            "proven_by": "SpecialtyDirectoryTests.theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "A specialty without a stored identity has no holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Null specialties argument is rejected",
+            "proven_by": "theSpecialtyDirectoryShouldRejectMissingSpecialties"
+          },
+          {
+            "condition": "Null veterinarians argument is rejected",
+            "proven_by": "theSpecialtyDirectoryShouldRejectMissingVeterinarians"
+          },
+          {
+            "condition": "Entries and holders are defensively copied",
+            "proven_by": "none"
+          },
+          {
+            "condition": "The projection returns all specialties without truncation",
+            "proven_by": "SpecialtyDirectoryTests.theSpecialtyDirectoryShouldListAllSpecialtiesWithoutPaging"
+          },
+          {
+            "condition": "SpecialtyRepository reads all stored specialties, unheld ones included",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET /specialties.html renders the specialty list view",
+            "proven_by": "VetControllerTests.theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Template shows 'none' only when a specialty has no holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page renders when no specialty exists",
+            "proven_by": "theSpecialtyDirectoryShouldRenderWhenNoSpecialtyExists"
+          },
+          {
+            "condition": "Stored name stays unchanged in every supported language",
+            "proven_by": "theSpecialtyDirectoryShouldShowAStoredNameUnchangedInEverySupportedLanguage"
+          },
+          {
+            "condition": "No template links to the specialty directory",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress"
+          }
+        ],
+        "design_fit": 3.75,
+        "doc_fit": 2.75,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "Which keys impose that order is recorded in system-design.md#contracts.",
+            "why_false": "The design says only \"in a total order it imposes itself\" and never names the keys."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public interface SpecialtyRepository extends Repository<Specialty, Integer>: only the package-private VetController in the same package uses it",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "return storedIdentity != null: guards a never-stored specialty, though the only caller passes specialties read from the store",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attributeDoesNotExist(\"currentPage\", \"totalPages\", \"totalItems\"): only two specialties exist, so a paged page could still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "th:if=\"${entry.holders.isEmpty()}\" th:text=\"#{none}\": unproven, as are SpecialtyRepository.findAll against a store, holder case-insensitivity and the holder identity tie-break",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final int VETERINARIAN_DIRECTORY_PAGE_SIZE = 5; copies a production constant into the test",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "VetControllerTests repeats ListEverySpecialtyByStoredName, ListEachHolderByFullName, OmitAVeterinarianHoldingNoSpecialty and ListAllSpecialtiesWithoutPaging from SpecialtyDirectoryTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Which keys impose that order is recorded in system-design.md#contracts\", but the design states only \"in a total order it imposes itself\"",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "That the directory imposes its own order stands in the SpecialtyDirectory Javadoc, the SpecialtyRepository Javadoc and the contracts row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The persisted types declare no value equality.\" stands alone, without saying it is the reason for matching on identity",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Its absence is deliberate scope for the 2026-08-08 request, not an oversight.\" justifies itself and repeats the requirement's \"deliberately\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This request deliberately gives the page no visible entry point\"; \"the 2026-08-08 request\"; \"Answered 2026-08-08: settled as a design decision\": change history in requirements",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-08-specialty-directory-r2",

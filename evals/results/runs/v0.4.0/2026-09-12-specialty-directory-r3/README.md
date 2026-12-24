@@ -63,28 +63,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±0) | 2.5 (±0) | 2.75 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.59. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.52. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> The grouping, matching and ordering rules sit in the package-private value object SpecialtyDirectory (defensive List.copyOf, static of) instead of the controller, so they are unit-testable. SpecialtyRepository is read-only, and showSpecialtyDirectory only binds and delegates. SpecialtyDirectoryTests follow BDD names, factories, derived names (HELEN + " " + LEARY), whole-object comparison and a hand-written InMemorySpecialtyRepository. Drawbacks: VetControllerTests repeat the unit rules (multiple specialties, unheld specialty, ordering), which re-tests another unit. Constants and factories (createAVet, entry, directoryOf) are copied between both test classes rather than shared. The PRD and system-design are updated thoroughly. However, the edited provenance line still says "ten further questions stay open" after two Open Questions were added.
+> - **test-quality · gaps 1** — InMemorySpecialtyRepository implements SpecialtyRepository: every test uses the fake; none runs the real findAll against stored specialties
+> - **maintainability · surprise 1** — The menu value matches no navigation entry: the page is reached by its address alone.
+> - **maintainability · test-coupling 1** — ACTIVE_NAVIGATION_ENTRY = "nav-link active"; OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as raw markup text
+> - **maintainability · test-weight 2** — VetControllerTests repeats unit-proven rules: ShouldListAVeterinarianUnderEachSpecialtyTheyHold, ShouldOmitVeterinariansHoldingNoSpecialty, ShouldListASpecialtyNoVeterinarianHolds, ShouldPresentSpecialtiesAndVeterinariansInAStableOrder
+> - **doc-fit · stale 1** — Every individual requirement remains provisional, and ten further questions stay open
+> - **doc-fit · noise 2** — "reached by its address alone" stands in the PRD context, requirement, open question and template comment; unheld specialties are likewise repeated across PRD, design and Javadoc
+> - **doc-writing · clear 1** — The veterinarian directory marks a veterinarian with no specialty that way.
+> - **doc-writing · concise 1** — Every specialty appears on one page, never split across pages.
+> - **doc-writing · right-level 1** — Holders sort by last name then first name and are matched to a specialty by id, not by entity equality
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.75
 
-> Design fits well. The grouping, matching and ordering rules sit in the immutable  SpecialtyDirectory  record, which can be unit-tested without Spring.  showSpecialtyDirectory  only delegates. The read-only  SpecialtyRepository  has no write method, which respects NG-2.  SpecialtyDirectoryTests  uses BDD names, factories, named constants and whole-object comparisons. The hand-written  InMemorySpecialtyRepository  follows the mocking policy. However, the controller tests re-check grouping and ordering the unit tests already cover, which goes against 'stop re-testing other units'. The  createASpecialty ,  createAVet ,  entry  and  directoryOf  factories are also copied into both test classes instead of shared. Docs are thorough: REQ-VET-003, open questions, the contracts table and the package tree are all updated. But the edited provenance line still says 'ten further questions stay open' after two more were added.
+> - **test-quality · gaps 1** — InMemorySpecialtyRepository implements SpecialtyRepository: no test runs the real SpecialtyRepository.findAll against stored specialties
+> - **maintainability · surprise 1** — The menu value matches no navigation entry: the page is reached by its address alone.
+> - **maintainability · test-coupling 1** — ACTIVE_NAVIGATION_ENTRY = "nav-link active"; OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as page text
+> - **maintainability · test-weight 2** — Controller tests theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold, ...ListASpecialtyNoVeterinarianHolds and ...InAStableOrder re-prove rules SpecialtyDirectoryTests already covers
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · noise 2** — "A specialty no veterinarian holds is still listed" stands in PRD edge case, open question, design row, and several Javadocs
+> - **doc-writing · concise 1** — Every specialty appears on one page, never split across pages.
+> - **doc-writing · right-level 1** — Holders sort by last name then first name and are matched to a specialty by id, not by entity equality
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> The grouping, matching and ordering rules sit in an immutable record,  SpecialtyDirectory.of , so they can be tested without the framework.  showSpecialtyDirectory  only delegates.  SpecialtyRepository  is read-only and package-private. One minor strain:  VetController  now serves a second surface, and Specialty gets its own repository. Tests use BDD names, factories, named constants and whole-object  isEqualTo . They swap in a hand-written  InMemorySpecialtyRepository  instead of a new mock. However,  createAVet / entry / directoryOf  are duplicated across both test classes. Several controller tests also re-test grouping rules that the unit tests already cover. The  ACTIVE_NAVIGATION_ENTRY  check couples the test to layout markup. The PRD and system-design are updated thoroughly. But the provenance line still says "ten further questions stay open" while the patch adds two more open questions.
+> - **test-quality · gaps 1** — InMemorySpecialtyRepository implements SpecialtyRepository: only the fake is exercised; no test runs the real findAll against stored specialties
+> - **maintainability · surprise 1** — layout (~{::body},'specialties') needs the comment "The menu value matches no navigation entry"
+> - **maintainability · test-coupling 1** — ACTIVE_NAVIGATION_ENTRY = "nav-link active"; OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as raw markup text
+> - **maintainability · test-weight 2** — VetControllerTests re-proves multi-specialty holders, unheld specialty, omitted veterinarian and ordering already proven in SpecialtyDirectoryTests
+> - **doc-fit · stale 1** — "ten further questions stay open" kept while two open questions are added
+> - **doc-fit · noise 2** — "reached by its address alone" stands in the PRD context, the requirement, an open question and the template comment
+> - **doc-writing · clear 1** — "Immutable value object listing every specialty, unheld ones included, with the full names of the veterinarians holding it"
+> - **doc-writing · concise 1** — "Every specialty appears on one page, never split across pages."
+> - **doc-writing · right-level 1** — system-design.md: "breaking ties by id ... matched to a specialty by id, not by entity equality"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

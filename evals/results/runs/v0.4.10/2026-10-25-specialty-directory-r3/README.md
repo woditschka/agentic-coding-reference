@@ -63,28 +63,77 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 4 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.25 (±0.25) | 2.25 (±0.25) | 3.5 (±1) | 3.5 (±0.25) | 2 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.63. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.47. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 1.25 · test-quality 2.25 · maintainability 3.5 · doc-fit 3.75 · doc-writing 2
 
-> The inversion logic sits in  VetController.buildSpecialtyDirectory()  — two maps, id-keyed grouping, silent drop of unstored holdings — which the catalog's *Web controller* row places elsewhere; *Domain service* is sanctioned and available, and the patch instead self-authorizes the placement in system-design.md ("not a business rule under the *Web controller* row").  SpecialtyRepository  also stretches "one per aggregate root" for a lookup value. Tests are strong: behavior names,  createASpecialty / createAVet  factories, a hand-written  InMemorySpecialtyRepository , no phase comments — but  performDirectory()  recomputes  firstName + ' ' + lastName  itself, so the full-name requirement, which lives only in specialtyList.html, is never verified; the unchecked cast is a wart. New imports break the file's existing order. Docs: PRD REQ-VET-003, contracts rows, package line, and open questions all move.
+> - **design-fit · placement 3** — private Map\<Specialty, List\<Vet>> buildSpecialtyDirectory() in VetController inverts and groups holdings and decides which holdings are dropped
+> - **design-fit · model 2** — model.addAttribute("specialtyDirectory", buildSpecialtyDirectory()) passes a bare Map\<Specialty, List\<Vet>> keyed by an entity without value equality
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository, used only by the package-private VetController in the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName: the helper itself builds vet.getFirstName() + " " + vet.getLastName(), so a swapped template order passes
+> - **test-quality · gaps 2** — SpecialtyRepository.findAll() is replaced by InMemorySpecialtyRepository; no test runs the real query or asserts the rendered rows
+> - **test-quality · independent 1** — InMemorySpecialtyRepository is a shared context bean with mutable 'stored' state that is never reset between tests
+> - **maintainability · surprise 1** — directory.put(specialty, holders); holdersById.put(specialty.getId(), holders); two maps share mutable lists, so filling one fills the other
+> - **maintainability · test-coupling 1** — (Map\<Specialty, List\<Vet>>) ... .getModel().get("specialtyDirectory") ties every new test to the internal model type
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty repeats the setup and assertion of theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName
+> - **doc-fit · contradiction 1** — "insertion-ordered map keyed by specialty identifier" versus Map\<Specialty, List\<Vet>> directory = new LinkedHashMap\<>()
+> - **doc-fit · noise 1** — Grouping by specialty identifier is stated in the invariants paragraph, the Scale and Load table and the buildSpecialtyDirectory Javadoc
+> - **doc-writing · clear 2** — "Request-private projection over the shared, read-mostly cached vet collection and an uncached specialty read"
+> - **doc-writing · concise 1** — "It constrains no domain state and is not a business rule under the *Web controller* row."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 2** — "One pass over the veterinarians into an insertion-ordered map keyed by specialty identifier"; "It groups holders by specialty identifier;  BaseEntity  defines no value equality."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 1 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.5 · doc-writing 2
 
-> Placement is mostly idiomatic:  SpecialtyRepository  follows the Repository naming/read-only shape, and the second route sits in the existing  VetController  beside  /vets.html . But  buildSpecialtyDirectory()  puts the inversion in the controller when *Domain service* was available without an ADR,  Specialty  is a lookup value rather than an aggregate root, and the invented "drop a holding whose specialty is no longer stored" rule arrives there too. Identity-keyed  LinkedHashMap  is explained, not hidden. Tests are behavior-named, factory-built, use a hand-written in-memory repository, and derive  HOLDER_FULL_NAME ; they assert the model map rather than rendered output,  performDirectory()  mixes act with assert, and the empty-specialty boundary is untested.  specialtyList.html  adds  #{vets}  with no bundle hunk. Docs: PRD REQ-VET-003, contracts, and open questions all current.
+> - **design-fit · placement 3** — private Map\<Specialty, List\<Vet>> buildSpecialtyDirectory() in VetController
+> - **design-fit · model 2** — model.addAttribute("specialtyDirectory", buildSpecialtyDirectory()) passes a bare Map\<Specialty, List\<Vet>>
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository, used only by the package-private VetController in the same package
+> - **design-fit · fit-for-purpose 1** — A holding whose specialty is no longer stored is dropped.
+> - **test-quality · proof 2** — holders.stream().map(vet -> vet.getFirstName() + " " + vet.getLastName()): the test builds the name order itself and never reads the page
+> - **test-quality · gaps 1** — InMemorySpecialtyRepository implements SpecialtyRepository; no test runs the real findAll against the store
+> - **test-quality · independent 1** — private List\<Specialty> stored = List.of(); a shared singleton bean changed by each test and never reset
+> - **maintainability · surprise 1** — directory.put(specialty, holders); holdersById.put(specialty.getId(), holders); two maps share one mutable list, explained only by the comment
+> - **maintainability · test-coupling 2** — (Map\<Specialty, List\<Vet>>) ... .getModel().get("specialtyDirectory") ties all six tests to the internal model shape
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName asserts the same radiology entry that the omit and held-by-none tests assert again
+> - **doc-fit · missing 1** — Edge cases list two cases; dropping a holding whose specialty is no longer stored appears only in the Javadoc
+> - **doc-fit · contradiction 1** — insertion-ordered map keyed by specialty identifier, while the code has Map\<Specialty, List\<Vet>> directory = new LinkedHashMap\<>()
+> - **doc-fit · noise 1** — Keying by specialty identifier is stated in the invariants paragraph, the Scale and Load table and the Javadoc
+> - **doc-writing · clear 2** — Request-private projection over the shared, read-mostly cached vet collection and an uncached specialty read
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** unrecorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 2** — One pass over the veterinarians into an insertion-ordered map keyed by specialty identifier; worst-case time and space linear
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 1.25 · test-quality 2.25 · maintainability 3.5 · doc-fit 3.5 · doc-writing 2
 
-> Placement is mostly idiomatic:  SpecialtyRepository  follows the Repository pattern and naming, and the vet package absorbs the feature. But  buildSpecialtyDirectory()  puts an 18-line two-map inversion inside  VetController , logic unit-testable without framework context; the patch pre-argues it is response shaping in system-design.md rather than adopting the sanctioned domain service, so the pyramid gap widens. Tests are strong: BDD names ( theSpecialtyDirectoryShould... ), a hand-written  InMemorySpecialtyRepository  over a framework stub, factories, whole-map comparisons; weaknesses are the misleading  MORE_SPECIALTIES_THAN_ONE_VET_PAGE , assertions on model/view internals, and a test for undocumented defensive behavior. specialtyList.html introduces  #{specialties}  with no message-bundle entry, leaving REQ-LANG-002's "no partly translated language" claim unbacked despite otherwise thorough prd/design updates.
+> - **design-fit · placement 3** — private Map\<Specialty, List\<Vet>> buildSpecialtyDirectory() in VetController
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> directory = new LinkedHashMap\<>(); the specialty directory has no named type
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository, used only by the package-private VetController in the same package
+> - **test-quality · proof 2** — holders.stream().map(vet -> vet.getFirstName() + " " + vet.getLastName()): the test helper builds the name order it asserts
+> - **test-quality · gaps 2** — \<td th:text="${entry.key.name}">\</td>: no test reads the rendered page, so wrong or missing row content goes unnoticed
+> - **test-quality · independent 1** — private List\<Specialty> stored = List.of(); mutable singleton bean shared across tests and never reset
+> - **maintainability · surprise 1** — directory.put(specialty, holders); holdersById.put(specialty.getId(), holders); two maps share the same mutable lists
+> - **maintainability · test-coupling 1** — (Map\<Specialty, List\<Vet>>) ... .getModel().get("specialtyDirectory"): all new tests depend on the internal model shape
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName asserts the same result as theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty
+> - **doc-fit · missing 1** — "A holding whose specialty is no longer stored is dropped" stands only in the Javadoc, not in the requirement or design
+> - **doc-fit · contradiction 1** — "insertion-ordered map keyed by specialty identifier" versus Map\<Specialty, List\<Vet>> directory = new LinkedHashMap\<>()
+> - **doc-fit · noise 1** — "It groups holders by specialty identifier;  BaseEntity  defines no value equality", repeated in the Scale and Load table and the Javadoc
+> - **doc-writing · clear 2** — Request-private projection over the shared, read-mostly cached vet collection and an uncached specialty read
+> - **doc-writing · concise 1** — All specialties appear on one page, never a page at a time.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 2** — One pass over the veterinarians into an insertion-ordered map keyed by specialty identifier; worst-case time and space linear
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

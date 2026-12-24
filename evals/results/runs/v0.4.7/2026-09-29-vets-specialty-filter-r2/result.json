@@ -27,6 +27,51 @@
     "insertions": 378,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.7212,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Filtering lands where it belongs: a derived repository query (`findDistinctBySpecialtiesNameIgnoreCase`) with the controller doing only binding/normalization (`narrowingOf`), matching the Web controller row; no new type, no business rule added. Deduction: `vetList.html` hand-concatenates `'&specialty=' + #uris.escapeQueryParam(...)` onto `@{/vets.html(page=...)}` instead of passing the parameter into the link expression, and the JSON path routes through `Pageable.unpaged()`. Tests are BDD-named, mock-framework-free, and use the sanctioned MockMvc harness with named constants, but they pick fields apart via `hasProperty` rather than whole-object comparison, build fixtures from concatenated H2-specific SQL (`SYSTEM_RANGE`) rather than factories, and duplicate `PAGE_SIZE`, whose comment overstates the coupling. Docs are thorough: ADR, PRD narrowing, REQ-VET-003/004, defect row retired, contracts, threats, open questions.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Logic lands in the right layers: a derived `findDistinctBySpecialtiesNameIgnoreCase` on `VetRepository` carries the whole-name case-folded match, while `VetController.narrowingOf` only normalizes a blank parameter \u2014 binding, not a business rule, so no new controller rule is added. Deductions: the template threads the parameter by string-concatenating `'&specialty=' + #uris.escapeQueryParam(...)` onto `@{/vets.html(page=...)}` (vetList.html:27) rather than passing it as a link parameter, and the JSON path reuses the paged query via `Pageable.unpaged()`. Tests are behavior-named, framework-harness only, tiered constants, derived expectations; but `PAGE_LINK` regex assertions couple to rendered markup and ordering, and fixtures are H2-specific concatenated SQL (`SYSTEM_RANGE`). Docs are complete: ADR, PRD non-goal narrowing, REQ-VET-003/004, retired defect row, contracts, threats, open questions.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Filtering lands in the right layer: one derived repository query (`findDistinctBySpecialtiesNameIgnoreCase`) plus controller-level binding, with blank-to-null normalization in `narrowingOf` \u2014 binding, not a business rule, so no new controller rule. No new types, `PAGE_SIZE` hoisted, `Pageable.unpaged()` reuses one query for the JSON surface. Weak spot is the template: `@{/vets.html(page=${i})} + ${narrowing}` hand-concatenates `'&specialty=' + #uris.escapeQueryParam(...)`, which silently depends on `page` always emitting the `?`, and the tests pin that exact `&amp;specialty=` form. Tests are behavior-named, constants tiered (`RADIOLOGY_IN_CAPITALS`, `ALL_SPACES`, `UNHELD_SPECIALTY`), and the blank case derives its expectation by comparing rendered output; but fixtures are string-concatenated H2-specific SQL (`SYSTEM_RANGE`) rather than factories, and `hasProperty` reflection replaces whole-object comparison. Documentation is exhaustive and leaves nothing stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-29T18:51:13+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,46 +97,408 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.7212,
+    "cost_usd": 0.5642,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 4.0,
+      "doc_fit": 2.5,
+      "doc_writing": 3.5,
+      "maintainability": 3.5,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Filtering lands where it belongs: a derived repository query (`findDistinctBySpecialtiesNameIgnoreCase`) with the controller doing only binding/normalization (`narrowingOf`), matching the Web controller row; no new type, no business rule added. Deduction: `vetList.html` hand-concatenates `'&specialty=' + #uris.escapeQueryParam(...)` onto `@{/vets.html(page=...)}` instead of passing the parameter into the link expression, and the JSON path routes through `Pageable.unpaged()`. Tests are BDD-named, mock-framework-free, and use the sanctioned MockMvc harness with named constants, but they pick fields apart via `hasProperty` rather than whole-object comparison, build fixtures from concatenated H2-specific SQL (`SYSTEM_RANGE`) rather than factories, and duplicate `PAGE_SIZE`, whose comment overstates the coupling. Docs are thorough: ADR, PRD narrowing, REQ-VET-003/004, defect row retired, contracts, threats, open questions.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML directory lists only vets holding the named specialty",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON endpoint lists only vets holding the named specialty",
+            "proven_by": "theVetResourceShouldListOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "Specialty name matches regardless of letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchWholeNamesIgnoringCase"
+          },
+          {
+            "condition": "A prefix of a specialty name matches nothing",
+            "proven_by": "theSpecialtyFilterShouldMatchWholeNamesIgnoringCase"
+          },
+          {
+            "condition": "Unheld or unlisted specialty yields HTTP 200 with an empty list",
+            "proven_by": "theSpecialtyFilterShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Empty or whitespace-only specialty behaves as if absent on both surfaces",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "Filtered vet still carries every specialty held",
+            "proven_by": "theFilteredVetDirectoryShouldShowEverySpecialtyAListedVetHolds"
+          },
+          {
+            "condition": "Pagination and totals apply to the filtered list",
+            "proven_by": "theFilteredVetDirectoryShouldPageOnlyTheMatchingVets"
+          },
+          {
+            "condition": "Every page link carries the specialty when filtered",
+            "proven_by": "theFilteredVetDirectoryShouldKeepTheSpecialtyInEveryPageLink"
+          },
+          {
+            "condition": "Page links carry no specialty when unfiltered",
+            "proven_by": "theUnfilteredVetDirectoryShouldKeepPageLinksWithoutASpecialty"
+          },
+          {
+            "condition": "Specialty value with reserved characters is URL-encoded in page links",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads bypass the vet cache",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The value enters links only as a Thymeleaf link-expression parameter, which URL-encodes it inside an escaped attribute.",
+            "why_false": "The template encodes it with #uris.escapeQueryParam and appends it outside the link expression."
+          },
+          {
+            "statement": "Expression preprocessing and string concatenation do not touch it.",
+            "why_false": "vetList.html builds '&specialty=' + the escaped value and concatenates it onto every page link."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return StringUtils.hasText(specialty) ? specialty : null;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "${#uris.escapeQueryParam(specialty)} \u2014 link tests use only \"radiology\"; no value with a space, & or % proves the encoding",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "if (narrowedTo == null) return vetRepository.findAll \u2014 the same branch stands in findPaginated and findVets",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"narrowing=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''\" \u2014 hand-built query fragment instead of a link parameter",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "PAGE_LINK = Pattern.compile(\"href=\\\"(/vets\\\\.html\\\\?[^\\\"]*)\\\"\") with containsExactly on link order and \"&amp;specialty=\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The value enters links only as a Thymeleaf link-expression parameter ... string concatenation do not touch it\" versus template '&specialty=' + ... + ${narrowing}",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The narrowed read is uncached; the vet cache holds unnarrowed reads only\" recurs in invariants, contracts row, scale table, limits, threat row and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "NG-9 leaves the open provenance consultation for veterinarians; the Non-Goals preamble names it decided.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR Decision quotes the owner's words, then restates the narrowing already given in option 3",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "~~**Known defect.** A second route returns the same list...~~ Resolved 2026-09-29: the owner reinstated the machine-readable form",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Logic lands in the right layers: a derived `findDistinctBySpecialtiesNameIgnoreCase` on `VetRepository` carries the whole-name case-folded match, while `VetController.narrowingOf` only normalizes a blank parameter \u2014 binding, not a business rule, so no new controller rule is added. Deductions: the template threads the parameter by string-concatenating `'&specialty=' + #uris.escapeQueryParam(...)` onto `@{/vets.html(page=...)}` (vetList.html:27) rather than passing it as a link parameter, and the JSON path reuses the paged query via `Pageable.unpaged()`. Tests are behavior-named, framework-harness only, tiered constants, derived expectations; but `PAGE_LINK` regex assertions couple to rendered markup and ordering, and fixtures are H2-specific concatenated SQL (`SYSTEM_RANGE`). Docs are complete: ADR, PRD non-goal narrowing, REQ-VET-003/004, retired defect row, contracts, threats, open questions.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML directory lists only vets holding the named specialty",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON endpoint returns only vets holding the named specialty",
+            "proven_by": "theVetResourceShouldListOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "Specialty match ignores letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchWholeNamesIgnoringCase"
+          },
+          {
+            "condition": "Specialty prefix matches no vet",
+            "proven_by": "theSpecialtyFilterShouldMatchWholeNamesIgnoringCase"
+          },
+          {
+            "condition": "Unheld or unlisted specialty yields 200 with an empty list on both surfaces",
+            "proven_by": "theSpecialtyFilterShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Empty or whitespace-only specialty behaves as absent on both surfaces",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "Pagination totals and content apply to the filtered list",
+            "proven_by": "theFilteredVetDirectoryShouldPageOnlyTheMatchingVets"
+          },
+          {
+            "condition": "Filtered vet keeps every specialty it holds",
+            "proven_by": "theFilteredVetDirectoryShouldShowEverySpecialtyAListedVetHolds"
+          },
+          {
+            "condition": "Every page link carries the specialty when filtered",
+            "proven_by": "theFilteredVetDirectoryShouldKeepTheSpecialtyInEveryPageLink"
+          },
+          {
+            "condition": "Page links omit the specialty when unfiltered",
+            "proven_by": "theUnfilteredVetDirectoryShouldKeepPageLinksWithoutASpecialty"
+          },
+          {
+            "condition": "Specialty with spaces or reserved characters is URL-encoded in page links",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Narrowed read is not stored in the vet cache",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The value enters links only as a Thymeleaf link-expression parameter, which URL-encodes it inside an escaped attribute.",
+            "why_false": "vetList.html escapes it by hand with #uris.escapeQueryParam and appends the result outside the link expression."
+          },
+          {
+            "statement": "Expression preprocessing and string concatenation do not touch it.",
+            "why_false": "The template concatenates '&specialty=' with the escaped value, then concatenates that fragment onto every page link."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "@return the specialty to narrow to, or {@code null} for the whole list",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "${#uris.escapeQueryParam(specialty)} \u2014 link tests use only \"radiology\", so removing the escaping breaks no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"narrowing=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "Pattern.compile(\"href=\\\"(/vets\\\\.html\\\\?[^\\\"]*)\\\"\"); private static final int PAGE_SIZE = 5;",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "The value enters links only as a Thymeleaf link-expression parameter [...] Expression preprocessing and string concatenation do not touch it",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The narrowed read is uncached; the vet cache holds unnarrowed reads only\" \u2014 in invariants, contracts row, load table, limits, threat table and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "NG-9 leaves the open provenance consultation for veterinarians; the Non-Goals preamble names it decided.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR states the narrowing in option 3, again in the owner's quote, and again in the paragraph after it",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "~~**Known defect.** A second route returns the same list in a machine-readable form.~~ Resolved 2026-09-29",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Filtering lands in the right layer: one derived repository query (`findDistinctBySpecialtiesNameIgnoreCase`) plus controller-level binding, with blank-to-null normalization in `narrowingOf` \u2014 binding, not a business rule, so no new controller rule. No new types, `PAGE_SIZE` hoisted, `Pageable.unpaged()` reuses one query for the JSON surface. Weak spot is the template: `@{/vets.html(page=${i})} + ${narrowing}` hand-concatenates `'&specialty=' + #uris.escapeQueryParam(...)`, which silently depends on `page` always emitting the `?`, and the tests pin that exact `&amp;specialty=` form. Tests are behavior-named, constants tiered (`RADIOLOGY_IN_CAPITALS`, `ALL_SPACES`, `UNHELD_SPECIALTY`), and the blank case derives its expectation by comparing rendered output; but fixtures are string-concatenated H2-specific SQL (`SYSTEM_RANGE`) rather than factories, and `hasProperty` reflection replaces whole-object comparison. Documentation is exhaustive and leaves nothing stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML directory lists only vets holding the named specialty",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON endpoint returns only vets holding the named specialty",
+            "proven_by": "theVetResourceShouldListOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "Matching ignores letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchWholeNamesIgnoringCase"
+          },
+          {
+            "condition": "Matching needs the whole name; a prefix matches nothing",
+            "proven_by": "theSpecialtyFilterShouldMatchWholeNamesIgnoringCase"
+          },
+          {
+            "condition": "Unheld or unlisted specialty yields an empty list with HTTP 200",
+            "proven_by": "theSpecialtyFilterShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Empty or whitespace-only value behaves as absent on both surfaces",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "Filtered vet keeps every specialty it holds",
+            "proven_by": "theFilteredVetDirectoryShouldShowEverySpecialtyAListedVetHolds"
+          },
+          {
+            "condition": "Pagination counts and pages only matching vets",
+            "proven_by": "theFilteredVetDirectoryShouldPageOnlyTheMatchingVets"
+          },
+          {
+            "condition": "Every page link carries the specialty when filtered",
+            "proven_by": "theFilteredVetDirectoryShouldKeepTheSpecialtyInEveryPageLink"
+          },
+          {
+            "condition": "Page links omit the specialty when unfiltered",
+            "proven_by": "theUnfilteredVetDirectoryShouldKeepPageLinksWithoutASpecialty"
+          },
+          {
+            "condition": "Specialty value is URL-encoded in page links",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered read bypasses the vet cache",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The value enters links only as a Thymeleaf link-expression parameter, which URL-encodes it inside an escaped attribute.",
+            "why_false": "The template encodes it by hand with #uris.escapeQueryParam and appends it outside the link expression."
+          },
+          {
+            "statement": "Expression preprocessing and string concatenation do not touch it.",
+            "why_false": "vetList.html builds '&specialty=' + the escaped value and concatenates it onto every page link."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return StringUtils.hasText(specialty) ? specialty : null; \u2014 null means the whole list and is passed through three private methods",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "#uris.escapeQueryParam(specialty) \u2014 link tests use only \"radiology\", so removing the encoding for spaces or '&' fails no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "if (narrowedTo == null) \u2014 the choice between whole and narrowed read stands in both findPaginated and findVets",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"narrowing=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''\" \u2014 hand-built query suffix instead of a link parameter, unexplained",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5; \"stated here so a production change fails visibly\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Expression preprocessing and string concatenation do not touch it\" versus th:href=\"@{/vets.html(page=${i})} + ${narrowing}\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The narrowed read is uncached; the vet cache holds unnarrowed reads only\" \u2014 repeated in invariants, contracts row, Scale table, Limits, threat table and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"NG-9 leaves the open provenance consultation for veterinarians; the Non-Goals preamble names it decided.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No successor, and the ID is not reused... under a fresh requirement, `REQ-VET-004`; this withdrawal stands.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"~~**Known defect.** A second route returns the same list...~~ Resolved 2026-09-29: the owner reinstated\" \u2014 change history among requirement edge cases",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-09-29-vets-specialty-filter-r2",

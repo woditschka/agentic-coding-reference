@@ -68,28 +68,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1) | 2.25 (±0.5) | 2.5 (±0) | 2.5 (±0) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.04. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2
 
-> Matching lives in the repository as derived queries ( findDistinctBySpecialtiesNameIgnoreCase ), keeping the controller to binding and delegation, and the uncached narrowed read is argued in an ADR; the residue is a new blank-means-absent rule plus duplicated null-branching in  VetController.findPaginated / findVets , and a five-times-repeated  ${specialty == null} ? ... : ...  ternary in vetList.html that a fragment or precomputed link base would collapse. Tests are behavior-named, phase-separated, reuse the existing  helen() / james()  factories, and cover case-folding, non-prefix, empty-result, blank, absent, encoding and paging carry-over;  String storedInLowerCase = "RADIOLOGY"  misnames the value it holds, mock stubs remain framework-based, and trimming of a padded non-blank specialty is untested. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, defect row retired, contracts and open questions updated.
+> - **design-fit · placement 1** — private String normalizedSpecialty(String specialty) — the blank-means-whole-directory rule sits in VetController
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; — null stands for "no specialty named" and is passed to the finders and template
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=radiology") — numbered, next and last links all match, so two may lose the specialty unnoticed
+> - **test-quality · gaps 2** — First and previous links, th:href="... @{/vets.html(page=${currentPage - 1},specialty=${specialty})}", are never rendered narrowed; specialty.strip() on a padded name is untested
+> - **test-quality · readable 1** — String storedInLowerCase = "RADIOLOGY"; — the name contradicts the value it holds
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=...)} : @{/vets.html(page=...,specialty=${specialty})} repeated in five links of vetList.html
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=2\"") — matches raw markup including the closing quote and parameter order
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListNoVetForASpecialtyNobodyHolds catches the same query mistakes as theVetDirectoryShouldNotMatchAPartialSpecialtyName
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); — trimming around a named specialty is stated in neither the PRD criteria nor the design
+> - **doc-fit · contradiction 1** — "Avoid: vet list" in the glossary versus "Serves the paged HTML vet list" in the rewritten VetController row
+> - **doc-fit · noise 2** — "reinstated as a supported surface on 2026-08-17" recurs in the PRD's directory text, edge case 2, Superseded list, answered question, and the ADR
+> - **doc-writing · clear 2** — "NG-9 leaves the open provenance consultation for the half decided here."; "Cache growth stays where it already is rather than gaining a second, wider dimension"; "the repository already derives both"
+> - **doc-writing · concise 1** — "The narrowing is bounded by what the owner asked for. Narrowing is a property of the request; no reader-facing control is in scope"
+> - **doc-writing · exact 1** — "A narrowed request costs one query" — unsupported for the paged read, which may also need a count query
+> - **doc-writing · right-level 2** — PRD requirement prose carries change history: "a supported surface since 2026-08-17", "It was reinstated as a supported surface on 2026-08-17", "behaves as it did before this capability"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Repository gains two derived finders (VetRepository.findDistinctBySpecialtiesNameIgnoreCase) and the controller only binds, normalizes and delegates — right layer, no duplicated matching or paging arithmetic; the blank-to-absent rule in normalizedSpecialty is a small binding concern but still a rule sitting in a controller. Tests are behavior-named and phase-structured (theNarrowedVetDirectoryShouldPageOverItsHoldersAlone), use named data (HELENS_SPECIALTY, WHITESPACE_ONLY) and cover case, prefix, empty, blank and encoding paths; they lean on Mockito stubs without acknowledging the framework-stub exception, and storedInLowerCase = "RADIOLOGY" is a misleading name. vetList.html repeats the same specialty==null ternary five times — justified by the comment, still copy-paste. Documentation is complete: NG-9 narrowed, REQ-VET-003 minted, superseded note, defect row removed, two ADRs, vocabulary entry, open questions.
+> - **design-fit · placement 1** — return stripped.isEmpty() ? null : stripped; (rule for when a specialty names nothing sits in VetController)
+> - **design-fit · model 2** — "or null when none was named"; null then branches in findPaginated, findVets and every template page link
+> - **test-quality · proof 1** — theNarrowedVetDirectoryShouldPageOverItsHoldersAlone: assertThat(firstPage.getContent()).hasSize(1) never checks which vet is returned
+> - **test-quality · gaps 2** — firstOfTwoPages only renders page 1: first/previous links never render, next/last are masked by the numbered link; specialty.strip() on padded names is untested
+> - **maintainability · one-place 2** — th:href="${specialty == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})}" pattern repeated in five links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology")) depends on parameter order and HTML escaping
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListNoVetForASpecialtyNobodyHolds repeats the empty-result proof of theVetDirectoryShouldNotMatchAPartialSpecialtyName
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); neither the PRD nor the system design says surrounding whitespace is ignored on a named specialty
+> - **doc-fit · contradiction 1** — A narrowed request costs one query against a seeded directory of six veterinarians
+> - **doc-fit · noise 2** — "neither surface offers the reader a control for it" recurs in the PRD criterion, PRD open question, system design and non-goal ADR
+> - **doc-writing · clear 1** — Cache growth stays where it already is rather than gaining a second, wider dimension keyed by free text.
+> - **doc-writing · concise 1** — the owner decided the row rather than working around it, which is the only way a recorded non-goal moves
+> - **doc-writing · exact 1** — so the cost is negligible at the sample's scale
+> - **doc-writing · right-level 2** — PRD: "a supported surface since 2026-08-17"; "It was reinstated as a supported surface on 2026-08-17"; "Narrowed 2026-08-17"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Matching lives in the repository as derived queries ( findDistinctBySpecialtiesNameIgnoreCase ), and the ADR explicitly rejects filtering in the controller — good layering. Still,  normalizedSpecialty  plus the null-branch in  findPaginated / findVets  add a new rule to a controller the catalog says holds none. Tests are behavior-named, four-phase, and cover empty/blank/partial/no-match/paging/encoding boundaries; they lean on Mockito stubs for new tests (tolerated, not encouraged), and  String storedInLowerCase = "RADIOLOGY"  is a misleading name while  "Leary" / "Stevens" / "Douglas"  are seed-derived bare literals. The template repeats the same  ${specialty == null} ? ... : ...  ternary across five links. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 kept withdrawn, the stale defect row removed, contracts and vocabulary updated, open questions recorded.
+> - **design-fit · placement 1** — private String normalizedSpecialty(String specialty) in VetController decides that a blank specialty means the whole directory
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; the null sentinel is then branched on in findPaginated, findVets and the template
+> - **test-quality · proof 2** — theVetDirectoryPagingShouldKeepTheNamedSpecialty: containsString("/vets.html?page=2&amp;specialty=radiology") passes if any one of the number, next or last links is right
+> - **test-quality · gaps 2** — String stripped = specialty.strip(); no test names a padded specialty, requests a narrowed page 2, or renders first/previous links with a specialty
+> - **test-quality · readable 1** — String storedInLowerCase = "RADIOLOGY";
+> - **maintainability · one-place 2** — th:href="${specialty == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})}" is repeated in five links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2\"")) matches raw markup, including the closing quote
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListNoVetForASpecialtyNobodyHolds catches the same query defect as theVetDirectoryShouldNotMatchAPartialSpecialtyName
+> - **doc-fit · missing 1** — REQ-VET-003 says "matched on the whole name and disregarding letter case" but never states that surrounding whitespace is ignored
+> - **doc-fit · contradiction 1** — A narrowed request costs one query against a seeded directory of six veterinarians
+> - **doc-fit · noise 2** — "neither surface offers the reader a control for it" recurs in PRD prose, criteria, open questions, system-design and the non-goal ADR
+> - **doc-writing · clear 1** — Cache growth stays where it already is rather than gaining a second, wider dimension keyed by free text.
+> - **doc-writing · concise 1** — Narrowing is a property of the request; no reader-facing control is in scope, and a control remains a separate request.
+> - **doc-writing · exact 1** — so the cost is negligible at the sample's scale
+> - **doc-writing · right-level 2** — PRD: "It was reinstated as a supported surface on 2026-08-17;  REQ-VET-002 , which once described it, stays withdrawn."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

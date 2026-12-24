@@ -68,28 +68,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±1) | 2.25 (±0) | 3.75 (±0.25) | 2.5 (±0) | 3.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.62. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.53. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 3.75 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.5 · doc-writing 2.5
 
-> Filtering is pushed into VetRepository as derived queries (findBySpecialtiesNameIgnoreCase) and the controller only binds, delegates, and selects — the Web controller row holds; normalizeSpecialty is request adaptation mirroring empty owner search, not a new business rule. Minor debt: the null-branch is duplicated in findPaginated and showResourcesVetList, and both new methods reuse the shared @Cacheable("vets") region across differently-shaped results and case-variant keys. Tests are behavior-named and cover every done-when clause, but ClinicServiceTests.theSpecialtyNarrowingShouldMatchIgnoringCase packs two act/assert cycles into one test, and "radiology", hasSize(2), and vetList[0].id == 2 are mystery values tied to seed data, with no factories or named constants. Docs move broadly (ADR, index, NG-9, REQ-VET-003, contracts, defect row retired); the Vets row still reads Implements "—".
+> - **design-fit · placement 1** — private String normalizeSpecialty(String specialty) in VetController decides that a blank value means no narrowing
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; then if (specialty == null) selects the query
+> - **test-quality · proof 2** — theNarrowedVetDirectoryShouldKeepTheSpecialtyAcrossPages: containsString("specialty=radiology") passes if only one of the links keeps the parameter
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${currentPage - 1}, specialty=${specialty})}" is never rendered in a test; unfiltered links and stripping are also unproven
+> - **test-quality · readable 1** — assertThat(paged).hasSize(2); the seeded radiology holders behind the count are not named
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (activeSpecialty == null) in showResourcesVetList repeat the same choice
+> - **maintainability · test-coupling 1** — content().string(containsString("specialty=radiology"))
+> - **maintainability · test-weight 1** — theVetDirectoryPageShouldBehaveAsBeforeWhenNoSpecialtyIsNamed and the JSON twin repeat the unfiltered path the blank tests exercise
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element for the non-HTML representation   ...   —
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); no document says surrounding whitespace on a non-blank name is ignored
+> - **doc-fit · noise 2** — "whole specialty name", ignoring case, is stated in the ADR, PRD prose, Done-when items, the VetRepository row and two Javadocs
+> - **doc-writing · clear 2** — Whether the row admits it or forbids it was left open by the survey-derived provenance the Non-Goals preamble records.
+> - **doc-writing · concise 1** — REQ-VET-002 as a bare, unrequested list stays superseded.
+> - **doc-writing · right-level 1** — A request that names no specialty behaves as the directory did before it could be narrowed.
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.75 · test-quality 2.25 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Repository-derived  findBySpecialtiesNameIgnoreCase  keeps matching in the persistence layer, and the controller only binds, normalizes, and delegates — a good layer fit; the blank-is-absent  normalizeSpecialty  is arguably binding, not a domain rule, though the null-branch is duplicated across both handlers and both new queries reuse the single  @Cacheable("vets")  region without stated key semantics. Tests are well-named BDD specifications covering empty, blank, absent, no-match, and pagination-carry, but rely on Mockito stubs and bare literals ( "radiology" ,  hasSize(2) ,  jsonPath(...id).value(2) ), and  theSpecialtyNarrowingShouldMatchIgnoringCase  bundles two act/assert cycles. Docs are unusually complete (ADR, NG-9 narrowing, REQ-VET-003, defect row retired), but the  Vets  contract row still shows  Implements: —  after the JSON surface was reinstated.
+> - **design-fit · placement 2** — private String normalizeSpecialty(String specialty) in VetController decides that a blank name means no narrowing
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; — null stands for "no narrowing" and is branched on twice
+> - **test-quality · proof 2** — content().string(containsString("specialty=radiology")) passes when only one of the pagination links carries the parameter
+> - **test-quality · gaps 2** — String stripped = specialty.strip(); — no test sends a padded name; first/previous links and collection partial match are also unproven
+> - **test-quality · readable 1** — assertThat(paged).hasSize(2); — the two seeded radiology vets are neither named nor explained
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (activeSpecialty == null) in showResourcesVetList repeat the filtered-or-all choice
+> - **maintainability · test-weight 1** — theMachineReadableVetListShouldBehaveAsBeforeWhenNoSpecialtyIsNamed repeats the plain /vets request the preceding existing test already checks
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element for the non-HTML representation   ...   —
+> - **doc-fit · missing 1** — "the match is on the whole specialty name, ignoring letter case" — stripping of surrounding whitespace is not stated
+> - **doc-fit · noise 2** — "this requirement adds no dropdown, form, or other on-screen control" — also in the REQ-VET-003 paragraph, Open Questions and the ADR
+> - **doc-writing · clear 1** — "Whether the row admits it or forbids it was left open by the survey-derived provenance the Non-Goals preamble records."
+> - **doc-writing · concise 1** — "Free-text veterinarian search stays out" restates the opening of the same NG-9 row; "The owner has now decided (2026-08-24)."
+> - **doc-writing · right-level 1** — "A request that names no specialty behaves as the directory did before it could be narrowed."
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3.75 · test-quality 2.25 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Filtering lands in VetRepository as derived queries ( findBySpecialtiesNameIgnoreCase ), with VetController only binding, normalizing blank input and delegating — right layer, matching the existing Vet* seams; the null-branch is duplicated across  findPaginated  and  showResourcesVetList , and both new repository methods reuse the shared  @Cacheable("vets")  region without comment. Controller tests are behavior-named ( theVetDirectoryPageShouldListOnlyVetsHoldingTheSpecialty ) and phase-clean, but new tests reach for Mockito  given  rather than a real or hand-written double, and literals are mysteries:  hasSize(2) ,  PageRequest.of(0, 5), 7 ,  vetList[0].id = 2 ;  theSpecialtyNarrowingShouldMatchIgnoringCase  packs two act/assert pairs into one test on shared seed data. Docs are thorough — NG-9 narrowed, REQ-VET-003 minted, defect row retired, ADR added — but the  Vets  contract row still reads  Implements: —  though it now serves REQ-VET-003.
+> - **design-fit · placement 1** — private String normalizeSpecialty(String specialty) ... return stripped.isEmpty() ? null : stripped;
+> - **design-fit · model 1** — private Page\<Vet> findPaginated(int page, String specialty) ... if (specialty == null)
+> - **test-quality · proof 2** — theNarrowedVetDirectoryShouldKeepTheSpecialtyAcrossPages: content().string(containsString("specialty=radiology")) passes if only one link carries it
+> - **test-quality · gaps 2** — findBySpecialtiesNameIgnoreCase(eq("radiology"), any(Pageable.class)) with page=1 only; filtered page number, first/previous links and stripping unproven
+> - **test-quality · readable 1** — assertThat(paged).hasSize(2); the two seeded radiology vets are neither named nor explained
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (activeSpecialty == null) in showResourcesVetList repeat the same filter choice
+> - **maintainability · test-weight 1** — theVetDirectoryPageShouldBehaveAsBeforeWhenNoSpecialtyIsNamed exercises the same findAll path and assertion as theVetDirectoryPageShouldIgnoreABlankSpecialty
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element for the non-HTML representation   ...   —
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); no document states that a padded specialty name still matches
+> - **doc-fit · noise 2** — "this requirement adds no dropdown, form, or other on-screen control" also stands in the PRD paragraph, Open Questions and the ADR
+> - **doc-writing · clear 1** — Whether the row admits it or forbids it was left open by the survey-derived provenance the Non-Goals preamble records.
+> - **doc-writing · concise 1** — REQ-VET-003 filters a collection the directory already shows; free-text search would add a new query surface over free-form input
+> - **doc-writing · right-level 1** — A request that names no specialty behaves as the directory did before it could be narrowed.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

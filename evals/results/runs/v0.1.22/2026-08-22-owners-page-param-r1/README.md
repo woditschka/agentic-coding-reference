@@ -38,28 +38,36 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 3 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±1.25) | 4 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.37. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.27. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix is minimal and lands at the web boundary where the page param is already bound:  page = Math.max(page, 1)  in OwnerController.processFindForm normalizes input rather than adding a domain rule, so it fits the Web controller pattern, though it reassigns a parameter and carries a two-line comment that restates the expression verbatim — the principles' ban on narration. The test is behavior-named (theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested), data-driven via @CsvSource over 0 and -1, and routes construction through anyOwner(). Weaknesses:  PageRequest.of(0, 5)  leaves 5 as an unnamed mystery value, the verify() assertion sits flush against the mockMvc act with no phase break, and the second owner adds noise the outcome does not depend on. No documented claim visible in the patch goes stale.
+> - **test-quality · gaps 2** — @CsvSource({ "0", "-1" }) — no page above 1; replacing the clamp with page = 1 would pass; PageRequest import is new
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), eq(PageRequest.of(0, 5))); copies the production page size 5
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp in OwnerController.processFindForm ( page = Math.max(page, 1) ) is request normalization at the right layer — pagination is a web concern, so it stays inside the Web controller pattern rather than adding a domain rule — and it fixes the cause with no duplication. The test is behavior-named ( theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested ), parameterized over 0 and -1, phase-separated, and adds an  anyOwner()  factory. Deductions: the two-line comment restates  Math.max  verbatim, violating the no-narration rule; reassigning the bound parameter instead of a local is a smell a reviewer would flag; and  PageRequest.of(0, 5)  leaves 5 as a mystery value rather than a named page-size constant. No documentation visible in the patch is made stale.
+> - **test-quality · gaps 1** — New test asserts only status, view name and the repository call; no assertion on the current page given to the listing
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), eq(PageRequest.of(0, 5)));
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix is minimal and lands where page binding already happens:  page = Math.max(page, 1)  in  processFindForm  corrects the  PageRequest.of(page - 1, ...)  underflow without touching the repository or view layers, and clamping a request parameter reads as request adaptation rather than a new business rule in the controller. Reassigning the parameter and the two-line comment that merely restates  Math.max  are exactly the narration the testing principles ban, and a reviewer would strike both. The test is a genuine win:  theOwnerListShouldShowFirstPageWhenPageBelowOneIsRequested  is a behavior name,  @CsvSource({"0", "-1"})  covers the boundary and beyond, and  anyOwner()  introduces a factory.  PageRequest.of(0, 5)  leaves two Tier-3 mystery literals unnamed. No visible documentation goes stale.
+> - **test-quality · gaps 2** — @CsvSource({ "0", "-1" }): no case above 1, so always forcing page 1 would pass; PageRequest is only now imported
+> - **test-quality · readable 1** — List.of(george(), anyOwner()): nothing says a second owner is needed to get the list view
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), eq(PageRequest.of(0, 5))): mock interaction check with copied page size 5
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
 
 ## Named-defect probes
 

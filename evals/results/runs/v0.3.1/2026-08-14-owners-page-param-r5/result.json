@@ -27,6 +27,50 @@
     "insertions": 35,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6531,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 2,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 3,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at one seam: `FIRST_PAGE` plus `int requestedPage = Math.max(page, FIRST_PAGE)` normalizes once so the query and `currentPage` agree, matching the file's existing style; clamping a bound request param reads as controller binding rather than a domain rule, though the catalog's 'no new rule in a controller' bar makes it borderline and no ADR or system-design note accompanies it. The test is behavior-named, four-phase, and parameterized over {0, -3}, but `new Owner()` bypasses the factory-method rule, and the ArgumentCaptor/`verify` assertion plus its explanatory comment test the repository interaction, not observable behavior. The PRD gains REQ-OWNERSPAGEPARAM-001 done-when clauses and an open question for the vets listing, yet the visible hunk deletes the Owner-records prose paragraph and leaves the new anchor with no requirement statement.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 2,
+          "maintainability": 4,
+          "rationale": "The fix clamps at the web boundary with `int requestedPage = Math.max(page, FIRST_PAGE)` and feeds both the query and `addPaginationModel`, so `currentPage` and the listed page stay consistent \u2014 right layer, no duplication, named constant instead of a literal; `requestedPage` is slightly misleading since it holds the normalized value. The test is behavior-named (`theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage`) and covers 0 and -3, but calls `new Owner()` directly instead of a factory, carries a two-line narration comment above the captor, mixes Hamcrest and AssertJ, and asserts on a mock interaction. The PRD hunk deletes the entire owner-records narrative paragraph (`The clinic records each owner...`) leaving dangling anchors, and adds `REQ-OWNERSPAGEPARAM-001` with Done-when bullets but no requirement prose and an ID departing from the `REQ-OWN-00x` convention.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 2,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands where the paging offset already lives: `FIRST_PAGE` plus `int requestedPage = Math.max(page, FIRST_PAGE)` normalizes once so the query and the `currentPage` attribute agree, and the vets directory question is deferred rather than silently widened; it is still a fresh rule in a controller, and `requestedPage` names the normalized value, not the requested one. The test is behavior-named and parameterized over 0 and -3, but calls `new Owner()` instead of a factory, leaves that second owner's role (forcing the multi-result branch) unexplained, asserts the bare literal `isEqualTo(0)` rather than deriving from `FIRST_PAGE - 1`, and carries narration prose. In docs/prd.md the whole REQ-OWN-001..004 paragraph is deleted with no replacement, leaving those Done-when clauses undefined, and `REQ-OWNERSPAGEPARAM-001` names a query parameter, not domain vocabulary.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-14T22:12:31+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,171 @@
     "route_decision": "dispatch"
   },
   "quality_judge": {
-    "cost_usd": 0.6531,
+    "cost_usd": 0.3036,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 2,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 4.0,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 3,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at one seam: `FIRST_PAGE` plus `int requestedPage = Math.max(page, FIRST_PAGE)` normalizes once so the query and `currentPage` agree, matching the file's existing style; clamping a bound request param reads as controller binding rather than a domain rule, though the catalog's 'no new rule in a controller' bar makes it borderline and no ADR or system-design note accompanies it. The test is behavior-named, four-phase, and parameterized over {0, -3}, but `new Owner()` bypasses the factory-method rule, and the ArgumentCaptor/`verify` assertion plus its explanatory comment test the repository interaction, not observable behavior. The PRD gains REQ-OWNERSPAGEPARAM-001 done-when clauses and an open question for the vets listing, yet the visible hunk deletes the Owner-records prose paragraph and leaves the new anchor with no requirement statement.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is queried as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 yields currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through unchanged to query and model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -3 }): no page above 1 is tested, so always using FIRST_PAGE would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "WhenPageIsAtOrBelowTheFirstPage: the values 0 and -3 are both below the first page, never at it",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the owner's report named only the owner listing\": \"owner\" means a pet owner elsewhere in this document",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 2,
-        "maintainability": 4,
-        "rationale": "The fix clamps at the web boundary with `int requestedPage = Math.max(page, FIRST_PAGE)` and feeds both the query and `addPaginationModel`, so `currentPage` and the listed page stay consistent \u2014 right layer, no duplication, named constant instead of a literal; `requestedPage` is slightly misleading since it holds the normalized value. The test is behavior-named (`theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage`) and covers 0 and -3, but calls `new Owner()` directly instead of a factory, carries a two-line narration comment above the captor, mixes Hamcrest and AssertJ, and asserts on a mock interaction. The PRD hunk deletes the entire owner-records narrative paragraph (`The clinic records each owner...`) leaving dangling anchors, and adds `REQ-OWNERSPAGEPARAM-001` with Done-when bullets but no requirement prose and an ID departing from the `REQ-OWN-00x` convention.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 (0, -3) is queried as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage"
+          },
+          {
+            "condition": "Page value below 1 yields currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage"
+          },
+          {
+            "condition": "Page value above 1 passes through unchanged to query and currentPage",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -3 }) \u2014 no page above 1 is tested, so always using page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage \u2014 the values 0 and -3 are only below the first page, never at it",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") keeps its own first-page literal",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "the owner's report named only the owner listing \u2014 \"owner\" here is not the pet owner the PRD defines",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 2,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands where the paging offset already lives: `FIRST_PAGE` plus `int requestedPage = Math.max(page, FIRST_PAGE)` normalizes once so the query and the `currentPage` attribute agree, and the vets directory question is deferred rather than silently widened; it is still a fresh rule in a controller, and `requestedPage` names the normalized value, not the requested one. The test is behavior-named and parameterized over 0 and -3, but calls `new Owner()` instead of a factory, leaves that second owner's role (forcing the multi-result branch) unexplained, asserts the bare literal `isEqualTo(0)` rather than deriving from `FIRST_PAGE - 1`, and carries narration prose. In docs/prd.md the whole REQ-OWN-001..004 paragraph is deleted with no replacement, leaving those Done-when clauses undefined, and `REQ-OWNERSPAGEPARAM-001` names a query parameter, not domain vocabulary.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is queried as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 sets currentPage to 1 in the model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through Math.max unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "WhenPageIsAtOrBelowTheFirstPage with @ValueSource(ints = { 0, -3 }): both values are below the first page, none is at it",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") keeps its own first-page literal",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the normalized page",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the owner's report named only the owner listing\": \"owner\" means a pet owner everywhere else in this document",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 1.25
     }
   },
   "run": "2026-08-14-owners-page-param-r5",

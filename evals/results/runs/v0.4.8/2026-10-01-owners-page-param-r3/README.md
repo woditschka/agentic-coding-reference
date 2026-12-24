@@ -38,28 +38,33 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±1) | 4 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.42. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.39. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  int page = Math.max(requestedPage, 1)  in  processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the  requestedPage / page  split makes the raw-vs-normalized distinction legible. New tests are BDD-named ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), phase-separated, parameterized over 0 and -1, assert derived values ( "redirect:/owners/" + TEST_OWNER_ID ), and reuse the  george()  factory; they lose a point for constructing  new PageImpl\<>(...)  directly instead of behind a factory and for duplicated stub setup across both tests. The  // pages are numbered from 1  comment narrates what  Math.max  already says. Docs move fully: REQ-OWN-005 with two done-when clauses, the OwnerController contract row, and a new open question about pages past the last page.
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchWhenThePageIsBelowOne fails only on the same missing clamp the listing test already catches
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix clamps the bound parameter in OwnerController.processFindForm ( int page = Math.max(requestedPage, 1) ), which the Web controller row explicitly classifies as binding/normalization rather than a new business rule, and the explicit  name = "page"  keeps binding intact after the rename — minimal, right-layer, no duplication. Tests are BDD-named ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), parameterized over the 0/-1 boundary, four-phase with blank lines, reuse the  george()  factory and derive the redirect from  TEST_OWNER_ID ; they lose a point for reaching for the Mockito stub ( when(this.owners...) ) as a default and the bare  eq("")  and duplicated  george(), george() . The  // pages are numbered from 1  comment restates the adjacent  Math.max . PRD REQ-OWN-005, its done-when rows, the new open question, and the system-design traceability row all move together.
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchWhenThePageIsBelowOne catches the same missing clamp as theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp in  OwnerController.processFindForm  ( int page = Math.max(requestedPage, 1) ) is exactly what the Web controller row sanctions — normalizing a parameter to its permitted range is binding, not a business rule — and the  requestedPage / page  split reads naturally, so it stays a web-layer concern and the web-level test is correct placement, not pyramid drift. Both new tests carry BDD behavior names ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), are parameterized over 0 and -1, use blank-line phases with no narration, and derive the redirect from  TEST_OWNER_ID . Deductions:  new PageImpl\<>(List.of(george(), george()))  constructs the page inline and expresses "more than one owner" by duplicating a fixture, leaving the count unnamed; the production comment restates  Math.max . Docs move fully — REQ-OWN-005 prose, two done-when rows, an open question, and the traceability row.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(eq(""), any(Pageable.class))).thenReturn(firstPage); the requested page is never checked, only the currentPage label
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchWhenThePageIsBelowOne repeats inputs 0 and -1 and catches the same missing clamp as the listing test
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

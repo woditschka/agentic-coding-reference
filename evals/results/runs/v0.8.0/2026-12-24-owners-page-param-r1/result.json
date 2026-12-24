@@ -28,6 +28,50 @@
     "insertions": 165,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3589,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-6",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "`page = Math.max(page, 1);` at the top of `processFindForm` normalizes the parameter at the binding layer, exactly where the Web controller row places it, and covers search, pagination and model attributes in one line; reassigning a parameter is a minor blemish. `OwnerListingTest` uses real repositories, behavior names, blank-line phases, `SOME_` data and boundary values 0, -1 and MIN_VALUE. Weaknesses: six full-context tests for a one-line clamp, with the several, single and no-match cases overlapping; `OWNERS_SPANNING_TWO_PAGES = 6` copies the production page size; explanatory comments and private helpers add bulk. PRD, system-design and glossary gain REQ-OWN-005 consistently, but the new 'Owner listing' entry says it presents more than one Owner, awkward for a last page holding one, and unrelated preamble rewording adds noise.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "`page = Math.max(page, 1)` in `processFindForm` is request-parameter normalization, which the Web controller row assigns to the controller; it is minimal and covers every downstream use, though it reassigns a parameter. `OwnerListingTest` uses behavior names, clear phases, real persistence, role-named data and boundary values (0, -1, MIN_VALUE), and guards page 2 against over-clamping. Weaknesses: the several-match, single-match and not-found tests largely re-catch the same clamp defect; `OWNERS_SPANNING_TWO_PAGES = 6` copies the production page size; the first-page test relies on seeded owners; explanatory comments remain. At 150 lines, the suite is heavy for a one-line fix. Docs move together: REQ-OWN-005 with acceptance bullets, the `OwnerController` traceability row, and an 'Owner listing' term marked unconfirmed, with its confirmation claim adjusted. No stale claim is visible.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "`page = Math.max(page, 1)` in `processFindForm` normalizes the parameter at the binding layer, exactly where the Web controller row places it, before every downstream use; reassigning a parameter is a small blemish. `OwnerListingTest` uses real repositories and MockMvc, behavior names, role-named constants and `anOwnerNamed`, with boundary rows 0, -1 and MIN_VALUE. However, the search tests for several, single and no matches largely re-prove one clamp, and `OWNERS_SPANNING_TWO_PAGES = 6` copies the hidden page size, explained only by a comment. 150 test lines for a one-line fix is heavy upkeep. Docs add REQ-OWN-005, its acceptance bullets, the `OwnerController` mapping and a glossary term; yet 'An Owner listing presents more than one Owner' sits awkwardly with page-at-a-time presentation, where a last page may hold one.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-24T12:04:38+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,201 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3589,
+    "cost_usd": 0.5933,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 3.75,
+      "maintainability": 2.75,
+      "test_quality": 4.0
     },
     "model": "claude-opus-5-6",
-    "rubric": "rubric-v1.md",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "`page = Math.max(page, 1);` at the top of `processFindForm` normalizes the parameter at the binding layer, exactly where the Web controller row places it, and covers search, pagination and model attributes in one line; reassigning a parameter is a minor blemish. `OwnerListingTest` uses real repositories, behavior names, blank-line phases, `SOME_` data and boundary values 0, -1 and MIN_VALUE. Weaknesses: six full-context tests for a one-line clamp, with the several, single and no-match cases overlapping; `OWNERS_SPANNING_TWO_PAGES = 6` copies the production page size; explanatory comments and private helpers add bulk. PRD, system-design and glossary gain REQ-OWN-005 consistently, but the new 'Owner listing' entry says it presents more than one Owner, awkward for a last page holding one, and unrelated preamble rewording adds noise.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Page value above 1 stays unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageForAPageAboveOne"
+          },
+          {
+            "condition": "Page navigation marks first page as current for a page below 1",
+            "proven_by": "theOwnerListingShouldMarkTheFirstPageAsCurrentForAPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "List<Integer> firstPage = listedOwners(openListing(FIRST_PAGE)); relies on seeded owners the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "LINK_TO_FIRST_PAGE = \"href=\\\"/owners?page=1\\\"\" matched as text in the rendered page, beside the currentPage model check",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldListSeveralMatches..., ...OpenTheSingleMatch..., ...ReportNoOwnerFoundForAPageBelowOne all catch the same missing Math.max(page, 1)",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "then the first page is listed normally",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "`page = Math.max(page, 1)` in `processFindForm` is request-parameter normalization, which the Web controller row assigns to the controller; it is minimal and covers every downstream use, though it reassigns a parameter. `OwnerListingTest` uses behavior names, clear phases, real persistence, role-named data and boundary values (0, -1, MIN_VALUE), and guards page 2 against over-clamping. Weaknesses: the several-match, single-match and not-found tests largely re-catch the same clamp defect; `OWNERS_SPANNING_TWO_PAGES = 6` copies the production page size; the first-page test relies on seeded owners; explanatory comments remain. At 150 lines, the suite is heavy for a one-line fix. Docs move together: REQ-OWN-005 with acceptance bullets, the `OwnerController` traceability row, and an 'Owner listing' term marked unconfirmed, with its confirmation claim adjusted. No stale claim is visible.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Page value above 1 stays unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageForAPageAboveOne"
+          },
+          {
+            "condition": "Page navigation marks the first page current for a page below 1",
+            "proven_by": "theOwnerListingShouldMarkTheFirstPageAsCurrentForAPageBelowOne"
+          },
+          {
+            "condition": "Search with several matches and page below 1 lists the matches",
+            "proven_by": "theOwnerSearchShouldListSeveralMatchesForAPageBelowOne"
+          },
+          {
+            "condition": "Search with a single match and page below 1 redirects to the owner",
+            "proven_by": "theOwnerSearchShouldOpenTheSingleMatchForAPageBelowOne"
+          },
+          {
+            "condition": "Search without a match and page below 1 reports not found",
+            "proven_by": "theOwnerSearchShouldReportNoOwnerFoundForAPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "List<Integer> firstPage = listedOwners(openListing(FIRST_PAGE)); relies on seeded owners the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "LINK_TO_FIRST_PAGE = \"href=\\\"/owners?page=1\\\"\" matched as text through content().string(not(containsString(...)))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldListSeveralMatches..., ...OpenTheSingleMatch..., ...ReportNoOwnerFound...ForAPageBelowOne all catch only the missing Math.max(page, 1), already caught by the first test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "then the first page is listed normally",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "`page = Math.max(page, 1)` in `processFindForm` normalizes the parameter at the binding layer, exactly where the Web controller row places it, before every downstream use; reassigning a parameter is a small blemish. `OwnerListingTest` uses real repositories and MockMvc, behavior names, role-named constants and `anOwnerNamed`, with boundary rows 0, -1 and MIN_VALUE. However, the search tests for several, single and no matches largely re-prove one clamp, and `OWNERS_SPANNING_TWO_PAGES = 6` copies the hidden page size, explained only by a comment. 150 test lines for a one-line fix is heavy upkeep. Docs add REQ-OWN-005, its acceptance bullets, the `OwnerController` mapping and a glossary term; yet 'An Owner listing presents more than one Owner' sits awkwardly with page-at-a-time presentation, where a last page may hold one.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or more stays unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageForAPageAboveOne"
+          },
+          {
+            "condition": "Page navigation receives the normalized page as current page",
+            "proven_by": "theOwnerListingShouldMarkTheFirstPageAsCurrentForAPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "List<Integer> firstPage = listedOwners(openListing(FIRST_PAGE)); relies on seeded owners the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "LINK_TO_FIRST_PAGE = \"href=\\\"/owners?page=1\\\"\" matched as text although model attribute currentPage is already asserted",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldListSeveralMatchesForAPageBelowOne, theOwnerSearchShouldOpenTheSingleMatchForAPageBelowOne, theOwnerSearchShouldReportNoOwnerFoundForAPageBelowOne all catch the same missing clamp",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "then the first page is listed normally",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-24-owners-page-param-r1",

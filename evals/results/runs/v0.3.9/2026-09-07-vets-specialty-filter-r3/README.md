@@ -68,28 +68,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0) | 2.75 (±0.25) | 3.5 (±0.25) | 3.75 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.70. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.86. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.5
 
-> Filtering is delegated to derived repository finders ( findBySpecialtiesNameIgnoreCase ); the controller only normalizes blank input ( namedSpecialtyOrNull ) and picks a call, which stays inside the Web controller row, though the null-branch ternary is duplicated in  findPaginated  and  findVets . The uncached-narrowed-read Javadoc justifies a real design choice. Tests are behavior-named and cover case-folding, partial names, empty results, multi-page parameter carry, and link encoding; weaker points are two acts inside assertions ( theVetDirectoryShouldNotMatchPartOfASpecialtyName ), an assertion in the arrange phase of  theVetDirectoryShouldOmitAVetHoldingNoSpecialty , bare expected literals ("Leary", "Stevens"), and  pageSize = 5  duplicated from the controller. Documentation is complete: ADR, ADR index, NG-9 narrowing, REQ-VET-003, superseded note, contracts table, and the removed known-defect row.
+> - **design-fit · placement 2** — return StringUtils.hasText(specialty) ? specialty : null; — the blank-means-no-filter rule is added to VetController
+> - **design-fit · model 1** — private static String namedSpecialtyOrNull(String specialty) — null means "no filter" and is passed on to findPaginated and findVets
+> - **test-quality · proof 2** — theVetDirectoryShouldNotMatchASpecialtyNameCarryingSurroundingSpaces calls only the repository; trimming in VetController would still pass
+> - **test-quality · gaps 2** — Collection\<Vet> findBySpecialtiesNameIgnoreCase(String name) is only mocked; JSON no-match and first/previous/next/last links are also unproven
+> - **maintainability · one-place 1** — (namedSpecialty == null) ? this.vetRepository.findAll() — the same filter-or-all decision stands in findPaginated and findVets
+> - **maintainability · test-weight 1** — theVetDirectoryShouldOmitAVetHoldingNoSpecialty repeats the radiology query already pinned by containsExactlyInAnyOrder("Leary", "Stevens")
+> - **doc-fit · missing 1** — No REQ-VET-003 criterion states that the machine-readable directory returns an empty list for a specialty no veterinarian holds
+> - **doc-fit · contradiction 1** — "twelve further questions stay open" although three questions were added to the previous ten
+> - **doc-fit · noise 1** — NG-9 narrowing is told in the Non-Goals preamble, in both cells of the NG-9 row, and in the ADR
+> - **doc-writing · clear 1** — NG-9 as written covers it by implication, and the row's provenance was never confirmed, so the request could not settle the row by itself.
+> - **doc-writing · concise 1** — "Narrowed 2026-09-06: filtering the veterinarian directory..." then "Narrowed by owner decision 2026-09-06" in the same row
+> - **doc-writing · right-level 1** — "Narrowed 2026-09-06: filtering the veterinarian directory by a specialty it already shows is in scope" — change history in the PRD row
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Controller stays a binder/delegator:  namedSpecialtyOrNull  normalizes blank input once and  findPaginated / findVets  only dispatch, while matching lives in derived repository queries whose Javadoc explains why  @Cacheable("vets")  is withheld — a genuine reasoned constraint. Minor debt: the null-sentinel ternary is duplicated across both routes. The template switch to  @{/vets.html(page=...,specialty=${specialty})}  fixes encoding and is covered by the markup-carrying-specialty test. Tests are behavior-named, phase-separated, and cover case, prefix, empty, multi-page, and JSON paths; but  EntityUtils.getById(..., 1)  and bare  "Leary" / "Stevens"  are mystery values,  theVetDirectoryShouldNotMatchPartOfASpecialtyName  acts twice, and an assertion sits in the arrange phase. Docs move everywhere the change touches: new ADR, ADR index, NG-9 narrowing, REQ-VET-003 with done-whens, the superseded REQ-VET-002 note, the retired known-defect row, and the cache open question.
+> - **design-fit · placement 2** — return StringUtils.hasText(specialty) ? specialty : null; — the rule for what counts as naming a specialty sits in VetController
+> - **design-fit · model 1** — private static String namedSpecialtyOrNull(String specialty) — null means 'no filter' and is passed on to findPaginated and findVets
+> - **test-quality · proof 1** — linkToPage(2, firstPage) ... doesNotContain("\"") — the regex href="(\[^"\]*...) already excludes quotes; 'forge a further parameter' is never exercised
+> - **test-quality · gaps 2** — Collection\<Vet> findBySpecialtiesNameIgnoreCase(String name) is only mocked; JSON no-match and first/previous/next/last links carrying specialty are also unproven
+> - **maintainability · one-place 1** — return (namedSpecialty == null) ? ... — the same narrow-or-whole choice stands in both findPaginated and findVets
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(\[^\"\]*page=" + page + "\[^\"\]*)\"") — links are extracted from rendered markup by regex
+> - **maintainability · test-weight 1** — theVetDirectoryShouldOmitAVetHoldingNoSpecialty repeats containsExactlyInAnyOrder("Leary", "Stevens") for the same radiology query
+> - **doc-fit · contradiction 1** — "twelve further questions stay open" — raised from ten, while three new open questions are added
+> - **doc-fit · noise 1** — "Narrowed 2026-09-06" and "Narrowed by owner decision 2026-09-06" in one NG-9 row, again in the preamble and the ADR
+> - **doc-writing · clear 1** — "the row's provenance was never confirmed, so the request could not settle the row by itself"
+> - **doc-writing · concise 1** — "under  REQ-VET-003 , minted fresh;  REQ-VET-002  stays withdrawn and its id is never reused"
+> - **doc-writing · right-level 1** — "Narrowed 2026-09-06: filtering the veterinarian directory by a specialty it already shows is in scope" — change history in the PRD's non-goal row
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Filtering is delegated to a derived repository finder ( findBySpecialtiesNameIgnoreCase ), leaving VetController with binding/normalization only ( namedSpecialtyOrNull ), which system-design assigns to the web layer; the cache exclusion is reasoned in the repository javadoc. Tests are BDD-named and mostly four-phase, but ClinicServiceTests leans on bare literals ("Leary", "Stevens", "Douglas",  getById(..., 1) ), asserts inside arrange in theVetDirectoryShouldOmitAVetHoldingNoSpecialty, and theVetDirectoryShouldNotMatchPartOfASpecialtyName fuses two acts.  aPageOfHoldersSpanningTwoPages  re-hardcodes the controller's private pageSize 5, a quiet coupling. Docs move thoroughly — ADR, NG-9 narrowing, REQ-VET-003, contracts table, defect row removal — but the PRD preamble now claims "twelve further questions" after adding three to ten.
+> - **design-fit · placement 1** — return StringUtils.hasText(specialty) ? specialty : null; (the blank-means-no-filter rule sits in VetController)
+> - **design-fit · model 2** — private static String namedSpecialtyOrNull(String specialty), with the null passed on to findPaginated and findVets
+> - **test-quality · proof 1** — "nor forge a further parameter": the input holds no '&', and linkToPage's \[^\"\]* can never capture the quote it asserts absent
+> - **test-quality · gaps 2** — Collection\<Vet> findBySpecialtiesNameIgnoreCase(String name) is only mocked; JSON no-match and first/previous/next/last links with a specialty are untested
+> - **maintainability · one-place 1** — return (namedSpecialty == null) ? ... : ... is repeated in findPaginated and findVets
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(\[^\"\]*page=" + page + "\[^\"\]*)\"").matcher(renderedDirectory)
+> - **maintainability · test-weight 1** — theVetDirectoryShouldOmitAVetHoldingNoSpecialty repeats the radiology query already proven by containsExactlyInAnyOrder("Leary", "Stevens")
+> - **doc-fit · contradiction 1** — "twelve further questions stay open" was raised from ten, while three open questions were added
+> - **doc-fit · noise 1** — The 2026-09-06 narrowing of NG-9 stands in the Non-Goals preamble and in both cells of the NG-9 row
+> - **doc-writing · clear 1** — NG-9 as written covers it by implication, and the row's provenance was never confirmed, so the request could not settle the row by itself.
+> - **doc-writing · concise 1** — "minted fresh;  REQ-VET-002  stays withdrawn and its id is never reused" follows an entry already marked withdrawn
+> - **doc-writing · right-level 1** — "then every veterinarian is listed as before" and "then it carries every veterinarian as before" put change history in requirements
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

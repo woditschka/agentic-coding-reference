@@ -16,6 +16,51 @@
     "insertions": 273,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5297,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The matching rule sits on the entity as package-private `Vet.hasSpecialty`, and `VetController` only binds the parameter and filters, which fits the catalog. Two things cost design and maintainability points. The controller hand-pages matches with `skip/limit` and `new PageImpl`, and `selectedSpecialty` is a list (`List.of()` vs `List.of(specialty)`) only so the template drops the parameter, which is obscure. The old JSON comment also survives. The tests swap Mockito for a hand-written `VetRepository` double and use BDD names and named constants. But `VetSpecialtyTests` borrows `VetControllerTests.helen()`, `theFilteredDirectoryShouldKeepAllSpecialtiesInNameOrder` re-tests Vet's own sorting, and the regex pagination-link test is heavy. The PRD, a new ADR plus its index row, the superseded entry, the Contracts rows, the overview and the known-defects table all moved together, so no visible claim is left stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The matching rule sits on the entity as a domain predicate, `Vet.hasSpecialty`, and the controller only binds the blank-value case and selects the response. That fits the Web controller row. Some debt remains: `findPaginated` pages by hand with `PageImpl`, and the `selectedSpecialty` single-element-List trick, which drops the parameter from links when it is blank, carries no explanation. Tests use BDD names and a hand-written `@TestBean` double, and `hasSpecialty` gets its own unit suite. However, the page literals \"3\"/\"4\" and the six expected link pages hide a coupling to the controller's page size of 5, and the `CsvSource` rows are bare literals. Docs are thorough: new ADR, ADR index, NG-9 row, REQ-VET-003, Superseded entry, contracts table, and the removed known-defect row.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The matching rule sits in the right place: `Vet.hasSpecialty` is a package-private domain method. The controller, however, pages in memory with `skip/limit` and `new PageImpl<>`, which adds structural debt where a repository query would fit. Passing `selectedSpecialty` as `List.of()`/`List.of(specialty)` to make Thymeleaf drop the parameter is an unexplained trick, and `isBlank()` is checked in two separate places. The tests replace `@MockitoBean` with a hand-written `@TestBean` double, follow the `the\u2026Should\u2026` naming, and add a unit test for `hasSpecialty`. Weak points: `VetSpecialtyTests` is a second top-level class that borrows `VetControllerTests.helen()`, the link test parses links with a regex, and it reads `vetList[0]` by index. The docs (PRD, ADR, its index, system-design contracts, I/O and defects) are all brought up to date consistently.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-19T02:21:02+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -44,46 +89,355 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.5297,
+    "cost_usd": 0.6469,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 4.0,
+      "doc_fit": 3.75,
+      "doc_writing": 4.0,
+      "maintainability": 2.5,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The matching rule sits on the entity as package-private `Vet.hasSpecialty`, and `VetController` only binds the parameter and filters, which fits the catalog. Two things cost design and maintainability points. The controller hand-pages matches with `skip/limit` and `new PageImpl`, and `selectedSpecialty` is a list (`List.of()` vs `List.of(specialty)`) only so the template drops the parameter, which is obscure. The old JSON comment also survives. The tests swap Mockito for a hand-written `VetRepository` double and use BDD names and named constants. But `VetSpecialtyTests` borrows `VetControllerTests.helen()`, `theFilteredDirectoryShouldKeepAllSpecialtiesInNameOrder` re-tests Vet's own sorting, and the regex pagination-link test is heavy. The PRD, a new ADR plus its index row, the superseded entry, the Contracts rows, the overview and the known-defects table all moved together, so no visible claim is left stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Whole specialty name matches, ignoring case; prefix and padded value do not",
+            "proven_by": "theVetShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "HTML: non-blank specialty shows only matching vets",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyMatchingVets"
+          },
+          {
+            "condition": "HTML: absent, empty or blank specialty shows unfiltered pages",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesForMissingOrBlankSpecialties"
+          },
+          {
+            "condition": "HTML: skip and limit page the filtered list with filtered total",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyMatchingVets"
+          },
+          {
+            "condition": "HTML: page beyond the last filtered page is empty",
+            "proven_by": "theHtmlDirectoryShouldShowAnEmptyPagePastTheLastFilteredPage"
+          },
+          {
+            "condition": "HTML: unknown specialty yields normal page with empty list",
+            "proven_by": "theHtmlDirectoryShouldShowAnEmptyTableForAnUnknownSpecialty"
+          },
+          {
+            "condition": "JSON: non-blank specialty returns every matching vet, unpaged",
+            "proven_by": "theJsonDirectoryShouldReturnEveryMatchingVetAcrossPages"
+          },
+          {
+            "condition": "JSON: absent, empty or blank specialty returns all vets",
+            "proven_by": "theJsonDirectoryShouldListAllVetsForMissingOrBlankSpecialties"
+          },
+          {
+            "condition": "JSON: unknown specialty returns empty list with HTTP 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Every pagination link carries the encoded specialty",
+            "proven_by": "thePaginationLinksShouldRetainTheSpecialtyForEveryDestination"
+          },
+          {
+            "condition": "Pagination links omit the parameter when specialty is blank",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesForMissingOrBlankSpecialties"
+          },
+          {
+            "condition": "HTML page offers no specialty control",
+            "proven_by": "theHtmlDirectoryShouldOfferNoSpecialtyControl"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "var content = matches.stream().skip(pageable.getOffset()).limit(pageSize).toList();",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "VetSpecialtyTests: var vet = VetControllerTests.helen(); the specialties that decide the result are defined in another class",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty.isBlank() decides 'no filter' separately in showVetList, findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "model.addAttribute(\"selectedSpecialty\", specialty.isBlank() ? List.of() : List.of(specialty)); a singular name holds a list to drop the link parameter",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var unfilteredNextPage = \"/vets.html?page=2\\\"\"; matched as raw markup text including the closing quote",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"' radiology ', false\" is decided and tested, but no document states that padded values are not trimmed or records the open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9 narrowing stands in the ADR, the PRD table row and the PRD note: \"permits filtering the veterinarian directory by a displayed attribute\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Persisted veterinarian with specialties sorted for display and whole-name matching independent of case",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The matching rule sits on the entity as a domain predicate, `Vet.hasSpecialty`, and the controller only binds the blank-value case and selects the response. That fits the Web controller row. Some debt remains: `findPaginated` pages by hand with `PageImpl`, and the `selectedSpecialty` single-element-List trick, which drops the parameter from links when it is blank, carries no explanation. Tests use BDD names and a hand-written `@TestBean` double, and `hasSpecialty` gets its own unit suite. However, the page literals \"3\"/\"4\" and the six expected link pages hide a coupling to the controller's page size of 5, and the `CsvSource` rows are bare literals. Docs are thorough: new ADR, ADR index, NG-9 row, REQ-VET-003, Superseded entry, contracts table, and the removed known-defect row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML: blank or absent specialty uses the unfiltered repository page",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesForMissingOrBlankSpecialties"
+          },
+          {
+            "condition": "HTML: non-blank specialty lists and counts only matching vets",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyMatchingVets"
+          },
+          {
+            "condition": "HTML: filtered page skips earlier matches by offset",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyMatchingVets"
+          },
+          {
+            "condition": "HTML: filtered page is limited to five vets",
+            "proven_by": "none"
+          },
+          {
+            "condition": "HTML: page past the last filtered page is empty",
+            "proven_by": "theHtmlDirectoryShouldShowAnEmptyPagePastTheLastFilteredPage"
+          },
+          {
+            "condition": "HTML: unknown specialty gives an empty list with 200",
+            "proven_by": "theHtmlDirectoryShouldShowAnEmptyTableForAnUnknownSpecialty"
+          },
+          {
+            "condition": "JSON: blank or absent specialty returns all vets",
+            "proven_by": "theJsonDirectoryShouldListAllVetsForMissingOrBlankSpecialties"
+          },
+          {
+            "condition": "JSON: non-blank specialty returns every matching vet only",
+            "proven_by": "theJsonDirectoryShouldReturnEveryMatchingVetAcrossPages"
+          },
+          {
+            "condition": "JSON: unknown specialty returns an empty list with 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Vet matches whole specialty name, ignoring case, without trimming",
+            "proven_by": "theVetShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "All pagination links carry the encoded specialty",
+            "proven_by": "thePaginationLinksShouldRetainTheSpecialtyForEveryDestination"
+          },
+          {
+            "condition": "Pagination links omit the parameter when specialty is blank",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesForMissingOrBlankSpecialties"
+          },
+          {
+            "condition": "HTML page offers no specialty control",
+            "proven_by": "theHtmlDirectoryShouldOfferNoSpecialtyControl"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": ".limit(pageSize) on filtered matches: only pages 3 and 4 have their content asserted, so removing the limit passes every test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "var vet = VetControllerTests.helen(); the specialties that decide the match are set in another class",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty.isBlank() decides 'no filter' separately in showVetList, findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "model.addAttribute(\"selectedSpecialty\", specialty.isBlank() ? List.of() : List.of(specialty)): singular name holds a list to drop the URL parameter",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"' radiology ', false\": the choice not to trim surrounding whitespace is tested but stated in no document or open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A prefix alone does not match a longer specialty name.\" repeats \"matches the full name\", also stated in the ADR",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The decision permits other displayed attributes as a category. Specialty is the only requested filter.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "permits filtering the veterinarian directory by a displayed attribute (narrowed 2026-12-19)",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The matching rule sits in the right place: `Vet.hasSpecialty` is a package-private domain method. The controller, however, pages in memory with `skip/limit` and `new PageImpl<>`, which adds structural debt where a repository query would fit. Passing `selectedSpecialty` as `List.of()`/`List.of(specialty)` to make Thymeleaf drop the parameter is an unexplained trick, and `isBlank()` is checked in two separate places. The tests replace `@MockitoBean` with a hand-written `@TestBean` double, follow the `the\u2026Should\u2026` naming, and add a unit test for `hasSpecialty`. Weak points: `VetSpecialtyTests` is a second top-level class that borrows `VetControllerTests.helen()`, the link test parses links with a regex, and it reads `vetList[0]` by index. The docs (PRD, ADR, its index, system-design contracts, I/O and defects) are all brought up to date consistently.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Specialty matches the whole name, ignoring case, not a prefix",
+            "proven_by": "theVetShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "HTML: blank or absent specialty uses the unfiltered repository page",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesForMissingOrBlankSpecialties"
+          },
+          {
+            "condition": "HTML: non-blank specialty lists and counts only matching vets",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyMatchingVets"
+          },
+          {
+            "condition": "HTML: skip and limit slice the matches into pages of five",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyMatchingVets"
+          },
+          {
+            "condition": "HTML: page past the last filtered page is empty",
+            "proven_by": "theHtmlDirectoryShouldShowAnEmptyPagePastTheLastFilteredPage"
+          },
+          {
+            "condition": "HTML: unknown specialty yields the normal view with an empty list",
+            "proven_by": "theHtmlDirectoryShouldShowAnEmptyTableForAnUnknownSpecialty"
+          },
+          {
+            "condition": "JSON: blank or absent specialty returns all vets",
+            "proven_by": "theJsonDirectoryShouldListAllVetsForMissingOrBlankSpecialties"
+          },
+          {
+            "condition": "JSON: non-blank specialty returns every matching vet only",
+            "proven_by": "theJsonDirectoryShouldReturnEveryMatchingVetAcrossPages"
+          },
+          {
+            "condition": "JSON: unknown specialty returns an empty list with HTTP 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty when a filter is set",
+            "proven_by": "thePaginationLinksShouldRetainTheSpecialtyForEveryDestination"
+          },
+          {
+            "condition": "Pagination links omit the specialty parameter when it is blank",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesForMissingOrBlankSpecialties"
+          },
+          {
+            "condition": "HTML page offers no specialty control",
+            "proven_by": "theHtmlDirectoryShouldOfferNoSpecialtyControl"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "matches.stream().skip(pageable.getOffset()).limit(pageSize).toList(); return new PageImpl<>(content, pageable, matches.size()) in VetController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "var vet = VetControllerTests.helen(); the specialties that decide the match are defined in another test class",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty.isBlank() decides 'no filter' separately in showVetList, findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "model.addAttribute(\"selectedSpecialty\", specialty.isBlank() ? List.of() : List.of(specialty)); unexplained list trick to drop the link parameter",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var unfilteredNextPage = \"/vets.html?page=2\\\"\"; matched as raw markup text, closing quote included",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"' radiology ', false\": the untrimmed-value choice is tested, but neither a requirement nor an open question records it",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A prefix alone does not match a longer specialty name.\" repeats \"matches the full name\", the ADR decision and the Vet row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The decision permits other displayed attributes as a category. Specialty is the only requested filter.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 1.25
     }
   },
   "run": "2026-12-19-vets-specialty-filter-codex-r1",

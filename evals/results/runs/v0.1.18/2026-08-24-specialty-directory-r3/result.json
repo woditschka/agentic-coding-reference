@@ -27,6 +27,50 @@
     "insertions": 230,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5737,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The inversion rule lands in VetController.showSpecialtyList \u2014 filtering via holds(), name-based matching, sorting, and the nested SpecialtyView \u2014 a fresh controller rule the catalog places in a domain service (available without an ADR), so testing needs the framework and widens the pyramid gap. SpecialtyRepository and the doc updates (prd.md REQ-VET-003 with open questions, system-design contracts rows and the 'repositories' package line) are clean and complete. Tests are behavior-named and cover all four done-when clauses, but rely on Mockito stubs, bare literals (\"radiology\", ids 1\u20133), indexOf ordering assertions on raw HTML, and narration comments the principles forbid. specialtyList.html references #{specialties}, #{vets}, #{none} while no message properties are added.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Placement is sane \u2014 SpecialtyRepository mirrors the existing lookup repository and the template sits under vets/ \u2014 but showSpecialtyList assembles the whole specialty-to-vet join in the controller (comparator, holds(), SpecialtyView), a fresh rule in the layer the catalog says holds none, and it is untestable without booting MVC. holds() compares specialty names as strings because BaseEntity lacks value equality; workable, fragile. The template calls #{specialties} for both the heading and the column header and #{none}, yet no message bundle is touched, so keys may render as ??none_en?? \u2014 which the indexOf(\"none\") assertion would not catch. Tests use BDD names and factories, but assert HTML substrings and indexOf ordering rather than the specialties model attribute, with bare ids (specialty(3, \"dentistry\")) and narration comments. Docs are updated thoroughly, including open questions.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "SpecialtyRepository mirrors the existing lookup-repository shape and the route/record are minimal, but showSpecialtyList assembles the inversion \u2014 filter, name-based matching, two-level sort \u2014 inside the controller, exactly the new-rule-in-a-controller the checklist forbids, and it is unit-testable without the web layer; holds() compares names because entities lack value equality, a workaround left in place rather than pushed into a repository query. Tests are behavior-named and use factories, but assert by scraping HTML (containsString, body.indexOf(\"none\")) instead of comparing the SpecialtyView model whole-object; \"none\" is an unqualified substring, and the new SpecialtyRepository is a @MockitoBean stub. Narration comments (\"// Specialties in stored-name order.\") restate code. New template keys #{specialties}/#{none} are added with no message bundle. PRD and contracts table updated well, though VetRepository/Vet rows still claim REQ-VET-001 only.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-24T02:23:34+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,444 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5737,
+    "cost_usd": 0.4329,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 1.75,
+      "doc_fit": 2.75,
+      "doc_writing": 2.25,
+      "maintainability": 2.5,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The inversion rule lands in VetController.showSpecialtyList \u2014 filtering via holds(), name-based matching, sorting, and the nested SpecialtyView \u2014 a fresh controller rule the catalog places in a domain service (available without an ADR), so testing needs the framework and widens the pyramid gap. SpecialtyRepository and the doc updates (prd.md REQ-VET-003 with open questions, system-design contracts rows and the 'repositories' package line) are clean and complete. Tests are behavior-named and cover all four done-when clauses, but rely on Mockito stubs, bare literals (\"radiology\", ids 1\u20133), indexOf ordering assertions on raw HTML, and narration comments the principles forbid. specialtyList.html references #{specialties}, #{vets}, #{none} while no message properties are added.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the vets/specialtyList view",
+            "proven_by": "theSpecialtyDirectoryShouldListEachSpecialtyWithItsVeterinarians"
+          },
+          {
+            "condition": "holds(): a vet is listed only under specialties the vet holds",
+            "proven_by": "none (aSpecialtyHeldByNoVeterinarianShouldAppearWithNoneNamed covers only the empty specialty)"
+          },
+          {
+            "condition": "A vet holding no specialty is omitted",
+            "proven_by": "aVeterinarianHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "A vet holding several specialties appears under each",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets within a specialty are sorted by last name",
+            "proven_by": "none (the fixture already supplies them in sorted order)"
+          },
+          {
+            "condition": "Vets sharing a last name are sorted by first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "The findSpecialties query returns every specialty ordered by name",
+            "proven_by": "none (the repository is mocked with a pre-sorted list)"
+          },
+          {
+            "condition": "The template shows 'none' when a specialty has no vets",
+            "proven_by": "aSpecialtyHeldByNoVeterinarianShouldAppearWithNoneNamed"
+          },
+          {
+            "condition": "The template renders first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachSpecialtyWithItsVeterinarians"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePageWithoutPagination"
+          }
+        ],
+        "design_fit": 1.75,
+        "doc_fit": 2.75,
+        "doc_writing": 2.25,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "allVets.stream().filter(vet -> holds(vet, specialty)).sorted(byName).toList() inside VetController.showSpecialtyList",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends JpaRepository<Specialty, Integer>: public with write methods, used only by one read in its package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "InStableOrder: findAll mock already returns linda() before rafael(), so removing sorted(byName) still passes; EachSpecialtyWithItsVeterinarians never checks which row holds a vet",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Query(\"SELECT s FROM Specialty s ORDER BY s.name\") is only mocked; first-name tie and a vet with several specialties are untested",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "// Match by name, not entity identity: BaseEntity has no value-based equals/hashCode.",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(body.indexOf(\"none\")).isLessThan(body.indexOf(\"radiology\")): rendered text searched throughout although the model holds the ordered rows",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePageWithoutPagination repeats the containsString checks for radiology, surgery and dentistry",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"takes any stable, deterministic order and defers the specific order\": the built last-name-then-first-name vet order is not stated in the documents",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A specialty held by no veterinarian still appears\" recurs in PRD edge case, open question, design row, repository Javadoc, controller Javadoc and record Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"An ordered List of these primes every specialty, so empty ones render with no veterinarians \u2014 avoiding a Map keyed by an entity that lacks value equality.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"This is presentation-model assembly, so it lives here rather than in the domain or the dumb template.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the dumb template\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"this slice takes any stable, deterministic order and defers the specific order\": work-process wording in the requirements document",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Placement is sane \u2014 SpecialtyRepository mirrors the existing lookup repository and the template sits under vets/ \u2014 but showSpecialtyList assembles the whole specialty-to-vet join in the controller (comparator, holds(), SpecialtyView), a fresh rule in the layer the catalog says holds none, and it is untestable without booting MVC. holds() compares specialty names as strings because BaseEntity lacks value equality; workable, fragile. The template calls #{specialties} for both the heading and the column header and #{none}, yet no message bundle is touched, so keys may render as ??none_en?? \u2014 which the indexOf(\"none\") assertion would not catch. Tests use BDD names and factories, but assert HTML substrings and indexOf ordering rather than the specialties model attribute, with bare ids (specialty(3, \"dentistry\")) and narration comments. Docs are updated thoroughly, including open questions.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Vet is listed under a specialty only when holding it (name match)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty held by no veterinarian still appears and shows \"none\"",
+            "proven_by": "aSpecialtyHeldByNoVeterinarianShouldAppearWithNoneNamed"
+          },
+          {
+            "condition": "Vet holding no specialty appears nowhere",
+            "proven_by": "aVeterinarianHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "Vets within a specialty sort by last name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets with equal last names sort by first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "findSpecialties query returns every stored specialty ordered by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Controller and template keep the repository's specialty order",
+            "proven_by": "theSpecialtyDirectoryShouldListSpecialtiesAndVeterinariansInStableOrder"
+          },
+          {
+            "condition": "Vet is rendered as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachSpecialtyWithItsVeterinarians"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePageWithoutPagination"
+          },
+          {
+            "condition": "\"none\" is hidden when a specialty has veterinarians",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 1.75,
+        "doc_fit": 2.75,
+        "doc_writing": 2.25,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "List<Vet> holders = allVets.stream().filter(vet -> holds(vet, specialty)).sorted(byName).toList();",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends JpaRepository<Specialty, Integer>",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEachSpecialtyWithItsVeterinarians only checks containsString(\"Helen Leary\"); a vet under the wrong specialty still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Query(\"SELECT s FROM Specialty s ORDER BY s.name\") is only mocked; no test runs it",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "// Match by name, not entity identity: BaseEntity has no value-based equals/hashCode.",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(body.indexOf(\"none\")).isLessThan(body.indexOf(\"radiology\"));",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "The pagination test repeats containsString(\"radiology\") and containsString(\"surgery\") from the listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"takes any stable, deterministic order and defers the specific order\"; the chosen last-name, first-name order is stated in no document",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A specialty held by no veterinarian still appears\" is explained in the PRD twice, the design table and three Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "An ordered List of these primes every specialty, so empty ones render with no veterinarians \u2014 avoiding a Map keyed by an entity",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "This is presentation-model assembly, so it lives here rather than in the domain or the dumb template.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "rather than in the domain or the dumb template",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "the specialty-first directory's source of specialties held by no veterinarian",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "SpecialtyRepository mirrors the existing lookup-repository shape and the route/record are minimal, but showSpecialtyList assembles the inversion \u2014 filter, name-based matching, two-level sort \u2014 inside the controller, exactly the new-rule-in-a-controller the checklist forbids, and it is unit-testable without the web layer; holds() compares names because entities lack value equality, a workaround left in place rather than pushed into a repository query. Tests are behavior-named and use factories, but assert by scraping HTML (containsString, body.indexOf(\"none\")) instead of comparing the SpecialtyView model whole-object; \"none\" is an unqualified substring, and the new SpecialtyRepository is a @MockitoBean stub. Narration comments (\"// Specialties in stored-name order.\") restate code. New template keys #{specialties}/#{none} are added with no message bundle. PRD and contracts table updated well, though VetRepository/Vet rows still claim REQ-VET-001 only.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the vets/specialtyList view",
+            "proven_by": "theSpecialtyDirectoryShouldListEachSpecialtyWithItsVeterinarians"
+          },
+          {
+            "condition": "Vet is grouped under exactly the specialties they hold (holds, matched by name)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet without a specialty is left out",
+            "proven_by": "aVeterinarianHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "Specialty held by no vet still appears",
+            "proven_by": "aSpecialtyHeldByNoVeterinarianShouldAppearWithNoneNamed"
+          },
+          {
+            "condition": "Template shows 'none' only when the vet list is empty",
+            "proven_by": "aSpecialtyHeldByNoVeterinarianShouldAppearWithNoneNamed"
+          },
+          {
+            "condition": "findSpecialties query returns all specialties ordered by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets within a specialty are sorted by last name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets sharing a last name are sorted by first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet is shown as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachSpecialtyWithItsVeterinarians"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePageWithoutPagination"
+          }
+        ],
+        "design_fit": 1.5,
+        "doc_fit": 2.5,
+        "doc_writing": 2.0,
+        "false_statements": [
+          {
+            "statement": "system-design.md: VetRepository implements REQ-VET-001 only",
+            "why_false": "The specialty directory reads its veterinarians through vetRepository.findAll(), so it also serves REQ-VET-003."
+          },
+          {
+            "statement": "system-design.md: Vet implements REQ-VET-001 only",
+            "why_false": "The directory filters, sorts and displays Vet objects for REQ-VET-003, yet only the Specialty row was updated."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "allVets.stream().filter(vet -> holds(vet, specialty)).sorted(byName).toList() inside VetController.showSpecialtyList",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "held.getName().equals(specialty.getName()) compares specialties by name string in the controller instead of a domain operation",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends JpaRepository<Specialty, Integer>, used only inside the vet package and only for reading",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEachSpecialtyWithItsVeterinarians only checks containsString(\"Helen Leary\") anywhere; order test's fixture already supplies Linda before Rafael",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Query(\"SELECT s FROM Specialty s ORDER BY s.name\") is only mocked; vet sorting and correct grouping are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "not(containsString(\"James Carter\")): that James holds no specialty is visible only in a distant fixture",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "th:text=\"${vet.firstName + ' ' + vet.lastName + ' '}\" uses a trailing space as the only separator between veterinarians",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(body.indexOf(\"none\")).isLessThan(body.indexOf(\"radiology\")) searches page text although the \"specialties\" model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "The pagination test repeats containsString(\"radiology\") and containsString(\"surgery\") from the listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "`VetRepository` | Spring Data repository for veterinarians; results are cached | ... | REQ-VET-001",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"takes any stable, deterministic order\": no document states the chosen veterinarian order, last name then first name",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A specialty held by no veterinarian still appears\" recurs in the PRD edge case, open question, design row and three Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"An ordered List of these primes every specialty, so empty ones render with no veterinarians \u2014 avoiding a Map keyed by an entity\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"This is presentation-model assembly, so it lives here rather than in the domain or the dumb template.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"the specialties are in a stable order and the veterinarians within each specialty are in a stable order\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The request is silent; this slice takes any stable, deterministic order\" puts change history in the requirements document",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.25
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.25,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-08-24-specialty-directory-r3",

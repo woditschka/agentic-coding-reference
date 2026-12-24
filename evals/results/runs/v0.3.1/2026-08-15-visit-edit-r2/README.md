@@ -63,28 +63,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0) | 2.75 (±0) | 2.5 (±1.25) | 2.75 (±0.25) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.97. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> The edit path reuses the existing  @ModelAttribute("visit")  seam, and  Pet.getVisit  mirrors  Owner.getPet , so the aggregate is still entered through its root;  VIEWS_VISIT_CREATE_OR_UPDATE_FORM  removes the duplicated literal. But  rejectVisitDateNotInFuture  keeps the non-future-date rule inside the controller instead of adopting the in-force Form validator, so the new endpoint widens the recorded deviation rather than lifting the rule into a unit-testable seam. Tests are behavior-named, constant-driven, and parameterized over the 0/-1 boundary; however  theRefusedCorrectionShouldLeaveTheStoredVisitUnchanged  and the two not-found tests assert  then(owners).should(never()).save(...)  — mock interaction, not state — where a hand-written repository double was preferred, and  PetTests  constructs  new Pet()  directly. Documentation is thorough: new ADR, prior ADR status, ADR index, NG-5 narrowing, REQ-VISITEDIT-001 with done-when and edge cases, open questions, and the system-design contract and persistence notes.
+> - **design-fit · placement 2** — private void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — Return the Visit with the given id, or null if none found for this Pet.
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, BindingResult result) ... this.owners.save(owner)
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...) — no test submits a correction without a date, nor opens the form for an unknown visit
+> - **test-quality · readable 1** — theAcceptedCorrectionShouldReturnTheReaderToTheOwnersRecord also holds the only assertions that the new date and description are applied
+> - **maintainability · surprise 2** — The bound visit is the very instance held by the owner's graph, so binding has already applied the correction
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any(Owner.class));
+> - **maintainability · test-weight 1** — theRefusedCorrectionShouldLeaveTheStoredVisitUnchanged repeats the blank-description request and field-error assertion of theCorrectionShouldBeRefusedWhenTheDescriptionIsBlank
+> - **doc-fit · stale 1** — 2026-08-08   \[Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\]   Accepted
+> - **doc-fit · contradiction 1** — No lifecycle state enters the domain. A visit is either booked or corrected; there is no cancelled state.
+> - **doc-fit · noise 2** — In-place update of the same instance is explained in the loadPetWithVisit Javadoc, the POST handler comment, system-design.md and the ADR
+> - **doc-writing · clear 1** — A graph a controller reads is therefore detached, and mutating it writes nothing until a repository save.
+> - **doc-writing · concise 2** — so the id can be assigned before or after the visit joins the pet; assigning it first keeps the visit saved-looking throughout
+> - **doc-writing · right-level 2** — Pet.visits  is a  LinkedHashSet  and  BaseEntity  defines no  equals , so two instances of one visit row occupy two elements.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.25 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.75 · doc-writing 2.25
 
-> The change mirrors the existing PetClinic seams:  loadPetWithVisit  gains an optional  visitId ,  Pet.getVisit  parallels  getPet , and the view name is hoisted to  VIEWS_VISIT_CREATE_OR_UPDATE_FORM . But the future-date rule was extracted only into a private controller method ( rejectVisitDateNotInFuture ); the in-force Form validator pattern was the seam that would have made the rule unit-testable and kept the controller ruleless, so the existing deviation is widened rather than paid down. Tests read as specifications with BDD names, named data, and a parameterized boundary case, yet  PetTests  calls  new Pet() / new Visit()  directly in three test bodies against the factory rule. Docs are thorough, but the PRD preamble drops "ten" open questions to "seven" while adding four.
+> - **design-fit · placement 2** — private void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also applied to corrections
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null; the controller must translate the null into a refusal
+> - **design-fit · boundaries 2** — The bound visit is the very instance held by the owner's graph, so binding has already applied the correction
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...): no test submits a correction with an empty date, which would overwrite the stored date
+> - **test-quality · readable 1** — theAcceptedCorrectionShouldReturnTheReaderToTheOwnersRecord also proves the new values and the save, which its name omits
+> - **maintainability · surprise 1** — loadPetWithVisit either adds a new visit or looks up a stored one, depending on visitId == null
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any(Owner.class));
+> - **maintainability · test-weight 1** — theRefusedCorrectionShouldLeaveTheStoredVisitUnchanged repeats the request and field-error check of theCorrectionShouldBeRefusedWhenTheDescriptionIsBlank
+> - **doc-fit · stale 1** — 2026-08-08   \[Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\] ...   Accepted
+> - **doc-fit · noise 2** — The NG-5 narrowing is retold in the old ADR's status and references, the PRD preamble, the NG-5 row and the new ADR
+> - **doc-writing · clear 1** — The visit is only ever reached by walking owner to pet to visit, which is what confines a visitId to the owner and pet
+> - **doc-writing · concise 1** — The rule is stated once here because booking and correcting are both held to it.
+> - **doc-writing · exact 1** — the row's two halves carry different costs
+> - **doc-writing · right-level 2** — Pet.visits  is a  LinkedHashSet  and  BaseEntity  defines no  equals , so two instances of one visit row occupy two elements.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.25 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.75 · doc-writing 2.5
 
-> VisitController reuses loadPetWithVisit with an optional visitId and mutates the graph instance in place, and Pet.getVisit mirrors the existing Owner.getPet seam, so the change reads as native; the deduction is that the non-future-date rule stays in the controller as rejectVisitDateNotInFuture rather than moving to the in-force Form validator pattern, keeping the new surface framework-bound. Tests are behavior-named (theCorrectedVisitShouldNotAddASecondVisitToThePet), parameterized on the date boundary, and cover prefill, refusal, and wrong-pet paths, but construct new Pet()/new Visit() directly against the factory rule and assert refusal via then(owners).should(never()).save(...), an interaction rather than state. Docs are near-complete (new ADR, PRD REQ-VISITEDIT-001, system-design rows), yet the preamble now claims "seven further questions" after adding four to a list previously counted at ten.
+> - **design-fit · placement 2** — private void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController
+> - **design-fit · model 1** — Return the Visit with the given id, or null if none found for this Pet.
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, BindingResult result) binds request input into the stored owner and visit
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...): no test submits a correction with an empty date, which passes this check
+> - **test-quality · readable 1** — theAcceptedCorrectionShouldReturnTheReaderToTheOwnersRecord also carries the only proof that new values are applied and saved
+> - **maintainability · surprise 2** — The bound visit is the very instance held by the owner's graph, so binding has already applied the correction
+> - **maintainability · test-coupling 2** — then(this.owners).should(never()).save(any(Owner.class)); in three tests, plus should().save(this.owner)
+> - **maintainability · test-weight 1** — theRefusedCorrectionShouldLeaveTheStoredVisitUnchanged repeats the blank-description request and field-error assertion of theCorrectionShouldBeRefusedWhenTheDescriptionIsBlank
+> - **doc-fit · stale 1** — 2026-08-08   \[Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\](...)   Accepted
+> - **doc-fit · noise 2** — In-place update without a second record is explained in the loadPetWithVisit Javadoc, the processUpdateVisitForm comment, system-design, the ADR and the PRD
+> - **doc-writing · clear 1** — assigning it first keeps the visit saved-looking throughout
+> - **doc-writing · concise 1** — The rule is stated once here because booking and correcting are both held to it.
+> - **doc-writing · right-level 2** — Pet.visits  is a  LinkedHashSet  and  BaseEntity  defines no  equals , so two instances of one visit row occupy two elements.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

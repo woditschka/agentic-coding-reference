@@ -63,28 +63,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 3 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.75 (±0.25) | 2.5 (±0.25) | 2.5 (±0) | 2.75 (±0.25) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.57. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.43. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 1.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.75 · doc-writing 2.25
 
-> The inversion rule lands in VetController.showSpecialtyList — filtering via holds(), name-based matching, sorting, and the nested SpecialtyView — a fresh controller rule the catalog places in a domain service (available without an ADR), so testing needs the framework and widens the pyramid gap. SpecialtyRepository and the doc updates (prd.md REQ-VET-003 with open questions, system-design contracts rows and the 'repositories' package line) are clean and complete. Tests are behavior-named and cover all four done-when clauses, but rely on Mockito stubs, bare literals ("radiology", ids 1–3), indexOf ordering assertions on raw HTML, and narration comments the principles forbid. specialtyList.html references #{specialties}, #{vets}, #{none} while no message properties are added.
+> - **design-fit · placement 3** — allVets.stream().filter(vet -> holds(vet, specialty)).sorted(byName).toList() inside VetController.showSpecialtyList
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer>: public with write methods, used only by one read in its package
+> - **test-quality · proof 2** — InStableOrder: findAll mock already returns linda() before rafael(), so removing sorted(byName) still passes; EachSpecialtyWithItsVeterinarians never checks which row holds a vet
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") is only mocked; first-name tie and a vet with several specialties are untested
+> - **maintainability · surprise 1** — // Match by name, not entity identity: BaseEntity has no value-based equals/hashCode.
+> - **maintainability · test-coupling 2** — assertThat(body.indexOf("none")).isLessThan(body.indexOf("radiology")): rendered text searched throughout although the model holds the ordered rows
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePageWithoutPagination repeats the containsString checks for radiology, surgery and dentistry
+> - **doc-fit · missing 1** — "takes any stable, deterministic order and defers the specific order": the built last-name-then-first-name vet order is not stated in the documents
+> - **doc-fit · noise 2** — "A specialty held by no veterinarian still appears" recurs in PRD edge case, open question, design row, repository Javadoc, controller Javadoc and record Javadoc
+> - **doc-writing · clear 2** — "An ordered List of these primes every specialty, so empty ones render with no veterinarians — avoiding a Map keyed by an entity that lacks value equality."
+> - **doc-writing · concise 1** — "This is presentation-model assembly, so it lives here rather than in the domain or the dumb template."
+> - **doc-writing · exact 1** — "the dumb template"
+> - **doc-writing · right-level 1** — "this slice takes any stable, deterministic order and defers the specific order": work-process wording in the requirements document
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 1.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.75 · doc-writing 2.25
 
-> Placement is sane — SpecialtyRepository mirrors the existing lookup repository and the template sits under vets/ — but showSpecialtyList assembles the whole specialty-to-vet join in the controller (comparator, holds(), SpecialtyView), a fresh rule in the layer the catalog says holds none, and it is untestable without booting MVC. holds() compares specialty names as strings because BaseEntity lacks value equality; workable, fragile. The template calls #{specialties} for both the heading and the column header and #{none}, yet no message bundle is touched, so keys may render as ??none_en?? — which the indexOf("none") assertion would not catch. Tests use BDD names and factories, but assert HTML substrings and indexOf ordering rather than the specialties model attribute, with bare ids (specialty(3, "dentistry")) and narration comments. Docs are updated thoroughly, including open questions.
+> - **design-fit · placement 3** — List\<Vet> holders = allVets.stream().filter(vet -> holds(vet, specialty)).sorted(byName).toList();
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer>
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEachSpecialtyWithItsVeterinarians only checks containsString("Helen Leary"); a vet under the wrong specialty still passes
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") is only mocked; no test runs it
+> - **maintainability · surprise 1** — // Match by name, not entity identity: BaseEntity has no value-based equals/hashCode.
+> - **maintainability · test-coupling 2** — assertThat(body.indexOf("none")).isLessThan(body.indexOf("radiology"));
+> - **maintainability · test-weight 1** — The pagination test repeats containsString("radiology") and containsString("surgery") from the listing test
+> - **doc-fit · missing 1** — "takes any stable, deterministic order and defers the specific order"; the chosen last-name, first-name order is stated in no document
+> - **doc-fit · noise 2** — "A specialty held by no veterinarian still appears" is explained in the PRD twice, the design table and three Javadocs
+> - **doc-writing · clear 2** — An ordered List of these primes every specialty, so empty ones render with no veterinarians — avoiding a Map keyed by an entity
+> - **doc-writing · concise 1** — This is presentation-model assembly, so it lives here rather than in the domain or the dumb template.
+> - **doc-writing · exact 1** — rather than in the domain or the dumb template
+> - **doc-writing · right-level 1** — the specialty-first directory's source of specialties held by no veterinarian
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 1.5 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2
 
-> SpecialtyRepository mirrors the existing lookup-repository shape and the route/record are minimal, but showSpecialtyList assembles the inversion — filter, name-based matching, two-level sort — inside the controller, exactly the new-rule-in-a-controller the checklist forbids, and it is unit-testable without the web layer; holds() compares names because entities lack value equality, a workaround left in place rather than pushed into a repository query. Tests are behavior-named and use factories, but assert by scraping HTML (containsString, body.indexOf("none")) instead of comparing the SpecialtyView model whole-object; "none" is an unqualified substring, and the new SpecialtyRepository is a @MockitoBean stub. Narration comments ("// Specialties in stored-name order.") restate code. New template keys #{specialties}/#{none} are added with no message bundle. PRD and contracts table updated well, though VetRepository/Vet rows still claim REQ-VET-001 only.
+> - **design-fit · placement 3** — allVets.stream().filter(vet -> holds(vet, specialty)).sorted(byName).toList() inside VetController.showSpecialtyList
+> - **design-fit · model 1** — held.getName().equals(specialty.getName()) compares specialties by name string in the controller instead of a domain operation
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer>, used only inside the vet package and only for reading
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEachSpecialtyWithItsVeterinarians only checks containsString("Helen Leary") anywhere; order test's fixture already supplies Linda before Rafael
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") is only mocked; vet sorting and correct grouping are also unproven
+> - **test-quality · readable 1** — not(containsString("James Carter")): that James holds no specialty is visible only in a distant fixture
+> - **maintainability · surprise 1** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}" uses a trailing space as the only separator between veterinarians
+> - **maintainability · test-coupling 2** — assertThat(body.indexOf("none")).isLessThan(body.indexOf("radiology")) searches page text although the "specialties" model attribute was available
+> - **maintainability · test-weight 1** — The pagination test repeats containsString("radiology") and containsString("surgery") from the listing test
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "takes any stable, deterministic order": no document states the chosen veterinarian order, last name then first name
+> - **doc-fit · noise 2** — "A specialty held by no veterinarian still appears" recurs in the PRD edge case, open question, design row and three Javadocs
+> - **doc-writing · clear 2** — "An ordered List of these primes every specialty, so empty ones render with no veterinarians — avoiding a Map keyed by an entity"
+> - **doc-writing · concise 2** — "This is presentation-model assembly, so it lives here rather than in the domain or the dumb template."
+> - **doc-writing · exact 1** — "the specialties are in a stable order and the veterinarians within each specialty are in a stable order"
+> - **doc-writing · right-level 1** — "The request is silent; this slice takes any stable, deterministic order" puts change history in the requirements document
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

@@ -67,28 +67,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.25) | 2.25 (±0) | 2.25 (±0.25) | 3 (±0.25) | 2.25 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.75. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 3 · doc-writing 2.25
 
-> Filtering lands in a derived repository query ( findBySpecialtiesNameIgnoreCase ) with the controller only binding and delegating, matching the Repository/Web-controller rows; the deliberate omission of  @Cacheable  is reasoned in the ADR. The blank-to-null rule in  specialtyFilter  is a small new rule sitting in the controller and untestable without the framework, widening the pyramid gap the principles name. The template repeats the same  ${filtered} ? @{...} : @{...}  ternary across five links — Thymeleaf drops null URL params, so one parameterized expression would do; that fivefold copy is the main reviewer flag. Tests are behavior-named, constant-driven, and exercise real dispatch and seeded data, though the HTML-substring link assertions are brittle. Documentation is comprehensively current: PRD, ADRs, contracts, defects, vocabulary all move.
+> - **design-fit · placement 1** — VetController.specialtyFilter: "return stripped.isEmpty() ? null : stripped;" keeps the blank-means-unfiltered and trimming rule in the web controller
+> - **design-fit · model 2** — "The specialty to narrow the listing by, or null when the listing is unfiltered." A null String sentinel drives branches in three controller methods
+> - **test-quality · proof 2** — theVetPagePaginationShouldKeepTheSpecialtyFilter: containsString page=2 link; number, next and last links all match, so two may drop the filter
+> - **test-quality · gaps 2** — No test opens page 2 of a filtered list, checks first/previous links, or proves case-insensitivity of findBySpecialtiesNameIgnoreCase(filter) for JSON
+> - **test-quality · readable 1** — containsExactlyInAnyOrder(LEARY, STEVENS): nothing in the test says these seeded vets are the radiology holders
+> - **maintainability · one-place 2** — "${filtered} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)}" is repeated in all five pagination links
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=2&amp;specialty=surgery\"") matches raw markup; VETS_PER_PAGE = 5 copies the production page size
+> - **maintainability · test-weight 1** — theVetPagePaginationShouldEncodeTheSpecialtyValueInTheLink and theVetPagePaginationShouldPercentEncodeMarkupCharactersInTheSpecialtyLink catch the same encoding defect
+> - **doc-fit · noise 2** — "The specialty-filtered reads are not cached; the unfiltered reads are" recurs in the contracts table, Request Contracts, open question 5, the ADR and Javadoc
+> - **doc-writing · clear 1** — "Narrowed 2026-08-23: narrowing the veterinarian directory to one specialty it already publishes is in scope" uses narrowing in two senses
+> - **doc-writing · concise 1** — "it adds a way to reach an existing capability, not the capability itself"
+> - **doc-writing · exact 1** — "Deferring the visible control keeps a later request cheap"
+> - **doc-writing · right-level 2** — Change history outside decision records: "(added 2026-08-23)" in the glossary, "Narrowed 2026-08-23" in NG-9, "was asked for on 2026-08-23" in the PRD
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.25 · maintainability 2.25 · doc-fit 3 · doc-writing 2.25
 
-> Filtering lands in the repository as a derived case-folding query (VetRepository.findBySpecialtiesNameIgnoreCase), with the controller only binding and delegating — the right seams, no new type, no cache key on caller text (documented in the uncached-query ADR). The blank/strip rule in VetController.specialtyFilter is still a new rule decided in a controller and only reachable by booting the web layer, which the pyramid and Web-controller checklist both flag. Tests are behavior-named, constant-named, and cover case, padding, prefix, empty-match, blank, and URL-encoding of markup characters; but new VetControllerTests cases extend Mockito stubbing and assert raw href substrings, and listedVetLastNames casts the 'listVets' model attribute. The template repeats the same filtered/unfiltered ternary five times. Docs are thorough and consistent.
+> - **design-fit · placement 2** — private static String specialtyFilter(String specialty) in VetController decides that blank means unfiltered and that surrounding spaces are disregarded
+> - **design-fit · model 2** — "The specialty to narrow the listing by, or null when the listing is unfiltered"; null checked in showVetList, findPaginated, showResourcesVetList and the template
+> - **test-quality · proof 2** — theVetPagePaginationShouldKeepTheSpecialtyFilter: containsString("href=\"/vets.html?page=2&amp;specialty=surgery\"") passes if any one of number, next or last link keeps it
+> - **test-quality · gaps 2** — No test requests /vets.html with both page=2 and specialty, so filtered later pages and first/previous links are unproven; JSON letter case is also untested
+> - **test-quality · readable 1** — containsExactlyInAnyOrder(LEARY, STEVENS): that these two hold radiology is visible only in the seed script
+> - **maintainability · one-place 2** — "${filtered} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)}" repeated in five pagination links
+> - **maintainability · test-coupling 2** — Four tests match raw markup such as "href=\"/vets.html?page=2&amp;specialty=surgery\""; page size 5 is copied as PAGE_SIZE and VETS_PER_PAGE
+> - **maintainability · test-weight 1** — theVetPagePaginationShouldEncodeTheSpecialtyValueInTheLink and theVetPagePaginationShouldPercentEncodeMarkupCharactersInTheSpecialtyLink catch the same encoding defect
+> - **doc-fit · noise 2** — "The specialty-filtered reads are not cached; the unfiltered reads are" recurs in the ADR, contracts table, Request Contracts, open question 5 and repository Javadoc
+> - **doc-writing · clear 1** — "NG-9 leaves the open provenance consultation, narrowed rather than confirmed."
+> - **doc-writing · concise 1** — "Deferring the visible control keeps a later request cheap: it adds a way to reach an existing capability, not the capability itself."
+> - **doc-writing · exact 1** — "so the cost is not material at this size"
+> - **doc-writing · right-level 2** — Change history outside decision records: "Narrowed 2026-08-23: narrowing the veterinarian directory...", "(added 2026-08-23)", "was asked for on 2026-08-23 and now carries"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 2.5 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.75 · doc-writing 3.5
 
-> Repository-level derived queries (VetRepository.findBySpecialtiesNameIgnoreCase) keep filtering out of the controller and match the catalog's Repository row; the controller adds only blank-to-null binding normalization, mirroring owner search, and both ADRs justify the uncached path. Tests read as specifications (theVetPageShouldNotMatchAPartialSpecialtyName) and cover case, padding, prefix, empty-match, blank, and both surfaces against the real seeded DB; weaker points are asserting on model internals via an unchecked cast to List\<Vet> (listedVetLastNames) and on totalItems, and page-2 filtering proven only through rendered links with a Mockito stub. vetList.html repeats a five-way  filtered ? ... : ...  ternary that Thymeleaf's null-parameter omission makes unnecessary, plus a narrating comment block. Docs are thorough, but "ten further questions" reduced to "six" while system-design keeps seven open items.
+> - **design-fit · placement 2** — private static String specialtyFilter(String specialty) in VetController decides stripping and that blank means no filter
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; the glossary's Specialty filter is a String with null meaning unfiltered, branched on in three places
+> - **test-quality · proof 2** — containsString("href=\"/vets.html?page=2&amp;specialty=surgery\"") passes if any one of the number, next or last links keeps the filter
+> - **test-quality · gaps 2** — No test opens a later filtered page or checks first/previous links; JSON case-insensitive and whole-name matching use a separate, unproven query
+> - **test-quality · readable 1** — containsExactlyInAnyOrder(LEARY, STEVENS) never states that these seeded vets are the ones holding radiology
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five pagination links
+> - **maintainability · test-coupling 2** — content().string(containsString("href=\"/vets.html?page=2&amp;specialty=...")) in four tests, plus copied PAGE_SIZE = 5 and VETS_PER_PAGE = 5
+> - **maintainability · test-weight 1** — theVetPagePaginationShouldEncodeTheSpecialtyValueInTheLink catches the same defect as the markup-characters encoding test
+> - **doc-fit · stale 1** — Every individual requirement remains provisional, and six further questions stay open
+> - **doc-fit · noise 2** — The specialty-filtered reads are not cached; the unfiltered reads are — repeated in the ADR, contracts table, Request Contracts, open question 5 and Javadoc
+> - **doc-writing · clear 1** — Narrowed 2026-08-23: narrowing the veterinarian directory to one specialty it already publishes is in scope
+> - **doc-writing · concise 1** — Deferring the visible control keeps a later request cheap: it adds a way to reach an existing capability, not the capability itself.
+> - **doc-writing · right-level 1** — Glossary entry carries change history: those Veterinarians who hold one named Specialty (added 2026-08-23)
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

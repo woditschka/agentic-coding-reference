@@ -39,28 +39,35 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±1) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.31. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.32. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix is  int page = Math.max(requestedPage, 1);  in  OwnerController.processFindForm . That is request-parameter normalization, which the Web controller catalog row explicitly classes as binding, so it belongs in the controller. Renaming the parameter with  name = "page"  keeps the URL contract. Tests follow  the{Subject}Should{Outcome} , are phase-structured, and name PAGE_ZERO/NEGATIVE_PAGE/FIRST_PAGE. Weaknesses: the Mockito  ArgumentCaptor  helper  queriedPageIndex  adds an interaction assertion; the literals "Franklin" and "" are unnamed; and the lastName test repeats the same normalization class, since clamping happens before the branch. Docs fit well: the PRD adds REQ-OWN-005 with acceptance criteria, and the system-design  OwnerController  row records the normalization and the new requirement.
+> - **test-quality · gaps 2** — int page = Math.max(requestedPage, 1);  tests use only 0, -3 and 1; always returning page 1 would pass
+> - **maintainability · test-weight 1** — assertThat(queriedPageIndex("Franklin")).isZero();  proves the same single normalization line as the parameterized test
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix  int page = Math.max(requestedPage, 1);  lives in  OwnerController.processFindForm . Architecture principles count parameter normalization as binding, so this is the right layer, with no new type or duplicated logic. The tests run at the web level through MockMvc and follow the  the{Subject}Should{Outcome}  naming. The parameterized test covers zero and negative pages, and the  currentPage  assertion checks observable behavior. Weaknesses: the tests use the bare literals  "Franklin"  and  "" . The  queriedPageIndex  helper relies on a Mockito  ArgumentCaptor , which is tolerated but not preferred. The second test's  listOwners  assertion only echoes the stubbed page. The PRD adds REQ-OWN-005 with an acceptance criterion, and the  system-design.md  OwnerController row is updated to match.
+> - **test-quality · gaps 2** — @ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE }): no test requests page 2, so always using page 1 or losing the "page" binding passes
+> - **maintainability · test-weight 1** — assertThat(queriedPageIndex("Franklin")).isZero(); catches the same Math.max defect as the parameterized test
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix belongs in the controller.  int page = Math.max(requestedPage, 1);  clamps the request parameter, and the Web controller pattern treats that as binding, not a business rule. It is one line and adds no new seam. The tests use the  the{Subject}Should{Outcome}  naming and the MockMvc harness, and  currentPage  is asserted through the model. Weaknesses:  queriedPageIndex  uses a Mockito  ArgumentCaptor  interaction check when a real double was available.  "Franklin"  and  ""  are bare literals. The second test pushes the same clamp rule through a lastName variant with a very long name, which the Coverage section treats as a repeated test. Docs are complete: prd.md adds REQ-OWN-005 with a done-when criterion, and system-design.md updates the OwnerController row and its traceability.
+> - **test-quality · gaps 2** — @ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE }): no test requests a page above 1, so always using page 1 would pass
+> - **maintainability · test-weight 1** — theOwnerListShouldShowTheFirstPageOfMatches... repeats page 0 through the same Math.max line the parameterized test already proves
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

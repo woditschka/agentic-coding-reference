@@ -38,28 +38,43 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±2) | 3.75 (±0.25) | 4 (±0) | 4 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.45. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.35. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> Normalization via  int pageToShow = Math.max(page, FIRST_PAGE)  sits exactly where system-design assigns request normalization — the web controller — and is threaded to both the query and  addPaginationModel , so the shown position and the query stay consistent; no new business rule leaks downward. Tests are BDD-named ( theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst ), parameterized over 0 and -3, phase-separated, and add factories ( pageOf ,  anotherOwner ); they lose a point for reaching for  when(...) / argThat  where the surrounding suite uses BDDMockito  given , and  FIRST_PAGE_PAGEABLE  verifies a repository interaction rather than observable output. The two-line comment above  pageToShow  partly restates the code. Docs are fully current: REQ-OWN-005 with done-when rows, two edge cases, and the OwnerController contract row retraced.
+> - **test-quality · gaps 2** — int pageToShow = Math.max(page, FIRST_PAGE); new tests request only 0 and -3, so always serving page 1 would pass them
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-weight 1** — theOwnerListingShouldKeepTheLastNameSearchWhenThePageIsBelowTheFirst repeats the status, view and FIRST_PAGE_PAGEABLE checks of the parameterized test
+> - **doc-fit · noise 1** — "both give the first page" repeats the REQ-OWN-005 paragraph sentence and its first Done-when entry
+> - **doc-writing · clear 1** — "A reader who asks for a page before the first": the paragraph's actor is "Staff", and "reader" is not introduced
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.5 · doc-fit 4 · doc-writing 5
 
-> Normalization sits exactly where the catalog puts request binding:  OwnerController.processFindForm  clamps once via  Math.max(page, FIRST_PAGE)  and feeds both the query and  addPaginationModel , so the shown position and the fetched page cannot diverge; no new rule leaks below the web layer. Tests are behavior-named ( theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst ), parameterized over 0 and -3, phase-separated, and introduce  pageOf / anotherOwner  factories. Deductions: bare literals survive —  "Franklin"  and  model().attribute("currentPage", 1)  are Tier-3 mystery values that  FIRST_PAGE  could name — and the two-line comment above  pageToShow , plus the Javadoc on  anotherOwner() , restate what the code already says. Docs move fully: REQ-OWN-005 with done-when rows and edge cases 4-5 in prd.md, and the OwnerController contract row remapped.
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE) : new tests request only pages 0 and -3; always serving page 1 would pass them all
+> - **maintainability · one-place 1** — FIRST_PAGE = 1  is added while  @RequestParam(defaultValue = "1") int page  still states the first page separately
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat(FIRST_PAGE_PAGEABLE))  checks the mock interaction, repeated in the last-name test
+> - **maintainability · test-weight 1** — theOwnerListingShouldKeepTheLastNameSearchWhenThePageIsBelowTheFirst  proves the page=0 status, view and first-page query again
+> - **doc-fit · noise 1** — PRD prose, first  \[REQ-OWN-005\]  criterion and edge case 4 ("both give the first page") all state the same rule
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The clamp sits exactly where the principles assign request normalization — the web controller — using a named FIRST_PAGE constant and a single pageToShow value fed to both the query and addPaginationModel, so the queried page and displayed currentPage cannot drift; no new business rule leaks downward. Docs move with it: REQ-OWN-005 with two done-when rows and two edge cases in prd.md, and the OwnerController contract row plus Implements column in system-design.md, leaving no visible stale claim. Tests are behavior-named (theOwnerListingShouldShowTheFirstPage...), parameterized over 0 and -3, cover query page, currentPage, and search retention, and use pageOf/anotherOwner factories. Minor: they stub with when/thenReturn against the class's given/willReturn style, and verify(argThat(FIRST_PAGE_PAGEABLE)) asserts through a mock rather than observable output.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1  is added while  @RequestParam(defaultValue = "1") int page  still states the first page as its own literal
+> - **maintainability · test-weight 1** — theOwnerListingShouldKeepTheLastNameSearchWhenThePageIsBelowTheFirst repeats the status, view and FIRST_PAGE_PAGEABLE checks of the first new test
+> - **doc-fit · noise 1** — "A page asked for below zero is treated the same as a page of zero" repeats the REQ-OWN-005 prose and its first done-when line
+> - **doc-writing · clear 1** — "A reader who asks for a page before the first": the same paragraph calls this person "Staff", so "reader" is an unexplained new actor
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

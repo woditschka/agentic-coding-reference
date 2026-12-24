@@ -68,28 +68,78 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±1) | 2.5 (±0.25) | 2 (±0.25) | 2 (±1.25) | 2.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.97. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 2 · doc-fit 3.25 · doc-writing 2.25
 
-> Filtering lands in the right seams: derived queries  findBySpecialtiesNameIgnoreCase  on VetRepository with documented cache-exclusion, controller only binds/delegates, Thymeleaf  @{/vets.html(page=...,specialty=...)}  replaces string-concatenated URLs. Minor debt: the  specialty == null ? findAll : findBy...  ternary is duplicated in both handlers, and  // The pagination links carry the specialty...  narrates the line below it. Tests are BDD-named ( theVetListShouldKeepTheSpecialtyOnItsPaginationLinks ), use named constants (RADIOLOGY, MORE_THAN_ONE_PAGE_OF_VETS) and factory helpers ( linda() ,  specialty(id,name) ), and cover blank, unmatched, partial, and case variants; but several carry prose comments the principles ban,  EntityUtils.getById(..., 3)  is a mystery literal, and  not(containsString("\<form"))  asserts markup absence rather than behavior. Documentation is complete: ADR, index row, NG-9 narrowing, REQ-VET-003, superseded note, contracts table, threat model, and the retired known-defect row.
+> - **design-fit · placement 1** — VetController.blankToNull: "Reads a missing, empty, or whitespace-only specialty as no filter at all"
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; null then means "no filter" in findPaginated, the JSON handler and the template
+> - **test-quality · proof 2** — theVetListShouldKeepTheSpecialtyOnItsPaginationLinks: one containsString("/vets.html?page=2&amp;specialty=radiology") passes if any of number, next or last link keeps it
+> - **test-quality · gaps 2** — First/previous links with a specialty never render in a test; JSON letter case, filtered page 2 and stripping of padded values are unproven
+> - **maintainability · one-place 2** — "${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" repeated in five links; the null-or-query choice also stands in two controller methods
+> - **maintainability · surprise 1** — blankToNull also strips padding from non-blank values, which its name does not say
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's constant, and links are matched as raw markup "page=2&amp;specialty=radiology"
+> - **maintainability · test-weight 2** — theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase and theVetListShouldNotMatchAPartialSpecialtyName re-prove ClinicServiceTests rules through a stub using equalsIgnoreCase
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\]" left standing while four questions are added
+> - **doc-fit · missing 1** — blankToNull strips surrounding whitespace before matching; the PRD states only "Matching takes the whole specialty name and disregards letter case"
+> - **doc-fit · contradiction 1** — ADR: "A filter over an attribute a listing already shows no longer needs an owner decision"; PRD NG-9 admits only the veterinarian directory by specialty
+> - **doc-fit · noise 1** — The NG-9 narrowing of 2026-08-15 is told in the PRD preamble, the Non-Goals preamble and the NG-9 row, besides the ADR
+> - **doc-writing · clear 2** — "That request reads against NG-9, and the owner decided the row rather than letting the request settle it by implication."
+> - **doc-writing · concise 1** — "That requirement is a fresh one, not a successor:  REQ-VET-002  stays withdrawn and its id is not reused." follows "No successor"
+> - **doc-writing · exact 1** — "The behavior is identical on all three vendors." No test or source in the patch backs this claim
+> - **doc-writing · right-level 1** — PRD requirement: "named  specialty  in the request"; criterion: "it lists every veterinarian as it did before"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.5 · maintainability 1.75 · doc-fit 2 · doc-writing 2.25
 
-> Filtering lands in the repository as derived queries ( findBySpecialtiesNameIgnoreCase ), leaving  VetController  thin — right layer, right seams. The cost is in  vetList.html , where the same  ${filtered} ? @{...(page=X,specialty=...)} : @{...(page=X)}  ternary is copy-pasted five times; Thymeleaf omits null link parameters, so one unconditional form would do, and the duplication is avoidable structural noise. Tests are BDD-named and phase-structured, but the controller's  vetsHolding  stub reimplements the matching rule, so  theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase  and  theVetListShouldNotMatchAPartialSpecialtyName  assert the stub, not production;  EntityUtils.getById(..., 3)  is a mystery value, and several narration comments restate the code. Documentation is thorough: ADR, narrowed NG-9, fresh REQ-VET-003, superseded note, contracts, threat row, retired defect.
+> - **design-fit · placement 1** — private String blankToNull(String specialty) in VetController, deciding that a blank specialty means no filter
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; then "specialty == null ? vetRepository.findAll(pageable)"
+> - **test-quality · proof 2** — theVetListShouldKeepTheSpecialtyOnItsPaginationLinks: one containsString("/vets.html?page=2&amp;specialty=radiology") passes if only one of several links keeps the filter
+> - **test-quality · gaps 2** — Collection\<Vet> findBySpecialtiesNameIgnoreCase(String name): only tested with exact "radiology"; JSON case-insensitivity, whitespace stripping and filtered page number are unproven
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null check repeated in both handlers
+> - **maintainability · surprise 1** — blankToNull also strips surrounding whitespace from real values, which its name does not say
+> - **maintainability · test-coupling 2** — content().string(not(containsString("Helen Leary"))) where model attribute listVets was available; PAGE_SIZE = 5 copied from the controller
+> - **maintainability · test-weight 2** — theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase and theVetListShouldNotMatchAPartialSpecialtyName re-prove query rules against the test's own vetsHolding stub
+> - **doc-fit · stale 1** — "ten further questions stay open" left standing while four open questions are added
+> - **doc-fit · missing 1** — "@return the stripped specialty": the PRD covers only empty or whitespace-only values, not stripping around a real name
+> - **doc-fit · contradiction 2** — ADR: "A filter over an attribute a listing already shows no longer needs an owner decision"; PRD NG-9 admits only the veterinarian specialty filter
+> - **doc-fit · noise 2** — "The filtered reads are not cached" also stands in the VetRepository row, open question 5 and both repository Javadocs
+> - **doc-writing · clear 1** — "That request reads against NG-9, and the owner decided the row rather than letting the request settle it by implication."
+> - **doc-writing · concise 1** — "That requirement is a fresh one, not a successor:  REQ-VET-002  stays withdrawn and its id is not reused" follows "No successor"
+> - **doc-writing · exact 1** — "The behavior is identical on all three vendors." has nothing behind it in the patch
+> - **doc-writing · right-level 2** — Change history in the PRD: "Narrowed 2026-08-15:", "A third has since been narrowed", "lists every veterinarian as it did before"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.25 · maintainability 2 · doc-fit 2 · doc-writing 3.25
 
-> Filtering lands in the repository as derived queries ( findBySpecialtiesNameIgnoreCase ), keeping the rule out of SQL strings and matching the existing Repository pattern; the controller only binds and delegates, though  blankToNull  plus the null-ternary select is a small new rule in a controller the catalog already flags. Docs are thorough: ADR, NG-9 narrowing, fresh REQ-VET-003 with REQ-VET-002 left withdrawn, contracts table, threat row, cache open question, and the removed known-defect row — no visible stale claim. Tests are behavior-named with named constants and factories, but  vetsHolding  re-implements case-insensitive whole-name matching, so  theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase  and  ...NotMatchAPartialSpecialtyName  largely assert the stub; several narration comments violate the no-prose rule. The template repeats a  filtered ? ... : ...  ternary five times where  @{...(specialty=${specialty})}  already omits nulls.
+> - **design-fit · placement 1** — return stripped.isEmpty() ? null : stripped; — the rule that blank means no filter sits in VetController
+> - **design-fit · model 1** — private String blankToNull(String specialty) — null stands for 'no filter' through handlers, findPaginated and template
+> - **test-quality · proof 2** — theVetListShouldKeepTheSpecialtyOnItsPaginationLinks: one containsString for page=2 passes if the next, last, first or previous link drops the specialty
+> - **test-quality · gaps 2** — findBySpecialtiesNameIgnoreCase(radiology) — the unpaged query is never tested with another letter case; no test requests page 2 of a filtered list
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seeded rows the test neither creates nor names as seed data
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null check repeated in both handlers
+> - **maintainability · surprise 1** — blankToNull also strips surrounding whitespace from non-blank values, which its name does not say
+> - **maintainability · test-coupling 2** — containsString("/vets.html?page=2&amp;specialty=radiology"); PAGE_SIZE = 5 copied; vet names matched in HTML though listVets is available
+> - **maintainability · test-weight 1** — theVetListShouldMatchTheSpecialtyNameIgnoringLetterCase and theVetListShouldNotMatchAPartialSpecialtyName re-prove the query rule against a stub reimplementing it
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\]
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); — no document states that surrounding whitespace in a specialty is ignored
+> - **doc-fit · contradiction 2** — ADR: "Filtering a directory by an attribute that directory already lists is in scope"; NG-9: "filtering the veterinarian directory by a specialty"
+> - **doc-fit · noise 2** — "The filtered reads are not cached" also stands in the VetRepository row, open gap 5 and both repository Javadocs
+> - **doc-writing · clear 1** — NG-9 leaves the open-provenance consultation as a narrowed row.
+> - **doc-writing · concise 1** — That requirement is a fresh one, not a successor:  REQ-VET-002  stays withdrawn and its id is not reused.
+> - **doc-writing · exact 1** — The behavior is identical on all three vendors. — nothing in the patch supports this claim
+> - **doc-writing · right-level 1** — Narrowed 2026-08-15: filtering the veterinarian directory by a specialty it already lists is in scope — change history in the non-goal table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

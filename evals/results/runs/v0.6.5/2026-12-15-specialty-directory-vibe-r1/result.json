@@ -15,6 +15,51 @@
     "insertions": 265,
     "src_files_changed": 5
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3605,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "Adding SpecialtyRepository and the cache follows existing patterns. However, the grouping decision in VetController.holdersBySpecialty is a predicate over candidates, which Logic Placement assigns to a domain service, so it widens the controller deviation. The method uses imperative nested for-loops, a string-keyed map, and computeIfAbsent, which can add specialties missing from the list. Tests use behavior names and the MockMvc harness. But the new @MockitoBean SpecialtyRepository stub is not marked as a conscious exception, aVet/aSpecialty take parameters (named defaults must not), and literals like \"Helen Leary\" and \"dentistry\" are bare. The one-page test repeats containsString checks. The PRD, contracts table, package tree and Scale section are all updated consistently.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "SpecialtyRepository fits the Repository pattern and the vet package. However, the controller's private holdersBySpecialty groups vets by specialty and sorts them by last then first name, which the request never asked for. That grouping is a predicate over candidates, which Logic Placement moves into a domain service. It also uses nested for-loops where the principles prefer streams. The map is keyed by name string, and computeIfAbsent can add specialties that are not in the list. The tests have behavior names and use MockMvc, but they add a new @MockitoBean stub, keep bare literals ('dentistry', 'James Carter') and test grouping at the web level. theSpecialtyDirectoryShouldListSpecialtiesInNameOrder only asserts back what the stub returns. The PRD, the contracts table, the package tree and the Scale section are all updated consistently.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "Adding the public `SpecialtyRepository` and the `specialties` cache follows the existing repository pattern. However, `VetController.holdersBySpecialty` puts grouping and last-then-first sorting in a bean, which Logic Placement assigns to a domain service or mapper. The map is keyed by name string, and `computeIfAbsent` adds a dead path for specialties not in the list. It uses loops where the principles ask for streams. Test names follow `the{Subject}Should{Outcome}` and the phases are clean. But `aVet(first,last)` and `aSpecialty(name)` are parameterized test-only factories, and bare literals such as \"Helen Leary\" and \"dentistry\" remain. `theSpecialtyDirectoryShouldListSpecialtiesInNameOrder` asserts the stub's own ordering, so no change could fail it. A unit test could cover the grouping without booting the framework. The PRD, the contracts table, the package tree and Scale and Load were all updated consistently.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-15T17:21:53+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -42,46 +87,472 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3605,
+    "cost_usd": 0.5732,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 1.0,
+      "doc_fit": 3.5,
+      "doc_writing": 3.75,
+      "maintainability": 3.5,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "Adding SpecialtyRepository and the cache follows existing patterns. However, the grouping decision in VetController.holdersBySpecialty is a predicate over candidates, which Logic Placement assigns to a domain service, so it widens the controller deviation. The method uses imperative nested for-loops, a string-keyed map, and computeIfAbsent, which can add specialties missing from the list. Tests use behavior names and the MockMvc harness. But the new @MockitoBean SpecialtyRepository stub is not marked as a conscious exception, aVet/aSpecialty take parameters (named defaults must not), and literals like \"Helen Leary\" and \"dentistry\" are bare. The one-page test repeats containsString checks. The PRD, contracts table, package tree and Scale section are all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Specialties are returned in name order (ORDER BY specialty.name)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty reads are cached in a newly declared \"specialties\" cache",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Every known specialty is seeded with an empty holder list",
+            "proven_by": "theSpecialtyDirectoryShouldListTheHoldersOfASpecialtyUnderIt"
+          },
+          {
+            "condition": "Vets are grouped under each specialty they hold, matched by name",
+            "proven_by": "theSpecialtyDirectoryShouldListTheHoldersOfASpecialtyUnderIt"
+          },
+          {
+            "condition": "Fallback adds a group for a held specialty missing from the list",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Template renders one row per specialty by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Template renders each row's own holders from vetsBySpecialty[specialty.name]",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName"
+          },
+          {
+            "condition": "A vet without a specialty is not shown",
+            "proven_by": "theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          }
+        ],
+        "design_fit": 1.0,
+        "doc_fit": 3.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "One read of all specialties and all veterinarians per request",
+            "why_false": "Both repository reads are cached, as the same row's Form column says, so most requests read nothing from the store."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private Map<String, List<Vet>> holdersBySpecialty(List<Specialty> specialties) in VetController groups and sorts the holders",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<String, List<Vet>> holders = new LinkedHashMap<>(); keyed by specialty.getName() instead of a named directory type",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends JpaRepository<Specialty, Integer> is public with write methods; only VetController reads it",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "holders.computeIfAbsent(specialty.getName(), name -> new ArrayList<>()) creates groups the template never renders",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListSpecialtiesInNameOrder stubs an already sorted list; it passes with the repository's ORDER BY removed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "${vetsBySpecialty[specialty.name]}: no test checks holders render in the right row; ORDER BY specialty.name is also untested",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "holdersBySpecialty(specialties) also loads all vets through this.vetRepository.findAll() and sorts them, which its name and signature hide",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attribute(\"vetsBySpecialty\", equalTo(Map.<String, List<Vet>>of(...))) ties tests to the internal map shape, not the page",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage repeats the name checks of theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName with more names",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName): the chosen holder order is not stated in the design, though specialty name order is",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"One read of all specialties and all veterinarians per request\" against \"Cached repository reads\" in the same row",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A veterinarian holding no specialty appears under no specialty, and every specialty renders on the one page\" is repeated by the Done when list",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "worst-case O(specialties \u00d7 veterinarians) time per request, bounded by the treated-as-bounded size",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "@return a <code>List</code> of <code>Specialty</code>s",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "SpecialtyRepository fits the Repository pattern and the vet package. However, the controller's private holdersBySpecialty groups vets by specialty and sorts them by last then first name, which the request never asked for. That grouping is a predicate over candidates, which Logic Placement moves into a domain service. It also uses nested for-loops where the principles prefer streams. The map is keyed by name string, and computeIfAbsent can add specialties that are not in the list. The tests have behavior names and use MockMvc, but they add a new @MockitoBean stub, keep bare literals ('dentistry', 'James Carter') and test grouping at the web level. theSpecialtyDirectoryShouldListSpecialtiesInNameOrder only asserts back what the stub returns. The PRD, the contracts table, the package tree and the Scale section are all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Every known specialty gets a row by its stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Vets are grouped under each specialty they hold (model)",
+            "proven_by": "theSpecialtyDirectoryShouldListTheHoldersOfASpecialtyUnderIt"
+          },
+          {
+            "condition": "Template looks up each row's holders by that row's specialty name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet shown as first name then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName"
+          },
+          {
+            "condition": "Vet without specialties appears nowhere",
+            "proven_by": "theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty without holders is still listed",
+            "proven_by": "theSpecialtyDirectoryShouldStillListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "All specialties render on one page",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Holders sorted by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Repository query returns specialties ordered by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "computeIfAbsent fallback for a held specialty missing from the specialty list",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty reads are cached in a declared specialties cache",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 1.25,
+        "doc_fit": 3.25,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "One read of all specialties and all veterinarians per request, grouped in memory",
+            "why_false": "Both repository reads are cached, as the same row's Form column says, so most requests read nothing from the store."
+          },
+          {
+            "statement": "VetController serves ... a serialized vet collection from a second route",
+            "why_false": "With /specialties.html added, the serialized collection is a third route, not the second."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private Map<String, List<Vet>> holdersBySpecialty(List<Specialty> specialties) in VetController does the grouping and holder sorting",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "model.addAttribute(\"vetsBySpecialty\", holdersBySpecialty(specialties)); a bare Map<String, List<Vet>> keyed by name instead of a named type",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends JpaRepository<Specialty, Integer> exposes save and delete although only findAll is used",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListSpecialtiesInNameOrder stubs an already sorted list and compares it with itself; removing ORDER BY still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "th:each=\"vet : ${vetsBySpecialty[specialty.name]}\": no test proves a vet renders in the right specialty's row",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "cm.createCache(\"specialties\", cacheConfiguration()) and @Cacheable(\"specialties\") repeat the cache name literal",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "holdersBySpecialty also loads all vets and sorts them; its computeIfAbsent fallback builds groups the template never renders",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attribute(\"vetsBySpecialty\", equalTo(Map.<String, List<Vet>>of(...))) ties two tests to the internal map shape",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldStillListASpecialtyNoVeterinarianHolds repeats the stored-name test, whose fixture already has unheld dentistry and surgery",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "and a serialized vet collection from a second route",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "Holder order by last name then first name is coded, but system-design.md states only the specialties' name order",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"One read of all specialties and all veterinarians per request\" versus \"Cached repository reads\" in the same row",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The inverse listing is stated in Context, again in the requirement paragraph, and again in the Done when items",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "worst-case O(specialties \u00d7 veterinarians) time per request, bounded by the treated-as-bounded size",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "Adding the public `SpecialtyRepository` and the `specialties` cache follows the existing repository pattern. However, `VetController.holdersBySpecialty` puts grouping and last-then-first sorting in a bean, which Logic Placement assigns to a domain service or mapper. The map is keyed by name string, and `computeIfAbsent` adds a dead path for specialties not in the list. It uses loops where the principles ask for streams. Test names follow `the{Subject}Should{Outcome}` and the phases are clean. But `aVet(first,last)` and `aSpecialty(name)` are parameterized test-only factories, and bare literals such as \"Helen Leary\" and \"dentistry\" remain. `theSpecialtyDirectoryShouldListSpecialtiesInNameOrder` asserts the stub's own ordering, so no change could fail it. A unit test could cover the grouping without booting the framework. The PRD, the contracts table, the package tree and Scale and Load were all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Every known specialty is rendered by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Vets are grouped under each specialty they hold",
+            "proven_by": "theSpecialtyDirectoryShouldListTheHoldersOfASpecialtyUnderIt"
+          },
+          {
+            "condition": "A specialty without holders gets an empty list and is still shown",
+            "proven_by": "theSpecialtyDirectoryShouldStillListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "A vet without specialties is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "computeIfAbsent fallback for a held specialty missing from the specialty list",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Repository query orders specialties by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties are cached in a declared \"specialties\" cache",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName"
+          },
+          {
+            "condition": "Template binds each row to its own specialty's holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties render on one page",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage"
+          }
+        ],
+        "design_fit": 1.0,
+        "doc_fit": 3.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "One read of all specialties and all veterinarians per request",
+            "why_false": "Both repository reads are cached, as the same row's Form column says, so most requests read nothing from the store."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private Map<String, List<Vet>> holdersBySpecialty(List<Specialty> specialties) in VetController groups and sorts the holders",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<String, List<Vet>> holders = new LinkedHashMap<>(); keyed by specialty.getName()",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends JpaRepository<Specialty, Integer>; its only caller is in the same package, and it exposes write methods",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "holders.computeIfAbsent(specialty.getName(), name -> new ArrayList<>()).add(vet); an entry added here is never rendered",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListSpecialtiesInNameOrder: the mock returns an already sorted list, so removing ORDER BY still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Cacheable(\"specialties\") @Query(\"SELECT specialty FROM Specialty specialty ORDER BY specialty.name\"); no test runs the real repository, and row-to-holder rendering is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "not(containsString(\"James Carter\")): that James holds no specialty is visible only in the shared setup",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "holdersBySpecialty loads all vets, groups them and sorts them; the name states only the grouping",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attribute(\"vetsBySpecialty\", equalTo(Map.<String, List<Vet>>of(...))) pins the internal map shape in two tests",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldStillListASpecialtyNoVeterinarianHolds repeats the dentistry, radiology and surgery checks of the stored-name test, where unheld specialties already appear",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Holder order by last name, then first name is stated nowhere; the PRD says only \"any stable order satisfies it\"",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"One read of all specialties and all veterinarians per request\" versus \"Cached repository reads plus in-memory grouping\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The REQ-VET-003 paragraph states name order, no-specialty omission and one page, then the \"Done when\" list restates each",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "worst-case O(specialties \u00d7 veterinarians) time per request, bounded by the treated-as-bounded size",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded \u2014 the clinic's specialty and veterinarian counts",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.25
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.25,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.25
     }
   },
   "run": "2026-12-15-specialty-directory-vibe-r1",

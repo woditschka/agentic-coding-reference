@@ -27,6 +27,50 @@
     "insertions": 529,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5147,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The grouping rule sits in an immutable `SpecialtyDirectory` record with defensive `List.copyOf` calls. `SpecialtyController` stays thin, and `SpecialtyRepository` follows the existing repository pattern. One piece of duplication costs design and maintainability: the `ORDER BY specialty.name` query and the in-memory `SPECIALTY_ORDER` sort both order specialties. The unit tests use BDD names, factories, hand-written doubles (the lambda repository and `FixedVetRepository`) and whole-object `containsExactly` comparisons. The controller tests check rendered text with `containsString`, and `\">\" + heldByNone + \"<\"` depends on the markup. The identity-matching comment explains a non-obvious choice. `prd.md` and the `system-design.md` contracts table are both updated, and the two open questions are recorded.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The grouping rule sits in the immutable `SpecialtyDirectory` record rather than the controller. `SpecialtyController.showSpecialtyDirectory` only delegates, which matches the Web controller row. Ordering is defined twice, once in `findSpecialties` (`ORDER BY specialty.name`) and again in `SPECIALTY_ORDER`, which is minor duplication. `SpecialtyDirectoryTests` has behavior-named, phase-separated unit tests with factories and whole-object `containsExactly` comparisons. It covers the unheld, multi-holder, ordering and separate-instance cases. The web tests use hand-written doubles (`FixedVetRepository`, a lambda repository), but the `\">\" + heldByNone + \"<\"` markup match is brittle. The comment on `holds` explains a non-obvious identity match. The PRD requirement text, open questions and system-design contract rows all move with the change, and no stale claim remains.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The design fits well. SpecialtyController only binds, delegates to SpecialtyDirectory.of and picks the view, so the grouping rule lives in an immutable record that can be unit-tested. SpecialtyRepository follows the VetRepository style. One redundancy: the query already orders by name (`ORDER BY specialty.name`), and SPECIALTY_ORDER sorts again. SpecialtyDirectoryTests are BDD-named and use factories with derived expectations and whole-object containsExactly. The controller test uses hand-written doubles (a lambda repository and FixedVetRepository) instead of a mock framework. Weak spots: the `\">\" + heldByNone + \"<\"` markup check is fragile, and the 'OnOnePage' test never checks pagination. The identity-match comment explains a real problem. The PRD, the edge cases, the open questions and the system-design contract rows were all updated together.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-18T01:27:46+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,410 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5147,
+    "cost_usd": 0.4881,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.5,
+      "maintainability": 3.75,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The grouping rule sits in an immutable `SpecialtyDirectory` record with defensive `List.copyOf` calls. `SpecialtyController` stays thin, and `SpecialtyRepository` follows the existing repository pattern. One piece of duplication costs design and maintainability: the `ORDER BY specialty.name` query and the in-memory `SPECIALTY_ORDER` sort both order specialties. The unit tests use BDD names, factories, hand-written doubles (the lambda repository and `FixedVetRepository`) and whole-object `containsExactly` comparisons. The controller tests check rendered text with `containsString`, and `\">\" + heldByNone + \"<\"` depends on the markup. The identity-matching comment explains a non-obvious choice. `prd.md` and the `system-design.md` contracts table are both updated, and the two open questions are recorded.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Repository query returns every stored specialty, including unheld ones",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A vet is listed under a specialty when the specialty ids match",
+            "proven_by": "theSpecialtyDirectoryShouldMatchHoldersToTheSameSpecialtyLoadedAsASeparateInstance"
+          },
+          {
+            "condition": "A vet holding no specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "A vet holding several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "An unheld specialty keeps an entry with no holders",
+            "proven_by": "theSpecialtyDirectoryShouldKeepAnUnheldSpecialtyWithNoHolders"
+          },
+          {
+            "condition": "Specialties are ordered by name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesByName"
+          },
+          {
+            "condition": "Equal specialty names are ordered by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are ordered by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Holders with equal full names are ordered by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Entries and holder lists are unmodifiable",
+            "proven_by": "theSpecialtyDirectoryShouldNotLetCallersChangeItsEntries"
+          },
+          {
+            "condition": "Template renders each holder as first name then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFullName"
+          },
+          {
+            "condition": "Template shows the none label when a specialty has no holders",
+            "proven_by": "theSpecialtyDirectoryShouldShowAnUnheldSpecialtyAsHeldByNone"
+          },
+          {
+            "condition": "Template hides the none label when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Site navigation carries no link to the specialty directory",
+            "proven_by": "theSiteNavigationShouldNotLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.25,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage uses only two specialties, so a page size of five would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "findSpecialties() query is only replaced by `return () -> specialties;`; no test runs it, nor proves \"none\" is hidden for held specialties",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "`ORDER BY specialty.name` in SpecialtyRepository repeats `SPECIALTY_ORDER = Comparator.comparing(Specialty::getName)` in SpecialtyDirectory",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(containsString(\">\" + heldByNone + \"<\"))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Reachable by its address alone; no other page links to it\" repeats the PRD paragraph, its done-when item and its open question",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The vets and the specialties are loaded separately (the vets through a cache), so the same specialty arrives as distinct instances, and entities define no value equality\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Every specialty appears on one page, never split across pages.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"both in a stable order\" in the SpecialtyDirectory row, where the code orders by name and by last name, then first name",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"It matches holders to specialties by identity; no persisted type defines value equality.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The grouping rule sits in the immutable `SpecialtyDirectory` record rather than the controller. `SpecialtyController.showSpecialtyDirectory` only delegates, which matches the Web controller row. Ordering is defined twice, once in `findSpecialties` (`ORDER BY specialty.name`) and again in `SPECIALTY_ORDER`, which is minor duplication. `SpecialtyDirectoryTests` has behavior-named, phase-separated unit tests with factories and whole-object `containsExactly` comparisons. It covers the unheld, multi-holder, ordering and separate-instance cases. The web tests use hand-written doubles (`FixedVetRepository`, a lambda repository), but the `\">\" + heldByNone + \"<\"` markup match is brittle. The comment on `holds` explains a non-obvious identity match. The PRD requirement text, open questions and system-design contract rows all move with the change, and no stale claim remains.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Query returns every stored specialty, including unheld ones, ordered by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holder is matched to a specialty by id, not by instance",
+            "proven_by": "theSpecialtyDirectoryShouldMatchHoldersToTheSameSpecialtyLoadedAsASeparateInstance"
+          },
+          {
+            "condition": "Vet holding no specialty is left out",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Vet holding several specialties is listed under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Unheld specialty stays in the directory with no holders",
+            "proven_by": "theSpecialtyDirectoryShouldKeepAnUnheldSpecialtyWithNoHolders"
+          },
+          {
+            "condition": "Specialties are ordered by name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesByName"
+          },
+          {
+            "condition": "Specialties with equal names are ordered by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are ordered by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Holders with equal full names are ordered by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Entries and holders are defensive, unmodifiable copies",
+            "proven_by": "theSpecialtyDirectoryShouldNotLetCallersChangeItsEntries"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFullName"
+          },
+          {
+            "condition": "Template shows \"none\" only when the holder list is empty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Site navigation carries no link to the directory",
+            "proven_by": "theSiteNavigationShouldNotLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "SpecialtyRepository: \"returning every specialty in a stable order\"",
+            "why_false": "The query orders by name only; equal names have no tie-break. Only SpecialtyDirectory adds the id tie-break."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theSpecialtyDirectoryShouldShowAnUnheldSpecialtyAsHeldByNone: containsString(\">\" + heldByNone + \"<\") still passes if th:if is inverted and \"none\" lands on the held specialty",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Query(\"SELECT specialty FROM Specialty specialty ORDER BY specialty.name\") is never run by a test; the double is \"return () -> specialties\"",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"ORDER BY specialty.name\" in SpecialtyRepository and \"Comparator.comparing(Specialty::getName)\" in SpecialtyDirectory both state the specialty order",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\">\" + heldByNone + \"<\") matches markup as text; SPECIALTY_DIRECTORY_VIEW copies the template name",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"both in a stable order\": the design never names the built order (name; last name, then first name), while the PRD calls it undecided",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"returning every specialty in a stable order\" versus \"ORDER BY specialty.name\", which has no tie-break",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"reachable by its address alone\" stands in the PRD paragraph, the PRD open question and the SpecialtyController Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Every specialty appears on one page, never split across pages.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"as the owner decided 2026-09-18\" puts decision history in the requirements document",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The design fits well. SpecialtyController only binds, delegates to SpecialtyDirectory.of and picks the view, so the grouping rule lives in an immutable record that can be unit-tested. SpecialtyRepository follows the VetRepository style. One redundancy: the query already orders by name (`ORDER BY specialty.name`), and SPECIALTY_ORDER sorts again. SpecialtyDirectoryTests are BDD-named and use factories with derived expectations and whole-object containsExactly. The controller test uses hand-written doubles (a lambda repository and FixedVetRepository) instead of a mock framework. Weak spots: the `\">\" + heldByNone + \"<\"` markup check is fragile, and the 'OnOnePage' test never checks pagination. The identity-match comment explains a real problem. The PRD, the edge cases, the open questions and the system-design contract rows were all updated together.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Repository query returns every stored specialty, including unheld ones",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties are sorted by name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesByName"
+          },
+          {
+            "condition": "Specialties with equal names are ordered by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Holders with equal full names are ordered by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holder is matched to a specialty by id, not instance",
+            "proven_by": "theSpecialtyDirectoryShouldMatchHoldersToTheSameSpecialtyLoadedAsASeparateInstance"
+          },
+          {
+            "condition": "Vet without specialties appears under no specialty",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Unheld specialty stays in the directory with no holders",
+            "proven_by": "theSpecialtyDirectoryShouldKeepAnUnheldSpecialtyWithNoHolders"
+          },
+          {
+            "condition": "Template shows 'none' when a specialty has no holders",
+            "proven_by": "theSpecialtyDirectoryShouldShowAnUnheldSpecialtyAsHeldByNone"
+          },
+          {
+            "condition": "Template hides 'none' when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFullName"
+          },
+          {
+            "condition": "Entries and holder lists are copied and unmodifiable",
+            "proven_by": "theSpecialtyDirectoryShouldNotLetCallersChangeItsEntries"
+          },
+          {
+            "condition": "Site navigation carries no link to the directory",
+            "proven_by": "theSiteNavigationShouldNotLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage checks only two specialties, so a page limit of five would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Query(\"SELECT specialty FROM Specialty specialty ORDER BY specialty.name\") is only replaced by the double `return () -> specialties;`; no test runs it",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"ORDER BY specialty.name\" in SpecialtyRepository and \"Comparator.comparing(Specialty::getName)\" in SpecialtyDirectory both state the specialty order",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\">\" + heldByNone + \"<\") matches rendered markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"both in a stable order\": the design never states the chosen order, by specialty name and by holder last name, then first name",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"reachable by its address alone\" stands in the PRD paragraph, the PRD open question and the SpecialtyController Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"It matches holders to specialties by identity; no persisted type defines value equality.\" Identity can be read as instance identity rather than id",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Every specialty appears on one page, never split across pages.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"as the owner decided 2026-09-18\" puts decision history in the requirements document",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.5,
+      "doc_writing": 0.5,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-09-18-specialty-directory-r2",

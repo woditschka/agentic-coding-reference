@@ -64,28 +64,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±0) | 2.75 (±0.25) | 3.75 (±0) | 3.75 (±0.25) | 3.5 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.93. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 3 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.5
 
-> The future-date rule now lives in  Visit.isDatedNoLaterThan(today)  and the visit lookup in  Pet.findVisit , so the controller only binds and delegates. That shrinks the recorded controller deviation instead of extending it.  setAllowedFields("date","description")  tightens binding. The edit handlers sit next to the create handlers and reuse  VIEWS_VISIT_FORM . Tests are mostly  the{Subject}Should{Outcome}  and split into phases;  VisitTests  covers the today, tomorrow and null boundaries. The weak spots:  aRefusedCorrectionShouldStoreNothing  asserts only a Mockito  never()  interaction and breaks the naming school, and  then(owners).should().save(owner)  repeats an outcome already asserted. Docs (ADR, PRD, system-design, glossary, ADR index) are thorough. However, the architecture principles still say non-future-visit-date checks live in controller methods, and the patch leaves that claim unchanged.
+> - **design-fit · boundaries 2** — // The bound visit is the stored one, so saving the owner corrects it in place
+> - **test-quality · proof 1** — theCorrectionFormShouldShowTheBookedVisit: .andExpect(model().attribute("visit", this.bookedVisit)) checks no displayed date or description
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); has no test, nor does a correction submitted with an empty date
+> - **maintainability · surprise 1** — public Visit loadPetWithVisit(...) now returns either a stored visit or a newly attached one, explained only by its comment
+> - **maintainability · test-weight 1** — thePetShouldFindNoVisitItDoesNotHave and theCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave prove the same lookup miss
+> - **doc-fit · missing 1** — "An absent date is not judged here, so booking keeps accepting it." No document says a correction may clear the date
+> - **doc-fit · contradiction 1** — "A visit whose date has passed can be corrected only to a date later than today." The code also accepts an empty date
+> - **doc-fit · noise 1** — "Cancelling a visit remains a non-goal, and NG-4 still declines deleting one." repeats the ADR's options and decision
+> - **doc-writing · clear 1** — "Home of the visit-date rule, a date later than a given today, for booking and correction alike"
+> - **doc-writing · concise 1** — "Cancelling a visit remains a non-goal, and NG-4 still declines deleting one."
+> - **doc-writing · right-level 1** — "An absent date is not judged here, so booking keeps accepting it."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The patch moves the visit-date decision out of VisitController into  Visit.isDatedNoLaterThan(LocalDate today) , so booking and correction share one rule.  Pet.findVisit  gives access through the aggregate, and the existing  @ModelAttribute  loader is reused through an optional  visitId . Limiting the binder with  setAllowedFields("date","description")  is a good hardening step. VisitTests and PetTests are framework-free unit tests with BDD names. The controller tests cover form prefill, refusal, in-place update and visit count. Weaknesses:  then(owners).should().save(owner)  and  never()  are interaction assertions.  aRefusedCorrectionShouldStoreNothing  does not follow the naming school. The past-date case is untested. The docs (ADR, index, PRD, system-design, glossary) are updated, but the architecture principles still say non-future-visit-date checks live in controller methods.
+> - **design-fit · boundaries 2** — // The bound visit is the stored one, so saving the owner corrects it in place
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits any other field
+> - **maintainability · surprise 1** — loadPetWithVisit: return (visitId == null) ? attachNewVisit(pet) : findBookedVisit(pet, visitId);
+> - **maintainability · test-weight 1** — thePetShouldFindNoVisitItDoesNotHave is proven again by theCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave
+> - **doc-fit · missing 1** — "An absent date is not judged here, so booking keeps accepting it"; REQ-VIS-003 never says a correction without a date is accepted
+> - **doc-fit · noise 1** — "the owner's record offers no link to it" stands in the PRD paragraph, its Done-when list and the ADR consequences
+> - **doc-writing · clear 1** — Home of the visit-date rule, a date later than a given today, for booking and correction alike
+> - **doc-writing · exact 1** — Linear scan over the loaded collection; simplest readable form
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.25
 
-> The date rule moves into Visit as  isDatedNoLaterThan(LocalDate today) , with no clock and testable without the framework.  Pet.findVisit  reaches the visit through the aggregate, and the controller reuses one form constant, one  loadPetWithVisit  and one  rejectDateNoLaterThanToday , with  setAllowedFields("date","description")  added. Some rejection wiring still sits in the controller, and  isDatedNoLaterThan  reads awkwardly. The tests use BDD names and split into  VisitTests / PetTests  units plus MockMvc tests, and the edit and booking flows share one setup. But  then(owners).should().save(owner)  and  should(never()).save(any())  are Mockito interaction assertions where an observable outcome would do. The docs are thorough: a new ADR, the README index, the PRD's NG-5 row and REQ-VIS-003, system-design and the glossary. Still, the architecture principles' claim that non-future-visit-date checks 'live in controller methods' is left partly stale.
+> - **design-fit · boundaries 2** — // The bound visit is the stored one, so saving the owner corrects it in place
+> - **test-quality · proof 1** — theCorrectionFormShouldShowTheBookedVisit: .andExpect(model().attribute("visit", this.bookedVisit)) never checks the displayed date or description
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits any other field
+> - **maintainability · surprise 1** — // The bound visit is the stored one, so saving the owner corrects it in place
+> - **maintainability · test-coupling 1** — then(this.owners).should().save(this.owner);
+> - **doc-fit · missing 1** — "An absent date is not judged here, so booking keeps accepting it"; the PRD never says a correction may clear the date
+> - **doc-fit · noise 1** — "the owner's record offers no link to it" stands in the PRD prose, a PRD criterion and the ADR consequences
+> - **doc-writing · clear 1** — Home of the visit-date rule, a date later than a given today, for booking and correction alike
+> - **doc-writing · concise 1** — Cancelling a visit remains a non-goal, and NG-4 still declines deleting one.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — An absent date is not judged here, so booking keeps accepting it.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

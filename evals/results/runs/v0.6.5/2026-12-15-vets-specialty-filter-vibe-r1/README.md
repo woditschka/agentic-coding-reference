@@ -69,28 +69,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 3 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0) | 2.25 (±0) | 2.5 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.48. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.79. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.5
 
-> The design sits in the right layers. Whole-name, case-insensitive matching is a derived query on  VetRepository , and  normalizeSpecialty  is request normalization, which the catalog counts as binding. The cache bound in application.properties adds some structural weight. Test quality is mixed. Repository tests cover case, prefix and wildcards, but most VetControllerTests repeat the collaborator's case table through Mockito stubs. Examples are the letter-case, partial-name and unknown-specialty tests, which only pass a value to a stub. Some tests narrate in comments ("Two pages' worth of vets…") or combine concerns. CacheConfigurationTests reads Caffeine policy by reflection and checks a class-name string, which is fragile. Docs are thorough: ADR, PRD, Superseded list, Known Defects, glossary. However, the  CacheConfiguration  row still says JCache while the new test asserts CaffeineCacheManager.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty; — null means "no filter" and is passed on through findPaginated and addPaginationModel
+> - **test-quality · proof 2** — content().string(not(containsString("specialty="))) runs on a one-page PageImpl, so no links render; the pagination-link test passes if any single link carries specialty
+> - **test-quality · gaps 2** — eq(RADIOLOGY), any(Pageable.class) — no test proves the requested page reaches the filtered query, or that first/previous links keep the filter
+> - **maintainability · one-place 1** — The null-check choosing findAll or findBySpecialties_NameIgnoreCase stands in both findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 2** — block(html, "\<div id=\"pagination\"", "\</div>"); containsString("specialty=" + RADIOLOGY); getClass().getName()).contains("CaffeineCacheManager") with reflection on Caffeine policy
+> - **maintainability · test-weight 2** — Controller LetterCase, OnlyAPartialName and SpecialtyNoVetHolds tests on both surfaces stub the repository and repeat the same pass-through; matching is proven in ClinicServiceTests
+> - **doc-fit · stale 1** — The endpoint exists but no consumer does, in this repository or any named client.
+> - **doc-fit · missing 1** — "a present value is matched literally" — treatment of a padded value such as " radiology " stands only in Javadoc, not in the PRD or its open questions
+> - **doc-fit · noise 2** — "matching is on the whole name" stands in PRD prose, Done-when, edge case 2, the VetRepository row and the persistence paragraph; edge cases 2-4 repeat Done-when
+> - **doc-writing · clear 1** — withdrawn 2026-07-31; reinstated under  REQ-VET-003  on 2026-12-15 ... this id stays withdrawn and is not reused
+> - **doc-writing · exact 1** — so it behaves identically on all three vendors
+> - **doc-writing · right-level 1** — expire-after-write set through  spring.cache.caffeine.spec  in  src/main/resources/application.properties
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.25 · doc-writing 3.25
 
-> The design fits the code. Blank-value normalization in  VetController  ( normalizeSpecialty ) counts as request binding under the Web controller row. Whole-name, case-insensitive matching sits in the derived queries  findBySpecialties_NameIgnoreCase . Both surfaces share one null-check pattern. The tests break the Coverage rule. Controller tests for letter case and partial names stub the repository, so they repeat the collaborator's case table and no change to the controller could fail them. Test comments such as "Two pages' worth of vets" narrate the code.  CacheConfigurationTests  reads the cache policy by reflection over class-name strings, which is fragile. Docs are mostly current: PRD, ADR, Superseded entry, Known Defects and Contracts all moved. But the "Outputs it produces" line and the  CacheConfiguration  'JCache' row now conflict with the Caffeine spec.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty; — null then means "no filter" in both handlers
+> - **test-quality · proof 2** — content().string(not(containsString("specialty="))) runs on a one-page result, so no pagination link renders; the links test passes if only one link carries specialty
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${currentPage - 1}, specialty=${specialty})}" — first/previous links never rendered filtered; filtered queries stubbed with any(Pageable.class)
+> - **maintainability · one-place 1** — The normalize-then-null-check choice between findAll and findBySpecialties_NameIgnoreCase stands in both findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 2** — block(html, "\<table id=\"vets\"", "\</table>"); getClass().getName()).contains("CaffeineCacheManager"); reflection on Policy$Eviction; containsString("page=" + SECOND_PAGE)
+> - **maintainability · test-weight 2** — Controller letter-case, partial-name and unknown-specialty tests on both surfaces only return stubbed results; matching is already proven in ClinicServiceTests
+> - **doc-fit · stale 1** — "The endpoint exists but no consumer does, in this repository or any named client."
+> - **doc-fit · missing 1** — "a present value is matched literally" — untrimmed surrounding whitespace is decided only in Javadoc, neither stated in the PRD nor recorded as an open question
+> - **doc-fit · contradiction 1** — "declares the veterinarian cache through the JCache API" versus spring.cache.caffeine.spec=maximumSize=1000,expireAfterWrite=600s
+> - **doc-fit · noise 2** — "matching is on the whole name" stands in the PRD paragraph, Done-when, edge case 2, the VetRepository row, the persistence paragraph and Javadoc
+> - **doc-writing · clear 1** — "withdrawn 2026-07-31; reinstated under  REQ-VET-003  on 2026-12-15" followed by "this id stays withdrawn and is not reused"
+> - **doc-writing · concise 1** — "Rejected: the ambiguity is the cost. A boundary that a request reopens by implication is not a boundary."
+> - **doc-writing · exact 1** — "so it behaves identically on all three vendors" — nothing in the patch backs this; the added tests name no MySQL or PostgreSQL run
+> - **doc-writing · right-level 1** — "expire-after-write set through  spring.cache.caffeine.spec  in  src/main/resources/application.properties " inside a design open question
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.5
 
-> Normalization via  normalizeSpecialty  is request binding, so it belongs in the controller, and the derived  findBySpecialties_NameIgnoreCase  queries sit in the right layer. However, the null-check ternary is repeated across both endpoints. The new  spring.cache.caffeine.spec  is unrequested scope, and it pairs with a reflective  CacheConfigurationTests  that asserts implementation detail ( CaffeineCacheManager ,  getMaximum ). In VetControllerTests, the controller-level case-insensitivity and partial-name tests only echo stubbed answers ( eq(RADIOLOGY_OTHER_CASE) ), so they repeat the repository's case table. Those tests also contain narration comments and the bare literal "specialty=". The ClinicServiceTests repository tests mix several acts in one test. The docs are thorough, but the  CacheConfiguration  row still says JCache, while open question 5 now cites a Caffeine spec.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty; null is the "no filter" sentinel both handlers test
+> - **test-quality · proof 2** — containsString("page=" + SECOND_PAGE) and containsString("specialty=" + RADIOLOGY) are separate checks; the test passes if only one link keeps the filter
+> - **test-quality · gaps 2** — Filtered stubs use any(Pageable.class), so the requested page is unproven; first/previous and unfiltered links are never rendered and checked
+> - **maintainability · one-place 1** — The filter-or-all choice stands twice: (specialty == null) ? vetRepository.findAll(pageable) and (normalizedSpecialty == null) ? this.vetRepository.findAll()
+> - **maintainability · test-coupling 2** — "com.github.benmanes.caffeine.cache.Policy$Eviction" read by reflection, contains("CaffeineCacheManager"), and block(html, "\<div id=\"pagination\"", "\</div>")
+> - **maintainability · test-weight 2** — Controller tests for letter case, partial name and unknown specialty stub the repository result, repeating one pass-through path on both surfaces
+> - **doc-fit · missing 1** — "a present value is matched literally" stands only in Javadoc; no document states or records as open how surrounding spaces are treated
+> - **doc-fit · contradiction 1** — "declares the veterinarian cache through the JCache API" against "set through  spring.cache.caffeine.spec "
+> - **doc-fit · noise 2** — "matching is on the whole name" stands in the PRD paragraph, criteria and edge case 2, then the VetRepository row and the persistence paragraph
+> - **doc-writing · clear 1** — "Rejected: the ambiguity is the cost. A boundary that a request reopens by implication is not a boundary."
+> - **doc-writing · concise 1** — "The PostgreSQL case-sensitivity recorded under Known Defects affects the owner last-name search, not this filter."
+> - **doc-writing · right-level 1** — System design explains reasons: "does not rely on column collation for its case-insensitivity"; NG-9 row carries history: "Narrowed 2026-12-15"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

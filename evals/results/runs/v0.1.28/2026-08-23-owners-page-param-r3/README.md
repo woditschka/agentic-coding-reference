@@ -38,28 +38,37 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±1.25) | 4 (±1) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.38. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.28. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix clamps in  processFindForm  with  int effectivePage = Math.max(page, 1)  and threads it to  findPaginatedForOwnersLastName  and  addPaginationModel  — minimal and correct, but it adds another rule to a web controller, which the catalog's Web controller row bars for new rules and which an extracted page-normalizing unit would have made testable without booting the web layer; no ADR or design note accompanies the departure. The comment  // treat any page value below 1 as the first page  restates  Math.max . The test is strong:  theOwnerSearchShouldRenderFirstPageWhenPageParamIsBelowOne  is a behavior name,  @CsvSource({"0","-1","-100"})  covers the boundary, and  model().attribute("currentPage", 1)  asserts the outcome; but  eq("")  is a bare literal,  createAnOwner()  generates no unique data, and the mock-framework stub is chosen without an alternative.
+> - **test-quality · proof 1** — findByLastNameStartingWith(eq(""), any(Pageable.class)) accepts any page, so fetching the first page is not proven
+> - **test-quality · readable 1** — List.of(george(), createAnOwner()): nothing says a second owner is needed to avoid the single-result redirect
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix clamps at the entry point with  int effectivePage = Math.max(page, 1);  and threads it into both  findPaginatedForOwnersLastName(effectivePage, lastName)  and  addPaginationModel(effectivePage, ...) , so no branch keeps the raw value; it fits the Web controller row as request normalization, though it does add one more rule to a controller rather than a unit-testable seam, widening the pyramid gap. The test is behavior-named ( theOwnerSearchShouldRenderFirstPageWhenPageParamIsBelowOne ), CsvSource-driven over 0/-1/-100, and asserts the observable outcome ( currentPage , view, 200); the new  createAnOwner()  anonymous factory is on-principle, but  eq("")  remains a bare literal and the framework stub is a tolerated exception. The  // treat any page value below 1 as the first page  comment restates the code. No documentation visible in the patch is made stale.
+> - **test-quality · proof 1** — findByLastNameStartingWith(eq(""), any(Pageable.class)) accepts any requested page, so fetching the first page is not proven
+> - **test-quality · gaps 2** — @CsvSource({ "0", "-1", "-100" }): no case shows page 2 stays page 2; always using page 1 would pass
+> - **test-quality · readable 1** — List.of(george(), createAnOwner()): nothing says a second owner is needed to avoid the single-result path
+> - **maintainability · test-weight 1** — @CsvSource({ "0", "-1", "-100" }): -100 catches the same defect as -1
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp  int effectivePage = Math.max(page, 1)  in OwnerController.processFindForm works and threads correctly through both findPaginatedForOwnersLastName and addPaginationModel, but it adds a new rule to a web controller — precisely what the catalog's Web controller row and the checklist forbid beyond the recorded deviations — and it is pure logic that could have been unit-tested without booting the framework, so the pyramid gap widens. The comment restates the expression. The test is strong: theOwnerSearchShouldRenderFirstPageWhenPageParamIsBelowOne is a behavior name, CsvSource drives 0/-1/-100, phases are blank-line separated with no narration, and createAnOwner() names the scaffolding owner; it does reach for a Mockito stub (tolerated) and asserts currentPage rather than whole state. No documentation is visible or plainly invalidated.
+> - **test-quality · proof 2** — when(this.owners.findByLastNameStartingWith(eq(""), any(Pageable.class))).thenReturn(ownerPage); any requested page satisfies the first-page test
+> - **maintainability · test-weight 1** — @CsvSource({ "0", "-1", "-100" }): -100 catches the same defect as -1
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

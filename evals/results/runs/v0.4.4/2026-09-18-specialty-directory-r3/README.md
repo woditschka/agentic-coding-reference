@@ -63,28 +63,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0) | 3.5 (±0.25) | 4 (±0) | 2.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.55. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.81. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 2.5
 
-> The grouping and ordering logic is in  SpecialtyDirectory , a pure, immutable record with named  SPECIALTY_ORDER / HOLDER_ORDER  comparators. It is unit-tested without the framework, and  SpecialtyController  only delegates. That fits the web-controller pattern and moves the test pyramid in the right direction. The tests use BDD names, phase spacing, factories, and hand-written  InMemorySpecialties / InMemoryVets  doubles, and they compare whole objects. Problems:  SpecialtyControllerTests  repeats the factories  aVet ,  entry  and  directoryOf  from  SpecialtyDirectoryTests . It uses a fixed  ANY_VET_ID = 10 , and the  ANY_FORM  name misstates its role. It also mixes a filesystem template scan into a web test, and  ...OfferNoWayToChange...  has two act/assert pairs. The docs are fully current: the PRD adds REQ-VET-003 and three open questions, and the contracts table and package tree are updated.
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId) in HOLDER_ORDER: holders with equal names render identical strings, so this tie-break never changes the output
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage holds two specialties; truncating to a page of five would still pass
+> - **test-quality · gaps 1** — "A specialty's name is shown as stored in every language; only the page's own wording follows the reader's language" has no test
+> - **test-quality · readable 1** — earlierSurgery / laterSurgery: the deciding ids come from NEXT_ID.incrementAndGet() hidden in the aSpecialty helper
+> - **maintainability · surprise 1** — layout (~{::body},'specialties'): the menu key deliberately matches no navigation item, and the template does not say so
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" and ANY_FORM = "\<form" match markup as raw text
+> - **maintainability · test-weight 1** — Integration test's containsSubsequence and doesNotContain prove again the ordering and omission rules already covered in SpecialtyDirectoryTests
+> - **doc-fit · noise 1** — "no other page links to it" is repeated in the PRD criterion, the PRD open question and the design's "No page or navigation entry links"
+> - **doc-writing · clear 1** — "Request-private grouping over the shared read-mostly vet cache; one uncached specialty read per request"
+> - **doc-writing · exact 1** — "then standard-library sorts; simplest readable form"
+> - **doc-writing · right-level 2** — "One pass into a map keyed by specialty identity"; "It orders holders by last name, first name, then identity"; "Its template passes a menu key"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 2.25
 
-> The new  SpecialtyDirectory  is an immutable record that groups vets purely, with defensive  List.copyOf . It lives in  vet/  next to a read-only  SpecialtyRepository , and  showSpecialtyDirectory  only delegates, so no business rule sits in the controller. The tests use  the{Subject}Should{Outcome}  names,  aSpecialty / aVet  factories, hand-written  InMemorySpecialties / InMemoryVets  doubles, named constants and whole-object  isEqualTo(directoryOf(...)) . They lose a point on three counts:  theSpecialtyDirectoryShouldOfferNoWayToChange...  sends two requests and asserts two concerns; the template-walking navigation test sits in the controller test class; every vet shares a fixed  ANY_VET_ID = 10 . For maintainability, the copied  \<!-- PROJECT: ... -->  template comment in the new Scale and Load section is noise. For docs, the PRD requirement, the open questions, the package tree and the contract rows (including  Vet  and  VetRepository  Implements) all move with the change.
+> - **design-fit · fit-for-purpose 1** — HOLDER_ORDER  .thenComparing(Vet::getId) : only full-name strings are output, so this tie-break can never change the result
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage holds two specialties, the seed three; a page size of five would pass everywhere
+> - **test-quality · gaps 1** — "A specialty's name is shown as stored in every language" has no test requesting the page in another language
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentEntriesInStableOrder does not name the order it proves: name, last name, first name, identity
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" and ANY_FORM = "\<form" match rendered markup as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName is subsumed by the omit and identity tests, which assert the same HELEN_LEARY entry
+> - **doc-fit · noise 1** — Grouping by specialty identity stands in the SpecialtyDirectory Javadoc, the invariants paragraph and the Scale and Load row
+> - **doc-writing · clear 1** — "Specialties come from a fresh read and veterinarians from the vet cache, as distinct instances." The link to identity grouping is left unstated
+> - **doc-writing · concise 1** — "presented in a stable order rather than an arbitrary one"
+> - **doc-writing · exact 1** — "then standard-library sorts; simplest readable form"
+> - **doc-writing · right-level 2** — "One pass into a map keyed by specialty identity"; "Its template passes a menu key that matches no navigation item"; "It orders holders by last name, first name, then identity"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 2.5
 
-> The grouping and ordering rules sit in  SpecialtyDirectory.of , an immutable record with defensive  List.copyOf  and no I/O, so the unit can be tested without the framework.  SpecialtyController  only delegates, and  SpecialtyRepository  follows the read-only repository pattern. Tests use BDD names, hand-written in-memory repositories instead of mocks, named constants and factories, and derived expectations such as  HELEN + " " + LEARY . Weaknesses:  aVet ,  entry  and  directoryOf  are duplicated across both test classes. The template-scanning filesystem test sits inside  SpecialtyControllerTests .  theSpecialtyDirectoryShouldOfferNoWay...  has two act steps. The new Scale and Load section keeps a leftover  \<!-- PROJECT: -->  template comment. The PRD, package tree and contracts table are all updated consistently.
+> - **design-fit · fit-for-purpose 1** — HOLDER_ORDER  .thenComparing(Vet::getId) : entries expose only names, so this tie-break can never change the output
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage holds only two specialties; a page size of five would still pass, as with the three seeded ones
+> - **test-quality · gaps 1** — PRD edge case 4, "only the page's own wording follows the reader's language", has no test in another language
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentEntriesInStableOrder does not name the order; the deciding ids are hidden in NEXT_ID.incrementAndGet()
+> - **maintainability · surprise 1** — layout (~{::body},'specialties') passes a menu key that deliberately matches no item, explained only in system-design.md
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" and ANY_FORM = "\<form" match markup as raw text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListTheSeededSpecialtiesWithTheirHolders proves ordering, multiple holding and omission again, already covered in SpecialtyDirectoryTests
+> - **doc-fit · noise 1** — Grouping by specialty identity is stated in the invariants paragraph, the Scale and Load table and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "Specialties come from a fresh read and veterinarians from the vet cache, as distinct instances." The link to grouping by identity is left unstated
+> - **doc-writing · concise 1** — "then standard-library sorts; simplest readable form" is a self-justification
+> - **doc-writing · right-level 2** — "It orders holders by last name, first name, then identity"; "Its template passes a menu key"; "One pass into a map keyed by specialty identity"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

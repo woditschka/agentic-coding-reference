@@ -69,28 +69,72 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 2.5 (±0.25) | 2.25 (±1) | 2.5 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.53. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Design fit is good. Filtering is done by Spring Data derived queries ( findBySpecialties_NameIgnoreCase ), the controller only normalizes the request parameter, and the uncached filtered reads are explained. The null branch is repeated in  findPaginated  and  showResourcesVetList . Test quality is mixed. The  ClinicServiceTests  repository tests check whole-name, case-insensitive matching through the real query. The controller tests  theSpecialtyFilterShouldMatchTheWholeNameRegardlessOfCase  and  ...NotMatchAPartialSpecialtyName  only stub the repository with the expected answer, so no code change would fail them.  PAGE_SIZE = 5  copies a production value, and bare literals remain ("1", "Helen",  setId(3) ). Comments such as "mirrors the page size" explain code that should speak for itself. The PRD, ADR, ADR index, system-design contracts and defects, and the ubiquitous language are all updated consistently.
+> - **design-fit · model 2** — return specialty == null   specialty.isBlank() ? null : specialty; the null then drives branches in findPaginated, showResourcesVetList and the template
+> - **test-quality · proof 2** — theSpecialtyFilterShouldMatchTheWholeNameRegardlessOfCase stubs findBySpecialties_NameIgnoreCase(eq(RADIOLOGY_IN_CAPS), ...); no test runs the paged query with different case
+> - **test-quality · gaps 2** — All filtered link tests request page 1, so the changed first and previous links (currentPage > 1) are never rendered with a specialty
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (normalizedSpecialty == null) in showResourcesVetList both choose filtered or unfiltered
+> - **maintainability · surprise 1** — th:with="specialtyParams=${specialty == null ? {} : {specialty}}" uses an unexplained empty-list trick to drop the parameter
+> - **maintainability · test-coupling 1** — // mirrors the page size VetController pages the directory by; private static final int PAGE_SIZE = 5;
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldNotMatchAPartialSpecialtyName stubs an empty page exactly like theVetListPageShouldRenderAnEmptyListWhenNoVetHoldsTheSpecialty
+> - **doc-fit · missing 1** — No document or open question states that a padded value such as " radiology " is matched untrimmed
+> - **doc-fit · contradiction 1** — ADR: Free-Text Veterinarian Search Narrowed Out of NG-9, against the ADR title Free-Text Veterinarian Search Stays Out of Scope
+> - **doc-fit · noise 2** — Whole-name, case-insensitive matching is restated in PRD prose, two done-when lines, the glossary, the Scale table and two Javadocs
+> - **doc-writing · clear 1** — One filtered read costs a single scan of the join, worst case, linear in the directory size
+> - **doc-writing · concise 1** — The narrowing is a product decision, not a survey artifact.
+> - **doc-writing · exact 1** — performs whole-name case-insensitive matching in SQL, identically on every vendor
+> - **doc-writing · right-level 1** — Spring Data derived queries with paging. The  IgnoreCase  keyword performs whole-name case-insensitive matching in SQL
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Production code fits the existing structure. The derived query  findBySpecialties_NameIgnoreCase  sits in VetRepository and is left uncached, with the reason given.  normalizeSpecialty  is request-shape binding, which the controller may do. The null-vs-filtered branch is written twice, once per surface. The repository tests in ClinicServiceTests are sound. Several VetControllerTests have problems. Case-insensitivity and partial-name tests stub the repository's answer, so no code change would fail them; this repeats the collaborator's case table.  PAGE_SIZE = 5  mirrors a production constant, which is flagged as hidden coupling.  TOTAL_VETS / TOTAL_MATCHING_VETS = 6  are wrong or misleading against a one-vet fixture. Narrating comments and a bare "Helen" remain. The docs are thorough: an ADR, the NG-9 row, REQ-VET-003, contracts and glossary. However, the Superseded entry still says "no consumer does", and the PRD's ADR link label does not match the ADR title.
+> - **design-fit · model 1** — return specialty == null   specialty.isBlank() ? null : specialty;
+> - **test-quality · proof 2** — theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks: containsString("specialty=" + RADIOLOGY) passes when only one link carries it
+> - **test-quality · gaps 2** — Paged findBySpecialties_NameIgnoreCase runs only with exact-case RADIOLOGY; the HTML case and partial tests stub the repository
+> - **test-quality · independent 1** — containsExactly(DOUGLAS) relies on seed data; only the radiology holders are explained in a comment
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (normalizedSpecialty == null) in showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyParams=${specialty == null ? {} : {specialty}}"
+> - **maintainability · test-coupling 1** — // mirrors the page size VetController pages the directory by; PAGE_SIZE = 5
+> - **maintainability · test-weight 2** — theSpecialtyFilterShouldNotMatchAPartialSpecialtyName repeats the stubbed-empty unheld-specialty test; the case test repeats the stubbed-match test
+> - **doc-fit · contradiction 1** — ADR: Free-Text Veterinarian Search Narrowed Out of NG-9
+> - **doc-fit · noise 2** — Matching is on the whole specialty name and disregards letter case (PRD prose, PRD criteria, glossary, Scale and Load, Javadoc)
+> - **doc-writing · clear 1** — One filtered read costs a single scan of the join, worst case, linear in the directory size
+> - **doc-writing · concise 1** — The narrowing is a product decision, not a survey artifact.
+> - **doc-writing · exact 1** — performs whole-name case-insensitive matching in SQL, identically on every vendor
+> - **doc-writing · right-level 1** — Narrowed 2026-12-15: filtering the veterinarian directory by a specialty it already shows is not free-text search
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Design fits the stack. Spring Data derived queries  findBySpecialties_NameIgnoreCase  sit in VetRepository, and blank-to-null normalization in the controller counts as request binding. The null-check-then-branch is repeated in  findPaginated  and  showResourcesVetList . The repository tests in ClinicServiceTests are strong: whole-name, case-insensitive and paged-total behaviour. The controller tests stub the repository with Mockito. That makes  theSpecialtyFilterShouldMatchTheWholeNameRegardlessOfCase  and  ...NotMatchAPartialSpecialtyName  tautological, because they pass whatever the code does.  PAGE_SIZE = 5  copies the production constant, which the principles call hidden coupling.  TOTAL_MATCHING_VETS = 6L  contradicts a fixture that holds one vet, and the narrating comments are noise. The docs are thorough: an NG-9 ADR, the PRD rows, the Superseded entry, the Contracts table, the removed known-defect row, and the new glossary term.
+> - **design-fit · model 1** — return specialty == null   specialty.isBlank() ? null : specialty;
+> - **test-quality · proof 2** — theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks: containsString("specialty=" + RADIOLOGY) passes when only one link carries it
+> - **test-quality · gaps 1** — "The filtered reads stay outside the \"vets\" cache" has no test proving it
+> - **test-quality · readable 1** — assertThat(matches).extracting(Vet::getLastName).containsExactly(DOUGLAS); nothing explains that Douglas holds dentistry in the seed data
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (normalizedSpecialty == null) in showResourcesVetList repeat the filter-or-all choice
+> - **maintainability · surprise 1** — th:with="specialtyParams=${specialty == null ? {} : {specialty}}" uses an empty list to drop the parameter, without explanation
+> - **maintainability · test-coupling 1** — // mirrors the page size VetController pages the directory by; private static final int PAGE_SIZE = 5;
+> - **maintainability · test-weight 2** — theSpecialtyFilterShouldNotMatchAPartialSpecialtyName, theSpecialtyFilterShouldMatchTheWholeNameRegardlessOfCase and theVetListPageShouldPresentSpecialtiesInStableOrder repeat stubbed or repository-proven behavior
+> - **doc-fit · missing 1** — normalizeSpecialty leaves surrounding whitespace untrimmed; neither the requirement nor Open Questions records that choice
+> - **doc-fit · contradiction 1** — \[ADR: Free-Text Veterinarian Search Narrowed Out of NG-9\] versus the ADR title "Free-Text Veterinarian Search Stays Out of Scope"
+> - **doc-fit · noise 2** — "Matching is on the whole specialty name and disregards letter case" recurs in PRD criteria, glossary, Scale and Load, and both Javadocs
+> - **doc-writing · clear 1** — "One filtered read costs a single scan of the join, worst case, linear in the directory size"
+> - **doc-writing · concise 1** — "The narrowing is a product decision, not a survey artifact."
+> - **doc-writing · exact 1** — "performs whole-name case-insensitive matching in SQL, identically on every vendor" has nothing behind it; tests use H2 seed data
+> - **doc-writing · right-level 1** — "The  IgnoreCase  keyword performs whole-name case-insensitive matching in SQL" in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

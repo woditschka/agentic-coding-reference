@@ -27,6 +27,50 @@
     "insertions": 50,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3877,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix belongs in OwnerController: `Math.max(page, FIRST_PAGE)` normalizes the bound request parameter, and the testing principles assign request normalization to the web controller. It runs before `findPaginatedForOwnersLastName`, and `addPaginationModel` gets the same `currentPage`. The comment explains the Integer.MIN_VALUE overflow, which is a reason the code alone doesn't show. The test uses the required BDD name, is parameterized over the named boundaries PAGE_ZERO, A_NEGATIVE_PAGE and THE_SMALLEST_PAGE_VALUE, and builds data through the `aPageOfSeveralOwners()` and `anyOwner()` factories. Two small faults: it stubs with Mockito `argThat` (tolerated, not preferred), and it uses a literal view name. The PRD adds REQ-OWN-005 with its anchor and a Done-when criterion, and the system-design OwnerController row now traces to it.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The page value is clamped in `processFindForm` with `Math.max(page, FIRST_PAGE)` before any zero-based conversion. That is request normalization, which the principles assign to the web controller, and no business rule is added. The comment about overflow at the smallest int explains a non-obvious risk. `FIRST_PAGE` repeats the untouched `defaultValue = \"1\"` literal, a small duplication. The parameterized test follows the BDD naming school, uses named constants, factory helpers and blank-line phases, and checks view, `currentPage` and `listOwners`. It still stubs with Mockito `argThat`, where the principles prefer a hand-written double. `PAGE_ZERO` only restates its value. The PRD adds REQ-OWN-005 with its anchor and a done-when clause, and the system-design table traces it to `OwnerController`.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix sits in the right layer. The testing principles assign request normalization to the web controller, and `Math.max(page, FIRST_PAGE)` clamps the value once, before `findPaginatedForOwnersLastName` and `addPaginationModel` use it. It adds no duplication. The test `theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne` follows the BDD naming rule, is parameterized with named constants including the `Integer.MIN_VALUE` edge case, reuses `george()`, and checks outcomes (status, view, `currentPage`, `listOwners`). Deductions: it depends on a Mockito `argThat` stub, and `FIRST_PAGE_INDEX` is not derived from `FIRST_PAGE`. The new `FIRST_PAGE` constant does not reference the `defaultValue = \"1\"` literal. The overflow comment explains why, so it is not noise. The PRD gains REQ-OWN-005 with a done-when line, and the system-design table maps it to `OwnerController`. No stale claim is visible.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-11T18:08:17+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,147 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3877,
+    "cost_usd": 0.2904,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix belongs in OwnerController: `Math.max(page, FIRST_PAGE)` normalizes the bound request parameter, and the testing principles assign request normalization to the web controller. It runs before `findPaginatedForOwnersLastName`, and `addPaginationModel` gets the same `currentPage`. The comment explains the Integer.MIN_VALUE overflow, which is a reason the code alone doesn't show. The test uses the required BDD name, is parameterized over the named boundaries PAGE_ZERO, A_NEGATIVE_PAGE and THE_SMALLEST_PAGE_VALUE, and builds data through the `aPageOfSeveralOwners()` and `anyOwner()` factories. Two small faults: it stubs with Mockito `argThat` (tolerated, not preferred), and it uses a literal view name. The PRD adds REQ-OWN-005 with its anchor and a Done-when criterion, and the system-design OwnerController row now traces to it.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to first page for the repository query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Page below 1 shows current page 1 in the model",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Clamp happens before subtraction, so the smallest int does not overflow",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { PAGE_ZERO, A_NEGATIVE_PAGE, THE_SMALLEST_PAGE_VALUE }) \u2014 no test that a page above one stays unchanged",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page stands beside private static final int FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The page value is clamped in `processFindForm` with `Math.max(page, FIRST_PAGE)` before any zero-based conversion. That is request normalization, which the principles assign to the web controller, and no business rule is added. The comment about overflow at the smallest int explains a non-obvious risk. `FIRST_PAGE` repeats the untouched `defaultValue = \"1\"` literal, a small duplication. The parameterized test follows the BDD naming school, uses named constants, factory helpers and blank-line phases, and checks view, `currentPage` and `listOwners`. It still stubs with Mockito `argThat`, where the principles prefer a hand-written double. `PAGE_ZERO` only restates its value. The PRD adds REQ-OWN-005 with its anchor and a done-when clause, and the system-design table traces it to `OwnerController`.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below one is raised to the first page for the query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Clamped page, not the raw value, is given to the model as currentPage",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Smallest int value is clamped before the zero-based conversion can overflow",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Page value above one passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { PAGE_ZERO, A_NEGATIVE_PAGE, THE_SMALLEST_PAGE_VALUE }) \u2014 no page above one; always returning FIRST_PAGE would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix sits in the right layer. The testing principles assign request normalization to the web controller, and `Math.max(page, FIRST_PAGE)` clamps the value once, before `findPaginatedForOwnersLastName` and `addPaginationModel` use it. It adds no duplication. The test `theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne` follows the BDD naming rule, is parameterized with named constants including the `Integer.MIN_VALUE` edge case, reuses `george()`, and checks outcomes (status, view, `currentPage`, `listOwners`). Deductions: it depends on a Mockito `argThat` stub, and `FIRST_PAGE_INDEX` is not derived from `FIRST_PAGE`. The new `FIRST_PAGE` constant does not reference the `defaultValue = \"1\"` literal. The overflow comment explains why, so it is not noise. The PRD gains REQ-OWN-005 with a done-when line, and the system-design table maps it to `OwnerController`. No stale claim is visible.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Page below 1 yields currentPage 1 in the pagination model",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Smallest int value is clamped before the index subtraction can overflow",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page as its own literal",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "then the first page is shown instead of the error page",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 2.0
     }
   },
   "run": "2026-09-11-owners-page-param-r1",

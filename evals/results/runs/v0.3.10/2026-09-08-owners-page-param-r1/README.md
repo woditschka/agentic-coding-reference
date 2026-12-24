@@ -38,28 +38,44 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±2) | 3.75 (±0) | 4 (±1) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.47. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.35. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The clamp lands exactly where the catalog puts request normalization — one  Math.max(page, FIRST_PAGE)  in  OwnerController.processFindForm , threaded to both the query and  addPaginationModel , adding no business rule and no new type.  pageToShow  and  FIRST_PAGE  read clearly; the explanatory comment matches the file's existing narration style. Tests are BDD-named ( theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested ), parameterized over 0 and -3, phase-separated, and use factories ( aPageOfSeveralOwners ,  anOwner ) with derived constants ( FIRST_PAGE_INDEX = FIRST_PAGE_NUMBER - 1 ). They lose a point for the new  ArgumentCaptor / verify  in  pageableRequestedFor , a fresh mock-framework reach that asserts repository-call detail already implied by  currentPage . Docs:  REQ-OWN-005 , done-when rows, edge cases, open question, and the  OwnerController  contract row all move together.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -3 }) is the only page input; no test shows a page above 1 survives Math.max(page, FIRST_PAGE)
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
+> - **maintainability · test-weight 1** — theOwnerSearchShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested repeats the listing test's cases and assertions over the same clamp
+> - **doc-fit · noise 1** — "asking for a page before the first shows the first page rather than an error", repeated in both Done-when bullets and edge case 4
+> - **doc-writing · clear 1** — a page before the first is a request for the start of the listing, not a failure, so clamp it here and let both
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The fix is minimal and lands where the design doc assigns request normalization:  int pageToShow = Math.max(page, FIRST_PAGE)  in  processFindForm , feeding both  findPaginatedForOwnersLastName  and  addPaginationModel  so query and model cannot diverge. Placement is defensible but debatable — the clamp is now a stated requirement ( REQ-OWN-005 ) realized as controller logic, and the literal 1 exists twice ( defaultValue = "1"  and  FIRST_PAGE ). Tests are strong: BDD names, parameterized over 0 and -3, factories ( anOwner ,  aPageOfSeveralOwners ), derived  FIRST_PAGE_INDEX , no phase comments. The  ArgumentCaptor / verify  in  pageableRequestedFor  asserts on an internal collaborator interaction beyond the observable  currentPage  model attribute. PRD and system-design contracts row are both updated; the stale "ten further questions" count was corrected.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -3 }) is the only input; always showing page 1 instead of Math.max(page, FIRST_PAGE) would pass
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-weight 1** — theOwnerSearchShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested repeats the listing test over the same single clamp
+> - **doc-fit · noise 1** — A zero page and a negative page both ask for a page before the first, and both show the first page.
+> - **doc-writing · clear 1** — the owner stated it directly as a bug report (2026-09-08), so it is intent rather than observation
+> - **doc-writing · right-level 1** — REQ-OWN-005  is the exception: the owner stated it directly as a bug report (2026-09-08)
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 3 · doc-writing 4
 
-> Clamping lives in  processFindForm  via  Math.max(page, FIRST_PAGE) , exactly where the catalog puts request normalization; both the repository query and  addPaginationModel(pageToShow, ...)  read one value, so no second code path appears and no business rule is added to the controller. Docs move with the code:  REQ-OWN-005  gains prose, two done-when rows, two edge cases, the  OwnerController  contract row is re-described, and the past-the-last-page gap is filed as an open question rather than left stale. Tests are BDD-named, parameterized over 0 and -3, and free of mystery literals. Deductions: the two tests are near-duplicates differing only by  lastName , and  pageableRequestedFor  asserts the captured  Pageable  page index — a mock-framework interaction check on a collaborator the test does not own, layered on the already-sufficient  currentPage  assertion.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1  is added while  @RequestParam(defaultValue = "1") int page  still states the first page separately
+> - **maintainability · test-weight 1** — theOwnerSearchShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested repeats the listing test's values and assertions against the same single clamp
+> - **doc-fit · noise 2** — "asking for a page before the first shows the first page" recurs in the PRD prose, both REQ-OWN-005 criteria and edge case 4
+> - **doc-writing · clear 1** — "a page before the first is a request for the start of the listing, not a failure, so clamp it here and let both"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

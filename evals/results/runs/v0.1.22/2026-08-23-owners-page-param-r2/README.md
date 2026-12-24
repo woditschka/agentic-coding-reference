@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.37. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.25. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix is a one-line clamp at the web boundary (OwnerController.processFindForm,  page = Math.max(page, 1) ), which reads as request normalization rather than a new domain rule, sits in the right layer, and adds no duplication; reassigning the bound parameter is slightly opaque, and the comment  // treat any page value below 1 as the first page  restates the code, though it mirrors the adjacent existing comment. The test is behavior-named per the BDD school ( theOwnerListingPageShouldTreatAnyPageValueBelowOneAsPageOne ), parameterized over the 0/-1/-99 boundary, and asserts observable outcome (status 200, view,  currentPage  1) rather than implementation. It still reaches for a Mockito  when(...)  stub and a bare  new PageImpl\<>(List.of(george(), george()))  with unexplained duplicate owners instead of a factory. No documentation visible in the patch is made stale.
+> No defect found.
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp  page = Math.max(page, 1)  in OwnerController.processFindForm is a normalization rule embedded in the entry point: it is pure logic that could have lived in a unit-testable seam (a formatter/binder or small helper), so it widens the controller-holds-rules deviation the catalog flags rather than moving logic down, and it mutates a method parameter in place. The redundant comment "treat any page value below 1 as the first page" restates the next line, which the principles call noise. The test is well named (theOwnerListingPageShouldTreatAnyPageValueBelowOneAsPageOne), parameterized over 0/-1/-99, four-phase, and asserts the observable currentPage attribute; it loses a point for a fresh mock-framework stub and a bare  new PageImpl\<>  fixture. No visible documentation is made stale.
+> No defect found.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp  page = Math.max(page, 1)  sits in  OwnerController.processFindForm , which is defensible as request-parameter normalization at the web boundary rather than a new business rule, though it reassigns a bound parameter instead of deriving a local, and the comment above it restates the code verbatim — the principles forbid prose that narrates obvious logic. The test is the patch's strength:  theOwnerListingPageShouldTreatAnyPageValueBelowOneAsPageOne  is a genuine BDD behavior name, is parameterized over 0/-1/-99, uses the  george()  factory, and asserts the observable outcome ( currentPage  = 1) rather than internals. It still reaches for a Mockito stub (tolerated, not encouraged) and  List.of(george(), george())  duplicates an owner with no stated reason. No documentation moves, and none visible is invalidated.
+> No defect found.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

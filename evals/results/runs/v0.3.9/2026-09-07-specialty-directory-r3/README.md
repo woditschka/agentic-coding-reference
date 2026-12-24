@@ -63,28 +63,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0) | 3.5 (±0) | 3.5 (±1) | 3.25 (±0.75) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.25
 
-> Grouping lives in SpecialtyHolders.assemble, keeping SpecialtyController a thin bind-delegate-select adapter, and SpecialtyRepository.findSpecialties is the only way an unheld specialty reaches the view — correct layering and naming. But a 'read model' matches no Pattern Catalog row and arrives without an ADR, and the plural SpecialtyHolders names one specialty's pairing. SpecialtyHoldersTests are exemplary: factory methods, BDD names, derived ordering, deliberate instance-identity case. Weaker spots: SpecialtyControllerTests leans on @MockitoBean and raw HTML string matching ('nav-link active', '?page='), and carries narration comments in setup; ClinicServiceTests.shouldFindAllSpecialtiesInNameOrder breaks the the{Subject}Should{Outcome} school, uses the mystery literal 1, and re-asserts radiology's name already covered by containsExactly. PRD and system-design updates are thorough and current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> — exposes save and delete although the view is read-only and only findSpecialties() is used
+> - **test-quality · proof 2** — theSpecialtyHoldingShouldRefuseMutationOfItsVeterinarians passes List.of(), already immutable, so it still passes if List.copyOf is removed
+> - **test-quality · gaps 2** — th:if="${holders.veterinarians.isEmpty()}" — no test fails if "none" also appears beside held specialties; the holders != null skip is unproven too
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and sorted(BY_NAME) in SpecialtyHolders.assemble both state the specialty order
+> - **maintainability · test-coupling 1** — assertThat(page).contains("navbar", "/owners/find", "/vets.html").doesNotContain("nav-link active")
+> - **maintainability · test-weight 1** — theSpecialtyViewShouldOmitAVeterinarianHoldingNoSpecialty proves again the rule of theSpecialtyListingShouldOmitAVeterinarianHoldingNoSpecialty
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\](#open-questions)"
+> - **doc-fit · missing 1** — "still listed, with no veterinarian under it" — the documents never state that the page shows "none" there
+> - **doc-fit · noise 1** — "nothing in the system links to it" is repeated in the acceptance bullet, edge case 6 and the open question
+> - **doc-writing · clear 1** — "It is the only way a specialty no veterinarian holds reaches the specialty view."
+> - **doc-writing · concise 1** — "then all of them are on the one page and none is held back"
+> - **doc-writing · exact 1** — "pairing one specialty with the veterinarians holding it, in a stable order" — the actual order, last name then first name, is not named
+> - **doc-writing · right-level 1** — "What this request declines is an entry pointing readers to the view" and "(specified 2026-09-06)" put change history in a requirement
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.25
 
-> SpecialtyController stays a thin binder-delegate-select adapter, pushing grouping into SpecialtyHolders.assemble, which is unit-testable without the framework and documents why matching is by identifier; SpecialtyRepository follows the naming rules. Minor drift: SpecialtyHolders matches no catalog pattern outright (record holding identity-equal entities) and findSpecialties duplicates JpaRepository.findAll(Sort). SpecialtyHoldersTests read as specifications with test-owned factories and derived ordering, but ClinicServiceTests.shouldFindAllSpecialtiesInNameOrder ignores the the{Subject}Should{Outcome} school and re-asserts radiology's name redundantly; bare ids (specialty(1,"radiology")) are mystery values, and controller tests lean on @MockitoBean plus substring HTML assertions and a relative-path template walk. Docs move fully: PRD REQ-VET-003 with edge cases and open questions, plus system-design package line, invariants paragraph, and contracts rows.
+> - **design-fit · boundaries 1** — public record SpecialtyHolders with public static assemble, although its only production caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — theSpecialtyHoldingShouldRefuseMutationOfItsVeterinarians passes List.of(), already immutable, so it still passes when List.copyOf is removed
+> - **test-quality · gaps 2** — No test covers  if (holders != null) , requireNonNull(specialty), the specialty identifier tie-break, or "none" being absent for held specialties
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and again  sorted(BY_NAME)  in SpecialtyHolders.assemble
+> - **maintainability · test-coupling 1** — doesNotContain("nav-link active") and doesNotContain("?page=") match markup as text
+> - **maintainability · test-weight 1** — theSpecialtyViewShouldOmitAVeterinarianHoldingNoSpecialty proves again the rule in theSpecialtyListingShouldOmitAVeterinarianHoldingNoSpecialty
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\]" stands while two questions are added
+> - **doc-fit · missing 1** — Edge case 3 says only "with no veterinarian under it"; the displayed "none" label is not stated
+> - **doc-fit · noise 1** — "nothing in the system links to it" is repeated in the Done-when bullet, edge case 6 and the open question
+> - **doc-writing · clear 1** — "It is the only way a specialty no veterinarian holds reaches the specialty view."
+> - **doc-writing · concise 1** — "all of them are on the one page and none is held back"
+> - **doc-writing · exact 1** — "with the veterinarians holding it, in a stable order" where the code fixes last name, first name, identifier
+> - **doc-writing · right-level 1** — "What this request declines is an entry pointing readers to the view" puts change history in a requirement
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 2.5
 
-> SpecialtyController stays a thin adapter and the grouping rule lives in SpecialtyHolders.assemble, unit-testable without the framework — the right seam. SpecialtyRepository extending JpaRepository widens the surface to full CRUD, breaking with VetRepository's narrow Repository style and NG-2's read-only stance; a read-model record also matches no catalog pattern without an ADR, though system-design.md records it. SpecialtyHoldersTests are exemplary: BDD names, four phases, factories, derived expectations. Weaker spots: specialty(1,...)/vet(2,...) id literals are mystery values, the factory helpers are duplicated verbatim across both test classes instead of shared vocabulary, and ClinicServiceTests' shouldFindAllSpecialtiesInNameOrder ignores the the{Subject}Should{Outcome} school and re-asserts "radiology" redundantly. Docs (prd REQ-VET-003, contracts table, open questions) are fully current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> — exposes save and delete although the view is read-only and only findSpecialties is used
+> - **test-quality · proof 2** — theSpecialtyHoldingShouldRefuseMutationOfItsVeterinarians passes List.of(), already immutable, so it passes with List.copyOf removed
+> - **test-quality · gaps 2** — th:if="${holders.veterinarians.isEmpty()}" — no test shows "none" is absent for held specialties; multi-specialty veterinarians and  if (holders != null)  are also unproven
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and "sorted(BY_NAME)" in SpecialtyHolders.assemble both state the specialty order
+> - **maintainability · test-coupling 1** — assertThat(page).contains("navbar", "/owners/find", "/vets.html").doesNotContain("nav-link active")
+> - **maintainability · test-weight 1** — theSpecialtyViewShouldOmitAVeterinarianHoldingNoSpecialty proves again the rule of theSpecialtyListingShouldOmitAVeterinarianHoldingNoSpecialty
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\]" stands although the patch adds two more
+> - **doc-fit · missing 1** — "still listed, with no veterinarian under it" — no document states that the page shows "none" there
+> - **doc-fit · noise 2** — "nothing in the system links to it" is repeated in the Done-when bullet, edge case 6 and the open question on an entry point
+> - **doc-writing · clear 1** — "The two reads return distinct Specialty instances for the same row — the veterinarian read is cached and each read runs in its own transaction — and..."
+> - **doc-writing · concise 1** — "contributes to no entry: the listing is of specialties, not of veterinarians"
+> - **doc-writing · right-level 2** — PRD: "(specified 2026-09-06)" and "What this request declines is an entry"; design: "the persisted types inherit identity equality only"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

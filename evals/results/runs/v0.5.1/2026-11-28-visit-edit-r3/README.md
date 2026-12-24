@@ -63,28 +63,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0.25) | 3.75 (±0) | 3.5 (±0.25) | 3.25 (±1) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.79. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.68. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 2.5 · test-quality 3.75 · maintainability 3.25 · doc-fit 3.25 · doc-writing 3.25
 
-> Editing reuses the existing  @ModelAttribute("visit")  loader via an optional  visitId , so the correction mutates the loaded  Visit  in place and cascades through  owners.save(owner)  — right layer, right seam, and  Pet.getVisit  keeps the ownership check inside the aggregate. But the task said "validates like visit creation", and the patch instead ships an unrequested  VisitValidator  whose rule fires only when  !visit.isNew() , so the same form now validates differently per route — a second way of doing one thing, recorded as a fresh Known Defect row rather than avoided. Tests are behavior-named, four-phase, with real objects and named defaults;  theRefusedVisitEditShouldLeaveTheStoredVisitUnchanged  only repeats the today-date case's never-save, and  theValidatorShouldApplyToVisitsOnly  asserts framework plumbing. Docs are thorough; the  Visit  contract row alone still omits REQ-VIS-003.
+> - **design-fit · placement 2** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now also deciding corrections, while the new VisitValidator holds the other date rule
+> - **design-fit · boundaries 2** — return pet.getVisit(visitId) as the bound "visit" attribute: request input binds directly into the stored visit before validation
+> - **test-quality · proof 1** — theRefusedVisitEditShouldLeaveTheStoredVisitUnchanged asserts only then(this.owners).should(never()).save(any()), never the visit's values
+> - **test-quality · gaps 1** — model().attribute("visit", allOf(hasProperty("date"... checks the model only; no test proves the rendered form fields are prefilled
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; now repeated as a literal in both edit handlers beside the two booking handlers
+> - **maintainability · surprise 1** — loadPetWithVisit either looks up a booked visit or creates and adds a new one, explained only by its Javadoc
+> - **maintainability · test-coupling 1** — then(this.owners).should().save(this.owner);
+> - **maintainability · test-weight 1** — theVisitEditShouldRefuseAMissingDateAndRedisplayTheForm proves again the rule in theValidatorShouldRefuseABookedVisitWithNoDate
+> - **doc-fit · stale 1** — Visit    Persisted appointment record against a pet; ...   REQ-VIS-001
+> - **doc-fit · missing 1** — REQ-VIS-003 criteria cover "a date of today or earlier" but never state that a correction with no date is refused
+> - **doc-fit · contradiction 1** — "A correction follows the same rules as booking" against "refusing a missing date on an already-booked visit and leaving a new booking unchecked"
+> - **doc-fit · noise 1** — In-place correction, never a second visit, is stated in the PRD, ADR, glossary, system design and controller Javadoc
+> - **doc-writing · clear 1** — empty when the pet has none with it, so a visit of another pet is never found
+> - **doc-writing · concise 1** — Linear scan of the loaded collection, the simplest readable form; O(n) worst-case in that pet's visits
+> - **doc-writing · exact 1** — The sample now corrects every record it holds
+> - **doc-writing · right-level 1** — Added 2026-11-28 from the owner's intake for  REQ-VIS-003 , which says a visit is "corrected".
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.75 · test-quality 3.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Routing fits:  loadPetWithVisit  takes an optional  visitId ,  Pet.getVisit  scopes lookup to the pet, and  binding = false  on the owner attribute keeps correction from writing owner fields. The avoidable debt is the unrequested  VisitValidator , which refuses a missing date only when  !visit.isNew() ; the request said correction validates like booking, so this invents an asymmetry the patch then records as a new Known Defect, and visit-date rules now sit in two places ( rejectNonFutureDate  in the controller, null-date in the validator). Tests read as specifications with named defaults and no mystery values, but  theRefusedVisitEditShouldLeaveTheStoredVisitUnchanged  only asserts  never()).save(any())  — a name that overstates it and duplicates the today-date case. Docs are thorough; the  Visit  contract row still omits REQ-VIS-003.
+> - **design-fit · placement 2** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, applied to the new edit route although VisitValidator now exists
+> - **design-fit · boundaries 1** — public class VisitValidator implements Validator; public Optional\<Visit> getVisit(Integer id): the only callers shown are in the owner package
+> - **test-quality · proof 1** — theVisitEditShouldRefuseADateOfTodayOrEarlierAndRedisplayTheForm submits only TODAY; an earlier date is never tried
+> - **test-quality · gaps 1** — theVisitEditShouldRefuseABlankDescriptionAndRedisplayTheForm never checks that nothing is saved
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new edit handlers and the booking handlers
+> - **maintainability · surprise 1** — loadPetWithVisit either finds a booked visit or creates and adds a new one, depending on a nullable visitId
+> - **maintainability · test-weight 1** — theRefusedVisitEditShouldLeaveTheStoredVisitUnchanged repeats the TODAY request of the date-refusal test only to add never().save
+> - **doc-fit · missing 1** — REQ-VIS-003 criteria cover "a date of today or earlier" but never state that a missing date is refused
+> - **doc-fit · contradiction 1** — "corrected under the same rules that govern booking" versus "Booking accepts a missing visit date ... Correction refuses a missing date"
+> - **doc-fit · noise 2** — The NG-5 narrowing is explained in the old ADR status, the new ADR, the PRD non-goals note, and the NG-5 row
+> - **doc-writing · clear 1** — "empty when the pet has none with it, so a visit of another pet is never found"
+> - **doc-writing · concise 1** — "Implementers select a form against these rows and reviewers judge against them."
+> - **doc-writing · exact 1** — "Linear scan of the loaded collection, the simplest readable form"
+> - **doc-writing · right-level 2** — "Added 2026-11-28 from the owner's intake"; "Recorded 2026-11-28 as the narrowest reading"; "Narrowed 2026-11-28": change history outside a decision record
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.75 · test-quality 3.75 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.25
 
-> Reuse of loadPetWithVisit with an optional visitId and Pet.getVisit(Integer) lands the lookup on the aggregate child, and VisitValidator follows the Form validator pattern and naming rules. But the task asked for validation "like visit creation", and the validator adds an unrequested rule gated on !visit.isNew(), so one field's rules now live in two places (VisitValidator.validate vs. rejectNonFutureDate) and the validator deliberately no-ops on the booking route — avoidable structural debt, plus a documented divergence recorded as a new Known Defect instead. Tests are behavior-named, phase-structured, with named defaults and unit suites (PetTests, VisitValidatorTests); theRefusedVisitEditShouldLeaveTheStoredVisitUnchanged asserts only save-never-called, repeating a sibling. Docs are thorough; the Visit contract row still omits REQ-VIS-003.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result) stays in VisitController and now governs correction, although the patch adds VisitValidator
+> - **design-fit · boundaries 2** — return pet.getVisit(visitId) as the "visit" model attribute: request parameters bind straight into the stored Visit before validation, bypassing the Owner root
+> - **test-quality · proof 1** — theRefusedVisitEditShouldLeaveTheStoredVisitUnchanged asserts only should(never()).save(any()); it never checks the visit's date or description
+> - **test-quality · gaps 1** — theVisitEditShouldRefuseADateOfTodayOrEarlierAndRedisplayTheForm posts only TODAY; no test submits an earlier date
+> - **maintainability · one-place 1** — Visit date rules are split between VisitValidator (missing date) and rejectNonFutureDate in VisitController; "pets/createOrUpdateVisitForm" is repeated in each handler
+> - **maintainability · surprise 1** — loadPetWithVisit now either looks up a booked visit or creates and attaches a new one, explained only by its Javadoc
+> - **maintainability · test-weight 1** — theRefusedVisitEditShouldLeaveTheStoredVisitUnchanged repeats the today-date request and the never-save check already made in neighboring tests
+> - **doc-fit · missing 1** — REQ-VIS-003 criteria name "a date of today or earlier" but never state that a correction with a missing date is refused
+> - **doc-fit · contradiction 1** — "can be corrected under the same rules that govern booking" versus "Booking accepts a missing visit date ... Correction refuses a missing date"
+> - **doc-fit · noise 1** — The absent edit link is stated in the ADR decision, the PRD Visits paragraph and the PRD open questions
+> - **doc-writing · clear 1** — "refusing its missing date would change the booking route, which this rule does not govern"
+> - **doc-writing · concise 1** — "Linear scan of the loaded collection, the simplest readable form; O(n) worst-case in that pet's visits"
+> - **doc-writing · exact 1** — "The sample now corrects every record it holds — owners, pets, and visits"
+> - **doc-writing · right-level 1** — Glossary entry: "Added 2026-11-28 from the owner's intake for  REQ-VIS-003 , which says a visit is "corrected""
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

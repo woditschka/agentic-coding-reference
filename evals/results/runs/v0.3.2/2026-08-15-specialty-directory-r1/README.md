@@ -63,28 +63,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.75 (±0) | 2.75 (±0.25) | 3.5 (±1) | 3.5 (±0.5) | 3.5 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.83. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.50. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 1.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.25
 
-> SpecialtyRepository and the immutable SpecialtyDirectoryEntry record fit the catalog, but listSpecialtiesWithVeterinarians() puts the whole join-and-sort rule in VetController — a Domain service is a sanctioned available pattern, and the checklist calls a new rule in a controller a fresh violation; system-design.md now records the deviation rather than avoiding it. Consequently every new test boots MockMvc, widening the pyramid gap for logic that needed no framework. Tests are BDD-named, factory-built, and cover the empty-specialty, multi-specialty, no-specialty-vet and page-param cases well, but assert over raw HTML (not(containsString("nav-link active"))) — markup another unit owns — and stub the new repository with @MockitoBean. specialtyList.html introduces #{none} with no message-bundle hunk; stringContainsInOrder("dentistry","none",...) would still pass against ??none_en??. Docs are updated thoroughly.
+> - **design-fit · placement 3** — private List\<SpecialtyDirectoryEntry> listSpecialtiesWithVeterinarians() in VetController groups vets by specialty and sorts them BY_NAME
+> - **design-fit · boundaries 1** — public record SpecialtyDirectoryEntry(Specialty specialty, List\<Vet> veterinarians), whose only Java caller is the package-private VetController
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage uses only three specialties, fewer than the PRD's "more specialties than one veterinarian-directory page would show"
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only mocked; the first-name tie and absent none label are also unproven
+> - **maintainability · surprise 1** — // Keyed on the id and never on the Specialty itself: BaseEntity compares by identity
+> - **maintainability · test-coupling 1** — .andExpect(content().string(not(containsString("nav-link active"))))
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage repeats stringContainsInOrder("dentistry", "radiology", "surgery") from theSpecialtyDirectoryShouldListEveryStoredSpecialty
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · contradiction 1** — "Every individual requirement remains provisional" versus "written from code built to a confirmed requirement (2026-08-15)"
+> - **doc-fit · noise 1** — "reached by its own address alone", repeated in the navigation criterion and in "Until then the page is reachable by its address alone"
+> - **doc-writing · clear 1** — the vets cache has no eviction configured, and this read must not widen that gap
+> - **doc-writing · concise 1** — "Post-survey addition." followed by "They are not survey-derived."
+> - **doc-writing · exact 1** — presented in a stable order rather than an arbitrary one
+> - **doc-writing · right-level 1** — The rows citing REQ-SPECIALTYDIRECTORY-001 were written from code built to a confirmed requirement (2026-08-15).
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 1.75 · test-quality 3 · maintainability 3.5 · doc-fit 3.25 · doc-writing 3.75
 
-> Package placement, the read-only  SpecialtyRepository , and the immutable  SpecialtyDirectoryEntry  record with  List.copyOf  fit the catalog well. But  listSpecialtiesWithVeterinarians()  puts the inverse-view rule — grouping, omitting unspecialized vets, ordering — inside  VetController , exactly the fresh-controller-rule the architecture forbids when the sanctioned Domain service needs no ADR; it also keeps the new behavior untestable without booting the web layer. Tests are BDD-named, factory-backed, phase-clean, though every assertion greps rendered HTML ( not(containsString("nav-link active")) ) rather than the model.  specialtyList.html  introduces  #{specialties}  and  #{none} , yet no message bundle changes appear, so the new PRD done-when claiming every piece exists in each language is unsupported by the evidence.
+> - **design-fit · placement 3** — private List\<SpecialtyDirectoryEntry> listSpecialtiesWithVeterinarians() in VetController, with the BY_NAME comparator
+> - **design-fit · boundaries 1** — public record SpecialtyDirectoryEntry(Specialty specialty, List\<Vet> veterinarians), with no caller outside the vet package
+> - **test-quality · gaps 2** — given(this.specialties.findSpecialties()).willReturn(...): the ORDER BY query is only mocked; name ties, 'none' for held specialties and a large list are unproven
+> - **maintainability · surprise 1** — Keyed on the id and never on the Specialty itself: BaseEntity compares by identity
+> - **maintainability · test-coupling 1** — content().string(not(containsString("nav-link active")))
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage repeats stringContainsInOrder("dentistry", "radiology", "surgery")
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "presented in a stable order rather than an arbitrary one": the chosen last-name, first-name order of veterinarians is in no document
+> - **doc-fit · contradiction 1** — "They are not survey-derived", while the pre-existing  Specialty  and  VetController  rows cite the requirement
+> - **doc-fit · noise 1** — "no page links to it, and the navigation gains no entry for it", repeated in a done-when item and an open question
+> - **doc-writing · clear 1** — the \<code>vets\</code> cache has no eviction configured, and this read must not widen that gap
+> - **doc-writing · right-level 1** — **Post-survey addition.** The rows citing  REQ-SPECIALTYDIRECTORY-001  were written from code built to a confirmed requirement (2026-08-15).
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 1.75 · test-quality 2.75 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Placement, naming and the defensively-copied SpecialtyDirectoryEntry record fit the vet package well, but listSpecialtiesWithVeterinarians in VetController.java groups vets by specialty id and orders holders — a fresh rule in a web controller when the sanctioned Domain service pattern was available without an ADR, and system-design.md even records the assembly as controller-resident. That also forces the whole behavior into MockMvc slice tests, widening the pyramid gap the principles call out, though the tests themselves are exemplary: theSpecialtyDirectory* BDD names, factory methods (radiology(), linda()), empty/multi-specialty/no-pagination boundaries. Assertions on raw markup (not(containsString("nav-link active"))) are brittle. Docs are updated thoroughly, but new keys #{specialties}/#{none} in specialtyList.html ship with no message bundles, contradicting the REQ-LANG done-when the patch itself adds.
+> - **design-fit · placement 3** — private List\<SpecialtyDirectoryEntry> listSpecialtiesWithVeterinarians() in VetController groups, joins and sorts vets by specialty
+> - **design-fit · boundaries 1** — public record SpecialtyDirectoryEntry, although only the package-private VetController in the same package constructs it
+> - **test-quality · proof 1** — stringContainsInOrder("radiology", "Linda Douglas", "Helen Leary", "surgery", "Linda Douglas") still passes if Helen also appears under surgery
+> - **test-quality · gaps 2** — ORDER BY specialty.name is never executed, as SpecialtyRepository is only mocked; first-name tie-break and absence of 'none' for held specialties are also unproven
+> - **maintainability · surprise 1** — Keyed on the id and never on the Specialty itself: BaseEntity compares by identity
+> - **maintainability · test-coupling 2** — All six tests match rendered HTML as text, e.g. not(containsString("nav-link active")), though model attribute specialtyEntries was available
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage repeats the stringContainsInOrder("dentistry", "radiology", "surgery") check of theSpecialtyDirectoryShouldListEveryStoredSpecialty
+> - **doc-fit · contradiction 1** — "built to a confirmed requirement (2026-08-15)" against "Every individual requirement remains provisional"
+> - **doc-fit · noise 1** — No link or navigation entry is stated in the PRD requirement text, its Done-when list and its open question
+> - **doc-writing · clear 1** — the vets cache has no eviction configured, and this read must not widen that gap
+> - **doc-writing · concise 1** — were written from code built to a confirmed requirement (2026-08-15). They are not survey-derived.
+> - **doc-writing · right-level 1** — Post-survey addition. The rows citing REQ-SPECIALTYDIRECTORY-001 were written from code built to a confirmed requirement
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

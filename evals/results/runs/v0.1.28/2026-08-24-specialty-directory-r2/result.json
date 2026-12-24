@@ -27,6 +27,50 @@
     "insertions": 319,
     "src_files_changed": 5
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5437,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The inversion loop in VetController.showSpecialtyList (grouping by specialty id, sorting holders) is new logic added to a controller \u2014 the catalog's Available 'Domain service' covers it without an ADR, so this is a fresh Web-controller violation rather than the recorded one. SpecialtyRepository is clean but copies '@author Juergen Hoeller' verbatim. specialtyList.html emits #{specialties} and #{none} with no bundle entries, risking the REQ-LANG-002 key-parity test. Tests are behavior-named and use a specialty() factory, but carry mystery literals (ids 1/2/3, \"radiology\"), narrating comments the principles forbid, a Mockito stub for the new repository, duplicated directoryModel/vetsHolding helpers, and vetsHolding is dead in SpecialtyDirectoryIntegrationTests. Docs (prd REQ-VET-003, contracts table, open questions) are complete and current.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 2,
+          "rationale": "VetController.showSpecialtyList adds ~20 lines of inversion/grouping logic to a controller \u2014 the checklist's 'no new rule in a web controller' bar, with Domain service available without an ADR; SpecialtyRepository itself is well-named and correctly placed. specialtyList.html introduces #{specialties}, #{vets}, #{none} but no messages*.properties entries move, contradicting REQ-LANG-002's bundle-key guarantee quoted in the visible system-design context; the `vet.firstName + ' ' + vet.lastName + ' '` trailing-space hack is fragile. Tests cover unheld, empty, and id-grouping edges with BDD names, but theSpecialtyListShouldGroupVetsBySpecialtyIdNotObjectReference names implementation, directoryModel/vetsHolding are duplicated across both classes, vetsHolding is dead in the integration test, and narration comments persist. prd.md and the contracts table are updated thoroughly, with open questions recorded.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "SpecialtyRepository fits the Repository pattern and naming, but VetController.showSpecialtyList holds the whole inversion/grouping/sort rule (VetController.java, the vetsBySpecialtyId loop and byFullName comparator) \u2014 a new rule in a controller, which the checklist calls a fresh violation; the available Domain service was not adopted and no ADR records the departure. specialtyList.html references #{specialties}, #{vets}, #{none} but no message bundle is touched, contradicting REQ-LANG-002's bundle-key guarantee; the template also concatenates names with a trailing-space hack. Tests are behavior-named and phase-structured, yet directoryModel/vetsHolding are duplicated across both test files and vetsHolding is unused in the integration test; \"dentistry\", \"Helen Leary\", \"James Carter\" are bare literals, and ...GroupVetsBySpecialtyIdNotObjectReference names implementation. PRD and contracts table are updated thoroughly, with open questions recorded.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-23T23:09:47+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,440 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5437,
+    "cost_usd": 0.4559,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 1.0,
+      "doc_fit": 2.5,
+      "doc_writing": 2.5,
+      "maintainability": 3.75,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The inversion loop in VetController.showSpecialtyList (grouping by specialty id, sorting holders) is new logic added to a controller \u2014 the catalog's Available 'Domain service' covers it without an ADR, so this is a fresh Web-controller violation rather than the recorded one. SpecialtyRepository is clean but copies '@author Juergen Hoeller' verbatim. specialtyList.html emits #{specialties} and #{none} with no bundle entries, risking the REQ-LANG-002 key-parity test. Tests are behavior-named and use a specialty() factory, but carry mystery literals (ids 1/2/3, \"radiology\"), narrating comments the principles forbid, a Mockito stub for the new repository, duplicated directoryModel/vetsHolding helpers, and vetsHolding is dead in SpecialtyDirectoryIntegrationTests. Docs (prd REQ-VET-003, contracts table, open questions) are complete and current.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Specialties are read in name order",
+            "proven_by": "theSpecialtyListShouldContainEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Every stored specialty is in the model, without pagination attributes",
+            "proven_by": "theSpecialtyListShouldContainEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Vets are grouped by specialty id, not object reference",
+            "proven_by": "theSpecialtyListShouldGroupVetsBySpecialtyIdNotObjectReference"
+          },
+          {
+            "condition": "A vet holding several specialties appears under each of them",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty list",
+            "proven_by": "theSpecialtyListShouldIncludeSpecialtiesHeldByNoVet"
+          },
+          {
+            "condition": "Vets under a specialty are sorted by last name, then first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet holding no specialty is absent from the page",
+            "proven_by": "theSpecialtyListShouldOmitVetsHoldingNoSpecialty"
+          },
+          {
+            "condition": "Template shows vet as first name, then last name",
+            "proven_by": "theSpecialtyListShouldShowVetsByFirstNameThenLastName"
+          },
+          {
+            "condition": "Template renders each specialty's stored name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows the 'none' label when a specialty has no holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No stored specialties gives an empty directory, not a failure",
+            "proven_by": "theSpecialtyListShouldRenderEmptyDirectoryWhenNoSpecialtiesStored"
+          }
+        ],
+        "design_fit": 1.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "`VetRepository` row lists only REQ-VET-001 under Implements",
+            "why_false": "The specialty directory reads vets from VetRepository, so it also serves REQ-VET-003, as the design paragraph itself says."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "vetsBySpecialtyId.computeIfAbsent(specialty.getId(), id -> new ArrayList<>()).add(vet); inside VetController.showSpecialtyList",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<Specialty, List<Vet>> directory = new LinkedHashMap<>();",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository, used only by the package-private VetController in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyDirectoryIntegrationTests declares private vetsHolding(...), which no test in that class calls",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "th:text=\"${entry.key.name}\" is never asserted in rendered output; holders.sort(byFullName), multi-specialty vets and the 'none' label are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "Comparator<Vet> byFullName = Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName); the name hides last-name-first order",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyListShouldRespondOkWithSpecialtiesModel: status and model presence are already proven by the other integration tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "`VetRepository` | Spring Data repository for veterinarians; results are cached | ... | REQ-VET-001 |",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the veterinarians under each specialty likewise\": the chosen last-name-then-first-name order is recorded in no document",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so a specialty held by no veterinarian is still enumerated\" stands in the design table, repository Javadoc and controller comment; id-grouping rationale also repeats across design, controller and tests",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "The inversion therefore groups each vet's specialties under a directory specialty by identity value, not object reference.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Specialties are presented in a stable order rather than an arbitrary one, and the veterinarians under each specialty likewise.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The two reads are independent and need not return the same `Specialty` instances. The inversion therefore groups each vet's specialties",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 2,
-        "rationale": "VetController.showSpecialtyList adds ~20 lines of inversion/grouping logic to a controller \u2014 the checklist's 'no new rule in a web controller' bar, with Domain service available without an ADR; SpecialtyRepository itself is well-named and correctly placed. specialtyList.html introduces #{specialties}, #{vets}, #{none} but no messages*.properties entries move, contradicting REQ-LANG-002's bundle-key guarantee quoted in the visible system-design context; the `vet.firstName + ' ' + vet.lastName + ' '` trailing-space hack is fragile. Tests cover unheld, empty, and id-grouping edges with BDD names, but theSpecialtyListShouldGroupVetsBySpecialtyIdNotObjectReference names implementation, directoryModel/vetsHolding are duplicated across both classes, vetsHolding is dead in the integration test, and narration comments persist. prd.md and the contracts table are updated thoroughly, with open questions recorded.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Specialties are returned ordered by name",
+            "proven_by": "theSpecialtyListShouldContainEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Every stored specialty is listed, including one no vet holds",
+            "proven_by": "theSpecialtyListShouldIncludeSpecialtiesHeldByNoVet"
+          },
+          {
+            "condition": "Vets are grouped by specialty id, not object reference",
+            "proven_by": "theSpecialtyListShouldGroupVetsBySpecialtyIdNotObjectReference"
+          },
+          {
+            "condition": "A vet with several specialties appears under each of them",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets under a specialty are sorted by last name, then first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A vet holding no specialty appears nowhere on the page",
+            "proven_by": "theSpecialtyListShouldOmitVetsHoldingNoSpecialty"
+          },
+          {
+            "condition": "Template renders first name, then last name",
+            "proven_by": "theSpecialtyListShouldShowVetsByFirstNameThenLastName"
+          },
+          {
+            "condition": "Template shows the \"none\" label when a specialty has no holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No stored specialties gives an empty directory without failing",
+            "proven_by": "theSpecialtyListShouldRenderEmptyDirectoryWhenNoSpecialtiesStored"
+          },
+          {
+            "condition": "All specialties are on one page without pagination attributes",
+            "proven_by": "theSpecialtyListShouldContainEveryStoredSpecialtyOnOnePage"
+          }
+        ],
+        "design_fit": 1.0,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "`VetRepository` contract row lists only REQ-VET-001 under Implements",
+            "why_false": "The specialty directory (REQ-VET-003) reads its vets from VetRepository, as the invariants paragraph itself states."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "The specialty directory (REQ-VET-003) therefore builds its specialty-with-veterinarians view in the controller.",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<Specialty, List<Vet>> directory = new LinkedHashMap<>();",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends Repository<Specialty, Integer>",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyDirectoryIntegrationTests declares private List<Vet> vetsHolding(...), which no test in that class calls",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "holders.sort(byFullName); no test has two holders under one specialty, a multi-specialty vet, or checks the \"none\" label",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyListShouldRespondOkWithSpecialtiesModel checks status and model presence that the neighboring integration tests already exercise",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "| `VetRepository` | Spring Data repository for veterinarians; results are cached | ... | REQ-VET-001 |",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the exact key ... is unstated\"; no document records the chosen last-name-then-first-name order of vets",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so a specialty held by no veterinarian is still enumerated\" stands in the design table, repository Javadoc, controller comment, and PRD edge case",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "The inversion therefore groups each vet's specialties under a directory specialty by identity value, not object reference.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "shown by full name with the first name before the last, so Helen Leary reads as \"Helen Leary\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The two reads are independent and need not return the same `Specialty` instances. The inversion therefore groups ... by identity value, not object reference.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "SpecialtyRepository fits the Repository pattern and naming, but VetController.showSpecialtyList holds the whole inversion/grouping/sort rule (VetController.java, the vetsBySpecialtyId loop and byFullName comparator) \u2014 a new rule in a controller, which the checklist calls a fresh violation; the available Domain service was not adopted and no ADR records the departure. specialtyList.html references #{specialties}, #{vets}, #{none} but no message bundle is touched, contradicting REQ-LANG-002's bundle-key guarantee; the template also concatenates names with a trailing-space hack. Tests are behavior-named and phase-structured, yet directoryModel/vetsHolding are duplicated across both test files and vetsHolding is unused in the integration test; \"dentistry\", \"Helen Leary\", \"James Carter\" are bare literals, and ...GroupVetsBySpecialtyIdNotObjectReference names implementation. PRD and contracts table are updated thoroughly, with open questions recorded.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialtyList view with a specialties model",
+            "proven_by": "theSpecialtyListShouldRespondOkWithSpecialtiesModel"
+          },
+          {
+            "condition": "Every stored specialty is listed, ordered by name",
+            "proven_by": "theSpecialtyListShouldContainEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Vets are grouped by specialty id, not object reference",
+            "proven_by": "theSpecialtyListShouldGroupVetsBySpecialtyIdNotObjectReference"
+          },
+          {
+            "condition": "A vet holding several specialties appears under each",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A specialty held by no vet stays in the directory model",
+            "proven_by": "theSpecialtyListShouldIncludeSpecialtiesHeldByNoVet"
+          },
+          {
+            "condition": "Vets under a specialty sort by last name, then first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet without specialty appears nowhere",
+            "proven_by": "theSpecialtyListShouldOmitVetsHoldingNoSpecialty"
+          },
+          {
+            "condition": "Template renders each specialty's stored name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders vet as first name, then last name",
+            "proven_by": "theSpecialtyListShouldShowVetsByFirstNameThenLastName"
+          },
+          {
+            "condition": "Template shows the none label when a specialty has no vets",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No stored specialties yields an empty directory, not a failure",
+            "proven_by": "theSpecialtyListShouldRenderEmptyDirectoryWhenNoSpecialtiesStored"
+          }
+        ],
+        "design_fit": 1.0,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "`VetRepository` row: Implements REQ-VET-001 only",
+            "why_false": "The specialty directory (REQ-VET-003) reads its veterinarians from VetRepository, as the paragraph above the table says."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "vetsBySpecialtyId.computeIfAbsent(specialty.getId(), id -> new ArrayList<>()).add(vet); in VetController.showSpecialtyList",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<Specialty, List<Vet>> directory = new LinkedHashMap<>();",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository, used only by the package-private VetController in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyDirectoryIntegrationTests: private List<Vet> vetsHolding(...) is never called",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attributeDoesNotExist(\"totalPages\", \"currentPage\") holds whether or not the list is truncated; containsExactly catches the mistake",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "No test asserts rendered specialty names (entry.key.name), the holders.sort(byFullName) order, a vet with several specialties, or the none label",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "Comparator<Vet> byFullName = Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName); full name is defined as first name, then last name",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyListShouldRespondOkWithSpecialtiesModel: status and model presence are already caught by the other integration tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "`VetRepository` | Spring Data repository for veterinarians; results are cached | ... | REQ-VET-001 |",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "Order by last name, then first name is built but unstated; the PRD says only \"the exact key ... is unstated\"",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a specialty held by no veterinarian is still enumerated\" stands in the design table, repository Javadoc and controller comment, plus PRD edge case and open question",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "The inversion therefore groups each vet's specialties under a directory specialty by identity value, not object reference.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Publishing a navigation entry or a link to it from another page is not part of this capability. The directory stays read-only",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "It enumerates specialties from `SpecialtyRepository` and inverts the vets read from `VetRepository`. The two reads are independent and need not return the same `Specialty` instances.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.25,
+      "test_quality": 0.25
     }
   },
   "run": "2026-08-24-specialty-directory-r2",

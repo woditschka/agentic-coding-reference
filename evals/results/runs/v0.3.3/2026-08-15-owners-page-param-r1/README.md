@@ -38,28 +38,49 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 3.75 (±0.5) | 3.75 (±0.25) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.62. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.37. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> The clamp  int requestedPage = Math.max(page, FIRST_PAGE)  in OwnerController.processFindForm is minimal and applied once before both the query and the pager, but the patch itself elevates it to a product rule ( REQ-OWNERSPAGEPARAM-001 ), so it lands squarely in the checklist's 'no business rule added to a web controller' clause; a pure, framework-free rule stays only slice-testable, widening the pyramid gap. Tests are strong: BDD names ( theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst ), a ValueSource covering 0 and -1, named FIRST_PAGE and  lastNameMatchingNoOwner , and a justified helper comment. Deductions:  new Owner()  bypasses the factory rule, and the two-line controller comment restates the code. Docs move fully — PRD requirement, done-when rows, edge case, open questions, and the system-design contract row.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class)) accepts any page, so 'ShowTheFirstPage' checks only the currentPage attribute
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): no test requests a page above 1, so always returning the first page would pass
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside the unchanged @RequestParam(defaultValue = "1") int page
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page
+> - **maintainability · test-weight 1** — theOwnerListingShouldReportNoMatchWhenThePageIsBelowTheFirstAndNoOwnerMatches catches the same missing clamp as the parameterized page test
+> - **doc-fit · noise 1** — "A page below the first one is read as the first page" stands in the PRD prose, edge case 4 and the code comment
+> - **doc-writing · clear 1** — "read as the first page even when the search matches no owner at all" does not say what the reader then sees
+> - **doc-writing · concise 1** — "Its paging sits outside the owner listing decision and was not part of it."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 3.75 · doc-writing 4
 
-> The fix clamps once at the entry point ( int requestedPage = Math.max(page, FIRST_PAGE) ) and feeds both the query and  addPaginationModel , so no duplicated normalization and no logic pushed lower than the web controller's binding role; the invented ID  REQ-OWNERSPAGEPARAM-001  departs from the  REQ-OWN-00X  vocabulary. Tests are BDD-named ( theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst ), parameterized over 0 and -1, phase-separated, and cover the no-match edge; but  new Owner()  in  givenTheSearchMatchesEnoughOwnersToFillAListing  bypasses the factory-method rule binding new tests. The two-line comment above  requestedPage  restates the code, and  requestedPage  names the clamped value, not the requested one. PRD done-when rows, edge case 4, and the  OwnerController  contract row all move; nothing visible is left stale.
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): no test requests a page above 1, so always using the first page would pass; stubs accept any(Pageable.class)
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = "1"), so the first page is stated twice
+> - **doc-fit · contradiction 1** — "the reader states which page" against "given no page stated at all"
+> - **doc-fit · noise 1** — "A page below the first one is read as the first page" stands in the PRD prose, edge case 4 and the code comment
+> - **doc-writing · concise 1** — "Its paging sits outside the owner listing decision and was not part of it."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 4
 
-> The fix is a one-line clamp at the binding seam ( int requestedPage = Math.max(page, FIRST_PAGE) ), applied once before both the query and  addPaginationModel , which is the right layer for a paging concern; it adds a rule to a controller, but paging normalization plausibly belongs to the HTTP surface. Maintainability suffers: the two-line comment above the clamp restates the code the principles forbid,  requestedPage  names the *clamped* value and so misleads, and  @RequestParam(defaultValue = "1")  keeps a literal beside the new  FIRST_PAGE . Tests are BDD-named, parameterized over 0/-1, phase-separated, and assert  currentPage , but  new Owner()  in  givenTheSearchMatchesEnoughOwnersToFillAListing  bypasses the factory-method rule binding new tests. PRD and  system-design.md  are both current.
+> - **test-quality · proof 1** — findByLastNameStartingWith(anyString(), any(Pageable.class)) accepts any page, so 'ShowTheFirstPage' checks only the currentPage label, not the page queried
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): new tests use only 0, -1 and no page; replacing it with constant 1 would pass them all
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") int page stands beside the new FIRST_PAGE = 1, stating the first page twice
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page
+> - **doc-fit · contradiction 1** — 'the reader states which page' against 'given no page stated at all ... the first page of matching owners is listed'
+> - **doc-fit · noise 1** — 'A page below the first one is read as the first page' stands in PRD prose, PRD edge case 4 and the code comment
+> - **doc-writing · concise 1** — Its paging sits outside the owner listing decision and was not part of it.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

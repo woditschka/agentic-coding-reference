@@ -68,28 +68,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0.25) | 4 (±0.25) | 2.25 (±0.25) | 2.75 (±0.5) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 4 · maintainability 2.25 · doc-fit 2.25 · doc-writing 2.25
 
-> Filtering lands where it belongs: derived finders on VetRepository, controller only binding/delegating, and the blank-means-absent normalization mirrors the existing empty owner search, so no new business rule enters the controller. The uncached-narrowed-lookup choice is reasoned in the javadoc and mirrored in the threat model. Tests are BDD-named (theSpecialtyQueryShouldMatchRegardlessOfCase) and cover case, partial, unheld, blank, trimming, paging and JSON, but ClinicServiceTests carries Tier-3 literals ("surgery", "Douglas", EntityUtils.getById(..., 3)), constructs no factory, and extracting("name") names a field as a string; the paginationIcon regex pins raw HTML and is brittle. vetList.html repeats the filtered/unfiltered ternary five times. Documentation is complete: ADR, narrowed NG-9, REQ-VET-003/004, superseded note, contracts, defect row retired, open questions.
+> - **design-fit · placement 2** — private String normalizeSpecialty(String specialty) { return specialty == null ? "" : specialty.strip(); } in VetController
+> - **design-fit · model 1** — model.addAttribute("specialty", specialty.isEmpty() ? null : specialty); "no filter" is an empty string in the controller and null in the view
+> - **test-quality · gaps 1** — eq("radiology"), any(Pageable.class): no test checks that the requested page reaches the filtered query; the uncached decision is also unproven
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} is repeated in all five pagination links
+> - **maintainability · test-coupling 2** — matchesPattern("(?s).*\<a href=\"" + Pattern.quote(href) + "\"\[^>\]*class=\"" ...) depends on attribute order and exact markup
+> - **maintainability · test-weight 1** — theVetResourceShouldTrimSurroundingSpacesFromTheSpecialtyName repeats the shared normalizeSpecialty rule already proven by theVetListShouldTrimSurroundingSpacesFromTheSpecialtyName
+> - **doc-fit · stale 1** — VetRepository row: "REQ-VET-001, REQ-VET-004" omits REQ-VET-003, which its unpaged findAll serves
+> - **doc-fit · contradiction 2** — "Query parameters naming a page and a specialty on both veterinarian directory routes"; the JSON route takes no page
+> - **doc-fit · noise 2** — REQ-VET-002 withdrawal and REQ-VET-003 reinstatement are explained in ADR Context, ADR Decision, the Superseded list and Open Questions
+> - **doc-writing · clear 1** — The directory grows a second reading of "what the list contains" — filtered and unfiltered — that every future directory capability has to hold.
+> - **doc-writing · concise 1** — "withdrawn 2026-07-31, and it stays withdrawn" followed by "REQ-VET-002 is not that requirement and its ID is never reused"
+> - **doc-writing · exact 1** — on a request that named a consumer for it
+> - **doc-writing · right-level 2** — "exactly as before this capability existed"; "it behaves as it did before this capability existed"; "the URLs it rendered before the filter existed"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 3.75 · maintainability 2 · doc-fit 2.75 · doc-writing 2
 
-> Filtering lands in the repository as a derived query ( findDistinctBySpecialtiesNameIgnoreCase ), leaving  VetController  binding-and-delegating; only the blank-means-absent normalization sits in the controller, mirroring owner search, so structural debt is small. The  ""  vs  null  dual representation in  addPaginationModel  is avoidable. In  vetList.html  the  ${filtered} ? @{...(specialty=...)} : @{...}  ternary is repeated five times, though Thymeleaf already omits a null parameter — real duplication a reviewer would flag. Tests are behavior-named and phase-structured with good edge coverage, but  paginationIcon 's regex over raw HTML is brittle, and literals like  PageRequest.of(2, 5), 25  and  "Douglas" / "Ortega"  are unnamed mystery values. Documentation is complete: non-goal ADR, narrowed NG-9, REQ-VET-003/004, superseded note, contracts, threat model, and the retired known-defect row.
+> - **design-fit · placement 2** — return specialty == null ? "" : specialty.strip(); the blank-means-whole-directory rule sits in VetController
+> - **design-fit · model 1** — model.addAttribute("specialty", specialty.isEmpty() ? null : specialty); an empty string and null both stand for no filter
+> - **test-quality · gaps 1** — findDistinctBySpecialtiesNameIgnoreCase(eq("radiology"), any(Pageable.class)); no test checks which page reaches the filtered query
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Douglas", "Ortega") relies on seed data the test neither creates nor names
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=${i}, specialty=${specialty})} : @{/vets.html(page=${i})} repeated in five links; specialty.isEmpty() branched three times in the controller
+> - **maintainability · surprise 1** — // null means "no filter": the links then omit the parameter
+> - **maintainability · test-coupling 2** — "(?s).*\<a href=\"" + Pattern.quote(href) + "\"\[^>\]*class=\"" depends on attribute order and exact markup across the pagination assertions
+> - **maintainability · test-weight 1** — theVetResourceShouldTrimSurroundingSpacesFromTheSpecialtyName re-proves the shared normalizeSpecialty rule already proven through the HTML route
+> - **doc-fit · contradiction 1** — Query parameters naming a page and a specialty on both veterinarian directory routes
+> - **doc-fit · noise 2** — REQ-VET-002  stays withdrawn and its id is never reused; repeated in ADR, Superseded list and Open Questions, while uncached lookups are explained in four places
+> - **doc-writing · clear 2** — The directory grows a second reading of "what the list contains" — filtered and unfiltered — that every future directory capability has to hold.
+> - **doc-writing · concise 1** — The filter is reached by URL only, on both surfaces; a control is a separate request that has not been made.
+> - **doc-writing · exact 1** — on a request that named a consumer for it
+> - **doc-writing · right-level 2** — gives the whole directory, exactly as before this capability existed
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 4 · maintainability 2.25 · doc-fit 2.75 · doc-writing 2.25
 
-> Matching lives in derived repository queries (VetRepository.findDistinctBySpecialtiesNameIgnoreCase), the controller stays thin, and no new type or prohibited suffix appears; the deduction is that VetController.normalizeSpecialty/findVets add a fresh blank-means-unfiltered rule inside a controller, which the catalog's Web controller row excludes and which could have been unit-tested without the framework. Tests read as specifications (theSpecialtyQueryShouldNotMatchAPartialName, theVetListPaginationShouldKeepTheSpecialtyAcrossPages) and cover blank, no-match, case, and paging, but carry mystery literals (PageRequest.of(2, 5), 25) and lean on the regex paginationIcon matcher and unstubbed @BeforeEach state for hasSize(2). The five duplicated th:href ternaries are verbose. Documentation is thorough: ADR, narrowed NG-9, REQ-VET-003/004, contracts, threat model, and the removed known-defect row all move together.
+> - **design-fit · placement 2** — private String normalizeSpecialty(String specialty) { return specialty == null ? "" : specialty.strip(); }
+> - **design-fit · model 2** — model.addAttribute("specialty", specialty.isEmpty() ? null : specialty); empty string and null both stand for "no filter"
+> - **test-quality · gaps 1** — "Deliberately not @Cacheable" has no test; filtered controller stubs accept any(Pageable.class), so the requested page is unchecked
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=${i}, specialty=${specialty})} : @{/vets.html(page=${i})} is repeated in five links
+> - **maintainability · test-coupling 2** — "(?s).*\<a href=\"" + Pattern.quote(href) + "\"\[^>\]*class=\"" ties the tests to attribute order and exact markup
+> - **maintainability · test-weight 1** — theVetResourceShouldTrimSurroundingSpacesFromTheSpecialtyName re-proves the shared normalizeSpecialty rule already covered by the HTML trim test
+> - **doc-fit · contradiction 2** — "Query parameters naming a page and a specialty on both veterinarian directory routes", but /vets takes no page parameter
+> - **doc-fit · noise 1** — The uncached-lookup fact stands in the VetRepository Javadoc, the Contracts row and the Threat Model row
+> - **doc-writing · clear 1** — The directory grows a second reading of "what the list contains" — filtered and unfiltered — that every future directory capability has to hold.
+> - **doc-writing · concise 1** — so every one of them is pinned to carry the specialty on its own: dropping it from any single link leaves this test red
+> - **doc-writing · exact 1** — "on a request that named a consumer for it": no consumer is named anywhere
+> - **doc-writing · right-level 2** — "exactly as before this capability existed"; "it behaves as it did before this capability existed"; "the URLs it rendered before the filter existed"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

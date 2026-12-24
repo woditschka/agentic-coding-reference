@@ -63,28 +63,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.25) | 2.5 (±0.5) | 3.75 (±1.25) | 3 (±0) | 3.25 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.82. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.25 · maintainability 3.75 · doc-fit 3 · doc-writing 3.25
 
-> Correction reuses the existing route shape:  Pet.getVisit(id)  traverses the aggregate like  getPet ,  @InitBinder("visit")  restricts binding to date/description (binding, not a new rule), and the non-future check is extracted to  rejectNonFutureDate  rather than duplicated. Minor drift:  getVisit  returns null against the stated Optional idiom, and  findPet(owner, ownerId, petId)  passes an id the owner already carries. Tests add a framework-free  PetTests  with BDD names and named constants, but  aVisitWithId(id) / aBookedVisit()  are parameterized test-only factories rather than a no-arg named default plus one setter;  int anotherVisitId = ANOTHER_PETS_VISIT_ID  is noise; the three refusal tests repeat one equivalence class with redundant  never()).save  assertions; touched legacy tests keep implementation names. Docs are complete: new ADR, superseded status, README row, narrowed NG-5, REQ-VIS-003 with done-when and edge cases, open questions, component/security/defect rows.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result): the existing date rule stays in the controller and now serves a second route
+> - **design-fit · model 1** — "Return the persisted Visit with the given id, or null if this Pet has none" with .orElse(null)
+> - **design-fit · boundaries 2** — "the visit it binds onto is the persisted one, so saving the owner updates it in place"
+> - **test-quality · proof 2** — theVisitCorrectionShouldIgnoreAFieldOtherThanDateAndDescription posts only "id", which the existing binder already disallows; it passes without setAllowedFields
+> - **test-quality · gaps 2** — addFlashAttribute("message", this.messages.getMessage("visitCorrected", null, locale)): no test asserts the confirmation; a missing date on correction is also untested
+> - **test-quality · readable 1** — ANOTHER_OWNERS_PET_ID = 2: no other owner or pet is created, so the id is merely unknown
+> - **maintainability · surprise 1** — loadPetWithVisit: "Without a visit id it attaches a new Visit to the pet for booking; with one it returns that persisted visit"
+> - **maintainability · test-weight 1** — thePetShouldReturnNullForAnUnknownVisitId and theVisitCorrectionShouldBeRefusedForAnUnknownVisit prove the same lookup miss at two levels
+> - **doc-fit · noise 2** — "reachable by its address alone" stands in the PRD Visits text, the PRD open question, the ADR Decision and the ADR Consequences
+> - **doc-writing · clear 1** — "with one it returns that persisted visit for correction and attaches nothing, so the pet gains no visit"
+> - **doc-writing · concise 1** — "Hot paths: none recorded." / "Limits: none recorded."
+> - **doc-writing · exact 1** — "Linear scan of the loaded collections, the simplest readable form"
+> - **doc-writing · right-level 1** — "its confirmation comes from the message bundles" in the VisitController row of the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.75 · maintainability 2.5 · doc-fit 3 · doc-writing 3.5
 
-> VisitController reuses the existing seam cleanly: one @ModelAttribute serves both routes, rejectNonFutureDate extracts the pre-existing rule rather than duplicating it, and initVisitBinder restricting to date/description closes the tampering path the security table now records. Pet.getVisit keeps traversal behind the aggregate root but returns null instead of Optional. Resolving the correction's flash text from MessageSource while sibling controllers pass English literals is a second way of doing one thing, though the new Known Defects row owns it. Tests are behavior-named and phase-structured, with a unit suite (PetTests) for the new lookup; aVisitWithId(int) is a parameterized test-only factory, and  int anotherVisitId = ANOTHER_PETS_VISIT_ID  is pure noise. Docs: ADR, README, PRD REQ-VIS-003, and design tables all move; nothing visible goes stale.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result) — the date rule for corrections is decided in VisitController
+> - **design-fit · model 1** — Return the persisted Visit with the given id, or null if this Pet has none ... .orElse(null)
+> - **design-fit · boundaries 2** — the visit it binds onto is the persisted one, so saving the owner updates it in place
+> - **test-quality · proof 1** — theVisitCorrectionShouldIgnoreAFieldOtherThanDateAndDescription posts only "id", which the general binder already disallows; removing setAllowedFields goes unnoticed
+> - **test-quality · gaps 2** — addFlashAttribute("message", ... "visitCorrected" ...) and binding = false on Owner have no test; a correction without a date is also untested
+> - **maintainability · surprise 2** — loadPetWithVisit: "Without a visit id it attaches a new Visit to the pet for booking; with one it returns that persisted visit"
+> - **maintainability · test-coupling 1** — then(owners).should(never()).save(owner) repeated across the refusal tests
+> - **maintainability · test-weight 1** — thePetShouldReturnNullForAnUnknownVisitId and theVisitCorrectionShouldBeRefusedForAnUnknownVisit prove the lookup miss at two levels
+> - **doc-fit · noise 2** — "reachable by its address alone" stands in the PRD Visits text, PRD open questions, ADR Decision and again in ADR Consequences
+> - **doc-writing · clear 1** — Request-private: one owner load by identifier per request, then traversal of the eagerly fetched graph
+> - **doc-writing · concise 1** — Readers cannot find the correction from the owner's record until a follow-up request adds an entry point.
+> - **doc-writing · right-level 1** — A correction binds only date and description, and its confirmation comes from the message bundles
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 2.5 · maintainability 3.75 · doc-fit 3 · doc-writing 2.25
 
-> The correction reuses VisitController and the existing form, binds only date/description ( initVisitBinder ), and keeps  owner  unbound, so the pet gains no visit — the behavior tests assert exactly that ( containsExactly(bookedVisit) ).  rejectNonFutureDate  is extraction of the existing rule, not a new controller rule. Deductions:  Pet.getVisit  returns null where the brief prefers  Optional , and reaches past the Owner root that  addVisit  establishes;  findVisit(pet, petId, visitId)  carries petId only for a message. Tests use BDD names and named constants, but  int anotherVisitId = ANOTHER_PETS_VISIT_ID;  is noise, repeated  should(never()).save  restates the redisplay assertion, and the unknown-visit and another-pet's-visit tests share one branch. Docs: ADR, README, PRD REQ-VIS-003, contracts, security and defect rows all moved; only  visitCorrected  locale coverage looks short of eleven.
+> - **design-fit · placement 2** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController now governs correction as well as booking
+> - **design-fit · model 1** — Pet.getVisit: "or null if this Pet has none" ... .orElse(null)
+> - **design-fit · boundaries 2** — "the visit it binds onto is the persisted one, so saving the owner updates it in place"
+> - **test-quality · proof 1** — theVisitCorrectionShouldIgnoreAFieldOtherThanDateAndDescription posts only "id", which the existing binder already disallows; it passes without setAllowedFields
+> - **test-quality · gaps 2** — addFlashAttribute("message", this.messages.getMessage("visitCorrected", null, locale)) and binding = false on owner: no test asserts either
+> - **test-quality · readable 1** — ANOTHER_OWNERS_PET_ID = 2 names a pet of another owner, but no such owner or pet is ever created
+> - **maintainability · surprise 1** — loadPetWithVisit: "Without a visit id it attaches a new Visit ... with one it returns that persisted visit"
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldBeRefusedForAnUnknownVisit and ...ForAVisitOfAnotherPet exercise the same lookup miss, also proven in PetTests
+> - **doc-fit · noise 2** — "reachable by its address alone" stands in the ADR decision, ADR consequences, PRD Visits text and PRD open question
+> - **doc-writing · clear 2** — "The owner also decided that the correction is reachable by its address alone for now. The owner's record gains no link to it."
+> - **doc-writing · concise 1** — "For now the correction is reached by its address alone: the owner's record offers no way to it."
+> - **doc-writing · exact 1** — "Linear scan of the loaded collections, the simplest readable form"
+> - **doc-writing · right-level 1** — "A correction binds only date and description, and its confirmation comes from the message bundles"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

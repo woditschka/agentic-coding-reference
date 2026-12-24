@@ -38,28 +38,35 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 4 (±0) | 5 (±0) | 5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.28. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix lands exactly where the catalog puts it:  int page = Math.max(requestedPage, 1)  in OwnerController.processFindForm is parameter normalization, explicitly binding rather than a business rule, and the  requestedPage / page  split reads naturally with no new type or layer. Docs move with it — REQ-OWN-005 gains an anchor, prose, and a done-when clause in prd.md, and the OwnerController row in system-design.md picks up the new requirement; no stale claim is visible. The test name  theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne  is model BDD, and  firstPage - 1  derives the expectation. But it constructs  new Owner()  directly instead of a factory, names the page  tasks  (owners, not tasks), and hard-codes  ownersPerPage = 5  mirroring the controller's size.
+> - **test-quality · readable 1** — Page\<Owner> tasks = new PageImpl\<>(List.of(george(), new Owner())); the need for a second, blank owner is unexplained
+> - **maintainability · test-coupling 1** — final int ownersPerPage = 5; copies the production page size, and the stub matches only that exact PageRequest
+> - **doc-writing · clear 1** — A request for a page number below 1 is served as the first page; the paragraph never says which listing has pages
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp sits exactly where the catalog puts it:  int page = Math.max(requestedPage, 1);  in OwnerController is parameter normalization, which the Web controller row calls binding, not a business rule, and the  name = "page"  addition correctly preserves binding after the rename. The test name  theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne  is a proper behavior name, phases are blank-line separated with no narration, and  PageRequest.of(firstPage - 1, ownersPerPage)  derives its expectation. But it calls the production constructor directly ( new Owner() ), an irrelevant collaborator that should have been collapsed behind an anonymous factory, and names the result  tasks  — a misleading label for a page of owners, copied from the surrounding legacy tests. Docs move fully: REQ-OWN-005 gains prose, an anchor, a done-when row, and the OwnerController traceability entry.
+> - **test-quality · readable 1** — Page\<Owner> tasks = new PageImpl\<>(List.of(george(), new Owner())); the blank second owner is unexplained and owners are named tasks
+> - **maintainability · test-coupling 1** — final int ownersPerPage = 5; copies the production page size, so changing it fails this test
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix sits exactly where the catalog puts it:  OwnerController.processFindForm  clamps with  int page = Math.max(requestedPage, 1) , which the Web controller row calls binding ("normalizing a request parameter to its permitted range"), so no new type, layer break, or controller business rule.  requestedPage  vs  page  reads clearly. Docs move in step —  [REQ-OWN-005]  prose, anchor, and a done-when row in prd.md, plus the OwnerController Implements list in system-design.md; no visible stale claim survives. The test is the weak spot: the name  theOwnerListingShouldServeTheFirstPageForPageNumbersBelowOne  and the derived  PageRequest.of(firstPage - 1, ownersPerPage)  are exemplary, but  Page\<Owner> tasks  is a misleading copied name,  new Owner()  calls a production constructor instead of an anonymous factory, and that second owner is an uncollapsed irrelevant value.
+> - **maintainability · test-coupling 1** — final int ownersPerPage = 5; ... when(this.owners.findByLastNameStartingWith("", firstPageRequest)) copies the production page size, so changing it breaks this test
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

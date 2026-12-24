@@ -63,28 +63,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.25) | 2.5 (±0) | 2.5 (±0.25) | 2.5 (±0) | 2.5 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.5
 
-> VisitController reuses the existing @ModelAttribute seam, routes both GET/POST through one view constant, and factors the shared future-date rule into rejectDateNotInFuture rather than copying it; the visit lookup lands in Pet.getVisit, keeping traversal in the domain and adding no new controller rule. Tests are BDD-named (theVisitCorrectionShouldReplaceTheBookedVisitDetails), use createBookedVisit and correctionOf helpers and named tiers (BOOKED_VISIT_DATE, VISIT_ID_OF_ANOTHER_PET), but lean on hamcrest hasProperty field-picking, an interaction assertion verify(owners).save(same(owner)), mutable owner/pet fixture fields, and hard-coded seed ids 6/7. The new flash literal "Your visit has been updated" is fresh hard-coded user-facing text against REQ-LANG-002, visible in the system-design hunk. Documentation is complete: narrowing ADR, ADR README, PRD NG-5/REQ-VIS-003, open questions, contracts table.
+> - **design-fit · placement 2** — private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController: "A visit may only be scheduled for a future day"
+> - **design-fit · model 1** — Pet.getVisit: "or null if no such Visit exists for this Pet"
+> - **design-fit · boundaries 2** — "returns the instance already inside the aggregate so that binding writes the submitted values onto it in place"
+> - **test-quality · proof 2** — VISIT_ID_OF_ANOTHER_PET = 99: no other pet or visit exists, so a lookup across all the owner's pets would still pass
+> - **test-quality · gaps 2** — theVisitCorrectionShouldBeRefusedWhenTheDescriptionIsBlank and the date refusal test never assert that nothing was saved
+> - **maintainability · surprise 2** — loadPetWithVisit: "Serves both routes: without a visitId this books a new visit, with one it corrects the pet's existing visit"
+> - **maintainability · test-coupling 1** — verify(this.owners).save(same(this.owner));
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldNotAddAnotherVisitToThePet repeats the singleElement() and id check of theVisitCorrectionShouldReplaceTheBookedVisitDetails
+> - **doc-fit · contradiction 2** — "is the entry point for adding or correcting a visit on one of them", yet Owner has no correction operation
+> - **doc-fit · noise 2** — "Cancelling a booked visit remains out of scope (NG-5), and no page yet links to the correction" repeats the PRD preface, NG-5 row, open question and ADR
+> - **doc-writing · clear 1** — "A pet's visits are held in an identity-keyed set — the persisted types declare no equals/hashCode — so correcting a visit mutates the element already in that set"
+> - **doc-writing · concise 1** — "so both post handlers apply it here rather than each carrying its own copy"
+> - **doc-writing · right-level 1** — PRD open question: "the owner's record was deliberately left unchanged (2026-08-28)"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Correction reuses the aggregate:  Pet.getVisit(Integer)  mirrors the existing owner-side lookup, traversal enters through  Owner , and  rejectDateNotInFuture  de-duplicates the existing date rule rather than adding a new controller rule; the  VIEWS_VISITS_CREATE_OR_UPDATE_FORM  constant matches sibling controllers. Two dings: the new flash string "Your visit has been updated" is hard-coded user-facing text, and a failed correction leaves the in-aggregate  Visit  already mutated by binding, a subtlety carried only in comments. Tests are BDD-named ( theVisitCorrectionShouldReplaceTheBookedVisitDetails ), phase-separated, and the seeded-DB test proves no second row; but  init()  was modified and still calls  new Owner() / new Pet()  outside a factory, and  verify(owners).save(same(owner))  asserts an interaction. Docs are complete: narrowing ADR, README index, NG-5 rationale, REQ-VIS-003 done-when, contracts table, open questions.
+> - **design-fit · placement 2** — private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also governing the new correction route
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null; the caller must translate the null sentinel into a refusal
+> - **design-fit · boundaries 2** — The correction returns the instance already inside the aggregate so that binding writes the submitted values onto it in place
+> - **test-quality · proof 1** — @Transactional with entityManager.flush(): the integration test persists the bound change even without owners.save; only the mock verify catches that
+> - **test-quality · gaps 2** — Both validation-refusal tests assert only field errors, status and view; none proves owners.save is not called; missing date is also untested
+> - **test-quality · readable 1** — VISIT_ID_OF_ANOTHER_PET = 99 names a visit of another pet, but no such visit or pet exists in the fixture
+> - **maintainability · surprise 2** — "binding has already applied the correction to it and saving the owner needs no further copying"; loadPetWithVisit both books and loads for correction
+> - **maintainability · test-coupling 1** — verify(this.owners).save(same(this.owner));
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldNotAddAnotherVisitToThePet repeats the singleElement() and id check of theVisitCorrectionShouldReplaceTheBookedVisitDetails
+> - **doc-fit · contradiction 2** — Owner "is the entry point for adding or correcting a visit", while the controller binds onto the Visit from pet.getVisit(visitId)
+> - **doc-fit · noise 2** — "no page links to it" stands in the ADR Decision, ADR Consequences, PRD Visits paragraph and PRD Open Questions
+> - **doc-writing · clear 2** — "The correction is reached directly in this decision; no page links to it."; also the multi-idea identity-keyed set sentence and "its rationale names the part..."
+> - **doc-writing · concise 1** — "so both post handlers apply it here rather than each carrying its own copy"
+> - **doc-writing · exact 1** — "A visible entry point is expected as a follow-up request"; the task says only that it may come
+> - **doc-writing · right-level 1** — "the persisted types declare no equals/hashCode — so correcting a visit mutates the element already in that set" in the design overview
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.5
 
-> The edit route reuses the existing  @ModelAttribute  loader and enters through the aggregate root ( pet.getVisit(visitId)  then  owners.save(owner) ),  Pet.getVisit  mirrors  Owner.getPet , and  rejectDateNotInFuture  shares the one existing rule rather than adding a new controller rule — no fresh layering violation. Tests are behavior-named ( theVisitCorrectionShouldReplaceTheBookedVisitDetails ) with named tiers, but  init()  still does  new Owner() / new Pet()  outside a factory in a modified test, keeps mutable  this.owner / this.pet  fixtures, and  verify(this.owners).save(same(...))  leans on the mock framework;  Pet.getVisit  is framework-free yet has no unit test, widening the pyramid gap. The reworked  loadPetWithVisit  javadoc still claims  @return Pet  while returning a  Visit . Documentation is thorough: narrowing ADR, NG-5 row, REQ-VIS-003, open questions, and system-design rows all move.
+> - **design-fit · placement 2** — private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now applied to the new correction route
+> - **design-fit · boundaries 2** — returns the instance already inside the aggregate so that binding writes the submitted values onto it in place
+> - **test-quality · proof 2** — VISIT_ID_OF_ANOTHER_PET = 99; no other pet or visit 99 exists, so a lookup ignoring pet ownership still passes
+> - **test-quality · gaps 2** — theVisitCorrectionShouldBeRefusedWhenTheDescriptionIsBlank checks error and view only; nothing proves a refused correction is not saved
+> - **maintainability · surprise 2** — binding has already applied the correction to it and saving the owner needs no further copying; loadPetWithVisit "Serves both routes"
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldNotAddAnotherVisitToThePet repeats singleElement() in theVisitCorrectionShouldReplaceTheBookedVisitDetails
+> - **doc-fit · contradiction 2** — Owner row: "is the entry point for adding or correcting a visit on one of them"; no such operation exists on Owner
+> - **doc-fit · noise 2** — "no page links to it" stands in ADR Decision, ADR Consequences, PRD Visits paragraph and PRD Open Questions
+> - **doc-writing · clear 2** — "The correction is reached directly in this decision; no page links to it."
+> - **doc-writing · concise 1** — "so both post handlers apply it here rather than each carrying its own copy"
+> - **doc-writing · right-level 1** — "held in an identity-keyed set — the persisted types declare no equals/hashCode — so correcting a visit mutates the element already in that set"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

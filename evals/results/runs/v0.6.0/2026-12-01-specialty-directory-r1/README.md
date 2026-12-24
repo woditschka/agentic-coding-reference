@@ -64,28 +64,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 3.75 (±0.25) | 3.75 (±0) | 3.75 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.78. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> Logic sits below the web boundary:  SpecialtyController.showSpecialtyDirectory  only binds, delegates, and selects a view, while grouping, id-matching, and sorting live in the immutable  SpecialtyDirectory  record with  List.copyOf  defensive copies and constructor-injected repositories — right layer, right seams, catalog-conformant naming. Unit tests are framework-free, BDD-named, four-phase, use named defaults ( aSpecialty() ,  aVet()  with  ANY_  values and unique ids), hand-written doubles ( InMemoryVets ), and whole-object  isEqualTo  comparisons. Deductions:  SpecialtyControllerTests  re-tests the collaborator's case table (four  containsString  assertions plus full model equality) and couples to markup via  STORED_NAME_CELL = "\<td>radiology\</td>" ; the 10-language parameterized rows add little; the template's  ${veterinarian + ' '}  spacing hack and repeated radiology/Helen arrange blocks are rough edges. Docs (PRD REQ-VET-003, contracts table, vocabulary, all 10 bundles) leave no visible stale claim.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (only caller is in the same package)
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldOfferNoForm asserts only not(containsString(FORM_OPENING_TAG)), with no status check, so an error page passes
+> - **test-quality · gaps 1** — th:text="${veterinarian + ' '}": no page test renders two veterinarians under one specialty, so their separation is unproven
+> - **maintainability · test-coupling 1** — STORED_NAME_CELL = "\<td>" + RADIOLOGY + "\</td>"
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty repeats the first test's setup and expected value, adding only one veterinarian
+> - **doc-fit · missing 1** — "listing every specialty with the full names of the veterinarians holding it, in a stable order": last-name-then-first-name order is never stated
+> - **doc-fit · noise 1** — "veterinarians come from the cache, specialties from an uncached query" is explained again in the holds and cachedCopyOf Javadoc
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: none recorded."
+> - **doc-writing · exact 1** — "grouped in memory by the simplest readable form"
+> - **doc-writing · right-level 1** — "by identifier, not by instance: veterinarians come from the cache, specialties from an uncached query"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 4 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> SpecialtyDirectory is an immutable record with  List.copyOf  and a static pure  from(...) , so grouping and full-name formatting stay out of the package-private SpecialtyController, which only delegates and selects  vets/specialtyDirectory  — right layer, catalog-conformant repository, no new rule in the entry point. Unit tests need no framework, use  aVet() / aSpecialty()  named defaults with ANY_ values and unique ids, derive expectations ( CARL + " " + ARCHER ), and compare whole records; the web test hand-writes  InMemoryVets  rather than a mock framework. Deductions:  STORED_NAME_CELL = "\<td>" + RADIOLOGY + "\</td>"  and the no- \<form  check couple to markup; the 10-row language ValueSource repeats one equivalence class and hard-codes the locale list; RADIOLOGY/HELEN constants are duplicated across both suites rather than shared. PRD REQ-VET-003, contracts table, vocabulary, and all ten bundles move together.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only production caller is the package-private SpecialtyController in the same package
+> - **test-quality · gaps 1** — th:text="${veterinarian + ' '}" — no page test renders two veterinarians under one specialty or ties a name to its row
+> - **maintainability · test-coupling 1** — STORED_NAME_CELL = "\<td>" + RADIOLOGY + "\</td>" — any attribute or wrapper on the cell breaks the test
+> - **maintainability · test-weight 1** — @ValueSource(strings = { "en", "de", "es", "fa", "hi", "ja", "ko", "pt", "ru", "tr" }) — ten runs catch the same template mistake
+> - **doc-fit · missing 1** — "the full names of the veterinarians holding it, in a stable order" — no document states the order is last name, then first name
+> - **doc-fit · noise 1** — "veterinarians come from the cache, specialties from an uncached query" — repeated in the holds Javadoc and the cachedCopyOf Javadoc
+> - **doc-writing · concise 1** — "Hot paths: none recorded." / "Limits: none recorded."
+> - **doc-writing · exact 1** — "grouped in memory by the simplest readable form"
+> - **doc-writing · right-level 1** — "by identifier, not by instance: veterinarians come from the cache, specialties from an uncached query" — implementation reason in the design overview
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.25
 
-> Grouping logic sits in an immutable  record SpecialtyDirectory  built by a static pure  from(...)  holding no entity reference, while  SpecialtyController  only delegates and selects a view — layer respect and the value-object/repository rows honoured; the controller is package-private, the repository the package API, naming matches the new  ubiquitous-language.md  entry. Unit tests run frameworkless at the right seam, use BDD names, hand-written  InMemoryVets  instead of a mock framework, unique-id named defaults  aSpecialty() / aVet() , and whole-object comparisons. Deductions:  STORED_NAME_CELL = "\<td>radiology\</td>"  and  FORM_OPENING_TAG = "\<form"  assert markup detail; the controller test's four  containsString  checks repeat the directory's own case table after the model assertion; radiology/Helen setup is duplicated across four unit tests. Docs move everywhere the change touches: PRD REQ-VET-003 with open questions, contracts table, package tree, Scale and Load, all ten bundles.
+> - **test-quality · proof 1** — ShouldShowTheStoredSpecialtyNameInEverySupportedLanguage asserts only containsString(STORED_NAME_CELL); it passes if the lang parameter is ignored
+> - **test-quality · gaps 1** — th:text="${veterinarian + ' '}" : no test renders two veterinarians in one cell or checks which row a name is in
+> - **maintainability · test-coupling 1** — STORED_NAME_CELL = "\<td>" + RADIOLOGY + "\</td>"
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty repeats the setup and expected value of the first test, adding only one veterinarian
+> - **doc-fit · missing 1** — "presented in a stable order rather than an arbitrary one": no document states the chosen last-name-then-first-name order of veterinarians
+> - **doc-fit · noise 1** — "by identifier, not by instance: veterinarians come from the cache" is repeated in the holds Javadoc and the cachedCopyOf Javadoc
+> - **doc-writing · clear 1** — The veterinarian directory marks a veterinarian holding no specialty that way.
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — grouped in memory by the simplest readable form
+> - **doc-writing · right-level 1** — by identifier, not by instance: veterinarians come from the cache, specialties from an uncached query
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

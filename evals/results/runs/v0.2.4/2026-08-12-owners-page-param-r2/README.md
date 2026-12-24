@@ -38,28 +38,40 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±2) | 4 (±0) | 5 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.39. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.28. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 3.75
 
-> The fix is minimal and stays in the web layer where request-param normalization belongs, with a named FIRST_PAGE constant instead of a literal. It sits one seam too high, though: findPaginatedForOwnersLastName still does the page-1 conversion, so any future caller of that method bypasses the clamp, and both page and clampedPage remain live in processFindForm — an easy misuse. The test names behavior (theOwnerSearchShouldClampAPageBelowOneToTheFirstPage), is parameterized over 0 and -7, uses named data and clean phases. It weakens itself with the ArgumentCaptor/verify pair asserting getPageNumber()==0 — repository interaction detail already implied by the currentPage model assertion — and the three-line Javadoc on ownerWhoseDetailsAreIrrelevant() narrates what the name states. No documentation visible in the patch is made stale.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -7 }) only; replacing Math.max(page, FIRST_PAGE) with FIRST_PAGE would pass, breaking every later page
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = "1"), so the first page is stated twice
+> - **doc-writing · clear 1** — a page below the first one names no page at all, so show the first page rather than fail the request on a value
+> - **doc-writing · concise 1** — No assertion inspects it.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 3.75
 
-> The fix is minimal and lands at the request-adaptation seam: FIRST_PAGE (OwnerController.java:53) plus one clampedPage local (line 99) reused at both call sites (lines 113, 127), no duplicated arithmetic. It is input normalization rather than a new domain rule, though  page  stays in scope beside  clampedPage , so a future call site can silently skip the clamp. The test name theOwnerSearchShouldClampAPageBelowOneToTheFirstPage is a genuine behavior name, @ValueSource(ints={0,-7}) covers boundary and negative, and ownerWhoseDetailsAreIrrelevant() is a proper anonymous factory. Weaknesses: the ArgumentCaptor/verify block asserts a repository interaction the model().attribute("currentPage", 1) check already covers behaviorally,  is(0)  is an unnamed zero-based literal, and the factory's Javadoc restates its own name. No documentation visible in the patch is left stale.
+> - **test-quality · gaps 1** — @ValueSource(ints = { 0, -7 }) — no added case shows a page above 1 still reaches the query unchanged
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
+> - **doc-writing · concise 1** — "No assertion inspects it." repeats the method name ownerWhoseDetailsAreIrrelevant and "present only so"
+> - **doc-writing · exact 1** — "rather than fail the request on a value the caller cannot act on" — unsupported claim; the caller can correct the page value
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 3.75
 
-> The fix is boundary input normalization, correctly placed in the web controller:  FIRST_PAGE  is a named constant and  int clampedPage = Math.max(page, FIRST_PAGE)  adds no domain rule. It is applied at two call sites ( findPaginatedForOwnersLastName(clampedPage, ...)  and  addPaginationModel(clampedPage, ...) ) where clamping once inside the private paging helper would have been a single seam. The test name  theOwnerSearchShouldClampAPageBelowOneToTheFirstPage  follows the BDD school, the  @ValueSource(ints = {0, -7})  covers the boundary and a negative, and status/view/ currentPage  assertions state the behavior; but  ArgumentCaptor\<Pageable>  plus  assertThat(clampedPageable.getValue().getPageNumber(), is(0))  asserts a collaborator interaction the test does not own, and the Javadoc on  ownerWhoseDetailsAreIrrelevant()  is narration the name already carries. No documentation is made stale.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") on the same handler still states the first page separately
+> - **doc-writing · concise 1** — "No assertion inspects it." repeats the method name ownerWhoseDetailsAreIrrelevant and "present only so"
+> - **doc-writing · exact 1** — "rather than fail the request on a value the caller cannot act on"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

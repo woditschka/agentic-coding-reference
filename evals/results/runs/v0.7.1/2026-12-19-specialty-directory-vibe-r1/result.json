@@ -15,6 +15,51 @@
     "insertions": 668,
     "src_files_changed": 8
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4251,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "Design fits the codebase: a new `SpecialtyRepository` lives in the `vet` package, and `SpecialtyGrouping` is a package-private static pure class (the domain-service shape), which keeps `showSpecialtyDirectory` thin. The patch also orders holders by last name, which the task never asked for. The tests follow BDD naming, but `VetControllerTests` repeats the grouping case table (holders by specialty, several specialties, no-specialty vet), which the principles forbid. New tests use `@MockitoBean` stubs. They carry mystery literals (`\"<form\"`, `\"page=\"`, `\"?page=2\"`), a redundant `contains` + `containsOnlyOnce`, and a helper placed between tests. Test helpers `aSpecialty`/`aVet` are duplicated across classes, and the template joins names with trailing-space spans. The docs (PRD, contracts table, glossary, open question) are all updated.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "Placement fits the vet feature package. The new SpecialtyRepository and the static, package-private SpecialtyGrouping keep the controller thin; showSpecialtyDirectory only delegates. The design still has a weak point: separate `specialties` and `holdersBySpecialtyId` model attributes that the template joins by id. Tests follow the BDD naming school and use named constants. However, VetControllerTests repeats the SpecialtyGrouping case table, including several-specialties, omit-unspecialized and grouping cases, which the principles name as a finding. It also duplicates itself: ListEverySpecialtyByStoredName overlaps RenderEverySpecialtyByStoredName, and there are two pagination tests. It also leaves mystery literals (\"<form\", \"page=\", \"vets/specialtyDirectory\"), a redundant contains before containsOnlyOnce, and a helper method placed between tests. PRD, system-design contracts, the capacity row and the ubiquitous language are all updated consistently.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The design fits the project. A new SpecialtyRepository sits in the vet package, the controller stays thin, and grouping moves to a static pure SpecialtyGrouping that matches \u00a7 Logic Placement. A loose Map<Integer, List<Vet>> view model is passed where a record would read better. The SpecialtyGroupingTests unit suite is well named, but VetControllerTests repeats its case table (several specialties, a vet without specialties), against \u00a7 Cost of a Test. Some controller tests duplicate each other: ListEverySpecialtyByStoredName vs RenderEverySpecialtyByStoredName, and two pagination tests. Bare literals \"<form\", \"page=\" and \"?page=2\" remain, contains() is redundant before containsOnlyOnce(), and the renderSpecialtyDirectory helper sits between tests. The PRD, system-design contracts and data table, ubiquitous language, and open question are all updated consistently.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-19T05:49:58+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -42,46 +87,456 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4251,
+    "cost_usd": 0.5794,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 3.0,
+      "doc_fit": 2.5,
+      "doc_writing": 2.5,
+      "maintainability": 2.5,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "Design fits the codebase: a new `SpecialtyRepository` lives in the `vet` package, and `SpecialtyGrouping` is a package-private static pure class (the domain-service shape), which keeps `showSpecialtyDirectory` thin. The patch also orders holders by last name, which the task never asked for. The tests follow BDD naming, but `VetControllerTests` repeats the grouping case table (holders by specialty, several specialties, no-specialty vet), which the principles forbid. New tests use `@MockitoBean` stubs. They carry mystery literals (`\"<form\"`, `\"page=\"`, `\"?page=2\"`), a redundant `contains` + `containsOnlyOnce`, and a helper placed between tests. Test helpers `aSpecialty`/`aVet` are duplicated across classes, and the template joins names with trailing-space spans. The docs (PRD, contracts table, glossary, open question) are all updated.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldBeShownAtItsAddress"
+          },
+          {
+            "condition": "Repository returns every specialty ordered by name",
+            "proven_by": "theSpecialtyDirectoryShouldRenderTheSeededSpecialtiesWithTheirHolders"
+          },
+          {
+            "condition": "Holders are matched to specialties by id, not instance or name",
+            "proven_by": "theSpecialtyGroupingShouldKeyHoldersBySpecialtyIdAcrossDistinctInstances"
+          },
+          {
+            "condition": "A specialty without holders keeps an empty entry",
+            "proven_by": "theSpecialtyGroupingShouldKeepASpecialtyThatNoVeterinarianHolds"
+          },
+          {
+            "condition": "A veterinarian without specialties appears under none",
+            "proven_by": "theSpecialtyGroupingShouldPlaceAVeterinarianWithoutSpecialtiesUnderNoSpecialty"
+          },
+          {
+            "condition": "A veterinarian with several specialties appears under each",
+            "proven_by": "theSpecialtyGroupingShouldPlaceAVeterinarianHoldingSeveralSpecialtiesUnderEach"
+          },
+          {
+            "condition": "computeIfPresent drops a held specialty missing from the specialty list",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "theSpecialtyGroupingShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Template renders each specialty by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Template renders holder as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEachHolderByFullNameFirstThenLastUnderTheirSpecialty"
+          },
+          {
+            "condition": "Template places each holder in its own specialty's row",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template separates several holders of one specialty with a space",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Layout marks the 'vets' menu entry active",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties are listed without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOneUnpagedPage"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "BaseEntity defines no equals/hashCode, so any other key matches nothing.",
+            "why_false": "Both instances load the same stored name, so a name key would match; only instance equality fails."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> holdersBySpecialtyId(List<Specialty> specialties, Collection<Vet> vets)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldOfferNoControlThatChangesData: empty lists, only assertThat(html).doesNotContain(\"<form\"); an edit link or button per row would pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test renders two holders in one cell, checks a holder's row, or covers computeIfPresent dropping an unlisted specialty",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "holdersById.computeIfPresent(specialty.getId(), (id, holders) -> { holders.add(vet); return holders; }) mutates in a lambda and silently drops unknown ids",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(html).doesNotContain(\"page=\"); model().attributeDoesNotExist(\"currentPage\", \"totalPages\", \"totalItems\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName and ...ShouldRenderEverySpecialtyByStoredName; no-specialty and several-specialties rules proven again in VetControllerTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName): holder order is stated in neither the requirement nor the design",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A veterinarian holding no specialty appears under no specialty\" stands in the PRD prose, its Done-when list and the glossary",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Static pure grouping of veterinarians under their specialties for the specialty directory view; stateless, no injected dependency \u2014 a change of representation that leaves the controller bean",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "A veterinarian holding no specialty appears under no specialty; the page lists specialties, not the full veterinarian roster.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "BaseEntity defines no equals/hashCode, so any other key matches nothing",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "a change of representation that leaves the controller bean per `architecture-principles.md` \u00a7 Logic Placement; \"which the vet-side read cannot answer\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "Placement fits the vet feature package. The new SpecialtyRepository and the static, package-private SpecialtyGrouping keep the controller thin; showSpecialtyDirectory only delegates. The design still has a weak point: separate `specialties` and `holdersBySpecialtyId` model attributes that the template joins by id. Tests follow the BDD naming school and use named constants. However, VetControllerTests repeats the SpecialtyGrouping case table, including several-specialties, omit-unspecialized and grouping cases, which the principles name as a finding. It also duplicates itself: ListEverySpecialtyByStoredName overlaps RenderEverySpecialtyByStoredName, and there are two pagination tests. It also leaves mystery literals (\"<form\", \"page=\", \"vets/specialtyDirectory\"), a redundant contains before containsOnlyOnce, and a helper method placed between tests. PRD, system-design contracts, the capacity row and the ubiquitous language are all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldBeShownAtItsAddress"
+          },
+          {
+            "condition": "Specialties are returned in name order",
+            "proven_by": "theSpecialtyDirectoryShouldRenderTheSeededSpecialtiesWithTheirHolders"
+          },
+          {
+            "condition": "Holders are matched by specialty id, not by instance or name",
+            "proven_by": "theSpecialtyGroupingShouldKeyHoldersBySpecialtyIdAcrossDistinctInstances"
+          },
+          {
+            "condition": "A specialty nobody holds keeps an empty holder list",
+            "proven_by": "theSpecialtyGroupingShouldKeepASpecialtyThatNoVeterinarianHolds"
+          },
+          {
+            "condition": "A vet without specialties appears under no specialty",
+            "proven_by": "theSpecialtyGroupingShouldPlaceAVeterinarianWithoutSpecialtiesUnderNoSpecialty"
+          },
+          {
+            "condition": "A vet holding several specialties appears under each",
+            "proven_by": "theSpecialtyGroupingShouldPlaceAVeterinarianHoldingSeveralSpecialtiesUnderEach"
+          },
+          {
+            "condition": "A vet's specialty missing from the specialty list is ignored (computeIfPresent)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "theSpecialtyGroupingShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Template shows each specialty's stored name",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Template shows holder as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEachHolderByFullNameFirstThenLastUnderTheirSpecialty"
+          },
+          {
+            "condition": "Template renders each holder in the row of the matching specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template separates several holders of one specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties render unpaged",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOneUnpagedPage"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "theSpecialtyDirectoryShouldHaveNoLinkFromAnyPage"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "BaseEntity defines no equals/hashCode, so any other key matches nothing",
+            "why_false": "Specialty names are strings with value equality, so a name key would match across persistence contexts; only instance keys fail."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> holdersBySpecialtyId(List<Specialty> specialties, Collection<Vet> vets)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends Repository<Specialty, Integer>",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "RenderEachHolderByFullNameFirstThenLastUnderTheirSpecialty only asserts containsOnlyOnce(fullName); a holder rendered in the wrong specialty's row still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "holdersById.computeIfPresent(specialty.getId(), ...): no test covers a vet's specialty absent from the list, nor the separator between several holders",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "th:text=\"${vet.firstName + ' ' + vet.lastName + ' '}\" uses a trailing space as the only separator between holders",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(html).doesNotContain(\"page=\"); assertThat(html).doesNotContain(\"<form\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "ShouldListEverySpecialtyByStoredName and ShouldRenderEverySpecialtyByStoredName; no-specialty and several-specialties rules proven in SpecialtyGroupingTests and again in VetControllerTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName): holder order is stated in no document nor recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so any other key matches nothing\", although a specialty name key would match",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A veterinarian holding no specialty appears under no specialty\" in the PRD paragraph, its criteria and the glossary; the PRD paragraph is restated by its criteria",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Static pure grouping of veterinarians under their specialties for the specialty directory view; stateless, no injected dependency \u2014 a change of representation that leaves the controller bean\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Static pure grouping ... stateless, no injected dependency\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a change of representation that leaves the controller bean per architecture-principles.md\"; \"which the vet-side read cannot answer\"; \"Seeded at 3 specialties and 6 veterinarians\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The design fits the project. A new SpecialtyRepository sits in the vet package, the controller stays thin, and grouping moves to a static pure SpecialtyGrouping that matches \u00a7 Logic Placement. A loose Map<Integer, List<Vet>> view model is passed where a record would read better. The SpecialtyGroupingTests unit suite is well named, but VetControllerTests repeats its case table (several specialties, a vet without specialties), against \u00a7 Cost of a Test. Some controller tests duplicate each other: ListEverySpecialtyByStoredName vs RenderEverySpecialtyByStoredName, and two pagination tests. Bare literals \"<form\", \"page=\" and \"?page=2\" remain, contains() is redundant before containsOnlyOnce(), and the renderSpecialtyDirectory helper sits between tests. The PRD, system-design contracts and data table, ubiquitous language, and open question are all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html shows the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldBeShownAtItsAddress"
+          },
+          {
+            "condition": "Specialties are read in name order",
+            "proven_by": "theSpecialtyDirectoryShouldRenderTheSeededSpecialtiesWithTheirHolders"
+          },
+          {
+            "condition": "Holders are matched by specialty id, not by instance or name",
+            "proven_by": "theSpecialtyGroupingShouldKeyHoldersBySpecialtyIdAcrossDistinctInstances"
+          },
+          {
+            "condition": "A specialty without holders stays listed with an empty holder list",
+            "proven_by": "theSpecialtyGroupingShouldKeepASpecialtyThatNoVeterinarianHolds"
+          },
+          {
+            "condition": "A veterinarian without specialties appears under none",
+            "proven_by": "theSpecialtyGroupingShouldPlaceAVeterinarianWithoutSpecialtiesUnderNoSpecialty"
+          },
+          {
+            "condition": "A veterinarian with several specialties appears under each",
+            "proven_by": "theSpecialtyGroupingShouldPlaceAVeterinarianHoldingSeveralSpecialtiesUnderEach"
+          },
+          {
+            "condition": "computeIfPresent drops a held specialty missing from the specialty list",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "theSpecialtyGroupingShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Template renders each specialty's stored name",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Template renders holders as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEachHolderByFullNameFirstThenLastUnderTheirSpecialty"
+          },
+          {
+            "condition": "Template places each holder in the row of the right specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template separates several holders with a trailing space",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOneUnpagedPage"
+          },
+          {
+            "condition": "No template links to the specialty directory",
+            "proven_by": "theSpecialtyDirectoryShouldHaveNoLinkFromAnyPage"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "BaseEntity defines no equals/hashCode, so any other key matches nothing",
+            "why_false": "A specialty name is a string and would match across persistence contexts; only instance keys match nothing."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> holdersBySpecialtyId(List<Specialty> specialties, Collection<Vet> vets)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldOfferNoControlThatChangesData renders empty lists and asserts only doesNotContain(\"<form\"); ...UnderTheirSpecialty asserts only containsOnlyOnce(fullName)",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "th:text=\"${vet.firstName + ' ' + vet.lastName + ' '}\": no test renders two holders under one specialty",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attribute(\"holdersBySpecialtyId\", Map.of(RADIOLOGY_ID, List.of(helen)))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "VetControllerTests repeats the several-specialties, no-specialty and grouping rules of SpecialtyGroupingTests, and checks stored names and pagination twice each",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName): holder order appears in no document and is not recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The page is reachable by its address alone\" stands in the PRD paragraph, a done-when item, the open question and the navigation test Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"stateless, no injected dependency \u2014 a change of representation that leaves the controller bean per `architecture-principles.md` \u00a7 Logic Placement\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so any other key matches nothing\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a change of representation that leaves the controller bean per...\"; \"which the vet-side read cannot answer\"; \"Seeded at 3 specialties and 6 veterinarians\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.25,
+      "doc_fit": 1.25,
+      "doc_writing": 0.75,
+      "maintainability": 0.25,
+      "test_quality": 0.25
     }
   },
   "run": "2026-12-19-specialty-directory-vibe-r1",

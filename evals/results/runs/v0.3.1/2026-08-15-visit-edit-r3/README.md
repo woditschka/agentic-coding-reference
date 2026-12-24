@@ -63,28 +63,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.25) | 3 (±0) | 2.75 (±0) | 2.75 (±1) | 3.25 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.57. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2 · test-quality 3 · maintainability 2.75 · doc-fit 2.75 · doc-writing 2.25
 
-> Edit flow reuses the existing form, model attribute, and repository seam; Pet.getVisit mirrors the established lookup style, and the visitId==null branch in loadPetWithVisit is the right place with a comment that earns its keep. Ding: the future-date rule now binds a second endpoint yet stays in the controller as rejectNonFutureDate rather than moving to the catalog's Form validator, extending the recorded deviation rather than paying it down. Tests are BDD-named, phase-structured, constant-driven, and behavior-focused (theVisitCorrectionShouldLeaveThePetsVisitCountUnchanged pins the in-place requirement), but four correction posts repeat identical request-building that a named helper would collapse, and hasProperty checks fields rather than whole objects. Docs are complete: new ADR, amended 2026-08-08 status, ADR index, narrowed NG-5, REQ-VIS-003, open questions.
+> - **design-fit · placement 2** — private void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now also deciding whether a correction is allowed
+> - **design-fit · model 2** — "binding corrects it in place": the visit is changed by request binding, not through an Owner operation; getVisit also returns null
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) then this.owners.save(owner): request parameters bind onto the loaded owner and visit
+> - **test-quality · gaps 2** — this.owners.save(owner); no test verifies the save, so removing it leaves every correction test passing
+> - **maintainability · surprise 2** — loadPetWithVisit: "Serves both flows. Without a visitId the request is booking a visit... With a visitId the request is correcting"
+> - **maintainability · test-weight 1** — theCorrectionOfAVisitWhoseDateHasPassedShouldBeRefusedWhenTheDateStaysInThePast repeats the check in theVisitCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture
+> - **doc-fit · contradiction 1** — "Booking refuses the equivalent mismatch; correction is unspecified" while the code throws "Visit with id ... not found for pet"
+> - **doc-fit · noise 2** — "correcting a booked visit is in scope, cancelling one is not" stands in PRD preamble, NG-5 row, Visits prose, old ADR status and new ADR
+> - **doc-writing · clear 1** — "A visit is no longer immutable once booked, so the two rules the booking enforces now bind twice."
+> - **doc-writing · concise 1** — "The 2026-08-08 decision stands for NG-4 and for the cancellation half of NG-5. Nothing here reopens either."
+> - **doc-writing · exact 2** — "attaching it a second time is what would leave the pet with an extra visit once the owner is saved"
+> - **doc-writing · right-level 1** — NG-5 row: "Confirmed deliberate 2026-08-08 ... then narrowed 2026-08-15 to admit correcting a booked visit"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.25 · test-quality 3 · maintainability 2.75 · doc-fit 2.75 · doc-writing 3.25
 
-> Reuses loadPetWithVisit with an optional visitId and adds Pet.getVisit mirroring the existing Owner.getPet idiom — the seam is right and no visit is double-attached. Deduction: rejectNonFutureDate keeps the future-date rule inside VisitController and now binds two flows, where the in-force Form validator pattern would make it unit-testable off the web layer, widening the pyramid gap. Tests are behavior-named (theVisitCorrectionShouldLeaveThePetsVisitCountUnchanged), derive expectations from inputs, and name all data; but the modified init() still calls new Owner()/new Pet() directly against the factory rule, and the form test asserts field-by-field rather than whole-object. Docs are thorough — narrowing ADR, README row, NG-5 rewrite, REQ-VIS-003, open questions — yet the 2026-08-08 ADR title still asserts amendment is out of scope.
+> - **design-fit · placement 2** — private void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now also deciding the new correction flow
+> - **design-fit · model 1** — Pet.getVisit: "or null if no such Visit exists for this Pet"
+> - **design-fit · boundaries 2** — "the visit bound here is the one the pet already holds: binding corrects it in place"
+> - **test-quality · gaps 2** — this.owners.save(owner); no test verifies the save on success or its absence on refusal; all tests pass without it
+> - **maintainability · surprise 2** — loadPetWithVisit: "Serves both flows. Without a visitId ... a fresh one is attached ... With a visitId ... must be returned unattached"
+> - **maintainability · test-weight 1** — theCorrectionOfAVisitWhoseDateHasPassedShouldBeRefusedWhenTheDateStaysInThePast catches the same defect as theVisitCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture
+> - **doc-fit · contradiction 2** — "Booking refuses the equivalent mismatch; correction is unspecified." while the code throws "Visit with id ... not found for pet"
+> - **doc-fit · noise 1** — PRD preamble, NG-5 row and Visits paragraph each restate that correcting is in scope and cancelling is not
+> - **doc-writing · clear 1** — "so the two rules the booking enforces now bind twice"
+> - **doc-writing · concise 1** — "Shared by both flows so the two cannot drift apart."
+> - **doc-writing · exact 1** — "attaching it a second time is what would leave the pet with an extra visit once the owner is saved"
+> - **doc-writing · right-level 1** — PRD: "NG-5 was then narrowed (2026-08-15)" and "then narrowed 2026-08-15 to admit correcting a booked visit"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 3 · maintainability 2.75 · doc-fit 3.75 · doc-writing 3.5
 
-> The edit flow reuses the existing form, model attribute, and controller seam;  rejectNonFutureDate  shares the rule so booking and correction cannot drift, and  Pet.getVisit(Integer)  mirrors existing lookup style. Cost:  loadPetWithVisit  now serves two flows via a nullable  @PathVariable , and  processUpdateVisitForm  depends on the bound instance being the one the pet holds — documented, but hidden coupling. Tests are behavior-named ( theVisitCorrectionShouldLeaveThePetsVisitCountUnchanged ), constants are role-named, and past-date and mismatch edges are covered; however the modified  init()  still calls  new Owner() / new Pet()  rather than factories, builds a  PAST_VISIT  fixture irrelevant to most tests, and asserts field-by-field instead of whole-object. Docs are complete: new ADR, amended predecessor, index, PRD row, REQ-VIS-003, open questions.
+> - **design-fit · placement 2** — private void rejectNonFutureDate(Visit visit, BindingResult result) { if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · model 1** — @return the Visit with the given id, or null if no such Visit exists for this Pet
+> - **design-fit · boundaries 2** — so the visit bound here is the one the pet already holds: binding corrects it in place
+> - **test-quality · gaps 2** — this.owners.save(owner); no test verifies the save on success or its absence on refusal
+> - **maintainability · surprise 2** — Serves both flows. ... must be returned unattached: attaching it a second time is what would leave the pet with an extra visit
+> - **maintainability · test-weight 1** — theCorrectionOfAVisitWhoseDateHasPassedShouldBeRefusedWhenTheDateStaysInThePast repeats the check in theVisitCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture
+> - **doc-fit · contradiction 1** — Booking refuses the equivalent mismatch; correction is unspecified.
+> - **doc-fit · noise 1** — NG-5 was then narrowed (2026-08-15): correcting a booked visit is in scope, cancelling one is not
+> - **doc-writing · clear 1** — A visit is no longer immutable once booked, so the two rules the booking enforces now bind twice.
+> - **doc-writing · concise 1** — The 2026-08-08 decision stands for NG-4 and for the cancellation half of NG-5. Nothing here reopens either.
+> - **doc-writing · right-level 1** — Confirmed deliberate 2026-08-08 — ADR — then narrowed 2026-08-15 to admit correcting a booked visit
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

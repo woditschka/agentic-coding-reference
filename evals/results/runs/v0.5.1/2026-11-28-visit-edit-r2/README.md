@@ -63,28 +63,66 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.5 (±1.25) | 2.5 (±0) | 3.75 (±0.5) | 2.75 (±1) | 3.25 (±1.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.71. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.5 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.25
 
-> Correction resolves the visit through the aggregate (Pet.getVisit, VisitController.loadPetWithVisit), reuses the existing template and  visit  attribute, and extracts rejectDateNotInFuture rather than adding a new controller rule — it mirrors PetController's create/update shape. The visit-scoped @InitBinder and  binding=false  owner keep the mass-assignment posture. Tests are behavior-named, constant-named, phase-separated, and PetTests pushes the new logic into a framework-free unit; the in-place assertion ( pet.getVisits()).hasSize(...) ) proves the no-extra-visit rule. Deductions: VisitControllerTests converts locals to mutable fields shared via @BeforeEach, and  then(owners).should().save(owner)  is an interaction assertion; the "Spring MVC calls method loadPetWithVisit(...)" comment restates dispatch order. Docs are complete: ADR, README index, PRD NG-5/REQ-VIS-003, system-design contracts and threat rows, vocabulary, and all ten message bundles.
+> - **design-fit · placement 1** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also applied to the correction route
+> - **design-fit · model 1** — return pet.getVisit(visitId) as the "visit" model attribute: the form overwrites the persisted visit before validation, with no correction operation on Owner
+> - **design-fit · boundaries 1** — public Optional\<Visit> getVisit(Integer id): the only callers shown are in the owner package
+> - **test-quality · proof 2** — VISIT_ID_NOT_OF_THE_PET = 8: no pet holds visit 8, so a lookup across all pets would still pass theVisitCorrectionForAVisitNotOfThePetShouldBeRefused
+> - **test-quality · gaps 2** — Blank-description and date-not-in-future correction tests never assert that owners.save is not called; button label and visit allowed fields are also unproven
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new correction handlers beside the booking handler
+> - **maintainability · surprise 1** — loadPetWithVisit: "Booking gets a new visit attached to the pet; a correction gets the pet's existing visit"
+> - **maintainability · test-coupling 1** — then(owners).should().save(owner);
+> - **doc-fit · stale 1** — docs/adr/README.md: "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted  "
+> - **doc-fit · noise 1** — "The visit is resolved only within the pet resolved within the named owner" repeats the invariants paragraph and the Pet contract row
+> - **doc-writing · clear 1** — "Both apply the one non-future-date check the \[recorded controller deviation\](architecture-principles.md#in-force) names."
+> - **doc-writing · concise 1** — "Linear scan over the loaded aggregate, simplest readable form; worst-case time linear in the owner's pets plus the pet's visits"
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-11-28: correcting a booked visit's date and description is now in scope"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.75 · doc-writing 2
 
-> Resolution goes through the aggregate root ( Pet.getVisit  returning  Optional , controller reaching it via owner→pet), no new rule is added — the non-future check is extracted to  rejectDateNotInFuture  and shared by both posts — and binding is narrowed with  setAllowedFields("date","description")  plus  binding = false  on the owner. Tests are behavior-named, phase-separated, constant-driven, and include a unit suite ( PetTests ) plus a count-preservation and a cross-pet refusal case; weaker points are  then(owners).should().save(owner)  restating an outcome already asserted, Hamcrest  hasProperty  instead of whole-object comparison, and  thePetShouldNeverReturnAnUnpersistedVisit  actually exercising a null id. Comments narrating Spring's call order and  visit['new']  in the template are minor noise. Docs move everywhere visible: new ADR, index row, NG-5 narrowing, REQ-VIS-003 with done-when/edge cases, contracts, threat and scale rows, vocabulary, all locale bundles.
+> - **design-fit · placement 1** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now applied to correction as well
+> - **design-fit · model 1** — return pet.getVisit(visitId): the controller takes the visit from Pet, with no operation on the Owner root
+> - **design-fit · boundaries 2** — @Valid Visit visit binds request parameters straight onto the stored visit returned by pet.getVisit(visitId), before validation decides
+> - **test-quality · proof 2** — theVisitCorrectionForAVisitNotOfThePetShouldBeRefused uses id 8, which no pet holds; a lookup across all the owner's pets would still pass
+> - **test-quality · gaps 2** — No failure test checks that owners.save is not called; the visit binder allowlist and the updateVisit button label are also unproven
+> - **maintainability · surprise 1** — loadPetWithVisit: "Booking gets a new visit attached to the pet; a correction gets the pet's existing visit"
+> - **maintainability · test-weight 1** — thePetShouldFindNoVisitForAnIdItDoesNotHold and theVisitCorrectionForAVisitNotOfThePetShouldBeRefused both prove the unknown-id miss
+> - **doc-fit · stale 1** — README index: "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted  " with no amendment noted
+> - **doc-fit · noise 2** — The absent entry point stands in the ADR Decision, ADR Consequences, PRD edge case 4 and PRD Open Questions
+> - **doc-writing · clear 2** — "The sample now corrects visits forward"; "Rows are written per path as slices touch them"; "Both apply the one non-future-date check the recorded controller deviation names"
+> - **doc-writing · concise 1** — "Drop NG-5 entirely. Rejected: the owner kept cancellation out of scope." repeats the decision quoted just above
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" and "simplest readable form"
+> - **doc-writing · right-level 2** — PRD: "NG-5 was later narrowed to cancellation alone (2026-11-28)"; "Narrowed 2026-11-28"; "Deferred by the owner on 2026-11-28"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 4 · doc-fit 2.75 · doc-writing 3.5
 
-> Correction reuses the existing template, model attribute and the extracted rejectDateNotInFuture check, so no new controller rule appears; Pet.getVisit resolves a visit only through its owning aggregate (Pet.java:94) and persistence still goes through owners.save(owner), keeping NG-5's narrowing honest. The @InitBinder("visit") allowlist and binding=false owner designed the tampering boundary in rather than retrofitting it. Tests are behavior-named, blank-line phased, free of mystery values, with CORRECTED_VISIT_DATE derived from BOOKED_VISIT_DATE; the pet-count and owner-first-name tests catch real regressions. Deductions: hasProperty/allOf picks fields instead of comparing a whole visit, then(owners).should().save(owner) restates an outcome, and hasRootCauseInstanceOf asserts a leaked exception type. Docs: ADR, README index, NG-5, REQ-VIS-003, contracts, threat rows, vocabulary and every message bundle move together.
+> - **design-fit · placement 1** — private static void rejectDateNotInFuture(Visit visit, BindingResult result), the date rule stays in the controller and now governs a second use case
+> - **design-fit · boundaries 1** — public Optional\<Visit> getVisit(Integer id) is called only within the owner package; the POST also binds directly into the stored visit
+> - **test-quality · proof 2** — VISIT_ID_NOT_OF_THE_PET = 8 exists on no pet, so a lookup across all the owner's pets would still pass
+> - **test-quality · gaps 2** — Validation failure tests never assert that owners.save is not called; button label and setAllowedFields("date", "description") are also unproven
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit or resolves an existing one, explained by comment: "Booking gets a new visit attached to the pet; a correction gets..."
+> - **doc-fit · stale 1** — 2026-08-08   \[Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\] ...   Accepted
+> - **doc-fit · noise 2** — Missing entry point is stated in ADR Decision, ADR Consequences, PRD edge case 4 and PRD Open Questions
+> - **doc-writing · clear 1** — The sample now corrects visits forward, as it already does for owners and pets.
+> - **doc-writing · concise 1** — Linear scan over the loaded aggregate, simplest readable form; worst-case time linear in the owner's pets plus the pet's visits
+> - **doc-writing · right-level 1** — Narrowed 2026-11-28: correcting a booked visit's date and description is now in scope
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

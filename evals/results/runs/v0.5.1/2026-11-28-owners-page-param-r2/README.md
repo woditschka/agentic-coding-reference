@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±1) | 5 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±1) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.30. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix clamps the bound parameter in the controller ( int page = Math.max(1, requestedPage); ), exactly where the catalog places it — the Web controller row states that normalizing a request parameter to its permitted range is binding, not a business rule, so no deviation is widened and no new type is needed. The explicit  @RequestParam(name = "page")  keeps the HTTP contract while the local name reads honestly. The test is behavior-named ( theOwnerListingShouldShowTheFirstPageForPageZeroAndPageMinusOne ), table-driven with both boundary rows named, four-phase with blank lines and no narration, built from the  george() / anOwner()  named defaults, and asserts the normalization through an observable outcome ( currentPage  = 1) rather than an interaction on the any-argument stub. PRD gains REQ-OWN-005 with a done-when row, and the system-design traceability row is updated; no stale visible claim survives.
+> - **test-quality · proof 1** — given(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so only the currentPage label proves the first page
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the architecture brief puts it:  Math.max(1, requestedPage)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly classifies as binding rather than a business rule, so no rule is added to the controller and no new type or seam is invented. Adding  name = "page"  alongside the rename keeps binding intact. Naming is clean and the one literal mirrors the existing  defaultValue = "1" . The test is behavior-named per the BDD school, table-driven with both below-one rows in the name, and asserts the outcome ( currentPage  1, listing view) rather than interaction; it loses a point for the mock-framework stub (tolerated, not preferred) and for the unexplained two-owner page, whose count silently matters. PRD REQ-OWN-005 with its done-when row and the system-design traceability row leave no visible stale claim.
+> - **test-quality · gaps 2** — @ValueSource(strings = { "0", "-1" }) — no page above 1 is tested; always using page 1 would pass
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the architecture brief puts it:  int page = Math.max(1, requestedPage)  in OwnerController.processFindForm is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule; adding  name = "page"  keeps the query contract while renaming the variable, so no duplication or layer drift. The test is behavior-named ( theOwnerListingShouldShowTheFirstPageForPageZeroAndPageMinusOne ), states both rows, uses the suite's named defaults  george() / anOwner() , has no phase comments, and asserts the observable outcome (status 200, view,  currentPage  1); minor warts are String-typed  @ValueSource  for an int param and a second owner the outcome does not depend on. Docs move with the code: REQ-OWN-005 plus its done-when in prd.md and the OwnerController traceability row in system-design.md leave no stale visible claim.
+> - **test-quality · gaps 2** — @ValueSource(strings = { "0", "-1" }): no test shows a page above 1 survives Math.max(1, requestedPage)
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

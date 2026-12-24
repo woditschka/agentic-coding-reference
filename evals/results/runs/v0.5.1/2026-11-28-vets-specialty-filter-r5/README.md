@@ -68,28 +68,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 3.5 (±0.25) | 2.75 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.75 · doc-writing 3.5
 
-> Repository derived queries plus  namedSpecialty  stripping keep the change inside the sanctioned Web-controller role (normalization is binding, not a rule), and the cache-bypass ADR names a real risk; but inlining  findPaginated  leaves  showVetList  mixing normalization, page construction, repository selection and model shaping in one body, and  model.addAttribute("specialty", namedSpecialty.orElse(null))  is an awkward seam. Tests are BDD-named, four-phase, comment-free, and cover case-insensitivity, prefix rejection, blank-as-absent, empty result and link retention. Weak spots:  TWO_PAGES_OF_VETS = TWO_PAGES  is a pointless alias,  FIRST_FILTERED_PAGE_LINK  hardcodes  &amp; -escaped markup, and  getTotalPages()).isEqualTo(SEEDED_SURGEONS.size())  conflates vet count with page count. Docs are thorough: NG-9 narrowing, REQ-VET-003/004, superseded note, contracts and threat rows, stale known-defect row removed.
+> - **test-quality · proof 1** — theVetRepositoryShouldOmitVetsHoldingNoSpecialty: doesNotContainAnyElementsOf also passes when the query returns nothing; other repository tests catch that
+> - **test-quality · gaps 2** — containsString(FIRST_FILTERED_PAGE_LINK) checks only a page=1 link on the last page; next and last links and specialty escaping are unproven
+> - **maintainability · surprise 1** — th:with="keepSpecialty=${specialty != null} ? '&specialty=' + ..." reads as a flag but holds a hand-built query fragment
+> - **maintainability · test-coupling 1** — FIRST_FILTERED_PAGE_LINK = "href=\"/vets.html?page=1&amp;specialty=" matches raw markup, parameter order and entity escaping
+> - **doc-fit · contradiction 2** — "The unfiltered reads take no caller-chosen value" against cached findAll(Pageable), built from the request's page parameter
+> - **doc-fit · noise 1** — "Uncached: the name comes from the request, and the vet cache is unbounded" repeats the ADR and the Scale and Load row
+> - **doc-writing · clear 1** — "Sizes and access patterns each data-scaling path is designed against." and the fragment "Simplest readable form."
+> - **doc-writing · exact 1** — "At the recorded directory size this is one query over a few rows", while the design calls that size unrecorded
+> - **doc-writing · right-level 1** — "Narrowed 2026-11-28" in the NG-9 rationale and "every veterinarian is listed as before" put change history in the requirements
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Filtering lands in the repository as derived queries ( findDistinctBySpecialtiesNameIgnoreCase ), with request normalization kept in the controller as binding, not a rule — consistent with the Web controller row;  PAGE_SIZE  extraction and the template's  specialty → vetSpecialty  rename avoid shadowing. The pagination links build URLs by string-concatenating  keepSpecialty  with  #uris.escapeQueryParam  instead of passing the parameter inside  @{/vets.html(...)} , avoidable cleverness repeated five times. Tests are BDD-named, phase-separated, comment-free, fluent, and cover case-insensitivity, prefix rejection, blank-as-absent, empty result, and link retention. Weak spots:  TWO_PAGES_OF_VETS = TWO_PAGES  conflates element count with page count, and  assertThat(firstSurgeon.getTotalPages()).isEqualTo(SEEDED_SURGEONS.size())  holds only coincidentally. Documentation is unusually complete: two ADRs, the narrowed NG-9, REQ-VET-003/004, the withdrawn-ID note, contracts table, security inputs, and the retired known-defect row.
+> - **test-quality · proof 2** — content().string(containsString(FIRST_FILTERED_PAGE_LINK)) passes when only one of the numbered, first and previous links keeps the specialty
+> - **test-quality · gaps 2** — No test covers ${#uris.escapeQueryParam(specialty)} with reserved characters, the filtered PAGE_SIZE, or the uncached filtered reads
+> - **maintainability · surprise 1** — th:with="keepSpecialty=${specialty != null} ? '&specialty=' + ..." reads as a flag but holds a URL fragment appended to each link, unexplained
+> - **maintainability · test-coupling 1** — FIRST_FILTERED_PAGE_LINK = "href=\"/vets.html?page=1&amp;specialty=" + SURGERY fixes attribute markup, escaping and parameter order as text
+> - **maintainability · test-weight 1** — theVetRepositoryShouldOmitVetsHoldingNoSpecialty repeats what the exact surgeon list assertion already catches
+> - **doc-fit · contradiction 2** — "The unfiltered reads take no caller-chosen value", yet the cached findAll(Pageable) receives the request's page number
+> - **doc-fit · noise 1** — The uncached filtered read is explained in the ADR, the VetRepository row, the Scale and Load row and the Javadoc
+> - **doc-writing · clear 1** — "Simplest readable form." is an undefined fragment inside a dense Scale and Load cell
+> - **doc-writing · exact 1** — "a fixed handful of entries"; "Keys from different methods may also collide"
+> - **doc-writing · right-level 1** — "Narrowed 2026-11-28" puts change history in the NG-9 row; "the seed holds six veterinarians and three specialties" copies seed counts into the design
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Binding normalization stays in the controller as the Web controller row permits ( namedSpecialty , PAGE_SIZE extracted), and filtering rides Spring Data derived queries ( findDistinctBySpecialtiesNameIgnoreCase ) with an ADR for the cache bypass — right layers, no new business rule. The weak seam is the template:  keepSpecialty=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)}  hand-builds a query string appended to  @{/vets.html(page=…)}  instead of passing the parameter into the URL expression, so escaping is manual and the next parameter repeats the trick;  addAttribute("specialty", …orElse(null))  exists only to feed that null check. Tests are BDD-named, four-phase, literal-free and split sensibly between repository and web layer, but constants bloat ( SECOND_PAGE / SECOND_PAGE_INDEX ,  TWO_PAGES_OF_VETS = TWO_PAGES ) and raw-HTML href assertions add noise. Documentation moves everywhere the change touches: NG-9 narrowing, REQ-VET-003/004, the withdrawn REQ-VET-002 note, contracts table, security inputs/outputs, the retired known-defect row, open questions, and both ADRs indexed.
+> - **test-quality · proof 1** — theVetRepositoryShouldListAVetHoldingSeveralSpecialtiesOnce: filtering by dentistry joins one row per vet, so it passes without Distinct
+> - **test-quality · gaps 2** — SECOND_OF_TWO_PAGES renders no next or last link; no test proves those keep the specialty, nor that escapeQueryParam works
+> - **maintainability · surprise 1** — th:with="keepSpecialty=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''" hand-builds the query string without saying why
+> - **maintainability · test-coupling 1** — FIRST_FILTERED_PAGE_LINK = "href=\"/vets.html?page=1&amp;specialty=" + SURGERY + "\""
+> - **maintainability · test-weight 1** — theVetRepositoryShouldOmitVetsHoldingNoSpecialty repeats what the exact surgeon-list assertions already catch
+> - **doc-fit · contradiction 2** — "A repository read whose arguments come from the request is not cached unless its cache is bounded" versus cached findAll(Pageable) keyed by requested page
+> - **doc-fit · noise 1** — The unbounded-cache reason stands in the ADR, the VetRepository Javadoc and the Scale and Load row
+> - **doc-writing · clear 1** — "Simplest readable form." stands as an unexplained fragment in the Scale and Load row
+> - **doc-writing · exact 1** — "the cache holds a fixed handful of entries"; "one query over a few rows"
+> - **doc-writing · right-level 1** — NG-9 row: "Narrowed 2026-11-28"; design overview gives a reason: "Narrowed reads stay off the unbounded vet cache"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

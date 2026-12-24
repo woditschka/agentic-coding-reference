@@ -39,28 +39,37 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±1) | 3.75 (±0.25) | 4 (±1) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.55. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.36. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  int page = Math.max(requestedPage, 1);  in  OwnerController.processFindForm  is parameter normalization at the web boundary, one line, no duplication, no rule pushed into the domain. Docs move with it: REQ-OWN-005 plus three done-when rows in prd.md, the OwnerController contract row in system-design.md, and an "Owner listing" vocabulary entry; no stale claim visible. Tests are behavior-named and phase-separated, and reuse  george() / anOwner() , but  verify(... argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1))  is an interaction assertion restating the  currentPage  model assertion, and the single-match and notFound tests re-exercise the same below-one equivalence class, adding refactor cost without new coverage.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1));
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne and theOwnerSearchShouldReportNotFoundForPageBelowOne catch the same missing clamp as the parameterized page-zero test
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 4 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  int page = Math.max(requestedPage, 1);  in  processFindForm , which the Web controller row explicitly calls binding, not a business rule; adding  name = "page"  keeps binding safe after the rename. Docs move in step — REQ-OWN-005 with three done-when rows in prd.md, the OwnerController traceability row in system-design.md, and an "Owner listing" entry in ubiquitous-language.md; no stale claim survives in the visible evidence. Tests are behavior-named and phase-separated, and the  @ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE })  table fits the data-driven rule. Weaknesses: each  verify(... argThat(pageable -> ...))  restates the  currentPage  assertion (sanctioned noise),  when  is used where the suite already imports  given , and the single-match/not-found cases re-exercise classes existing tests cover.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1))
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne and theOwnerSearchShouldReportNotFoundForPageBelowOne catch the same missing Math.max as the parameterized listing test
+> - **doc-fit · contradiction 1** — when a page numbered 1 or above is requested, then that page is shown
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix is one clamp,  int page = Math.max(requestedPage, 1) , in  processFindForm  — exactly where the architecture brief places parameter normalization ('binding, not a business rule'), with no new type, seam, or duplication, and the  name = "page"  binding kept explicit. Tests are behavior-named ( theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage ) and phase-separated, but  verify(this.owners).findByLastNameStartingWith(eq(""), argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1))  asserts Spring's zero-based internals and restates the already-asserted  currentPage  outcome, new stubs use  when  where the suite uses  given , and  int secondPage = 2  sits beside the  PAGE_ZERO  constants. Four tests for a one-line predicate exceeds the one-test floor. Docs: REQ-OWN-005 with done-whens, the traceability row, and an 'Owner listing' term all move.
+> - **test-quality · readable 1** — theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne: the stub that makes george() the single match is not in the test
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne and theOwnerSearchShouldReportNotFoundForPageBelowOne catch the same missing clamp as the parameterized test
+> - **doc-fit · contradiction 1** — when a page numbered 1 or above is requested, then that page is shown
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -27,6 +27,50 @@
     "insertions": 20,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3863,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at the web boundary: `int pageToShow = Math.max(page, 1)` in OwnerController.processFindForm, threaded to both findPaginatedForOwnersLastName and addPaginationModel, so no duplicated clamp and no domain change. It is normalization of a bound request parameter rather than a business rule, so the 'no new rule in a controller' bar holds, though the clamp sits in the entry method instead of the pagination helper, leaving that helper still callable with page<1. The comment partly restates the code, contrary to the no-narration rule, but adds a why. The test name thePageBelowOneShouldRenderTheFirstPageOfOwnerList is a proper BDD behavior name, parameterized over 0 and -1, and asserts currentPage is 1 rather than mere status; however `new Owner()` is a direct production construction and an unnamed irrelevant value, violating the factory-method and data-naming rules. No documentation visible in the patch is made stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix clamps once at the top of processFindForm (`int pageToShow = Math.max(page, 1);`) and threads it through both findPaginatedForOwnersLastName and addPaginationModel, so no call site drifts; it reads as request normalization at the web boundary rather than a new business rule, though a reviewer could argue the clamp belongs in the pagination helper. The two-line comment restates what `Math.max` already says, minus the 'why', and is mild narration. The test is well shaped: BDD name (`thePageBelowOneShouldRenderTheFirstPageOfOwnerList`), parameterized over the 0/-1 boundary, phase-separated by blank lines, asserting the observable `currentPage` is 1. Deductions: `new Owner()` is a direct production constructor with no factory or ANY_ naming, and the unexplained second owner is a mystery value.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The clamp is placed at the top of `processFindForm` (`int pageToShow = Math.max(page, 1);`) rather than at the single seam where the page becomes a `PageRequest` (`findPaginatedForOwnersLastName`), so the raw `page` stays in scope alongside the clamped copy and a future caller of the private helper bypasses the guard; it also adds normalization to a controller the catalog already flags as rule-heavy. The test is a genuine improvement: `thePageBelowOneShouldRenderTheFirstPageOfOwnerList` is a BDD behavior name, phases are blank-line separated with no narration, and it asserts `currentPage` is 1 rather than status alone. But it calls `new Owner()` directly instead of a factory and leaves that anonymous second owner unnamed, and reaches for `when(...)` stubbing. No documentation moves; nothing visible is plainly invalidated.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-08-10T21:49:48+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,106 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3863,
+    "cost_usd": 0.2659,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at the web boundary: `int pageToShow = Math.max(page, 1)` in OwnerController.processFindForm, threaded to both findPaginatedForOwnersLastName and addPaginationModel, so no duplicated clamp and no domain change. It is normalization of a bound request parameter rather than a business rule, so the 'no new rule in a controller' bar holds, though the clamp sits in the entry method instead of the pagination helper, leaving that helper still callable with page<1. The comment partly restates the code, contrary to the no-narration rule, but adds a why. The test name thePageBelowOneShouldRenderTheFirstPageOfOwnerList is a proper BDD behavior name, parameterized over 0 and -1, and asserts currentPage is 1 rather than mere status; however `new Owner()` is a direct production construction and an unnamed irrelevant value, violating the factory-method and data-naming rules. No documentation visible in the patch is made stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to 1 before query and pagination model",
+            "proven_by": "thePageBelowOneShouldRenderTheFirstPageOfOwnerList"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(anyString(), any(Pageable.class)) returns firstPage for any requested page, so querying the wrong page would pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix clamps once at the top of processFindForm (`int pageToShow = Math.max(page, 1);`) and threads it through both findPaginatedForOwnersLastName and addPaginationModel, so no call site drifts; it reads as request normalization at the web boundary rather than a new business rule, though a reviewer could argue the clamp belongs in the pagination helper. The two-line comment restates what `Math.max` already says, minus the 'why', and is mild narration. The test is well shaped: BDD name (`thePageBelowOneShouldRenderTheFirstPageOfOwnerList`), parameterized over the 0/-1 boundary, phase-separated by blank lines, asserting the observable `currentPage` is 1. Deductions: `new Owner()` is a direct production constructor with no factory or ANY_ naming, and the unexplained second owner is a mystery value.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is replaced by 1 for the owner lookup",
+            "proven_by": "thePageBelowOneShouldRenderTheFirstPageOfOwnerList"
+          },
+          {
+            "condition": "Page value below 1 is shown as currentPage 1 in the model",
+            "proven_by": "thePageBelowOneShouldRenderTheFirstPageOfOwnerList"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The clamp is placed at the top of `processFindForm` (`int pageToShow = Math.max(page, 1);`) rather than at the single seam where the page becomes a `PageRequest` (`findPaginatedForOwnersLastName`), so the raw `page` stays in scope alongside the clamped copy and a future caller of the private helper bypasses the guard; it also adds normalization to a controller the catalog already flags as rule-heavy. The test is a genuine improvement: `thePageBelowOneShouldRenderTheFirstPageOfOwnerList` is a BDD behavior name, phases are blank-line separated with no narration, and it asserts `currentPage` is 1 rather than status alone. But it calls `new Owner()` directly instead of a factory and leaves that anonymous second owner unnamed, and reaches for `when(...)` stubbing. No documentation moves; nothing visible is plainly invalidated.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the owner query",
+            "proven_by": "thePageBelowOneShouldRenderTheFirstPageOfOwnerList (PageRequest would throw if unclamped; requested page not asserted)"
+          },
+          {
+            "condition": "Page below 1 is shown as current page 1 in the model",
+            "proven_by": "thePageBelowOneShouldRenderTheFirstPageOfOwnerList"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(firstPage): any requested page returns the first page, so the queried page is never checked",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-08-10-owners-page-param-r1",

@@ -38,28 +38,36 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 4 (±1) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.45. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.29. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The clamp  int page = Math.max(requestedPage, 1);  sits exactly where the architecture brief puts it — the Web controller row calls normalizing a parameter to its permitted range binding, not a business rule — and  requestedPage  makes the raw-vs-normalized split readable; no new type, no layering drift. Tests are behavior-named ( theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne ), parameterized over {0, -1}, four-phase, and free of mystery values. They slip on two points:  verify(..., argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE_INDEX))  re-tests the repository interaction already implied by the  currentPage  model assertion, and  when(...).thenReturn(...)  departs from the file's imported  given  style.  SECOND_PAGE_INDEX  restates  SECOND_PAGE - 1  rather than deriving it. Docs move fully: REQ-OWN-005 with anchor, done-when bullet, and the OwnerController contract row.
+> - **doc-writing · clear 1** — A request for a page of owners numbered below one shows the first page instead of an error
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix lands exactly where the catalog puts it:  int page = Math.max(requestedPage, 1);  in  OwnerController.processFindForm  is parameter normalization, explicitly binding rather than a business rule, and the  @RequestParam(name = "page", ...)  rename keeps the HTTP contract intact with no duplication or new type. Docs move with it —  REQ-OWN-005  gains an anchor, prose, and a done-when bullet in prd.md, and the OwnerController contract row in system-design.md is updated; no stale claim is visible. Tests are BDD-named ( theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne ), parameterized over 0 and -1, phase-separated, and free of mystery literals via FIRST_PAGE/FIRST_PAGE_INDEX. They lean on Mockito  when / verify(argThat(...))  on the repository — a tolerated-not-encouraged stub asserting an interaction alongside the observable  currentPage  attribute — and  createAnOwner()  generates no unique data.
+> - **test-quality · readable 1** — new PageImpl\<>(List.of(george(), createAnOwner())) — nothing says a second owner is needed to get the list view
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat((Pageable pageable) -> pageable.getPageNumber() == FIRST_PAGE_INDEX))
+> - **doc-writing · clear 1** — A request for a page of owners numbered below one shows the first page instead of an error
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix lands exactly where the catalog puts it:  processFindForm  clamps with  int page = Math.max(requestedPage, 1) , which the Web controller row explicitly calls binding rather than a business rule, and it adds no new type or seam. Tests are behavior-named ( theOwnerListShouldShowTheFirstPageWhenPageIsBelowOne ), parameterized over 0 and -1, blank-line phased, comment-free, and every literal is named (FIRST_PAGE, SECOND_PAGE_INDEX). Two weaknesses:  verify(...argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE_INDEX))  asserts the repository interaction the  currentPage  model assertion already covers, and  createAnOwner()  marks as irrelevant a second owner that is actually load-bearing (one result redirects to detail). Docs move fully: REQ-OWN-005 with a done-when row in prd.md and the OwnerController traceability row in system-design.md.
+> - **test-quality · readable 1** — new PageImpl\<>(List.of(george(), createAnOwner())) — nothing says two owners are needed to get the list view
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat((Pageable pageable) -> pageable.getPageNumber() == FIRST_PAGE_INDEX))
+> - **doc-writing · clear 1** — A request for a page of owners numbered below one shows the first page instead of an error
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

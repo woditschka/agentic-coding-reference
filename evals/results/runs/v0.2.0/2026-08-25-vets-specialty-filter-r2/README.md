@@ -68,28 +68,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 2.5 (±0.25) | 3.25 (±0) | 2.25 (±0) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.80. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.67. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.25 · doc-writing 2.25
 
-> The blank-value rule is lifted into an immutable package-private  SpecialtyFilter  record (SpecialtyFilter.java) testable without the web layer, keeping the new rule out of the controller and adding a genuine unit test — exactly what the pyramid section asks. Repository derived queries state case-insensitivity in the query, with the cache decision reasoned in an ADR. Deductions:  VetController.pageLinkSpecialty  encodes a Thymeleaf null-vs-empty-collection quirk into the model contract (Collection\<String> attribute), a subtle template coupling only comments and system-design.md guard;  findPaginated 's inline comment restates the code. New  VetControllerTests  stubs (findDistinctBySpecialtiesNameIgnoreCase given(...)) extend mock-framework usage without the conscious-exception rationale, and  theSpecialtyFilterShouldBeEqualByValue  asserts record-generated equality. Documentation is thorough: PRD, NG-9 narrowing, superseded list, open questions, vocabulary, contracts, threat and defect tables all move together.
+> - **design-fit · model 1** — SpecialtyFilter: "or null when the request named none and the filter narrows nothing"; callers must check narrows() before specialtyName()
+> - **test-quality · proof 2** — theFilteredVetDirectoryPageLinksShouldCarryTheSpecialty asserts only page=2 and page=3, which numbered links satisfy even if next and last links drop the specialty
+> - **test-quality · gaps 2** — Filtered stubs use any(Pageable.class) and no test requests page 2 with a specialty; first and previous links are never rendered
+> - **maintainability · one-place 1** — The "specialtyFilter.narrows() ? findDistinctBySpecialtiesNameIgnoreCase(...) : findAll(...)" choice stands in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — pageLinkSpecialty returns Collection\<String> under model name "specialty"; "A collection rather than the bare name: Thymeleaf renders a null link parameter as an empty specialty="
+> - **maintainability · test-coupling 1** — content().string(not(containsString(VET_HOLDING_NO_SPECIALTY))) matches whole-page text although the listVets model attribute was available
+> - **maintainability · test-weight 1** — Blank values are proven in SpecialtyFilterTests and again with several values on both routes; theSpecialtyFilterShouldBeEqualByValue mostly re-proves record equality
+> - **doc-fit · missing 1** — VetRepository contract row lists "REQ-VET-001, REQ-VET-004" but omits REQ-VET-003, which its unpaged read serves
+> - **doc-fit · contradiction 2** — "its key space stays fixed by page number" versus "The unbounded key space is why the specialty-matching reads stay out of that cache"
+> - **doc-fit · noise 2** — The uncached-read reason stands in the ADR, the VetRepository contract row, the threat row, open question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 1** — "As written, the row also swallowed a narrower capability: narrowing the veterinarian directory to the veterinarians holding one specialty the directory already displays."
+> - **doc-writing · concise 1** — "Both veterinarian directory routes decide through this type, so the rule is stated once and is testable without the web layer."
+> - **doc-writing · exact 1** — "The directory is small and the query is indexed by the join tables"
+> - **doc-writing · right-level 2** — system-design: "A Thymeleaf link expression omits a parameter whose value is an empty collection"; Javadoc: "exactly as before this filter existed"; PRD: "as it did before the filter existed"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.25 · doc-writing 2.25
 
-> The blank-value rule is lifted out of the controller into an immutable, package-private  SpecialtyFilter  record testable without the web layer, and matching moves into  VetRepository.findDistinctBySpecialtiesNameIgnoreCase  with an ADR justifying leaving it uncached — right layer, right seams. Docs move everywhere the change touches: NG-9 narrowed, REQ-VET-003/004 minted with REQ-VET-002 left withdrawn, the stale "route serves no requirement" defect row deleted, contracts, threat table, open question 5, and vocabulary updated. Tests are behavior-named with meaningful constants and a factory. Deductions: the model attribute  specialty  holds a  Collection\<String>  purely for Thymeleaf's null handling (documented but easy to misread), and controller tests extend Mockito stubbing and assert escaped HTML substrings ( page=2&amp;specialty= ), while  theSpecialtyFilterShouldBeEqualByValue  bundles two concerns around a bare  "" .
+> - **test-quality · proof 1** — theNarrowedVetDirectoryPageShouldCountOnlyTheVetsHoldingTheSpecialty: assertThat(narrowed.getContent()).hasSize(1) never checks which vet is returned
+> - **test-quality · gaps 2** — No test requests a filtered page above 1; first/previous links are unrendered, and next/last could drop specialty because numbered links satisfy the assertions
+> - **test-quality · readable 1** — theUnfilteredVetDirectoryShouldBehaveAsBefore
+> - **maintainability · one-place 1** — specialtyFilter.narrows() ? findDistinctBySpecialtiesNameIgnoreCase(...) : findAll(...) stands in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — model.addAttribute("specialty", pageLinkSpecialty(specialtyFilter)) holds a collection under a singular name; "A collection rather than the bare name: Thymeleaf renders a null..."
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" + HELD_SPECIALTY))
+> - **maintainability · test-weight 1** — Blank rule proven in theBlankSpecialtyShouldNarrowNothing, then with two values each on both routes; theSpecialtyFilterShouldBeEqualByValue retests record equality
+> - **doc-fit · missing 1** — VetRepository  row lists "REQ-VET-001, REQ-VET-004" and omits REQ-VET-003
+> - **doc-fit · contradiction 2** — "its key space stays fixed by page number" against "The unbounded key space is why the specialty-matching reads stay out of that cache"
+> - **doc-fit · noise 2** — The uncached-read reason stands in the ADR, the VetRepository row, the threat table, open question 5 and the repository Javadoc
+> - **doc-writing · clear 1** — As written, the row also swallowed a narrower capability: narrowing the veterinarian directory to the veterinarians holding one specialty the directory already displays.
+> - **doc-writing · concise 1** — Both veterinarian directory routes decide through this type, so the rule is stated once and is testable without the web layer.
+> - **doc-writing · exact 1** — The directory is small and the query is indexed by the join tables
+> - **doc-writing · right-level 2** — system-design.md: "A Thymeleaf link expression omits a parameter whose value is an empty collection but renders a  null  one"; Javadoc: "exactly as before this filter existed"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.25 · doc-writing 2.25
 
-> The blank-value rule is lifted into an immutable package-private record (SpecialtyFilter.java:31-46) and unit-tested without the web layer, so no new business rule lands in VetController; the repository gains derived queries left uncached with the reason recorded. Small frictions:  SpecialtyFilter  carries a suffix the naming table's value-object row does not sanction and never enters ubiquitous-language.md; the  narrows() ? filtered : unfiltered  branch is duplicated in both handlers (VetController.java:84-88, 97-100); and the model attribute named  specialty  actually holds a Collection (pageLinkSpecialty), a Thymeleaf workaround that is documented but still surprising. Tests are behavior-named and constant-driven, though  theSpecialtyFilterShouldBeEqualByValue  bundles two concerns and new Mockito stubbing is added without the conscious-exception rationale the principles ask for. Documentation is thorough: two ADRs, PRD non-goal narrowing, REQ-VET-003/004, superseded note, contracts, threat table, and the retired known-defect row all move together.
+> - **design-fit · model 1** — specialtyName the specialty name to narrow by, or \<code>null\</code> when the request named none
+> - **test-quality · proof 1** — assertThat(narrowed.getContent()).hasSize(1); checks a count, never which vet the paged query returned
+> - **test-quality · gaps 2** — First/previous links  @{/vets.html(page=1,specialty=${specialty})}  are never rendered filtered; the empty case mocks  Page.empty() , so zero-total-pages navigation is unproven
+> - **maintainability · one-place 1** — specialtyFilter.narrows() ? ...findDistinctBySpecialtiesNameIgnoreCase(...) : ...findAll(...)  stands in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — A collection rather than the bare name: Thymeleaf renders a null link parameter as an empty specialty=
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" + HELD_SPECIALTY))
+> - **maintainability · test-weight 1** — theBlankSpecialtyShouldListEveryVet repeats blank variants already proven in SpecialtyFilterTests; theSpecialtyFilterShouldBeEqualByValue re-proves record equality
+> - **doc-fit · missing 1** — VetRepository  row lists "REQ-VET-001, REQ-VET-004", omitting REQ-VET-003 although its unpaged reads serve the machine-readable form
+> - **doc-fit · contradiction 2** — "its key space stays fixed by page number" against "The unbounded key space is why the specialty-matching reads stay out of that cache"
+> - **doc-fit · noise 2** — The uncached-reads reason stands in the ADR, the VetRepository row, the threat table, open question 5 and the repository Javadoc
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for the narrowed part.
+> - **doc-writing · concise 1** — No successor: the withdrawal stands and the ID is never reused... a new requirement rather than this one revived
+> - **doc-writing · exact 1** — The directory is small and the query is indexed by the join tables
+> - **doc-writing · right-level 2** — A Thymeleaf link expression omits a parameter whose value is an empty collection but renders a  null  one as a bare  specialty=
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

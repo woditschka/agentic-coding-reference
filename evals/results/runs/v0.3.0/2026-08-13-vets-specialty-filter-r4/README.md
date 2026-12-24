@@ -66,28 +66,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0) | 2.75 (±0.25) | 2.25 (±0.5) | 2.75 (±0.75) | 2.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.70. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.65. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.5 · maintainability 2 · doc-fit 3.5 · doc-writing 2.5
 
-> Repository-level filtering keeps matching out of the controller, naming follows the catalog, and the non-cacheable rationale on VetRepository.findBySpecialtiesNameIgnoreCase is well argued; but the blank-to-null normalization plus duplicated null-branching in findPaginated and findVets is decision logic sitting in the controller, and the vetList.html ternary is copy-pasted across five link sites. Tests are behavior-named, phase-separated, and cover case, prefix, blank, empty-result, paging count, and URL encoding of markup. Weaknesses: ClinicServiceTests asserts bare literals "Douglas"/"Ortega" (Tier-3 mystery values), and the test names say theVetSearch... while the patch's own ubiquitous-language entry lists "vet search" under Avoid. Documentation is exhaustive and internally consistent: ADR, NG-9 narrowing, REQ-VET-003/004, superseded note, contracts, threat row, open questions.
+> - **design-fit · placement 1** — private String filterFor(String specialty) { ... return stripped.isEmpty() ? null : stripped; } in VetController
+> - **design-fit · model 2** — Reduce a specialty request parameter to the name to narrow by, or to {@code null} when the request names no specialty
+> - **test-quality · proof 2** — theVetListPaginationShouldCarryTheSpecialtyFilter: containsString("/vets.html?page=2&amp;specialty=radiology") passes if only one of the number, next and last links carries it
+> - **test-quality · gaps 2** — th:href="${specialty == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})}"; no test opens a filtered page beyond the first
+> - **maintainability · one-place 2** — "${specialty == null} ? @{...} : @{...}" repeated in five links; "if (specialtyFilter == null)" in both findPaginated and findVets
+> - **maintainability · surprise 1** — theVetSearchShouldReturnOnlyVetsHoldingTheNamedSpecialty, while the glossary says "Avoid: Vet search, specialty search"
+> - **maintainability · test-coupling 2** — content().string(containsString("Helen Leary")) where the listVets model attribute was available; VETS_PER_PAGE = 5 copies the production page size
+> - **maintainability · test-weight 1** — theVetSearchShouldReturnNothingForASpecialtyNobodyHolds catches nothing beyond the opening-letters and named-specialty repository tests
+> - **doc-fit · stale 1** — The endpoint exists but no consumer does, in this repository or any named client.
+> - **doc-fit · contradiction 1** — ADR: "stays part of it for search"; PRD: "Three rows have since been decided ... For every other row ... remains part of the open consultation"
+> - **doc-fit · noise 1** — Filtered reads being uncached stands in the VetRepository Javadoc, the contracts row and open question 5
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for the filter case and stays part of it for search.
+> - **doc-writing · concise 1** — A consumer has since been named, which is new evidence rather than a reversal.
+> - **doc-writing · right-level 2** — A null parameter renders as an empty value rather than being dropped; the template picks between a filtered and an unfiltered link expression
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Matching lives in a Spring Data derived name ( findBySpecialtiesNameIgnoreCase ), keeping the rule out of the controller, and the deliberate non- @Cacheable  javadoc names a real unbounded-cache risk. But  filterFor  adds a blank-is-absent rule inside  VetController  as a private method, unreachable without booting the web layer — the pattern catalog's *Web controller* row calls a new controller rule a fresh violation, and the pyramid section says such a rule belongs in a unit. Tests are BDD-named and use tiered constants ( SPECIALTY_HELD_BY_TWO_VETS ,  ALL_SPACES ), with derived paging expectations, yet carry bare literals ("Douglas", "Ortega",  substring(0, 4) ,  hasSize(2) ) and one brittle whole-page  not(containsString("specialty")) . The template repeats the same  specialty == null ?  ternary five times. Documentation is thorough: ADR, NG-9 narrowing, REQ-VET-003/004, superseded note, threat row, defect row removed, vocabulary terms.
+> - **design-fit · placement 1** — private String filterFor(String specialty) in VetController decides that a blank name means every veterinarian
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; the defined term Specialty filter travels as a nullable String through controller and template
+> - **test-quality · gaps 2** — Only containsString("/vets.html?page=2&amp;specialty=radiology") from page 1; first and previous links never render, and number, next, last mask each other
+> - **test-quality · readable 1** — theVetSearchShouldReturnOnlyVetsHoldingTheNamedSpecialty calls the filter a search, a term the glossary says to avoid
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=...)} : @{/vets.html(page=...,specialty=${specialty})} is repeated in five links
+> - **maintainability · test-coupling 1** — content().string(not(containsString("specialty"))) matches the whole page markup, so any unrelated use of the word fails it
+> - **maintainability · test-weight 1** — theVetResourceShouldReturnEveryVeterinarianWhenNoSpecialtyIsGiven and theVetResourceShouldReturnEveryVeterinarianWhenTheSpecialtyIsBlank prove the same unfiltered JSON branch
+> - **doc-fit · contradiction 1** — ADR: "stays part of it for search"; PRD: "Three rows have since been decided" and only "every other row" remains in consultation
+> - **doc-fit · noise 2** — The REQ-VET-002 to REQ-VET-003 reinstatement is explained in the ADR context, options and decision, the Superseded list, and Open Questions
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for the filter case and stays part of it for search.
+> - **doc-writing · concise 1** — A consumer has since been named, which is new evidence rather than a reversal.
+> - **doc-writing · exact 1** — The distinction between a search and a filter is now load-bearing
+> - **doc-writing · right-level 1** — A null parameter renders as an empty value rather than being dropped; the template picks between a filtered and an unfiltered link expression
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.75 · doc-writing 2.25
 
-> Filtering lands on the repository as derived queries (VetRepository.findBySpecialtiesNameIgnoreCase, paged and unpaged), the right seam, and the cache exclusion is justified in place. But the blank-to-absent rule sits in the controller's filterFor(), a fresh rule in a layer the catalog's Web controller row bars, and it is unit-testable without the framework; the null-branch is also duplicated in findPaginated() and findVets(). The template repeats the same specialty ternary five times. Tests are behavior-named and phase-structured, with derived expectations (getTotalPages() == VETS_HOLDING_THAT_SPECIALTY / ONE_VET_PER_PAGE) and an encoding test, but assert bare literals "Douglas"/"Ortega"/"Helen Leary" and build PageImpl inline rather than behind a factory. Documentation is thorough: ADR, NG-9 narrowing, REQ-VET-003/004, vocabulary, contracts, threat row, stale defect removed, question count corrected.
+> - **design-fit · placement 1** — VetController.filterFor: "return stripped.isEmpty() ? null : stripped;" decides in the web handler that a blank specialty means every veterinarian
+> - **design-fit · model 2** — "or to {@code null} when the request names no specialty"; null String specialtyFilter passes through findPaginated, findVets, addPaginationModel and the template
+> - **test-quality · gaps 2** — Only containsString("/vets.html?page=2&amp;specialty=radiology") from page 1; first and previous links never render, and one correct link hides broken next or last
+> - **test-quality · readable 1** — theVetSearchShouldReturnOnlyVetsHoldingTheNamedSpecialty: names say "VetSearch", which the glossary's Specialty filter entry says to avoid
+> - **maintainability · one-place 2** — "${specialty == null} ? @{/vets.html(page=...)} : @{/vets.html(page=...,specialty=${specialty})}" is repeated in five pagination links
+> - **maintainability · surprise 1** — "private String filterFor(String specialty)": the name does not say it strips the value and turns blank into null
+> - **maintainability · test-coupling 1** — "private static final int VETS_PER_PAGE = 5;" copies the controller's page size; links are matched as raw markup "page=2&amp;specialty=radiology"
+> - **maintainability · test-weight 1** — theVetResourceShouldBeEmptyWhenNoVeterinarianHoldsTheSpecialty stubs an empty result and exercises the same branch as the named-specialty test
+> - **doc-fit · contradiction 1** — ADR: "stays part of it for search"; PRD: "Three rows have since been decided... For every other row... remains part of the open consultation"
+> - **doc-fit · noise 2** — REQ-VET-002's withdrawal and the reinstatement as REQ-VET-003 are explained in ADR Context, Options and Decision, the PRD Superseded list and Open Questions
+> - **doc-writing · clear 2** — "A term marked *owner term* came from the owner... A human has confirmed it as canonical."; "The filter is requested rather than chosen from the page."; "yields the filter case explicitly"
+> - **doc-writing · concise 1** — "A consumer has since been named, which is new evidence rather than a reversal."
+> - **doc-writing · exact 1** — "The distinction between a search and a filter is now load-bearing"
+> - **doc-writing · right-level 1** — System design: "A null parameter renders as an empty value rather than being dropped; the template picks between..."; PRD: "behaves as it did before the filter existed"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

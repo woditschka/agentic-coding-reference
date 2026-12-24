@@ -68,28 +68,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 2.25 (±0.25) | 2.75 (±0.25) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.64. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Placement is sound. Two derived queries  findDistinctBySpecialtiesNameIgnoreCase  on VetRepository are left uncached, and an ADR records why.  namedSpecialty  normalizes the parameter at binding, which the Web controller row allows. Page links use link-expression parameters, not concatenation. The template repeats the  hasSpecialty ? … : …  ternary on all five links, adding avoidable noise. Tests have BDD names, clear phases and named constants, with real-JPA repository coverage and a whole-page blank comparison. New tests still lean on Mockito  argThat / eq  stubs and build  Specialty  directly in  giveARadiologistASecondSpecialtyNamed . The 'every link kind' comment overstates the assertions, which check only prev/next. Docs are thorough: NG-9 ADR, REQ-VET-003, Superseded entry, known-defect row removed, contracts and security tables updated.
+> - **test-quality · proof 1** — theSpecialtyFilterShouldPageTheNarrowedVets: assertThat(firstPage.getContent()).hasSize(ONE_VET_PER_PAGE) checks counts, never which vets are listed
+> - **test-quality · gaps 2** — "A non-blank value is kept verbatim" and "Deliberately uncached": no test sends a padded specialty or checks that filtered reads bypass the cache
+> - **maintainability · one-place 2** — "${hasSpecialty} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" is repeated in all five page links of vetList.html
+> - **maintainability · surprise 1** — "A null link parameter renders as a bare "specialty" name": the hasSpecialty ternary is understandable only through this comment
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?" + PAGE + "=" + page + "&amp;" + SPECIALTY + "=" + encodedSpecialty + "\""
+> - **maintainability · test-weight 1** — theVetListShouldBeEmptyWhenNoVetHoldsTheNamedSpecialty stubs an empty result and re-proves the delegation of theVetListShouldHoldOnlyVetsHoldingTheNamedSpecialty
+> - **doc-fit · stale 1** — "The vet repository's read methods are cached with no eviction configured."
+> - **doc-fit · noise 2** — The unclamped page-number cache key is explained in the ADR Context, ADR Consequences, the risk table row and open question 5
+> - **doc-writing · clear 1** — "The match joins the specialties apart from the collection a veterinarian carries; a narrowed veterinarian keeps every specialty they hold."
+> - **doc-writing · concise 1** — "The unclamped page-number key stays an open exposure, outside this decision." repeats the ADR's own Context paragraph
+> - **doc-writing · exact 1** — "The veterinarian tables are small, and the application never writes them."
+> - **doc-writing · right-level 1** — PRD edge case: "(Retired 2026-09-12.) This item recorded the machine-readable list as a defect carrying no requirement."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> The design fits the existing layers.  namedSpecialty  does only binding normalization in VetController, the repository uses derived  findDistinctBySpecialtiesNameIgnoreCase  queries, and the cache bypass is recorded in an ADR. The main debt is in vetList.html: the  ${hasSpecialty} ? @{...specialty=...} : @{...}  ternary is copied across five links. The new tests follow the  the{Subject}Should{Outcome}  naming and use named constants, the  aVetHolding  factory and derived expectations such as  SEEDED_RADIOLOGIST_LAST_NAMES.size() . However, they add new Mockito  argThat / eq  stubs,  giveARadiologistASecondSpecialtyNamed  builds  Specialty  directly, and a narrating comment sits above the test  theVetDirectoryPageLinksShouldKeepTheSpecialty . The documentation is thorough: NG-9 is narrowed by ADR, REQ-VET-003 is minted, REQ-VET-002 stays withdrawn, and the Known Defects row, overview and security rows are all updated.
+> - **test-quality · gaps 2** — "A non-blank value is kept verbatim" and "Deliberately uncached": no test fails if the value is trimmed or @Cacheable is added.
+> - **maintainability · one-place 2** — "${hasSpecialty} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)}" repeated in all five page links
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?" + PAGE + "=" + page + "&amp;" + SPECIALTY + "=" + encodedSpecialty + "\"";
+> - **maintainability · test-weight 1** — theVetDirectoryShouldShowANarrowedVetWithEverySpecialtyTheyHold repeats theSpecialtyFilterShouldKeepEverySpecialtyANarrowedVetHolds at web level with a mocked repository
+> - **doc-fit · stale 1** — "The vet repository's read methods are cached with no eviction configured."
+> - **doc-fit · contradiction 1** — "The veterinarian list is the one machine-readable surface" against outputs "the machine-readable veterinarian list; Spring Boot Actuator endpoints"
+> - **doc-fit · noise 2** — Unclamped page-number cache key explained in ADR Context, ADR Consequences, the risk table row and Open Question 5
+> - **doc-writing · clear 1** — "The match joins the specialties apart from the collection a veterinarian carries; a narrowed veterinarian keeps every specialty they hold."
+> - **doc-writing · concise 1** — "The filter adds no new way to grow the cache, so the change leaves the application no weaker than the baseline"
+> - **doc-writing · exact 1** — "Every vendor matches alike." and "The veterinarian tables are small" are stated with nothing behind them
+> - **doc-writing · right-level 2** — "*(Retired 2026-09-12.)* This item recorded the machine-readable list as a defect"; "Narrowed 2026-09-12"; "no link concatenates or preprocesses it"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.75 · doc-writing 3.25
 
-> The design fits the project. VetController only normalizes the parameter ( namedSpecialty , which is binding) and hands the match to derived VetRepository queries ( findDistinctBySpecialtiesNameIgnoreCase ). The ADR explains why these reads are uncached. The template repeats one ternary across five links ( ${hasSpecialty} ? @{...specialty=...} : @{...} ), which is avoidable duplication. The tests follow the BDD naming rule, use the  aVetHolding  factory and named constants, and cover case-insensitivity, prefix mismatch, blank values, encoding and pagination against the real repository. The new controller tests still depend heavily on Mockito stubs and  argThat  matchers. The docs are thorough: NG-9 is narrowed through an ADR, REQ-VET-003 is minted, and REQ-VET-002 and the known-defects row are updated. However, Open Question 5 still says the repository's read methods are cached, though the filtered reads are not.
+> - **test-quality · proof 1** — theSpecialtyFilterShouldPageTheNarrowedVets: assertThat(firstPage.getContent()).hasSize(ONE_VET_PER_PAGE) checks a count, never which vet is listed
+> - **test-quality · gaps 2** — "The specialty-filtered reads carry no cache." No test fails if @Cacheable("vets") is added to the filtered reads
+> - **maintainability · one-place 2** — th:href="${hasSpecialty} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)}" — the same conditional is repeated in all five page links
+> - **maintainability · surprise 1** — A null link parameter renders as a bare "specialty" name, so each link names the specialty only when a filter applies.
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?" + PAGE + "=" + page + "&amp;" + SPECIALTY + "=" + encodedSpecialty + "\""; ties tests to parameter order and escaping
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty catches the same defect as theVetDirectoryShouldPageTheNarrowedList
+> - **doc-fit · stale 1** — "The vet repository's read methods are cached with no eviction configured."
+> - **doc-fit · noise 2** — "The paged unfiltered read is still keyed on an unclamped page number" — also in the cache ADR's Context and Consequences and in Open Question 5
+> - **doc-writing · clear 1** — "The match joins the specialties apart from the collection a veterinarian carries; a narrowed veterinarian keeps every specialty they hold."
+> - **doc-writing · concise 1** — "so the change leaves the application no weaker than the baseline in  security-principles.md  § Realization"
+> - **doc-writing · exact 1** — "The veterinarian tables are small"
+> - **doc-writing · right-level 1** — "*(Retired 2026-09-12.)* This item recorded the machine-readable list as a defect carrying no requirement."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

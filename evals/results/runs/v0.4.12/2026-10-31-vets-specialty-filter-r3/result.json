@@ -27,6 +27,50 @@
     "insertions": 707,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.9006,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Matching lives in one parameterized query (`VetRepository.findBySpecialtyName`, LOWER on both sides, EXISTS subquery keeps specialties whole), with the controller only binding/normalizing \u2014 right layer, no new controller rule, and both surfaces share the method. Mild smells: the vendor-specific NUL guard sits in `VetController.findHolders`, the hasText branch repeats in three places, and JSON reuses the paged method via `Pageable.unpaged()`. Tests are BDD-named, mock-free, use named defaults (`aVet()`, `aSpecialty()` with unique suffix) and real repository/template; but `UNFILTERED_URI = DIRECTORY_PATH` and `JSON_UNFILTERED_URI = JSON_PATH` are dead aliases, three HOLDERS_* constants overlap, `LINKS_ON_A_MIDDLE_PAGE` hides page-size coupling, and `theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres` asserts only HTTP 200, not emptiness. Docs are complete: NG-9 narrowed, NG-10 and REQ-VET-003/004 minted, withdrawn REQ-VET-002 kept, stale defect row removed, vocabulary and ADRs added.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Matching lives in one parameterized `VetRepository.findBySpecialtyName` query with explicit LOWER on both sides, and `VetController` only binds/normalizes \u2014 squarely the Web controller row. Deductions: the `NUL_CHARACTER` guard in `findHolders` puts a PostgreSQL driver detail in the entry point, and `StringUtils.hasText(specialty)` is evaluated twice per request. Tests use the sanctioned MockMvc harness with real repository, cache and template, behavior names, named defaults `aVet()`/`aSpecialty()`, and derived expectations (`(long) vetRepository.findAll().size()`). But `HOLDERS_SPANNING_TWO_PAGES = 6`, `HOLDERS_SPANNING_THREE_PAGES = 11` and `LINKS_ON_A_MIDDLE_PAGE = 6` silently encode the controller's `pageSize = 5` \u2014 the hidden-coupling case the principles name \u2014 and aliases like `UNFILTERED_URI = DIRECTORY_PATH` plus `SOME_SPECIALTY_NAME = \"some specialty \"` add noise. Docs: NG-9 narrowed, NG-10, REQ-VET-003/004, superseded note, two ADRs, contracts, defects and vocabulary all current; no stale claim survives.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Matching lives in one parameterized query (`VetRepository.findBySpecialtyName`, explicit LOWER on both sides, stable ORDER BY), shared by both surfaces; the controller only binds and normalizes blank values, which the Web controller row sanctions, and no new type or layer appears. The NUL guard in `VetController.findHolders` pushes a vendor quirk up into the web layer \u2014 documented, but still a silent empty result. Tests are behavior-named, four-phase, mock-free, built through `aVet()`/`aSpecialty()` with unique suffixes. Weaknesses: `HOLDERS_SPANNING_TWO_PAGES = 6`, `LINKS_ON_A_MIDDLE_PAGE = 6` and `SECOND_PAGE_LINK` silently encode the production page size \u2014 the hidden coupling the principles name; `UNFILTERED_URI = DIRECTORY_PATH` is redundant; the Postgres NUL test asserts only HTTP 200 despite promising an empty list. Documentation is current throughout, including the retired defect row.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-10-31T03:00:00+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,508 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.9006,
+    "cost_usd": 0.7504,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 4.0,
+      "doc_fit": 2.75,
+      "doc_writing": 2.25,
+      "maintainability": 2.5,
+      "test_quality": 2.25
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Matching lives in one parameterized query (`VetRepository.findBySpecialtyName`, LOWER on both sides, EXISTS subquery keeps specialties whole), with the controller only binding/normalizing \u2014 right layer, no new controller rule, and both surfaces share the method. Mild smells: the vendor-specific NUL guard sits in `VetController.findHolders`, the hasText branch repeats in three places, and JSON reuses the paged method via `Pageable.unpaged()`. Tests are BDD-named, mock-free, use named defaults (`aVet()`, `aSpecialty()` with unique suffix) and real repository/template; but `UNFILTERED_URI = DIRECTORY_PATH` and `JSON_UNFILTERED_URI = JSON_PATH` are dead aliases, three HOLDERS_* constants overlap, `LINKS_ON_A_MIDDLE_PAGE` hides page-size coupling, and `theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres` asserts only HTTP 200, not emptiness. Docs are complete: NG-9 narrowed, NG-10 and REQ-VET-003/004 minted, withdrawn REQ-VET-002 kept, stale defect row removed, vocabulary and ADRs added.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML page with non-blank specialty lists only its holders",
+            "proven_by": "theVetDirectoryShouldShowOnlyVeterinariansHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "HTML page with absent, empty or whitespace value lists every vet",
+            "proven_by": "theVetDirectoryShouldListEveryVeterinarianWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "Specialty enters the model only when it has text",
+            "proven_by": "theVetDirectoryShouldListEveryVeterinarianWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "Pagination applies to the filtered list",
+            "proven_by": "theVetDirectoryShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "NUL value is answered with an empty result and no query",
+            "proven_by": "theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres"
+          },
+          {
+            "condition": "JSON with non-blank specialty returns only holders, unpaged",
+            "proven_by": "theVetJsonDocumentShouldCarryOnlyHoldersOfTheRequestedSpecialtyForAnExactOrLetterCaseVariantValueWithoutPaging"
+          },
+          {
+            "condition": "JSON with absent, empty or whitespace value returns every vet",
+            "proven_by": "theVetJsonDocumentShouldListEveryVeterinarianWithTheirSpecialtiesAtOnceWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "Query folds letter case on both sides",
+            "proven_by": "theSpecialtyFilterShouldMatchIgnoringLetterCaseUnderEverySupportedDatabase"
+          },
+          {
+            "condition": "Query compares the whole name; prefix, padded and unknown names match nothing",
+            "proven_by": "theVetDirectoryShouldShowAnEmptyListForAPrefixASpacePaddedNameAnUnknownNameOrANulCharacter"
+          },
+          {
+            "condition": "Existence subquery returns each vet once with every specialty",
+            "proven_by": "theSpecialtyFilterShouldListAVeterinarianOnceWithEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Filtered results are ordered by vet id",
+            "proven_by": "theVetDirectoryShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Filtered reads never create vets cache entries",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty when filtered",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyFilterPreservingReservedCharacters"
+          },
+          {
+            "condition": "Unfiltered pagination links omit the specialty parameter",
+            "proven_by": "theVetDirectoryShouldListEveryVeterinarianWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "Rewritten first, previous, next and last links target the right page on middle pages",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.0,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "PostgreSQL refuses this character in a string parameter, so no name can hold it.",
+            "why_false": "The application also supports H2 and MySQL; PostgreSQL's refusal does not show that no name there can hold it."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (specialty.contains(NUL_CHARACTER)) { return Page.empty(pageable); } in VetController, a PostgreSQL storage limitation handled in the web layer",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres asserts only getStatusCode() isEqualTo(HttpStatus.OK), never the empty list",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "No test fails if findBySpecialtyName becomes @Cacheable; link test asserts only isNotEmpty().isSubsetOf(holderIds), never each link's target page",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "HOLDERS_SPANNING_TWO_PAGES = 6 and HOLDERS_BEYOND_ONE_PAGE = 6 sit in a long constant block, with the page size of 5 never stated",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "containsOnly(SECOND_PAGE_LINK) holds only while the seed data has six to ten vets, which the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "StringUtils.hasText(specialty) decides blank-means-no-filter separately in showVetList, findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"specialtyFilter=${specialty != null ? {specialty} : {}}\" needs its comment: \"A null link parameter still renders as \"specialty=\"\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldKeepEachRequestsOwnResult and theVetJsonDocumentShouldKeepEachRequestsOwnResult largely repeat the only-holders tests over the same query",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Filtered reads are never cached\" recurs in the ADR, Specialty filter paragraph, contract table, Scale and Load, Limits, threat table and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"narrows a surface of the Veterinarian directory that honors it; the requirements state which surfaces do\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The owner stated no reason for either decision, so this record gives none beyond the quotes.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The directory's size makes that cost negligible\", while Scale and Load says \"deployed figure unrecorded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"On a MySQL database set up with the project's own user script, a trailing space still matches\"; \"behaves as it did before the filter existed\" (twice)",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 3.25
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Matching lives in one parameterized `VetRepository.findBySpecialtyName` query with explicit LOWER on both sides, and `VetController` only binds/normalizes \u2014 squarely the Web controller row. Deductions: the `NUL_CHARACTER` guard in `findHolders` puts a PostgreSQL driver detail in the entry point, and `StringUtils.hasText(specialty)` is evaluated twice per request. Tests use the sanctioned MockMvc harness with real repository, cache and template, behavior names, named defaults `aVet()`/`aSpecialty()`, and derived expectations (`(long) vetRepository.findAll().size()`). But `HOLDERS_SPANNING_TWO_PAGES = 6`, `HOLDERS_SPANNING_THREE_PAGES = 11` and `LINKS_ON_A_MIDDLE_PAGE = 6` silently encode the controller's `pageSize = 5` \u2014 the hidden-coupling case the principles name \u2014 and aliases like `UNFILTERED_URI = DIRECTORY_PATH` plus `SOME_SPECIALTY_NAME = \"some specialty \"` add noise. Docs: NG-9 narrowed, NG-10, REQ-VET-003/004, superseded note, two ADRs, contracts, defects and vocabulary all current; no stale claim survives.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML: non-blank specialty selects the filtered query",
+            "proven_by": "theVetDirectoryShouldShowOnlyVeterinariansHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "HTML: absent, empty or whitespace value lists every vet",
+            "proven_by": "theVetDirectoryShouldListEveryVeterinarianWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "HTML: specialty model attribute is set only for a non-blank value",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyFilterPreservingReservedCharacters; theVetDirectoryShouldListEveryVeterinarianWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "HTML: filtered list is paginated",
+            "proven_by": "theVetDirectoryShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "NUL value is answered empty without querying",
+            "proven_by": "theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres"
+          },
+          {
+            "condition": "JSON: non-blank specialty returns all holders, unpaged",
+            "proven_by": "theVetJsonDocumentShouldCarryOnlyHoldersOfTheRequestedSpecialtyForAnExactOrLetterCaseVariantValueWithoutPaging"
+          },
+          {
+            "condition": "JSON: absent, empty or whitespace value lists every vet",
+            "proven_by": "theVetJsonDocumentShouldListEveryVeterinarianWithTheirSpecialtiesAtOnceWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "Query ignores letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchIgnoringLetterCaseUnderEverySupportedDatabase"
+          },
+          {
+            "condition": "Query matches the whole name, not a prefix or padded name",
+            "proven_by": "theVetDirectoryShouldShowAnEmptyListForAPrefixASpacePaddedNameAnUnknownNameOrANulCharacter"
+          },
+          {
+            "condition": "Query returns each vet once with every specialty",
+            "proven_by": "theSpecialtyFilterShouldListAVeterinarianOnceWithEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Query orders results by vet id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads are never cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty value",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyFilterPreservingReservedCharacters"
+          },
+          {
+            "condition": "Unfiltered links omit the specialty parameter",
+            "proven_by": "theVetDirectoryShouldListEveryVeterinarianWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "Rewritten first and previous links target the correct page number",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "ubiquitous-language.md: \"Every term here was extracted from persisted types, table names, seed data, message-bundle keys, and page text during the bootstrap survey.\"",
+            "why_false": "Veterinarian directory and Specialty filter were added from the owner's request, as the sentence appended to the same paragraph says."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "VetController: \"PostgreSQL refuses this character in a string parameter\"; if (specialty.contains(NUL_CHARACTER)) return Page.empty(pageable)",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres asserts only getStatusCode() isEqualTo(HttpStatus.OK), never the empty list",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "No test fails if findBySpecialtyName becomes @Cacheable, loses \"ORDER BY vet.id\", or the first/previous links target a wrong page",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldMatchIgnoringLetterCaseUnderEverySupportedDatabase, repeated in three classes that each exercise one database",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "containsOnly(SECOND_PAGE_LINK) holds only while the unnamed seed data fills exactly two pages",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "StringUtils.hasText(specialty) decides \"blank means no filter\" separately in showVetList, findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"specialtyFilter=${specialty != null ? {specialty} : {}}\" needs the comment \"an empty list renders nothing\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldKeepEachRequestsOwnResult and its JSON twin largely repeat the only-holders tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Every term here was extracted from persisted types, table names, seed data, message-bundle keys, and page text during the bootstrap survey.\"",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Filtered reads are never cached\" is restated in the ADR, Specialty filter paragraph, Scale table, Limits, threat table and repository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "Edge case 5 mixes the rule, an open question and a defect: \"The requirement is the bar; see system-design.md#persistence\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The owner stated no reason for either decision, so this record gives none beyond the quotes.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The directory's size makes that cost negligible\", while the design says \"deployed figure unrecorded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"it behaves as it did before the filter existed\" (twice); design: \"an unfiltered page's links stay as they were\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Matching lives in one parameterized query (`VetRepository.findBySpecialtyName`, explicit LOWER on both sides, stable ORDER BY), shared by both surfaces; the controller only binds and normalizes blank values, which the Web controller row sanctions, and no new type or layer appears. The NUL guard in `VetController.findHolders` pushes a vendor quirk up into the web layer \u2014 documented, but still a silent empty result. Tests are behavior-named, four-phase, mock-free, built through `aVet()`/`aSpecialty()` with unique suffixes. Weaknesses: `HOLDERS_SPANNING_TWO_PAGES = 6`, `LINKS_ON_A_MIDDLE_PAGE = 6` and `SECOND_PAGE_LINK` silently encode the production page size \u2014 the hidden coupling the principles name; `UNFILTERED_URI = DIRECTORY_PATH` is redundant; the Postgres NUL test asserts only HTTP 200 despite promising an empty list. Documentation is current throughout, including the retired defect row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML: blank or absent specialty falls back to the unfiltered list",
+            "proven_by": "theVetDirectoryShouldListEveryVeterinarianWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "HTML: non-blank specialty lists only its holders",
+            "proven_by": "theVetDirectoryShouldShowOnlyVeterinariansHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "HTML: pagination applies to the filtered list",
+            "proven_by": "theVetDirectoryShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Model carries specialty only when it is non-blank",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyFilterPreservingReservedCharacters; theVetDirectoryShouldListEveryVeterinarianWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "NUL value is answered empty without querying",
+            "proven_by": "theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres (status), H2 empty-list tests (content)"
+          },
+          {
+            "condition": "JSON: blank or absent specialty returns every veterinarian",
+            "proven_by": "theVetJsonDocumentShouldListEveryVeterinarianWithTheirSpecialtiesAtOnceWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "JSON: non-blank specialty returns only holders, unpaged",
+            "proven_by": "theVetJsonDocumentShouldCarryOnlyHoldersOfTheRequestedSpecialtyForAnExactOrLetterCaseVariantValueWithoutPaging"
+          },
+          {
+            "condition": "Query folds letter case on both sides",
+            "proven_by": "theSpecialtyFilterShouldMatchIgnoringLetterCaseUnderEverySupportedDatabase"
+          },
+          {
+            "condition": "Query compares the whole name, not a prefix",
+            "proven_by": "theVetDirectoryShouldShowAnEmptyListForAPrefixASpacePaddedNameAnUnknownNameOrANulCharacter"
+          },
+          {
+            "condition": "Exists subquery yields each vet once with all specialties",
+            "proven_by": "theSpecialtyFilterShouldListAVeterinarianOnceWithEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Filtered results are ordered by vet id",
+            "proven_by": "theVetDirectoryShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Trailing space on the value does not match under default MySQL",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Links carry the encoded specialty when filtered",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyFilterPreservingReservedCharacters"
+          },
+          {
+            "condition": "Links omit specialty when unfiltered",
+            "proven_by": "theVetDirectoryShouldListEveryVeterinarianWithoutTheParameterOrWithAnEmptyOrWhitespaceOnlyValue"
+          },
+          {
+            "condition": "Rewritten first and previous links target the right page number",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "Every filtered request reaches the database.",
+            "why_false": "The same ADR and VetController answer a NUL value without querying."
+          },
+          {
+            "statement": "PostgreSQL refuses this character in a string parameter, so no name can hold it.",
+            "why_false": "The PostgreSQL limit says nothing about names stored in the supported H2 or MySQL databases."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (specialty.contains(NUL_CHARACTER)) { return Page.empty(pageable); } in VetController: a PostgreSQL limitation decides the result in the web layer",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldCompareAPaddedNameAsGivenUnderMySql uses \" radiology \"; the leading space prevents a match even if MySQL ignores trailing spaces",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "allSatisfy(... isNotEmpty().isSubsetOf(holderIds)): no test checks which page the rewritten first and previous links target",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldMatchIgnoringLetterCaseUnderEverySupportedDatabase in each class runs against only one database",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "containsOnly(SECOND_PAGE_LINK) relies on the seeded vets filling exactly two pages, which the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "StringUtils.hasText(specialty) decides blank-means-no-filter separately in showVetList, findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"specialtyFilter=${specialty != null ? {specialty} : {}}\" needs the comment \"an empty list renders nothing\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldNotMatchAVeterinarianHoldingNoSpecialty sends \"none\", largely repeating the UNKNOWN_NAME case",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Every filtered request reaches the database.\" versus \"VetController answers such a value without querying\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Filtered reads are never cached\" recurs in the ADR, Specialty filter paragraph, Scale and Load table, Limits, threat table and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"its wording left filtering the veterinarian directory unaddressed at best and excluded at worst\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The owner stated no reason for either decision, so this record gives none beyond the quotes.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The directory's size makes that cost negligible.\" while the deployed figure is \"unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then it behaves as it did before the filter existed\" (twice in the PRD); \"an unfiltered page's links stay as they were\" in the design",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.25
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.0,
+      "maintainability": 1.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-10-31-vets-specialty-filter-r3",

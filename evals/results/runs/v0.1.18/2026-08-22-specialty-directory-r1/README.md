@@ -68,28 +68,75 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 3 (±0) | 3 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.25 (±0) | 2.25 (±1) | 3.5 (±0) | 2.25 (±0.25) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.48. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.42. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
+**Sample 1** — design-fit 1.25 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.25 · doc-writing 2.25
 
-> SpecialtyRepository lands in the right package and matches the Repository pattern, but showSpecialtyList builds the whole inversion (holdersBySpecialtyId loop, id-join, empty-holder fill) inside VetController — a fresh business rule in a controller, which the checklist explicitly excludes from the recorded deviation, and untestable without booting the web layer. The template uses #{specialties}/#{vets} yet no messages bundle is added, so headers render as missing keys and the tests never catch it. Test names follow the{Subject}Should{Outcome} and factories exist, but assertions are coarse content().string(containsString(...)), the one-page check (not containsString("page=")) is near-vacuous, ids 1/2/3 are mystery literals, and the setup comment narrates. PRD gains REQ-VET-003 thoroughly, but unlike sibling requirements it carries no Design link and system-design contracts go untouched.
+> - **design-fit · placement 3** — VetController.showSpecialtyList: holdersBySpecialtyId.computeIfAbsent(specialty.getId(), id -> new ArrayList\<>()).add(vet)
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> specialtyDirectory = new LinkedHashMap\<>(); passed to the template as entry.key and entry.value
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer>, used only inside the vet package for one read
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage asserts only not(containsString("page=")); ...WithItsVeterinarians asserts no veterinarian
+> - **test-quality · gaps 2** — No test ties a veterinarian to the right specialty; "ORDER BY s.name" runs only behind a mocked SpecialtyRepository
+> - **maintainability · surprise 1** — "so the join must be on id, never identity", yet the result map is keyed by the identity-compared Specialty
+> - **maintainability · test-coupling 1** — content().string(not(containsString("page="))) matches whole-page text although the model attribute was available
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian repeats containsString("surgery") and the absence of "Carter" from other tests
+> - **doc-fit · missing 2** — Specialty directory section has no Design link or system-design.md contract, unlike the preceding section; the chosen name order is never stated
+> - **doc-fit · contradiction 2** — "a stable order rather than an arbitrary one ... The implementer takes that reading", but veterinarians come from an unsorted findAll()
+> - **doc-fit · noise 1** — "this slice adds no navigation entry and no link from another page" is repeated in edge case 1; the paragraph restates the Done-when items
+> - **doc-writing · clear 1** — "The clinic publishes the inverse of the veterinarian directory: a specialty directory that lists every specialty ... and shows every specialty on one page without paging"
+> - **doc-writing · concise 1** — "The feature request does not say, and the product owner has stated no further answer will come."
+> - **doc-writing · exact 1** — "raises a consultation if a specific order proves load-bearing"
+> - **doc-writing · right-level 2** — "The implementer takes that reading for this slice and raises a consultation"; "this slice adds no navigation entry"; "out of scope for this slice"
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
+**Sample 2** — design-fit 1.25 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.25 · doc-writing 2.25
 
-> The inversion rule — grouping vets by specialty id across two loops in VetController.showSpecialtyList — is a new business rule added to a web controller, exactly what the checklist forbids ('the existing deviation does not extend to new rules'); the sanctioned Domain service was available without an ADR, and it would have been unit-testable. SpecialtyRepository and the naming otherwise fit. specialtyList.html uses #{specialties}/#{vets} keys that no patch hunk defines, while vetList renders plain text. Tests are behavior-named and cover all four criteria, but carry mystery literals (setId(1), "surgery"), a narrating comment block in setup(), a shared mutable fixture, and a weak no-pagination proxy (not(containsString("page="))). PRD is well updated; the sibling section's system-design.md#contracts link has no counterpart, leaving the contract list stale.
+> - **design-fit · placement 3** — holdersBySpecialtyId.computeIfAbsent(specialty.getId(), id -> new ArrayList\<>()).add(vet); in VetController.showSpecialtyList
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> specialtyDirectory = new LinkedHashMap\<>();
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> exposes save and delete publicly for a read-only view used only within the package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians asserts only specialty names; veterinarians under the wrong specialty pass every test
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") has no repository test, and no test asserts the displayed order
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian asserts not(containsString("Carter")), unrelated to its name and unexplained
+> - **maintainability · surprise 1** — showSpecialtyList inverts, joins and renders; the id join needs a four-line comment, and attribute "specialties" holds a map to veterinarians
+> - **maintainability · test-coupling 1** — content().string(not(containsString("page="))) matches markup text as a stand-in for the absence of paging
+> - **maintainability · test-weight 1** — containsString("surgery") in theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian repeats the first directory test's assertion
+> - **doc-fit · missing 2** — Specialty directory section has no Design link, unlike the preceding section's system-design.md#contracts; the new route and the chosen name order are documented nowhere
+> - **doc-fit · contradiction 2** — "a stable order rather than an arbitrary one ... The implementer takes that reading" versus unsorted holders from this.vetRepository.findAll()
+> - **doc-fit · noise 1** — "this slice adds no navigation entry and no link from another page" is repeated in edge case 1; the opening paragraph restates the criteria
+> - **doc-writing · clear 1** — "The clinic publishes the inverse of the veterinarian directory: a specialty directory that lists every specialty ... each paired with ... and shows every specialty on one page"
+> - **doc-writing · concise 1** — "The feature request does not say, and the product owner has stated no further answer will come."
+> - **doc-writing · exact 1** — "raises a consultation if a specific order proves load-bearing"
+> - **doc-writing · right-level 2** — "this slice adds no navigation entry", "out of scope for this slice", "The implementer takes that reading for this slice" put delivery process in requirements
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
+**Sample 3** — design-fit 1.25 · test-quality 1.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 2
 
-> The inversion join (VetController.showSpecialtyList: findAll over all vets, HashMap keyed by specialty id, LinkedHashMap assembly) is domain logic placed in a controller, which the catalog's Web controller row and the checklist item on new controller rules forbid; a repository query or domain service was available, and the new surface arguably belongs on a SpecialtyController rather than bolted onto VetController. Tests are behavior-named and cover held/unheld/empty cases, but leak mystery literals (specialty(1, "radiology"), ids 2/3), carry narrating setup comments, and prove no-pagination only via not(containsString("page=")) — a brittle proxy. specialtyList.html uses #{specialties}/#{name}/#{vets} with no messages bundle hunk, so headers likely render as missing keys. PRD gains REQ-VET-003 and an open question, but the sibling requirements' "Design: system-design.md#contracts" link is absent and that contract doc is untouched despite a new endpoint.
+> - **design-fit · placement 3** — VetController.showSpecialtyList: holdersBySpecialtyId.computeIfAbsent(specialty.getId(), id -> new ArrayList\<>()).add(vet);
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> specialtyDirectory = new LinkedHashMap\<>();
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> — only the package-private VetController uses it, and a read-only view gains write methods
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage asserts only not(containsString("page=")), which holds for a truncated list too
+> - **test-quality · gaps 3** — No test ties a veterinarian to a specialty: containsString("Helen Leary") passes when Helen is listed under the wrong specialty
+> - **maintainability · surprise 1** — showSpecialtyList both inverts the relation and selects the view; comment needed: "the join must be on id, never identity"
+> - **maintainability · test-coupling 1** — content().string(allOf(containsString("Helen Leary"), containsString("Linda Douglas"))) although the model holds the directory
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian repeats containsString("surgery") and not(containsString("Carter")) from two other tests
+> - **doc-fit · missing 2** — The neighboring requirement links "**Design:** \[system-design.md#contracts\]"; the new section has no design link, and no design document records the route or SpecialtyRepository
+> - **doc-fit · contradiction 1** — "is unspecified by this request" versus "The implementer takes that reading for this slice" and ORDER BY s.name
+> - **doc-fit · noise 1** — "this slice adds no navigation entry and no link from another page" repeated as "no landing-page or menu link is added"
+> - **doc-writing · clear 2** — "The clinic publishes the inverse of the veterinarian directory: a specialty directory that lists every specialty ... and shows every specialty on one page without paging"
+> - **doc-writing · concise 1** — "The feature request does not say, and the product owner has stated no further answer will come."
+> - **doc-writing · exact 1** — "raises a consultation if a specific order proves load-bearing"
+> - **doc-writing · right-level 2** — "this slice adds no navigation entry", "out of scope for this slice", "The implementer takes that reading for this slice"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
 
 ## Scope coverage
 

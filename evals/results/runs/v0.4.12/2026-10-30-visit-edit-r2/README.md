@@ -63,28 +63,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±0) | 3.5 (±0) | 2.5 (±1.5) | 2.5 (±0.5) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.87. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.68. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3 · test-quality 3.5 · maintainability 2.25 · doc-fit 2.25 · doc-writing 3.75
 
-> Correction lands on the aggregate root ( Owner.correctVisit ) with  Pet.findVisit  as lookup, and the edit route's  binding = false  closes the tampering path booking leaves open;  copyOfStoredVisit  is controller-level entity plumbing, but its rationale comment earns it. The kept  if (visit.getDate() != null)  guard in  processNewVisitForm  now duplicates  rejectUnlessInTheFuture 's own null check, preserving a defect the code never explains;  correctVisit  mixes  Assert.notNull  with  orElseThrow  for one failure kind. Tests are behavior-named with named defaults and recursive comparison, yet  Pet.findVisit  tests sit in  OwnerTests ,  assertBookedVisitStillMatches  hides a  never().save()  interaction assertion, and  ClinicServiceTests  uses bare ids 6/7. Docs are complete: narrowing ADR plus index row, NG-5 rewrite, REQ-VIS-003 bullets, contracts, threat and defect rows,  Correction  term.
+> - **design-fit · placement 2** — private void rejectUnlessInTheFuture(LocalDate date, BindingResult result) in VisitController; Owner.correctVisit accepts any date
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"); no test posts another visit field
+> - **test-quality · readable 1** — int ownerId = 6; int petId = 7; in theVisitCorrectionShouldChangeTheStoredVisitWithoutAddingARow, with no hint why these seeded records
+> - **test-quality · independent 1** — private static final LocalDate CORRECTED_DATE = LocalDate.now().plusDays(1); is refused if the run crosses midnight
+> - **maintainability · one-place 1** — "Invalid Visit identifier!" in Owner.correctVisit and "Visit with id " ... " not found for pet" in VisitController.copyOfStoredVisit
+> - **maintainability · surprise 1** — loadPetWithVisit now returns either a new visit added to the pet or a detached copy, explained only by comments
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any());
+> - **maintainability · test-weight 2** — theVisitEditSubmissionShouldRefuseAPastDatedVisitResubmittedUnchanged repeats the YESTERDAY case; past-dated prefill and findVisit tests repeat prefill, correctVisit and address tests
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted
+> - **doc-fit · missing 1** — REQ-VIS-003 bullets name "a date of today or earlier" but never state that a blank date is refused
+> - **doc-fit · contradiction 1** — "The correction follows the same rules as a booking" vs "The correction route refuses a blank date"
+> - **doc-fit · noise 2** — The NG-5 narrowing is restated in the old ADR's Amended line, Decision and Consequences, the PRD preamble, the NG-5 row and the new ADR
+> - **doc-writing · clear 1** — has already refused any address outside this owner's visits, and bound visit is its copy
+> - **doc-writing · right-level 1** — Correction comes from the owner's decision of 2026-10-30.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3 · test-quality 3.5 · maintainability 3.75 · doc-fit 2.75 · doc-writing 3.75
 
-> The mutation lands on the aggregate root ( Owner.correctVisit ) with lookup on  Pet.findVisit , and the route reuses the existing form and the existing non-future rule rather than adding a new controller rule;  copyOfStoredVisit  and the detached-copy binding are controller-level workarounds, documented but still debt. Tests are behavior-named, phase-structured, with named defaults and no mystery literals in the web suite, but  theVisitLookupShould...  tests  Pet  from  OwnerTests , the controller repeats the pet/visit address case table already covered at  Owner , and  ClinicServiceTests  uses bare  ownerId = 6 / petId = 7 .  rejectUnlessInTheFuture  rejecting null while the booking caller guards null invites a behavior-changing cleanup. Documentation is thorough: ADR, index, PRD, vocabulary, contracts, threat and defect rows all move.
+> - **design-fit · placement 2** — VisitController.rejectUnlessInTheFuture: if (date == null   !date.isAfter(LocalDate.now())); Owner.correctVisit sets any date unchecked
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"); no test posts a disallowed visit field
+> - **test-quality · readable 1** — theVisitEditSubmissionShouldChangeNoVisitForAPetTheOwnerDoesNotHoldAVisitThePetDoesNotHoldAndAnUnknownVisit(int petId, int visitId)
+> - **test-quality · independent 1** — private static final LocalDate CORRECTED_DATE = LocalDate.now().plusDays(1); fixed at class load, refused if midnight passes before the request
+> - **maintainability · surprise 1** — loadPetWithVisit adds a new visit to the pet when booking but returns a detached copy when editing, explained only by comments
+> - **maintainability · test-weight 1** — theVisitEditFormShouldShowAPastDatedVisitPrefilled repeats the prefill proof of theVisitEditFormShouldShowTheVisitsCurrentDateAndDescription
+> - **doc-fit · contradiction 1** — "under the same rules as a booking" versus "The booking route skips its date check when the date is absent... The correction route refuses a blank date"
+> - **doc-fit · noise 2** — The NG-5 narrowing is retold three times in the 2026-08-08 ADR, then in the PRD preamble, the NG-5 row and the new ADR
+> - **doc-writing · clear 1** — "has already refused any address outside this owner's visits, and bound visit is its copy. Owner stays unbound: it is saved below."
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-10-30 to leave correcting a visit's date and description in scope"; glossary: "Correction comes from the owner's decision of 2026-10-30."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3 · test-quality 3.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.75
 
-> Correction lands on the aggregate root ( Owner.correctVisit ) with  Pet.findVisit  as a narrow helper, the view name is hoisted to  VIEWS_VISITS_CREATE_OR_UPDATE_FORM , and  @ModelAttribute(binding = false) Owner  plus the documented  copyOfStoredVisit  keep a refused correction from touching stored state — a real design concern answered in the right place. Deduction: the future-date rule stays in the controller ( rejectUnlessInTheFuture ), which the catalog's Web controller row bars for new routes, and  processNewVisitForm  now null-checks twice. Tests are behavior-named, phase-structured, use named defaults and derived expectations;  Pet.findVisit  tests sit in  OwnerTests , and  ClinicServiceTests  uses bare seed literals  ownerId = 6 / petId = 7  with the unclear name  found . Documentation is complete: ADR, index, PRD, vocabulary, design, defects, open questions.
+> - **design-fit · placement 2** — VisitController.rejectUnlessInTheFuture:  if (date == null   !date.isAfter(LocalDate.now())) ; Owner.correctVisit applies any date unchecked
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description")  has no test that fails if it is removed
+> - **test-quality · readable 1** — theVisitEditSubmissionShouldChangeNoVisitForAPetTheOwnerDoesNotHoldAVisitThePetDoesNotHoldAndAnUnknownVisit
+> - **test-quality · independent 1** — private static final LocalDate CORRECTED_DATE = LocalDate.now().plusDays(1);  fixed at class load, refused if the run crosses midnight
+> - **maintainability · one-place 1** — Missing-visit refusal stated twice: "Invalid Visit identifier!" in Owner.correctVisit and "Visit with id ... not found" in VisitController.copyOfStoredVisit
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit to the pet or returns a detached copy, depending on  visitId != null
+> - **maintainability · test-weight 2** — theVisitEditSubmissionShouldRefuseAPastDatedVisitResubmittedUnchanged repeats the YESTERDAY case; unknown pet and visit refusals are proven in both OwnerTests and VisitControllerTests
+> - **doc-fit · missing 1** — REQ-VIS-003 criteria cover "a blank description" and "a date of today or earlier", but never state that a blank date is refused
+> - **doc-fit · contradiction 1** — "The correction follows the same rules as a booking" versus "The booking route skips its date check... The correction route refuses a blank date"
+> - **doc-fit · noise 2** — The NG-5 narrowing is restated three times in the 2026-08-08 ADR, plus the PRD preamble, the NG-5 row and the new ADR
+> - **doc-writing · clear 1** — "loadPetWithVisit(...) has already refused any address outside this owner's visits, and bound visit is its copy."
+> - **doc-writing · right-level 1** — Glossary preamble carries change history: "Correction comes from the owner's decision of 2026-10-30."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

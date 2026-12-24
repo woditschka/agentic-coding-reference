@@ -64,28 +64,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 3 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0) | 2.5 (±0.25) | 2.5 (±1.25) | 3.5 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.98. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.75 · maintainability 2.25 · doc-fit 3.5 · doc-writing 3.25
 
-> The change fits the existing structure. A new SpecialtyRepository and the VetRepository.findBySpecialty MEMBER OF query stay in the vet package, and the controller only binds the model and composes the response. The cost is one query per specialty, which system-design records. Test names follow the{Subject}Should{Outcome} and use named constants. Weaknesses: theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty stubs vets.findAll(), which the controller never calls, so no change would fail that test. ListEverySpecialty and RenderAllOnOnePage overlap. The stable-order test casts the model map. aSpecialty()/aVet() are duplicated across two test classes. Hamcrest and AssertJ are mixed. The template adds a trailing ' ' to each name. The PRD, contracts table, performance row, SQL-injection row and cache question are all updated.
+> - **design-fit · placement 2** — specialtyHolders.put(specialty, this.vetRepository.findBySpecialty(specialty)); grouping loop built inside VetController.showSpecialtyList
+> - **design-fit · model 1** — Map\<Specialty, List\<Vet>> specialtyHolders = new LinkedHashMap\<>(); a directory entry has no named type, so the template reads holder.key and holder.value
+> - **test-quality · proof 2** — containsOnlyOnce(NONE_PLACEHOLDER_CELL) with one empty and one held specialty; an inverted th:if still renders exactly one placeholder
+> - **test-quality · gaps 1** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}"; no test renders two holders in one cell, so the separator is unproven
+> - **maintainability · surprise 1** — th:each="holder : ${specialtyHolders}"; holder is a specialty-to-vets map entry, not a vet holding the specialty
+> - **maintainability · test-coupling 2** — model().attribute(SPECIALTY_HOLDERS, expected) in three tests, a Map cast in a fourth, and "\<span>none\</span>" matched as text
+> - **maintainability · test-weight 2** — theSpecialtyPageShouldRenderAllSpecialtiesOnOnePage and theSpecialtyPageShouldRenderSpecialtiesInAStableOrder largely repeat theSpecialtyPageShouldListEverySpecialtyByName; the no-specialty test repeats the full-name check
+> - **doc-fit · missing 1** — VetRepository row: "the specialty holder query is not"; the chosen holder order, last name then first name, is stated in no document
+> - **doc-fit · contradiction 1** — "Unrecorded, treated as bounded" against "simplest readable form at the recorded bound" in the same row
+> - **doc-fit · noise 1** — "All specialties appear on one page, without pagination." The requirement paragraph states nearly every rule that the Done-when list then repeats
+> - **doc-writing · clear 1** — "the specialty holder query added under REQ-VET-003 deliberately carries no cache annotation, so this question is not widened"
+> - **doc-writing · concise 1** — "The page lists specialties, not the full veterinarian roster." follows "A veterinarian holding no specialty appears under no specialty."
+> - **doc-writing · exact 1** — "simplest readable form"
+> - **doc-writing · right-level 1** — "the specialty holder query added under REQ-VET-003"; change history in the design overview
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.5 · doc-writing 3.25
 
-> The change fits the existing structure. The new SpecialtyRepository and VetRepository.findBySpecialty use parameterized JPQL, and the controller composes a LinkedHashMap without adding a business rule. Its per-specialty loop makes one query per specialty, which system-design records. Tests are uneven. SpecialtyDirectoryRepositoryTests runs against real H2 with BDD names. SpecialtyDirectoryTests leans on Mockito stubs. theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty stubs vets.findAll(), which the controller never calls, so a stub stands in for the behavior. The escaping test re-tests Thymeleaf. The stable-order test casts the raw model map and only checks that stub order passes through. Names use gendered 'Her'/'SheHolds'. Docs are thorough: the PRD requirement, open questions, contract rows, the cache note and the SQL-injection row are all current.
+> - **design-fit · placement 2** — VetController.showSpecialtyList: specialtyHolders.put(specialty, this.vetRepository.findBySpecialty(specialty)) builds the specialty-to-holders grouping in the web handler
+> - **design-fit · model 1** — Map\<Specialty, List\<Vet>> specialtyHolders = new LinkedHashMap\<>(); the directory entry has no named type, so the template reads holder.key and holder.value
+> - **test-quality · proof 2** — containsOnlyOnce(NONE_PLACEHOLDER_CELL) with one empty and one held specialty passes with the condition inverted; the holder-order test persists vets already in expected order
+> - **test-quality · gaps 1** — theSpecialtyPageShouldShowEachHolderUnderHerSpecialty asserts only model().attribute(SPECIALTY_HOLDERS, expected); no test proves holders render in their specialty's row
+> - **test-quality · readable 1** — theSpecialtyPageShouldEscapeHtmlSignificantCharactersInNames also asserts NON_ASCII_LAST_NAME "Müller", which its name does not state
+> - **maintainability · surprise 1** — th:each="holder : ${specialtyHolders}" names a specialty-to-vets map entry "holder", then reads holder.key.name as the specialty
+> - **maintainability · test-coupling 1** — NONE_PLACEHOLDER_CELL = "\<span>none\</span>" matches exact markup as text
+> - **maintainability · test-weight 2** — theSpecialtyPageShouldRenderAllSpecialtiesOnOnePage repeats the model assertion of theSpecialtyPageShouldListEverySpecialtyByName; the stable-order test reuses the same setup and names
+> - **doc-fit · missing 1** — PRD leaves "the ordering principle itself is undecided"; the VetRepository design row omits the chosen last-name-then-first-name holder order
+> - **doc-fit · contradiction 1** — "Unrecorded, treated as bounded" against "simplest readable form at the recorded bound" in the same table row
+> - **doc-fit · noise 1** — Zero-holder rule stands in edge case 2 and again in the open question: "lists it with no veterinarians under it"; prose rules are repeated in the criteria
+> - **doc-writing · clear 1** — "One ordered list query over the specialties table plus one holder query per specialty — worst case one round trip per specialty; simplest readable form at the recorded bound"
+> - **doc-writing · concise 1** — "A veterinarian holding no specialty appears under no specialty. The page lists specialties, not the full veterinarian roster."
+> - **doc-writing · exact 1** — "simplest readable form at the recorded bound" is a judgment with no figure behind it
+> - **doc-writing · right-level 1** — "the specialty holder query added under REQ-VET-003 deliberately carries no cache annotation, so this question is not widened"
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.25
 
-> Placing the code in the  vet  package with  SpecialtyRepository  fits the structure. However,  showSpecialtyList  builds the specialty-to-vets map in an imperative for-loop inside the controller and runs one holder query per specialty (N+1). The doc row admits this. The repository Javadoc says the method names follow Spring Data naming, but  findAll  uses an explicit  @Query , so the comment is misleading. Tests use behavior names and setter-based named defaults. Problems:  theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty  stubs  vets.findAll() , which the controller never calls, so the stub proves nothing. The order and one-page tests repeat the list test. The order test casts the raw model. Several tests use Mockito stubs with  any() . PRD, contracts, the SQL-injection row and the cache open question are all updated consistently.
+> - **design-fit · placement 2** — VetController: for (Specialty specialty : this.specialtyRepository.findAll()) { specialtyHolders.put(specialty, this.vetRepository.findBySpecialty(specialty)); }
+> - **design-fit · model 1** — Map\<Specialty, List\<Vet>> specialtyHolders = new LinkedHashMap\<>(); the directory entry has no named type, so the template reads holder.key and holder.value
+> - **test-quality · proof 2** — containsOnlyOnce(NONE_PLACEHOLDER_CELL) with one empty and one held specialty; inverting the th:if still renders exactly one placeholder
+> - **test-quality · gaps 1** — theSpecialtyPageShouldShowEachHolderUnderHerSpecialty asserts only the model; no test renders two holders or checks a holder's row
+> - **test-quality · readable 1** — theSpecialtyPageShouldEscapeHtmlSignificantCharactersInNames also asserts NON_ASCII_LAST_NAME, a behavior its name does not state
+> - **maintainability · surprise 1** — th:each="holder : ${specialtyHolders}" with holder.key.name: "holder" names a specialty entry, not a veterinarian
+> - **maintainability · test-coupling 1** — NONE_PLACEHOLDER_CELL = "\<span>none\</span>" matches exact markup as text
+> - **maintainability · test-weight 1** — theSpecialtyPageShouldRenderAllSpecialtiesOnOnePage repeats the model check of theSpecialtyPageShouldListEverySpecialtyByName; the full-name assertion is repeated in the no-specialty test
+> - **doc-fit · missing 1** — Holder order "ORDER BY vet.lastName, vet.firstName" and the "none" placeholder appear in no document; the design states only specialty name order
+> - **doc-fit · contradiction 1** — "Unrecorded, treated as bounded" against "simplest readable form at the recorded bound" in the same row
+> - **doc-fit · noise 1** — "All specialties appear on one page, without pagination" is repeated in the Done-when list and as "unpaged" in the design
+> - **doc-writing · clear 1** — One ordered list query over the specialties table plus one holder query per specialty — worst case one round trip per specialty; simplest readable form at the recorded bound
+> - **doc-writing · concise 1** — appear in a stable order rather than an arbitrary one
+> - **doc-writing · exact 1** — simplest readable form at the recorded bound
+> - **doc-writing · right-level 1** — the specialty holder query added under REQ-VET-003 deliberately carries no cache annotation, so this question is not widened
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

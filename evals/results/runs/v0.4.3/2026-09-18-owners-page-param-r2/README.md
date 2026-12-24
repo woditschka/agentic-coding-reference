@@ -38,28 +38,34 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 4 (±1) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.35. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.29. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix is in the right layer.  page = Math.max(page, FIRST_PAGE)  in  OwnerController.processFindForm  normalizes a request parameter, which the catalog's Web controller row classes as binding rather than a business rule, and the named  FIRST_PAGE  constant avoids a magic value. Reassigning the method parameter is a small wart. The inline comment explains why the clamp happens once; that is useful but close to narration. The parameterized test  theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage  follows the BDD naming and the phase layout, and it asserts the model attributes and the page index passed to the repository via  argThat . It relies on a tolerated Mockito stub and on the direct  new Owner()  inside  anyOwner() . The docs stay current: the patch adds REQ-OWN-005 to prd.md and to the OwnerController row in system-design.md.
+> - **test-quality · readable 1** — List.of(george(), anyOwner()) – nothing says why a second owner is needed to reach the list view
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page as a separate literal
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix  page = Math.max(page, FIRST_PAGE);  sits in  processFindForm , which fits the catalog: bringing a request parameter into its permitted range counts as binding, not a business rule. The new test  theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage  follows the BDD naming and is parameterized. It uses named constants ( FIRST_PAGE ,  FIRST_PAGE_INDEX ) and an  anyOwner()  factory, and asserts status, view,  currentPage  and  listOwners . Points off: it stubs with Mockito  argThat  (tolerated, not preferred), builds  new PageImpl  directly, and repeats  FIRST_PAGE  in the test. In production,  FIRST_PAGE  duplicates  defaultValue = "1" , and the code reassigns a parameter under a comment that explains why. Docs are current: the PRD gains REQ-OWN-005 with an acceptance criterion, and the  OwnerController  row in system-design.md now traces to it.
+> No defect found.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix  page = Math.max(page, FIRST_PAGE)  sits in  OwnerController.processFindForm . The Web controller row counts normalizing a request parameter to its permitted range as binding, so this is the right layer. Clamping once before the query means the repository call and the  currentPage  model attribute stay consistent. The test is a web-level  @ParameterizedTest  with a BDD name ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ). It uses named constants and an  anyOwner()  factory, and it asserts status, view and model. It still relies on a Mockito  argThat  stub, and  FIRST_PAGE  is defined in both the production code and the test. Reassigning the method parameter plus the inline comment is slightly rough. The PRD gains REQ-OWN-005 with a Done-when line, and system-design.md traces it to OwnerController.
+> - **test-quality · readable 1** — List.of(george(), anyOwner()) — nothing says why a second owner is needed to get the list view
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

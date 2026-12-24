@@ -63,28 +63,80 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 3 (±1) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.25) | 2.25 (±0) | 2.5 (±0) | 2.25 (±0) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.56. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 2.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2.25
 
-> Production code fits well:  Pet.getVisit  is aggregate-root navigation, the non-future-date rule is extracted into  rejectNonFutureVisitDate  and reused rather than duplicated or newly added, and the  visitId  optional path variable reuses one model attribute for both flows. Documentation is thorough — NG-5 narrowed, REQ-VIS-003 with done-when clauses, narrowing ADR plus index row, open question recorded — but the new glossary entry says "Avoid: Edit" while the same patch names  initEditVisitForm / processEditVisitForm . Tests suffer:  PetTest  names mirror the production method ( getVisitShouldReturnNullWhenNoVisitHasTheGivenId ) and misdescribe an empty  Optional  as null, two tests duplicate the null-id case, narration comments restate code,  createAVisit  is copy-pasted into both files, and "Existing description"/"Updated description" are unnamed literals.
+> - **design-fit · placement 1** — private void rejectNonFutureVisitDate(Visit visit, BindingResult result)
+> - **design-fit · boundaries 2** — processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...); 'return it in place so form binding mutates that instance'
+> - **test-quality · proof 1** — aPastOrTodayDateShouldRefuseCorrectionAndRedisplayForm submits only LocalDate.now().toString(), never a past date
+> - **test-quality · gaps 2** — No test for an empty correction date, for owners.save not being called on refusal, or for 'Your visit has been updated'
+> - **test-quality · readable 1** — getVisitShouldReturnNullWhenNoVisitHasTheGivenId asserts isEmpty() on an Optional; getVisitShouldReturnNullForANullId does the same
+> - **test-quality · independent 1** — hasProperty("date", is(LocalDate.now().plusDays(5))) is compared with a date computed earlier in setup; fails across midnight
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; is repeated as a literal in the new GET and POST handlers
+> - **maintainability · surprise 2** — loadPetWithVisit: 'Three concerns: (1) load fresh owner and pet data ... (2) for the edit flow ... (3) for the new flow'
+> - **maintainability · test-weight 1** — getVisitShouldReturnNullForANullId catches nothing beyond getVisitShouldSkipATransientVisit, which also queries null
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted
+> - **doc-fit · missing 1** — Edge case 1 covers only 'Booking a visit for a pet that does not belong'; refusing correction of an unknown visit is unstated
+> - **doc-fit · contradiction 1** — 'Avoid: Amendment, Edit, Update.' against initEditVisitForm, processEditVisitForm and 'Your visit has been updated'
+> - **doc-fit · noise 2** — In place, no added visit: stated in PRD prose, PRD criteria, ADR decision, glossary, Javadoc and two code comments
+> - **doc-writing · clear 2** — A booked visit can be corrected: its date and description can be changed after booking, validated exactly as a booking is, and the correction replaces
+> - **doc-writing · concise 1** — 'Edit flow: locate the existing visit and return it in place so form binding mutates that instance' repeats the Javadoc above it
+> - **doc-writing · exact 1** — Rejected: the owner has decided correction is worth showing
+> - **doc-writing · right-level 1** — 'Scope boundary (this iteration).' and 'then narrowed 2026-08-27 — correcting a booked visit's date and description moved into scope'
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 2.5 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2.25
 
-> Editing reuses the existing @ModelAttribute seam and adds Pet.getVisit as aggregate navigation; extracting rejectNonFutureVisitDate reuses the existing rule rather than adding a new controller rule. Tests cover prefill, in-place update, and both validation failures, and PetTest adds a genuine unit test. But PetTest names the production method (getVisitShouldReturnNullWhenNoVisitHasTheGivenId) and says 'ReturnNull' when it returns Optional.empty() — implementation-named and misleading; createAVisit is duplicated verbatim in PetTest and VisitControllerTests instead of shared vocabulary; "Existing description"/"Updated description" and plusDays(3)/plusDays(5) are unnamed mystery values; the transient-visit comments narrate the code. loadPetWithVisit's javadoc repeats its inline comments. Docs are thorough, yet the new Correction term's "Avoid: Edit, Update" contradicts initEditVisitForm and "has been updated".
+> - **design-fit · placement 2** — private void rejectNonFutureVisitDate(Visit visit, BindingResult result) — future-date rule extracted within the controller and extended to correction
+> - **design-fit · boundaries 2** — return it in place, so form binding mutates that instance and the cascade issues an UPDATE
+> - **test-quality · proof 1** — aPastOrTodayDateShouldRefuseCorrectionAndRedisplayForm submits only LocalDate.now(); no past date is tried
+> - **test-quality · gaps 2** — Refusal tests never check that owners.save is not called; flash message "Your visit has been updated" and POST to a missing visit are unproven
+> - **test-quality · readable 1** — getVisitShouldReturnNullWhenNoVisitHasTheGivenId and getVisitShouldReturnNullForANullId assert an empty Optional, not null
+> - **test-quality · independent 1** — hasProperty("date", is(LocalDate.now().plusDays(5))) is recomputed after setup, so it fails when the run crosses midnight
+> - **maintainability · one-place 1** — processEditVisitForm repeats the view name, error branch, save and redirect of processNewVisitForm
+> - **maintainability · surprise 2** — loadPetWithVisit: "Three concerns: (1) load fresh owner and pet data ... (2) for the edit flow ... (3) for the new flow"
+> - **maintainability · test-weight 1** — aValidCorrectionShouldRedirectToOwnerDetail repeats the request and redirect check of aValidCorrectionShouldUpdateVisitInPlaceWithoutAddingAVisit
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted
+> - **doc-fit · missing 1** — Edge cases state only "Booking a visit for a pet that does not belong..."; refusal of correcting a visit not on the pet is unstated
+> - **doc-fit · contradiction 1** — "Avoid: Amendment, Edit, Update." versus processEditVisitForm and "Your visit has been updated"
+> - **doc-fit · noise 2** — In-place update explained in the Javadoc, the "Edit flow" comment, the processEditVisitForm comment, the PRD, the ADR and the glossary
+> - **doc-writing · clear 2** — A booked visit can be corrected: its date and description can be changed after booking, validated exactly as a booking is, and the correction replaces...
+> - **doc-writing · concise 1** — Edit flow: locate the existing visit and return it in place so form binding mutates that instance (repeats the Javadoc above it)
+> - **doc-writing · exact 1** — the owner has decided correction is worth showing
+> - **doc-writing · right-level 1** — Confirmed deliberate 2026-08-08, then narrowed 2026-08-27 — correcting a booked visit's date and description moved into scope
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.5 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2
 
-> VisitController reuses the existing @ModelAttribute seam, extracts the shared non-future rule into rejectNonFutureVisitDate rather than duplicating it, and puts visit lookup on the Pet aggregate root (Pet.getVisit) — right layer, no new controller rule. Docs are thorough: NG-5 narrowed, REQ-VIS-003 with done-when clauses, a non-goal ADR plus index row, and the open question recorded; but the new glossary entry 'Correction ... Avoid: Amendment, Edit, Update' is contradicted by the patch's own initEditVisitForm/processEditVisitForm and the 'Your visit has been updated' flash. Tests cover the behavior well, yet PetTest names the method not the behavior, says 'ReturnNull' while asserting isEmpty, narrates obvious logic in comments, constructs new Pet() directly, and duplicates createAVisit across two files.
+> - **design-fit · placement 2** — private void rejectNonFutureVisitDate(Visit visit, BindingResult result)
+> - **design-fit · boundaries 2** — return it in place, so form binding mutates that instance and the cascade issues an UPDATE
+> - **test-quality · proof 1** — aPastOrTodayDateShouldRefuseCorrectionAndRedisplayForm posts only LocalDate.now().toString(), never a past date
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...) — no test submits a correction without a date; the flash message is also unproven
+> - **test-quality · readable 1** — getVisitShouldReturnNullWhenNoVisitHasTheGivenId asserts isEmpty() on an Optional, not null
+> - **test-quality · independent 1** — hasProperty("date", is(LocalDate.now().plusDays(5))) is recomputed after setup, so it fails across midnight
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; is repeated as a literal in both new edit handlers
+> - **maintainability · surprise 2** — loadPetWithVisit: "Three concerns: (1) load fresh owner and pet data ... (2) for the edit flow ... (3) for the new flow"
+> - **maintainability · test-weight 1** — aValidCorrectionShouldRedirectToOwnerDetail repeats the same request and redirect check as aValidCorrectionShouldUpdateVisitInPlaceWithoutAddingAVisit
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted
+> - **doc-fit · missing 1** — Edge cases list "Booking a visit for a pet that does not belong..." but not correcting a visit the pet does not have
+> - **doc-fit · contradiction 1** — "Avoid: Amendment, Edit, Update." against processEditVisitForm and "Your visit has been updated"
+> - **doc-fit · noise 2** — In-place update without an added visit is explained in the ADR, PRD prose, PRD criteria, glossary, Javadoc and two inline comments
+> - **doc-writing · clear 2** — (2) for the edit flow (visitId non-null) locate the existing visit on the pet and return it in place, so form binding mutates that instance
+> - **doc-writing · concise 2** — @param visitId ... "When present, selects the edit flow (locate and return the existing visit)" repeats the paragraph above it
+> - **doc-writing · exact 1** — the owner has decided correction is worth showing
+> - **doc-writing · right-level 1** — then narrowed 2026-08-27 — correcting a booked visit's date and description moved into scope
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Named-defect probes
 

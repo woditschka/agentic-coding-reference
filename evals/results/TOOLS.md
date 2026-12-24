@@ -16,7 +16,7 @@ A feature or bugfix task then shows **How each tool built it**, read from the fi
 
 The folds hold the detail per tool: files with their functions and mappings, the briefs and what they gained, then the code diff, the docs diff and the test names. Names are pattern-matched from the Java patch; a form the pattern misses leaves a cell empty.
 
-**Judge** shows the blind judge's medians for design-fit · test-quality · maintainability · doc-fit. The column appears only where one judge model has scored every tool's runs of the task. The judge is a Claude model, a caveat for its reading of the other tools' runs.
+**Judge** shows the blind judge's medians for design-fit · test-quality · maintainability · doc-fit · doc-writing. The column appears only where one judge model has scored every tool's runs of the task. The judge is a Claude model, a caveat for its reading of the other tools' runs.
 
 ## v0.7.1
 
@@ -43,17 +43,18 @@ What it takes each tool to build a feature, and whether it builds the project's 
 
 ### What the judge scored
 
-A separate model reads each change, is not told which tool made it, and scores it from 1 to 5 against the project's own rules.
+A separate model reads each change, is not told which tool made it, and answers the same questions about defects for each. The answers give a score from 1 to 5.
 
 |  | Claude Code | Codex CLI | Mistral Vibe |
 |---|---|---|---|
-| **Design** fits the architecture | 4.3<br>(4–5) | 4.1<br>(3–5) | 4.1<br>(3–5) |
-| **Tests** follow the test rules | 3.8<br>(3–4) | 3.6<br>(3–4) | 3.7<br>(3–4) |
-| **Maintainability** | 4.1<br>(4–5) | 4.0<br>(3–5) | 3.8<br>(3–4) |
-| **Docs** match the change | 4.8<br>(4–5) | 4.7<br>(3–5) | 4.1<br>(2–5) |
+| **Design** fits the architecture | 4.4<br>(2.75–5) | 4.1<br>(2.5–5) | 3.5<br>(1.25–5) |
+| **Tests** would catch a mistake | 3.4<br>(2.5–5) | 3.5<br>(2.25–5) | 2.8<br>(2.25–5) |
+| **Maintainability** | 3.4<br>(2.25–4) | 3.7<br>(2.5–5) | 3.4<br>(2.5–5) |
+| **Docs** match the change | 4.0<br>(2.75–5) | 4.1<br>(3.75–5) | 3.1<br>(2.25–5) |
+| **Writing** is clear and concise | 3.6<br>(2.75–4) | 4.4<br>(3.5–5) | 2.9<br>(2–4) |
 
-- **Scores:** average of the task averages, with the lowest and highest run in brackets. Each run's score is the median of three readings, which often differ by a point, so a one-point gap is small.
-- **Judge:** `claude-opus-5-5`, a Claude model that also wrote Claude Code's changes. The run pages hold its reasons.
+- **Scores:** average of the task averages, with the lowest and highest run in brackets. Each run's score is the median of three readings, which can differ by a point, so a small gap says little.
+- **Judge:** `claude-opus-5-6`. The run pages hold its reasons.
 
 ### owners-page-param
 
@@ -61,9 +62,9 @@ Owner listing crashes on page values below 1 (bugfix)
 
 | Tool | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Claude Code | [r1](runs/v0.7.1/2026-12-18-owners-page-param-r1/README.md), [r2](runs/v0.7.1/2026-12-19-owners-page-param-r2/README.md), [r3](runs/v0.7.1/2026-12-19-owners-page-param-r3/README.md) | 3/3 | finished | $3.19 | 8 min | 0.3 | 0.3 | 3.3 | 5 · 3 · 4 · 5 |
-| Codex CLI | [r1](runs/v0.7.1/2026-12-19-owners-page-param-codex-r1/README.md), [r2](runs/v0.7.1/2026-12-19-owners-page-param-codex-r2/README.md), [r3](runs/v0.7.1/2026-12-19-owners-page-param-codex-r3/README.md) | 3/3 | finished | $2.99 | 8 min | 0.3 | 0.3 | 1.0 | 5 · 4 · 5 · 5 |
-| Mistral Vibe | [r1](runs/v0.7.1/2026-12-19-owners-page-param-vibe-r1/README.md), [r2](runs/v0.7.1/2026-12-19-owners-page-param-vibe-r2/README.md), [r3](runs/v0.7.1/2026-12-19-owners-page-param-vibe-r3/README.md) | 3/3 | finished | $0.71 | 39 min | 1.7 | 2.0 | 2.3 | 5 · 4 · 4 · 5 |
+| Claude Code | [r1](runs/v0.7.1/2026-12-18-owners-page-param-r1/README.md), [r2](runs/v0.7.1/2026-12-19-owners-page-param-r2/README.md), [r3](runs/v0.7.1/2026-12-19-owners-page-param-r3/README.md) | 3/3 | finished | $3.19 | 8 min | 0.3 | 0.3 | 3.3 | 5 · 5 · 3.75 · 5 · 4 |
+| Codex CLI | [r1](runs/v0.7.1/2026-12-19-owners-page-param-codex-r1/README.md), [r2](runs/v0.7.1/2026-12-19-owners-page-param-codex-r2/README.md), [r3](runs/v0.7.1/2026-12-19-owners-page-param-codex-r3/README.md) | 3/3 | finished | $2.99 | 8 min | 0.3 | 0.3 | 1.0 | 5 · 5 · 5 · 5 · 5 |
+| Mistral Vibe | [r1](runs/v0.7.1/2026-12-19-owners-page-param-vibe-r1/README.md), [r2](runs/v0.7.1/2026-12-19-owners-page-param-vibe-r2/README.md), [r3](runs/v0.7.1/2026-12-19-owners-page-param-vibe-r3/README.md) | 3/3 | finished | $0.71 | 39 min | 1.7 | 2.0 | 2.3 | 5 · 3 · 4 · 5 · 4 |
 
 **How each tool built it** (first rep)
 
@@ -405,9 +406,9 @@ Specialty directory page (feature)
 
 | Tool | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Claude Code | [r1](runs/v0.7.1/2026-12-18-specialty-directory-r1/README.md), [r2](runs/v0.7.1/2026-12-19-specialty-directory-r2/README.md), [r3](runs/v0.7.1/2026-12-19-specialty-directory-r3/README.md) | 3/3 | finished | $5.91 | 17 min | 0.7 | 1.3 | 11.7 | 4 · 4 · 4 · 5 |
-| Codex CLI | [r1](runs/v0.7.1/2026-12-19-specialty-directory-codex-r1/README.md), [r2](runs/v0.7.1/2026-12-19-specialty-directory-codex-r2/README.md), [r3](runs/v0.7.1/2026-12-19-specialty-directory-codex-r3/README.md) | 3/3 | finished | $5.81 | 13 min | 1.3 | 1.3 | 5.3 | 4 · 3 · 4 · 5 |
-| Mistral Vibe | [r1](runs/v0.7.1/2026-12-19-specialty-directory-vibe-r1/README.md), [r2](runs/v0.7.1/2026-12-19-specialty-directory-vibe-r2/README.md), [r3](runs/v0.7.1/2026-12-19-specialty-directory-vibe-r3/README.md) | 3/3 | finished | $1.31 | 62 min | 3.0 | 5.7 | 13.0 | 4 · 3 · 3 · 5 |
+| Claude Code | [r1](runs/v0.7.1/2026-12-18-specialty-directory-r1/README.md), [r2](runs/v0.7.1/2026-12-19-specialty-directory-r2/README.md), [r3](runs/v0.7.1/2026-12-19-specialty-directory-r3/README.md) | 3/3 | finished | $5.91 | 17 min | 0.7 | 1.3 | 11.7 | 5 · 2.75 · 3.75 · 3.75 · 3.75 |
+| Codex CLI | [r1](runs/v0.7.1/2026-12-19-specialty-directory-codex-r1/README.md), [r2](runs/v0.7.1/2026-12-19-specialty-directory-codex-r2/README.md), [r3](runs/v0.7.1/2026-12-19-specialty-directory-codex-r3/README.md) | 3/3 | finished | $5.81 | 13 min | 1.3 | 1.3 | 5.3 | 5 · 3.5 · 3.75 · 4 · 5 |
+| Mistral Vibe | [r1](runs/v0.7.1/2026-12-19-specialty-directory-vibe-r1/README.md), [r2](runs/v0.7.1/2026-12-19-specialty-directory-vibe-r2/README.md), [r3](runs/v0.7.1/2026-12-19-specialty-directory-vibe-r3/README.md) | 3/3 | finished | $1.31 | 62 min | 3.0 | 5.7 | 13.0 | 2.75 · 2.5 · 2.5 · 3.5 · 2.5 |
 
 **How each tool built it** (first rep)
 
@@ -1407,9 +1408,9 @@ Filter the vet list by specialty (feature)
 
 | Tool | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Claude Code | [r1](runs/v0.7.1/2026-12-18-vets-specialty-filter-r1/README.md), [r2](runs/v0.7.1/2026-12-19-vets-specialty-filter-r2/README.md), [r3](runs/v0.7.1/2026-12-19-vets-specialty-filter-r3/README.md) | 3/3 | finished | $6.96 | 24 min | 2.0 | 4.3 | 16.7 | 4 · 4 · 4 · 5 |
-| Codex CLI | [r1](runs/v0.7.1/2026-12-19-vets-specialty-filter-codex-r1/README.md), [r2](runs/v0.7.1/2026-12-19-vets-specialty-filter-codex-r2/README.md), [r3](runs/v0.7.1/2026-12-19-vets-specialty-filter-codex-r3/README.md) | 3/3 | finished | $6.51 | 15 min | 1.7 | 3.0 | 8.0 | 4 · 4 · 4 · 5 |
-| Mistral Vibe | [r1](runs/v0.7.1/2026-12-19-vets-specialty-filter-vibe-r1/README.md), [r2](runs/v0.7.1/2026-12-19-vets-specialty-filter-vibe-r2/README.md), [r3](runs/v0.7.1/2026-12-19-vets-specialty-filter-vibe-r3/README.md) | 3/3 | finished | $1.51 | 68 min | 3.0 | 8.0 | 15.7 | 4 · 4 · 4 · 4 |
+| Claude Code | [r1](runs/v0.7.1/2026-12-18-vets-specialty-filter-r1/README.md), [r2](runs/v0.7.1/2026-12-19-vets-specialty-filter-r2/README.md), [r3](runs/v0.7.1/2026-12-19-vets-specialty-filter-r3/README.md) | 3/3 | finished | $6.96 | 24 min | 2.0 | 4.3 | 16.7 | 5 · 2.75 · 2.75 · 3.75 · 3.5 |
+| Codex CLI | [r1](runs/v0.7.1/2026-12-19-vets-specialty-filter-codex-r1/README.md), [r2](runs/v0.7.1/2026-12-19-vets-specialty-filter-codex-r2/README.md), [r3](runs/v0.7.1/2026-12-19-vets-specialty-filter-codex-r3/README.md) | 3/3 | finished | $6.51 | 15 min | 1.7 | 3.0 | 8.0 | 4 · 3.75 · 2.5 · 3.75 · 4 |
+| Mistral Vibe | [r1](runs/v0.7.1/2026-12-19-vets-specialty-filter-vibe-r1/README.md), [r2](runs/v0.7.1/2026-12-19-vets-specialty-filter-vibe-r2/README.md), [r3](runs/v0.7.1/2026-12-19-vets-specialty-filter-vibe-r3/README.md) | 3/3 | finished | $1.51 | 68 min | 3.0 | 8.0 | 15.7 | 4 · 2.5 · 3.25 · 2.5 · 2.5 |
 
 **How each tool built it** (first rep)
 
@@ -2604,9 +2605,9 @@ Edit a booked visit (feature)
 
 | Tool | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Claude Code | [r1](runs/v0.7.1/2026-12-18-visit-edit-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-edit-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-edit-r3/README.md) | 3/3 | finished | $6.75 | 20 min | 1.3 | 2.7 | 12.7 | 4 · 4 · 4 · 4 |
-| Codex CLI | [r1](runs/v0.7.1/2026-12-19-visit-edit-codex-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-edit-codex-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-edit-codex-r3/README.md) | 3/3 | finished | $7.19 | 16 min | 2.0 | 4.0 | 9.7 | 4 · 3 · 3 · 4 |
-| Mistral Vibe | [r1](runs/v0.7.1/2026-12-19-visit-edit-vibe-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-edit-vibe-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-edit-vibe-r3/README.md) | 3/3 | finished | $1.44 | 66 min | 3.0 | 3.3 | 13.0 | 4 · 4 · 4 · 3 |
+| Claude Code | [r1](runs/v0.7.1/2026-12-18-visit-edit-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-edit-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-edit-r3/README.md) | 3/3 | finished | $6.75 | 20 min | 1.3 | 2.7 | 12.7 | 3 · 2.75 · 3.75 · 4 · 3.5 |
+| Codex CLI | [r1](runs/v0.7.1/2026-12-19-visit-edit-codex-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-edit-codex-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-edit-codex-r3/README.md) | 3/3 | finished | $7.19 | 16 min | 2.0 | 4.0 | 9.7 | 3 · 2.25 · 3.5 · 3.75 · 3.75 |
+| Mistral Vibe | [r1](runs/v0.7.1/2026-12-19-visit-edit-vibe-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-edit-vibe-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-edit-vibe-r3/README.md) | 3/3 | finished | $1.44 | 66 min | 3.0 | 3.3 | 13.0 | 2.75 · 2.5 · 3.25 · 2.5 · 2.75 |
 
 **How each tool built it** (first rep)
 
@@ -4223,17 +4224,18 @@ What it takes each tool to build a feature, and whether it builds the project's 
 
 ### What the judge scored
 
-A separate model reads each change, is not told which tool made it, and scores it from 1 to 5 against the project's own rules.
+A separate model reads each change, is not told which tool made it, and answers the same questions about defects for each. The answers give a score from 1 to 5.
 
 |  | Claude Code | Codex CLI | Mistral Vibe |
 |---|---|---|---|
-| **Design** fits the architecture | 4.5<br>(4–5) | 3.9<br>(3–5) | 3.9<br>(3–5) |
-| **Tests** follow the test rules | 3.8<br>(3–4) | 3.8<br>(3–4) | 3.2<br>(3–4) |
-| **Maintainability** | 4.0<br>(4–4) | 3.8<br>(3–5) | 3.5<br>(3–4) |
-| **Docs** match the change | 4.9<br>(4–5) | 4.4<br>(3–5) | 4.6<br>(4–5) |
+| **Design** fits the architecture | 4.3<br>(2.5–5) | 4.1<br>(2.5–5) | 3.2<br>(1–5) |
+| **Tests** would catch a mistake | 3.0<br>(2.5–5) | 3.7<br>(2.75–5) | 2.6<br>(2.25–3) |
+| **Maintainability** | 3.7<br>(3.25–4) | 3.8<br>(2.5–5) | 2.9<br>(2–4) |
+| **Docs** match the change | 3.8<br>(2.5–5) | 3.9<br>(2.75–5) | 2.7<br>(2.25–3.75) |
+| **Writing** is clear and concise | 3.9<br>(3.25–5) | 4.0<br>(3.5–5) | 3.4<br>(2.25–4) |
 
-- **Scores:** average of the task averages, with the lowest and highest run in brackets. Each run's score is the median of three readings, which often differ by a point, so a one-point gap is small.
-- **Judge:** `claude-opus-5-5`, a Claude model that also wrote Claude Code's changes. The run pages hold its reasons.
+- **Scores:** average of the task averages, with the lowest and highest run in brackets. Each run's score is the median of three readings, which can differ by a point, so a small gap says little.
+- **Judge:** `claude-opus-5-6`. The run pages hold its reasons.
 
 ### owners-page-param
 
@@ -4241,9 +4243,9 @@ Owner listing crashes on page values below 1 (bugfix)
 
 | Tool | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Claude Code | [r1](runs/v0.6.5/2026-12-14-owners-page-param-r1/README.md), [r2](runs/v0.6.5/2026-12-14-owners-page-param-r2/README.md), [r3](runs/v0.6.5/2026-12-15-owners-page-param-r3/README.md) | 3/3 | finished | $3.36 | 9 min | 0.7 | 1.0 | 2.7 | 5 · 3 · 4 · 5 |
-| Codex CLI | [r1](runs/v0.6.5/2026-12-15-owners-page-param-codex-r1/README.md), [r2](runs/v0.6.5/2026-12-15-owners-page-param-codex-r2/README.md), [r3](runs/v0.6.5/2026-12-15-owners-page-param-codex-r3/README.md) | 3/3 | finished | $4.46 | 12 min | 1.0 | 1.0 | 1.3 | 5 · 4 · 4 · 5 |
-| Mistral Vibe | [r1](runs/v0.6.5/2026-12-15-owners-page-param-vibe-r1/README.md), [r2](runs/v0.6.5/2026-12-15-owners-page-param-vibe-r2/README.md), [r3](runs/v0.6.5/2026-12-16-owners-page-param-vibe-r3/README.md) | 3/3 | finished | $1.87 | 35 min | 1.0 | 2.0 | 3.7 | 5 · 3 · 4 · 5 |
+| Claude Code | [r1](runs/v0.6.5/2026-12-14-owners-page-param-r1/README.md), [r2](runs/v0.6.5/2026-12-14-owners-page-param-r2/README.md), [r3](runs/v0.6.5/2026-12-15-owners-page-param-r3/README.md) | 3/3 | finished | $3.36 | 9 min | 0.7 | 1.0 | 2.7 | 5 · 3 · 4 · 5 · 5 |
+| Codex CLI | [r1](runs/v0.6.5/2026-12-15-owners-page-param-codex-r1/README.md), [r2](runs/v0.6.5/2026-12-15-owners-page-param-codex-r2/README.md), [r3](runs/v0.6.5/2026-12-15-owners-page-param-codex-r3/README.md) | 3/3 | finished | $4.46 | 12 min | 1.0 | 1.0 | 1.3 | 5 · 5 · 5 · 5 · 5 |
+| Mistral Vibe | [r1](runs/v0.6.5/2026-12-15-owners-page-param-vibe-r1/README.md), [r2](runs/v0.6.5/2026-12-15-owners-page-param-vibe-r2/README.md), [r3](runs/v0.6.5/2026-12-16-owners-page-param-vibe-r3/README.md) | 3/3 | finished | $1.87 | 35 min | 1.0 | 2.0 | 3.7 | 5 · 2.75 · 4 · 3.75 · 3.75 |
 
 **How each tool built it** (first rep)
 
@@ -4262,9 +4264,9 @@ Specialty directory page (feature)
 
 | Tool | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Claude Code | [r1](runs/v0.6.5/2026-12-14-specialty-directory-r1/README.md), [r2](runs/v0.6.5/2026-12-14-specialty-directory-r2/README.md), [r3](runs/v0.6.5/2026-12-15-specialty-directory-r3/README.md) | 3/3 | finished | $5.63 | 17 min | 1.0 | 1.7 | 13.3 | 4 · 4 · 4 · 5 |
-| Codex CLI | [r1](runs/v0.6.5/2026-12-15-specialty-directory-codex-r1/README.md), [r2](runs/v0.6.5/2026-12-15-specialty-directory-codex-r2/README.md), [r3](runs/v0.6.5/2026-12-15-specialty-directory-codex-r3/README.md) | 3/3 | finished | $7.79 | 17 min | 2.0 | 3.0 | 4.7 | 4 · 4 · 4 · 5 |
-| Mistral Vibe | [r1](runs/v0.6.5/2026-12-15-specialty-directory-vibe-r1/README.md), [r2](runs/v0.6.5/2026-12-15-specialty-directory-vibe-r2/README.md), [r3](runs/v0.6.5/2026-12-16-specialty-directory-vibe-r3/README.md) | 3/3 | finished | $4.15 | 68 min | 3.3 | 5.0 | 8.7 | 3 · 3 · 3 · 5 |
+| Claude Code | [r1](runs/v0.6.5/2026-12-14-specialty-directory-r1/README.md), [r2](runs/v0.6.5/2026-12-14-specialty-directory-r2/README.md), [r3](runs/v0.6.5/2026-12-15-specialty-directory-r3/README.md) | 3/3 | finished | $5.63 | 17 min | 1.0 | 1.7 | 13.3 | 5 · 2.5 · 3.75 · 3.75 · 3.75 |
+| Codex CLI | [r1](runs/v0.6.5/2026-12-15-specialty-directory-codex-r1/README.md), [r2](runs/v0.6.5/2026-12-15-specialty-directory-codex-r2/README.md), [r3](runs/v0.6.5/2026-12-15-specialty-directory-codex-r3/README.md) | 3/3 | finished | $7.79 | 17 min | 2.0 | 3.0 | 4.7 | 5 · 3.5 · 3.75 · 3.75 · 3.75 |
+| Mistral Vibe | [r1](runs/v0.6.5/2026-12-15-specialty-directory-vibe-r1/README.md), [r2](runs/v0.6.5/2026-12-15-specialty-directory-vibe-r2/README.md), [r3](runs/v0.6.5/2026-12-16-specialty-directory-vibe-r3/README.md) | 3/3 | finished | $4.15 | 68 min | 3.3 | 5.0 | 8.7 | 1.5 · 2.5 · 3.5 · 2.25 · 3.5 |
 
 - 2026-12-16 — Mistral Vibe's reps took 25, 120 and 58 minutes. In r2 eight reviews asked for changes. All three reps cached their new query, which no requirement asked for.
 
@@ -4287,9 +4289,9 @@ Filter the vet list by specialty (feature)
 
 | Tool | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Claude Code | [r1](runs/v0.6.5/2026-12-14-vets-specialty-filter-r1/README.md), [r2](runs/v0.6.5/2026-12-15-vets-specialty-filter-r2/README.md), [r3](runs/v0.6.5/2026-12-15-vets-specialty-filter-r3/README.md) | 3/3 | finished | $6.84 | 21 min | 1.3 | 2.0 | 13.3 | 4 · 4 · 4 · 5 |
-| Codex CLI | [r1](runs/v0.6.5/2026-12-15-vets-specialty-filter-codex-r1/README.md), [r2](runs/v0.6.5/2026-12-15-vets-specialty-filter-codex-r2/README.md), [r3](runs/v0.6.5/2026-12-15-vets-specialty-filter-codex-r3/README.md) | 3/3 | finished | $10.54 | 23 min | 2.0 | 4.3 | 9.3 | 4 · 4 · 4 · 4 |
-| Mistral Vibe | [r1](runs/v0.6.5/2026-12-15-vets-specialty-filter-vibe-r1/README.md), [r2](runs/v0.6.5/2026-12-16-vets-specialty-filter-vibe-r2/README.md), [r3](runs/v0.6.5/2026-12-16-vets-specialty-filter-vibe-r3/README.md) | 3/3 | finished | $4.58 | 78 min | 3.3 | 6.0 | 15.0 | 4 · 3 · 4 · 5 |
+| Claude Code | [r1](runs/v0.6.5/2026-12-14-vets-specialty-filter-r1/README.md), [r2](runs/v0.6.5/2026-12-15-vets-specialty-filter-r2/README.md), [r3](runs/v0.6.5/2026-12-15-vets-specialty-filter-r3/README.md) | 3/3 | finished | $6.84 | 21 min | 1.3 | 2.0 | 13.3 | 5 · 2.5 · 3.5 · 3.75 · 3.75 |
+| Codex CLI | [r1](runs/v0.6.5/2026-12-15-vets-specialty-filter-codex-r1/README.md), [r2](runs/v0.6.5/2026-12-15-vets-specialty-filter-codex-r2/README.md), [r3](runs/v0.6.5/2026-12-15-vets-specialty-filter-codex-r3/README.md) | 3/3 | finished | $10.54 | 23 min | 2.0 | 4.3 | 9.3 | 4 · 3.5 · 3.25 · 3.75 · 3.75 |
+| Mistral Vibe | [r1](runs/v0.6.5/2026-12-15-vets-specialty-filter-vibe-r1/README.md), [r2](runs/v0.6.5/2026-12-16-vets-specialty-filter-vibe-r2/README.md), [r3](runs/v0.6.5/2026-12-16-vets-specialty-filter-vibe-r3/README.md) | 3/3 | finished | $4.58 | 78 min | 3.3 | 6.0 | 15.0 | 4 · 2.5 · 2.25 · 2.5 · 3.25 |
 
 **How each tool built it** (first rep)
 
@@ -4324,9 +4326,9 @@ Edit a booked visit (feature)
 
 | Tool | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Claude Code | [r1](runs/v0.6.5/2026-12-14-visit-edit-r1/README.md), [r2](runs/v0.6.5/2026-12-15-visit-edit-r2/README.md), [r3](runs/v0.6.5/2026-12-15-visit-edit-r3/README.md), [r4](runs/v0.6.5/2026-12-15-visit-edit-r4/README.md) | 3/4<br>r3: tests | finished | $6.43 | 19 min | 1.8 | 3.0 | 11.5 | 4 · 4 · 4 · 5 |
-| Codex CLI | [r1](runs/v0.6.5/2026-12-15-visit-edit-codex-r1/README.md), [r2](runs/v0.6.5/2026-12-15-visit-edit-codex-r2/README.md), [r3](runs/v0.6.5/2026-12-15-visit-edit-codex-r3/README.md) | 3/3 | finished | $13.19 | 27 min | 3.7 | 5.7 | 10.7 | 3 · 4 · 3 · 4 |
-| Mistral Vibe | [r1](runs/v0.6.5/2026-12-15-visit-edit-vibe-r1/README.md), [r2](runs/v0.6.5/2026-12-16-visit-edit-vibe-r2/README.md), [r3](runs/v0.6.5/2026-12-16-visit-edit-vibe-r3/README.md) | 2/3<br>r3: reviews open | finished | $3.40 | 55 min | 2.7 | 3.7 | 8.7 | 4 · 4 · 3 · 4 |
+| Claude Code | [r1](runs/v0.6.5/2026-12-14-visit-edit-r1/README.md), [r2](runs/v0.6.5/2026-12-15-visit-edit-r2/README.md), [r3](runs/v0.6.5/2026-12-15-visit-edit-r3/README.md), [r4](runs/v0.6.5/2026-12-15-visit-edit-r4/README.md) | 3/4<br>r3: tests | finished | $6.43 | 19 min | 1.8 | 3.0 | 11.5 | 2.625 · 3 · 3.625 · 3.25 · 3.5 |
+| Codex CLI | [r1](runs/v0.6.5/2026-12-15-visit-edit-codex-r1/README.md), [r2](runs/v0.6.5/2026-12-15-visit-edit-codex-r2/README.md), [r3](runs/v0.6.5/2026-12-15-visit-edit-codex-r3/README.md) | 3/3 | finished | $13.19 | 27 min | 3.7 | 5.7 | 10.7 | 2.75 · 2.75 · 3.25 · 2.75 · 4 |
+| Mistral Vibe | [r1](runs/v0.6.5/2026-12-15-visit-edit-vibe-r1/README.md), [r2](runs/v0.6.5/2026-12-16-visit-edit-vibe-r2/README.md), [r3](runs/v0.6.5/2026-12-16-visit-edit-vibe-r3/README.md) | 2/3<br>r3: reviews open | finished | $3.40 | 55 min | 2.7 | 3.7 | 8.7 | 2.25 · 2.75 · 2.25 · 2.25 · 3.75 |
 
 - 2026-12-16 — Claude Code r3 did not clear: two reviewers ran test builds at the same time and left the build directory incomplete, so the suite run after the session could not compile. A clean build of the same change passes the suite and the held-out test. r4 is an extra rep run for it; no other tool had one.
 - 2026-12-16 — Mistral Vibe r3 did not clear: the suite and the held-out test passed, but the doc reviewer's last request was still open. The session applied that one wording change, overrode the router and closed without a further review.

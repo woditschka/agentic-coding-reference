@@ -39,28 +39,45 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0) | 3.75 (±0.25) | 5 (±0) | 4 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.57. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.36. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The clamp  Math.max(page, FIRST_PAGE)  in  processFindForm  is request normalization at the web boundary, exactly what the Web controller row permits, with no new business rule and no duplication; it is declared ten lines above its first use and left outside  findPaginatedForOwnersLastName , so a second caller of that helper could reintroduce the defect. Tests are BDD-named and use  anOwner() / george() , but four tests cover one equivalence class:  theOwnerListingShouldMarkTheFirstPageAsCurrent...  splits assertions off the preceding test, and  theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne  takes the single-match redirect path, which never consults the page value and so would pass unfixed.  "Franklin"  is a bare literal, and test-side  FIRST_PAGE = 1  copies the production constant. Docs: REQ-OWN-005 added to prd.md with done-when rows and traced in system-design.md.
+> - **test-quality · proof 1** — theOwnerListingShouldShowTheFirstPageForAPageBelowOne stubs any(Pageable.class), so any requested page returns firstPage; only the currentPage test catches a wrong clamp value
+> - **test-quality · gaps 2** — PAGE_BELOW_ONE = "0" is the only value tested; no negative page, and no page above 1 shown to stay unchanged
+> - **test-quality · readable 1** — theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne: the single "Franklin" match that decides the redirect is not visible in the test
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = "1"), so the first page number is stated twice
+> - **maintainability · test-weight 1** — theOwnerSearchShouldListTheFirstPageOfMatchesForAPageBelowOne catches the same clamp defect as theOwnerListingShouldShowTheFirstPageForAPageBelowOne
+> - **doc-writing · clear 1** — "A request for a page number below 1 shows the first page rather than failing" does not say which list is paged; paging was not introduced
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix normalizes in the right place:  Math.max(page, FIRST_PAGE)  in  processFindForm  is request binding, which the Web controller row explicitly permits, with no domain or repository change. It is not quite original-author clean — the raw  page  parameter stays live alongside  firstOrRequestedPage , so a third use silently reintroduces the bug, and the clunky name sits several lines above its use. Tests use behavior names ( theOwnerListingShouldShowTheFirstPageForAPageBelowOne ), four phases, and collection-whole comparisons, but four tests cover one predicate's single equivalence class, test-side  FIRST_PAGE = 1  copies the new production constant (the named hidden-coupling smell), and  "Franklin"  stays a bare literal. PRD REQ-OWN-005 and the  OwnerController  Implements row both move; no visible claim goes stale.
+> - **test-quality · proof 1** — theOwnerListingShouldShowTheFirstPageForAPageBelowOne stubs any(Pageable.class), so the requested page is never checked; only the currentPage test catches a wrong clamp value
+> - **test-quality · gaps 2** — PAGE_BELOW_ONE = "0" is the only value tested; no negative page, though the task says any page value below 1
+> - **test-quality · readable 1** — theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne: the single "Franklin" match is stubbed nowhere in the test
+> - **maintainability · test-weight 1** — theOwnerSearchShouldListTheFirstPageOfMatchesForAPageBelowOne and theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne catch the same missing clamp as the listing test
+> - **doc-writing · clear 1** — "A request for a page number below 1 shows the first page rather than failing": the paragraph never says that results are paged
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 5 · doc-writing 5
 
-> The fix clamps the bound parameter with Math.max(page, FIRST_PAGE) inside processFindForm and passes firstOrRequestedPage to both findPaginatedForOwnersLastName and addPaginationModel — request normalization at the web boundary, exactly what the Web controller row sanctions, with no new rule pushed below it. The raw page parameter stays in scope beside the clamped copy, a mild trap for the next editor, and firstOrRequestedPage reads awkwardly. Tests use the BDD naming school and blank-line phases, but four tests cover one clamp: theOwnerListingShouldShowTheFirstPage... and ...MarkTheFirstPageAsCurrent... drive the identical request and could assert on one result. The bare literal "Franklin" is a mystery value coupled to george(), and theOwnerSearchShouldOpenTheOnlyMatch... has no arrange phase, leaning on a shared fixture. PRD REQ-OWN-005, its done-when rows, and the system-design traceability row are all current.
+> - **test-quality · proof 1** — theOwnerListingShouldShowTheFirstPageForAPageBelowOne stubs any(Pageable.class), so the requested page is never checked; only the currentPage test catches a wrong clamp
+> - **test-quality · gaps 2** — PAGE_BELOW_ONE = "0" is the only value tested; no negative page, though the task says any value below 1
+> - **test-quality · readable 1** — theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne: the single "Franklin" match comes from a stub outside the test
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = "1"), stating the first page twice
+> - **maintainability · test-weight 1** — theOwnerSearchShouldListTheFirstPageOfMatchesForAPageBelowOne catches the same missing clamp as theOwnerListingShouldShowTheFirstPageForAPageBelowOne
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

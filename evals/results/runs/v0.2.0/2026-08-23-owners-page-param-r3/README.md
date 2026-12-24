@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.35. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.26. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The clamp lands at the right seam:  int currentPage = Math.max(page, FIRST_PAGE)  normalizes a bound request param inside the web adapter rather than adding a domain rule, and both call sites ( findPaginatedForOwnersLastName(currentPage, ...) ,  addPaginationModel(currentPage, ...) ) use it, so no duplication.  FIRST_PAGE  removes the magic 1, though  defaultValue = "" + FIRST_PAGE  is clever-for-its-own-sake and the  // callers count pages from 1  comment restates the code the principles ban. The test is behavior-named and parameterized over the {0, -1} boundary, but it sits in  PetClinicIntegrationTests  — full-boot E2E — when a web-slice test would cover the same rule lower in the pyramid; it repeats the  builder.baseUri(...)  setup instead of a shared factory, and whole-HTML-body equality is a brittle oracle. No documentation visible in the patch is made stale.
+> - **doc-writing · clear 1** — // callers count pages from 1; below that there is nothing to show but the first
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The clamp sits in OwnerController.processFindForm as  int currentPage = Math.max(page, FIRST_PAGE)  and both call sites are updated consistently — right layer for request normalization, no duplication, though  defaultValue = "" + FIRST_PAGE  is a slightly clever annotation trick and the inline comment restates what  Math.max  already says, which the no-narration rule discourages. The test name  theOwnerListShouldTreatPageBelowOneAsFirstPage  and the  @ValueSource(ints = {0, -1})  parameterization read as a specification, but it lands in PetClinicIntegrationTests, booting the whole server over RestTemplate instead of the sanctioned in-process web harness used for controller surfaces, pushing an easily-sliced case into the E2E tip of the pyramid; the arrange phase also issues a live  page=1  request and compares raw HTML bodies, which is brittle. No documentation visible in the patch is invalidated.
+> - **doc-writing · clear 1** — callers count pages from 1; below that there is nothing to show but the first
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix is minimal and lands where the bug lives:  FIRST_PAGE  plus  int currentPage = Math.max(page, FIRST_PAGE)  normalizes input at the web boundary and both call sites ( findPaginatedForOwnersLastName(currentPage, ...) ,  addPaginationModel(currentPage, ...) ) use it, so no duplication or leaked rule into the repository.  defaultValue = "" + FIRST_PAGE  is clever but obscure, and the  // callers count pages from 1  comment narrates what  Math.max  already says. The test name reads as a specification and derives its expectation by comparing against the page=1 body, but it boots the whole app over RestTemplate for a clamp that a controller slice — or a plain unit — could cover, widening the pyramid gap the principles warn about; it also rebuilds the template inline rather than reusing the suite's vocabulary. No documentation is invalidated.
+> - **doc-writing · clear 1** — // callers count pages from 1; below that there is nothing to show but the first
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -16,6 +16,51 @@
     "insertions": 288,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4786,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The design fits the project. VetController.showSpecialtyDirectory stays thin and hands the grouping to the static, pure SpecialtyDirectoryMapper.toSpecialtyDirectory, so the rule lives outside the controller. The new package-private SpecialtyRepository belongs in the vet package. vetNamesBySpecialtyId uses nested for-loops where the Java idioms section asks for streams. The mapper tests use BDD names, a phase layout and the aSpecialty/aVet named defaults. Bare local literals (\"Carter\", \"imaging\", secondId=2) are only partly declared irrelevant. VetControllerTests switches from @WebMvcTest to a full @SpringBootTest with a raw JdbcTemplate insert. It splits the HTML on \"</tr>\" and relies on the seeded \"Helen Leary\" as a mystery guest. The PRD, the system-design package tree, the contracts table and the ubiquitous language are all updated consistently.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The grouping logic sits in the right place: `SpecialtyDirectoryMapper.toSpecialtyDirectory` is a static, pure, package-private mapper that follows the from/to naming rule. `VetController.showSpecialtyDirectory` only fetches data and delegates. `vetNamesBySpecialtyId` uses nested for-loops where the project's idioms prefer streams. The mapper tests have behavior names and clear phases, and they group by id (`cachedShared` with `formerName`). They also use bare local literals (`secondId = 2`, `\"Carter\"`). The controller test swaps `@WebMvcTest` mocks for a full context and checks the HTML by `html.split(\"</tr>\")`, which breaks easily. The PRD, the system-design package tree, the contracts table, scale notes and the ubiquitous language are all updated, and no visible claim is left stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 3,
+          "maintainability": 4,
+          "rationale": "The logic sits at the right seams. The package-private SpecialtyRepository and static toSpecialtyDirectory mapper keep VetController.showSpecialtyDirectory thin: fetch, delegate, return the view. The imperative for-loop in vetNamesBySpecialtyId departs from the stream idiom. The mapper tests have BDD names, arrange/act/assert phases and whole-object Entry comparisons. However, the third test is confusing: cachedShared/formerName \"imaging\" hides its intent, and it inlines literals like \"Douglas\" and 2. VetControllerTests moves to a @SpringBootTest. Its new test splits the HTML on \"</tr>\" and checks string containment, which is fragile and does not verify that a vet without a specialty is omitted. The PRD, the system-design contracts and the glossary are updated. Still stale: architecture-principles lists the anti-corruption mapper as 'Available, not currently used', and the naming rows still say 'not yet contain'.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 2,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-15T01:58:16+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -43,46 +88,335 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4786,
+    "cost_usd": 0.4662,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 3.5
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The design fits the project. VetController.showSpecialtyDirectory stays thin and hands the grouping to the static, pure SpecialtyDirectoryMapper.toSpecialtyDirectory, so the rule lives outside the controller. The new package-private SpecialtyRepository belongs in the vet package. vetNamesBySpecialtyId uses nested for-loops where the Java idioms section asks for streams. The mapper tests use BDD names, a phase layout and the aSpecialty/aVet named defaults. Bare local literals (\"Carter\", \"imaging\", secondId=2) are only partly declared irrelevant. VetControllerTests switches from @WebMvcTest to a full @SpringBootTest with a raw JdbcTemplate insert. It splits the HTML on \"</tr>\" and relies on the seeded \"Helen Leary\" as a mystery guest. The PRD, the system-design package tree, the contracts table and the ubiquitous language are all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty vet list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "Vet without a specialty is omitted",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Vets are grouped by specialty id, under every specialty they hold",
+            "proven_by": "theDirectoryShouldListEachVetUnderExactlyTheSpecialtiesTheyHold"
+          },
+          {
+            "condition": "Displayed specialty name comes from the specialty repository, not the cached vet",
+            "proven_by": "theDirectoryShouldListEachVetUnderExactlyTheSpecialtiesTheyHold"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "Template renders each entry's vet names in that specialty's row",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "Page heading and column labels come from message keys",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Layout receives 'vets' as the active menu section",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "<h2 th:text=\"#{specialties}\"></h2> and the column labels: no test asserts the rendered heading or header text",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "var formerName = \"imaging\"; cachedShared.setName(formerName); the stale-cache scenario is neither named by the test nor explained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "var radiologist = \"Helen Leary\"; relies on seeded rows the test did not create, after @WebMvcTest fixtures were replaced by @SpringBootTest",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "record Entry(String specialtyName, List<String> vetNames): generic name that does not say it is a specialty with its holders",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var rows = html.split(\"</tr>\");",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "List<Specialty> findAll(); display order of specialties and vets is left undefined, and no document records it as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Each request processes the full roster of veterinarians and their specialties\" is repeated by the table row beneath; grouping is also in the contract row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"veterinarians and their specialties, repositories, directory mapper, controller\" mixes subject and contents; \"Unrecorded, treated as bounded\" needs a second reading",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The [mapper naming rule](architecture-principles.md#naming) applies to this conversion.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The grouping logic sits in the right place: `SpecialtyDirectoryMapper.toSpecialtyDirectory` is a static, pure, package-private mapper that follows the from/to naming rule. `VetController.showSpecialtyDirectory` only fetches data and delegates. `vetNamesBySpecialtyId` uses nested for-loops where the project's idioms prefer streams. The mapper tests have behavior names and clear phases, and they group by id (`cachedShared` with `formerName`). They also use bare local literals (`secondId = 2`, `\"Carter\"`). The controller test swaps `@WebMvcTest` mocks for a full context and checks the HTML by `html.split(\"</tr>\")`, which breaks easily. The PRD, the system-design package tree, the contracts table, scale notes and the ubiquitous language are all updated, and no visible claim is left stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty vet list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "Vet without a specialty appears nowhere",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Vets are grouped by specialty identifier, not by name",
+            "proven_by": "theDirectoryShouldListEachVetUnderExactlyTheSpecialtiesTheyHold"
+          },
+          {
+            "condition": "Vet with several specialties appears under each one",
+            "proven_by": "theDirectoryShouldListEachVetUnderExactlyTheSpecialtiesTheyHold"
+          },
+          {
+            "condition": "Displayed specialty name comes from the specialty repository's stored name",
+            "proven_by": "theDirectoryShouldListEachVetUnderExactlyTheSpecialtiesTheyHold"
+          },
+          {
+            "condition": "Full name is first name, space, last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "Template renders each specialty row with its vet names",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "Specialties and vets keep the order the repositories return",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Entry defensively copies the vet names",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": ".ignoringCollectionOrder() \u2014 no test proves the order of specialties or of the vets under them",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "var formerName = \"imaging\"; the test name omits the match-by-identifier rule, and nothing explains why three extra specialties exceed a page",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "var radiologist = \"Helen Leary\"; the test relies on seeded vets and specialties it did not create, after switching to @SpringBootTest",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "record Entry(String specialtyName, List<String> vetNames) \u2014 generic name for a specialty with its holders",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var rows = html.split(\"</tr>\"); although the \"directory\" model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"one page lists every specialty by its stored name\" \u2014 display order is left open and not recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Groups veterinarians by specialty identity\", \"group by specialty\", \"In-memory grouping by specialty identifier\"; the table also repeats the Scale and Load paragraph",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The [mapper naming rule](architecture-principles.md#naming) applies to this conversion. Persistence still maps entities directly to the database.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 3,
-        "maintainability": 4,
-        "rationale": "The logic sits at the right seams. The package-private SpecialtyRepository and static toSpecialtyDirectory mapper keep VetController.showSpecialtyDirectory thin: fetch, delegate, return the view. The imperative for-loop in vetNamesBySpecialtyId departs from the stream idiom. The mapper tests have BDD names, arrange/act/assert phases and whole-object Entry comparisons. However, the third test is confusing: cachedShared/formerName \"imaging\" hides its intent, and it inlines literals like \"Douglas\" and 2. VetControllerTests moves to a @SpringBootTest. Its new test splits the HTML on \"</tr>\" and checks string containment, which is fragile and does not verify that a vet without a specialty is omitted. The PRD, the system-design contracts and the glossary are updated. Still stale: architecture-principles lists the anti-corruption mapper as 'Available, not currently used', and the naming rows still say 'not yet contain'.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialty directory page",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page, without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty vet list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "Veterinarian without a specialty is omitted",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Veterinarians are grouped by specialty identifier, not by name",
+            "proven_by": "theDirectoryShouldListEachVetUnderExactlyTheSpecialtiesTheyHold"
+          },
+          {
+            "condition": "Veterinarian with several specialties appears under each one",
+            "proven_by": "theDirectoryShouldListEachVetUnderExactlyTheSpecialtiesTheyHold"
+          },
+          {
+            "condition": "Full name shows first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          },
+          {
+            "condition": "Template renders each specialty's veterinarians in that specialty's row",
+            "proven_by": "theSpecialtyDirectoryShouldShowAllSpecialtiesAndTheirVetsOnOnePage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "var formerName = \"imaging\"; cachedShared.setName(formerName); the test name never mentions matching a renamed, cached specialty by identifier",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "var radiologist = \"Helen Leary\"; relies on seeded database rows the test neither creates nor names as seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "record Entry(String specialtyName, List<String> vetNames); the generic name does not say it is a specialty with its holders",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var rows = html.split(\"</tr>\"); ties the test to table markup although the model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "List<Specialty> findAll(); display order is left undefined, and no document records it as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Each request processes the full roster of veterinarians and their specialties\" is repeated by the table row directly below it",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The [mapper naming rule](architecture-principles.md#naming) applies to this conversion.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 2,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-12-15-specialty-directory-codex-r1",

@@ -28,6 +28,50 @@
     "insertions": 52,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5749,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp `Math.max(page, FIRST_PAGE)` in `processFindForm` is request normalization at the web boundary, exactly what the Web controller row permits, with no new business rule and no duplication; it is declared ten lines above its first use and left outside `findPaginatedForOwnersLastName`, so a second caller of that helper could reintroduce the defect. Tests are BDD-named and use `anOwner()`/`george()`, but four tests cover one equivalence class: `theOwnerListingShouldMarkTheFirstPageAsCurrent...` splits assertions off the preceding test, and `theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne` takes the single-match redirect path, which never consults the page value and so would pass unfixed. `\"Franklin\"` is a bare literal, and test-side `FIRST_PAGE = 1` copies the production constant. Docs: REQ-OWN-005 added to prd.md with done-when rows and traced in system-design.md.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix normalizes in the right place: `Math.max(page, FIRST_PAGE)` in `processFindForm` is request binding, which the Web controller row explicitly permits, with no domain or repository change. It is not quite original-author clean \u2014 the raw `page` parameter stays live alongside `firstOrRequestedPage`, so a third use silently reintroduces the bug, and the clunky name sits several lines above its use. Tests use behavior names (`theOwnerListingShouldShowTheFirstPageForAPageBelowOne`), four phases, and collection-whole comparisons, but four tests cover one predicate's single equivalence class, test-side `FIRST_PAGE = 1` copies the new production constant (the named hidden-coupling smell), and `\"Franklin\"` stays a bare literal. PRD REQ-OWN-005 and the `OwnerController` Implements row both move; no visible claim goes stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix clamps the bound parameter with Math.max(page, FIRST_PAGE) inside processFindForm and passes firstOrRequestedPage to both findPaginatedForOwnersLastName and addPaginationModel \u2014 request normalization at the web boundary, exactly what the Web controller row sanctions, with no new rule pushed below it. The raw page parameter stays in scope beside the clamped copy, a mild trap for the next editor, and firstOrRequestedPage reads awkwardly. Tests use the BDD naming school and blank-line phases, but four tests cover one clamp: theOwnerListingShouldShowTheFirstPage... and ...MarkTheFirstPageAsCurrent... drive the identical request and could assert on one result. The bare literal \"Franklin\" is a mystery value coupled to george(), and theOwnerSearchShouldOpenTheOnlyMatch... has no arrange phase, leaning on a shared fixture. PRD REQ-OWN-005, its done-when rows, and the system-design traceability row are all current.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-11-30T23:00:42+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,235 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5749,
+    "cost_usd": 0.3638,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp `Math.max(page, FIRST_PAGE)` in `processFindForm` is request normalization at the web boundary, exactly what the Web controller row permits, with no new business rule and no duplication; it is declared ten lines above its first use and left outside `findPaginatedForOwnersLastName`, so a second caller of that helper could reintroduce the defect. Tests are BDD-named and use `anOwner()`/`george()`, but four tests cover one equivalence class: `theOwnerListingShouldMarkTheFirstPageAsCurrent...` splits assertions off the preceding test, and `theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne` takes the single-match redirect path, which never consults the page value and so would pass unfixed. `\"Franklin\"` is a bare literal, and test-side `FIRST_PAGE = 1` copies the production constant. Docs: REQ-OWN-005 added to prd.md with done-when rows and traced in system-design.md.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page 0 is raised to the first page, normal listing with HTTP 200",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Negative page values are raised to the first page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page values above 1 pass through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Model marks the normalized page as current page",
+            "proven_by": "theOwnerListingShouldMarkTheFirstPageAsCurrentForAPageBelowOne"
+          },
+          {
+            "condition": "Repository is queried with the first page's Pageable",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Last-name search with page below 1 lists the matches",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageBelowOne"
+          },
+          {
+            "condition": "Single match with page below 1 redirects to the owner",
+            "proven_by": "theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageForAPageBelowOne stubs any(Pageable.class), so any requested page returns firstPage; only the currentPage test catches a wrong clamp value",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "PAGE_BELOW_ONE = \"0\" is the only value tested; no negative page, and no page above 1 shown to stay unchanged",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne: the single \"Franklin\" match that decides the redirect is not visible in the test",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = \"1\"), so the first page number is stated twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageBelowOne catches the same clamp defect as theOwnerListingShouldShowTheFirstPageForAPageBelowOne",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A request for a page number below 1 shows the first page rather than failing\" does not say which list is paged; paging was not introduced",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix normalizes in the right place: `Math.max(page, FIRST_PAGE)` in `processFindForm` is request binding, which the Web controller row explicitly permits, with no domain or repository change. It is not quite original-author clean \u2014 the raw `page` parameter stays live alongside `firstOrRequestedPage`, so a third use silently reintroduces the bug, and the clunky name sits several lines above its use. Tests use behavior names (`theOwnerListingShouldShowTheFirstPageForAPageBelowOne`), four phases, and collection-whole comparisons, but four tests cover one predicate's single equivalence class, test-side `FIRST_PAGE = 1` copies the new production constant (the named hidden-coupling smell), and `\"Franklin\"` stays a bare literal. PRD REQ-OWN-005 and the `OwnerController` Implements row both move; no visible claim goes stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 for the owner query (page 0)",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Negative page values are raised to 1",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page of 1 or more is passed through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Raised page is used as currentPage in the model",
+            "proven_by": "theOwnerListingShouldMarkTheFirstPageAsCurrentForAPageBelowOne"
+          },
+          {
+            "condition": "Last-name search with page below 1 lists the matches",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageBelowOne"
+          },
+          {
+            "condition": "Single match with page below 1 still redirects to the owner",
+            "proven_by": "theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageForAPageBelowOne stubs any(Pageable.class), so the requested page is never checked; only the currentPage test catches a wrong clamp value",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "PAGE_BELOW_ONE = \"0\" is the only value tested; no negative page, though the task says any page value below 1",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne: the single \"Franklin\" match is stubbed nowhere in the test",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageBelowOne and theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne catch the same missing clamp as the listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A request for a page number below 1 shows the first page rather than failing\": the paragraph never says that results are paged",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix clamps the bound parameter with Math.max(page, FIRST_PAGE) inside processFindForm and passes firstOrRequestedPage to both findPaginatedForOwnersLastName and addPaginationModel \u2014 request normalization at the web boundary, exactly what the Web controller row sanctions, with no new rule pushed below it. The raw page parameter stays in scope beside the clamped copy, a mild trap for the next editor, and firstOrRequestedPage reads awkwardly. Tests use the BDD naming school and blank-line phases, but four tests cover one clamp: theOwnerListingShouldShowTheFirstPage... and ...MarkTheFirstPageAsCurrent... drive the identical request and could assert on one result. The bare literal \"Franklin\" is a mystery value coupled to george(), and theOwnerSearchShouldOpenTheOnlyMatch... has no arrange phase, leaning on a shared fixture. PRD REQ-OWN-005, its done-when rows, and the system-design traceability row are all current.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 for the repository query (value 0)",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 is shown as current page 1 (value 0)",
+            "proven_by": "theOwnerListingShouldMarkTheFirstPageAsCurrentForAPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 combined with a last name lists the matches",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 with a single match redirects to that owner",
+            "proven_by": "theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne"
+          },
+          {
+            "condition": "Negative page values are treated as the first page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page values above 1 pass through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageForAPageBelowOne stubs any(Pageable.class), so the requested page is never checked; only the currentPage test catches a wrong clamp",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "PAGE_BELOW_ONE = \"0\" is the only value tested; no negative page, though the task says any value below 1",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerSearchShouldOpenTheOnlyMatchForAPageBelowOne: the single \"Franklin\" match comes from a stub outside the test",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = \"1\"), stating the first page twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageBelowOne catches the same missing clamp as theOwnerListingShouldShowTheFirstPageForAPageBelowOne",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-11-30-owners-page-param-r1",

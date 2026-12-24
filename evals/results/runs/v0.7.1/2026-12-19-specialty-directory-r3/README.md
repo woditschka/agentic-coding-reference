@@ -64,28 +64,60 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.5 (±0.5) | 2.5 (±0.25) | 3.75 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $1.01. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The grouping and ordering rule sits in the immutable  SpecialtyDirectory.of(...)  value object, and  SpecialtyController.showSpecialtyDirectory  only loads the data, delegates and picks the view.  SpecialtyRepository  follows the existing vet-package layout. One rough edge: the  SpecialtyDirectory  and  SpecialtyHolders  records are public although nothing outside the package uses them.  SpecialtyDirectoryTests  cover every rule framework-free with behavior names, named defaults ( VetDefaults.aVet() ) and whole-object comparisons. The controller tests use hand-written in-memory repositories but check hand-built HTML snippets ( cell ,  heldByNone ), which ties them to the markup. In the template,  th:text="${holder + ' '}"  is a crude way to join names. The PRD, the system-design contracts and sizing, and the ubiquitous-language entries are all updated, and the open questions are recorded.
+> - **design-fit · model 1** — private static String fullName(Vet vet) — behavior of one owned type sits as a static function on SpecialtyDirectory, not on the vet
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory, public static SpecialtyDirectory of(...), public record SpecialtyHolders — no caller outside the vet package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowTheClinicsSpecialtiesWithTheirHolders checks only model().attribute(DIRECTORY_ATTRIBUTE, ...); it passes if the template never renders holder names
+> - **test-quality · gaps 2** — th:if="${#lists.isEmpty(entry.holders)}" unproven for held specialties; notice's hidden side and SpecialtyRepository.findAll() against the store also unproven
+> - **maintainability · surprise 1** — record SpecialtyHolders(String specialtyName, List\<String> holders) — a plural name for one specialty's row, returned from directory.specialties()
+> - **maintainability · test-coupling 2** — return "\<span class=\"held-by-none\">" + text + "\</span>"; likewise "\<h2>", "\<th>", "\<td>" and "\<p id=\"no-specialties\">" matched as exact text
+> - **maintainability · test-weight 1** — theDirectoryShouldListASpecialtyNoVetHoldsWithNoHolders repeats empty-holder cases already caught by the name-order and no-specialty tests
+> - **doc-fit · contradiction 1** — Glossary "Avoid: Specialty entry" against Javadoc "@param specialties one entry per specialty" and template "entry : ${directory.specialties}"
+> - **doc-fit · noise 1** — "no other page links to it"; "No navigation entry or link reaches it."; "is the target of no navigation entry or link" — same fact in three places
+> - **doc-writing · clear 1** — "The Specialty directory holds one Specialty holders per Specialty; a Specialty holders names zero or more Veterinarians."
+> - **doc-writing · concise 1** — "Is the specialty directory's ordering the intended one? ... whether that order is intended is open."
+> - **doc-writing · exact 1** — "Simplest readable form: library maps and sorts over the loaded collections"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The design follows the project's principles. The grouping and ordering logic lives in the immutable  SpecialtyDirectory.of  value object, not in the controller.  SpecialtyController  only loads data, delegates and returns the view, and  SpecialtyRepository  follows the existing repository pattern in the  vet  package. Unit tests in  SpecialtyDirectoryTests  follow the  the{Subject}Should{Outcome}  naming, use named constants and compare whole  SpecialtyHolders  objects.  VetDefaults  gives named defaults, and the web tests use hand-written in-memory repositories instead of a mock framework. Weaknesses: those in-memory repositories are mutable fixtures shared through the cached context and reset with  setAll . The first controller test builds its expected value with the production  SpecialtyDirectory.of . The HTML helpers depend on exact markup. The template's  holder + ' '  join is rough. PRD, system-design and ubiquitous-language are all updated, and the open questions are recorded.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory / public record SpecialtyHolders: both public, with no caller outside the vet package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowTheClinicsSpecialtiesWithTheirHolders asserts only the view name and model attribute; it passes if the template drops all holder names
+> - **test-quality · gaps 2** — th:if="${#lists.isEmpty(entry.holders)}" is unproven for a held specialty; no test runs SpecialtyRepository.findAll() against stored data
+> - **maintainability · surprise 1** — record SpecialtyHolders(String specialtyName, List\<String> holders): the plural name denotes one specialty's row, not the holders alone
+> - **maintainability · test-coupling 2** — return "\<span class=\"held-by-none\">" + text + "\</span>"; exact markup is also matched for td, th, h2 and p
+> - **maintainability · test-weight 1** — theDirectoryShouldListASpecialtyNoVetHoldsWithNoHolders repeats the empty-holders result already asserted by the name-order and no-specialty tests
+> - **doc-fit · contradiction 1** — Glossary "Avoid: Specialty entry" against Javadoc "@param specialties one entry per specialty"
+> - **doc-fit · noise 1** — "no other page links to it", "No navigation entry or link reaches it", "is the target of no navigation entry or link"
+> - **doc-writing · clear 1** — "The Specialty directory holds one Specialty holders per Specialty; a Specialty holders names zero or more Veterinarians."
+> - **doc-writing · concise 1** — "Is the specialty directory's ordering the intended one? ... whether that order is intended is open."
+> - **doc-writing · exact 1** — "Simplest readable form: library maps and sorts over the loaded collections"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 3 · maintainability 2.75 · doc-fit 4 · doc-writing 3.5
 
-> The grouping and ordering rules live in the immutable  SpecialtyDirectory.of  record rather than in the controller.  SpecialtyController  only loads data, delegates to that record and returns the view name. The new  SpecialtyRepository  sits in the  vet  package. One rough spot:  SpecialtyDirectory  and  SpecialtyHolders  are public records with no caller outside the package, which breaks the minimal-surface principle. Unit tests use BDD names, real entities through the  VetDefaults  named defaults, and compare whole objects. The controller tests use hand-written in-memory repositories instead of a mock framework. They carry some noise: the  READER_DEFAULT  Javadoc and fragile HTML-substring helpers such as  cell() . The template renders holders with trailing spaces ( holder + ' ' ). The PRD, the system-design contracts and package tree, and the ubiquitous language are all updated, and the open questions are recorded.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(...) and public record SpecialtyHolders(...): no caller outside the vet package
+> - **test-quality · gaps 2** — th:each="holder : ${entry.holders}" th:text="${holder + ' '}": no test asserts a rendered veterinarian name; the holder test checks only the model attribute
+> - **maintainability · test-coupling 2** — return "\<span class=\"held-by-none\">" + text + "\</span>"; likewise exact \<h2>, \<th>, \<td> and \<p id> strings
+> - **maintainability · test-weight 1** — theDirectoryShouldListASpecialtyNoVetHoldsWithNoHolders repeats empty-holder results already asserted by the name-order and no-specialty tests
+> - **doc-fit · noise 1** — "no other page links to it", "No navigation entry or link reaches it", "is the target of no navigation entry or link"
+> - **doc-writing · clear 1** — "Uncached: it returns every specialty, including ones no veterinarian holds." The colon implies a cause that does not exist
+> - **doc-writing · concise 1** — "Is the specialty directory's ordering the intended one? ... whether that order is intended is open."
+> - **doc-writing · exact 1** — "Simplest readable form: library maps and sorts over the loaded collections"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -69,28 +69,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 2.25 (±0.5) | 2.75 (±0.75) | 2.5 (±0) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.75. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.25
 
-> The change sits where the principles put it.  normalizeSpecialty  is request binding, which the Web controller row allows in a controller. Matching uses derived  findBySpecialtiesNameIgnoreCase  repository queries, and no business rule lands in  VetController . The null-check branching is duplicated across  findPaginated  and  showResourcesVetList , and every pagination link in  vetList.html  repeats the same ternary. Test names follow the  the{Subject}Should{Outcome}  pattern. However,  PAGE_SIZE = 5  copies a production constant, which the principles call hidden coupling. The blank-specialty tests run two cases in sequence instead of a table. The pagination test counts  split("page=")  segments, which is fragile.  verify(...argThat(...))  adds an interaction assertion.  VetTests  uses bare literals. The docs are thorough: an ADR, the PRD non-goal and superseded entries, system-design contracts, the known-defect removal and the glossary are all updated.
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; — null then means "no filter" in findPaginated, addPaginationModel and showResourcesVetList
+> - **test-quality · proof 2** — assertThat(filteredPage.split("specialty=", -1)).hasSize(paginationLinkSegments.length); counts occurrences, so links with an empty or wrong specialty value still pass
+> - **test-quality · gaps 2** — First and previous links render only when currentPage > 1; the link test requests page 1, and the page-2 test asserts no links
+> - **test-quality · readable 1** — theVetListPageShouldListTheFilteredVetsOnEveryPage requests only SECOND_PAGE
+> - **test-quality · independent 1** — RADIOLOGISTS = List.of("Leary", "Stevens") relies on seeded database rows without naming that source
+> - **maintainability · one-place 2** — ${specialtyFilter} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} is repeated in all five pagination links
+> - **maintainability · test-coupling 1** — filteredPage.split("page=", -1) matches markup as text; verify(this.vets).findBySpecialtiesNameIgnoreCase(...) checks a mock interaction
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); — no document states that padding around a non-blank specialty is ignored, nor records it as an open question
+> - **doc-fit · contradiction 1** — "an unpaged list for the machine-readable surface" versus "Cached paged repository reads under the  vets  cache" in the same row
+> - **doc-fit · noise 2** — Whole-name, case-insensitive matching is explained in PRD prose, its criteria, the VetRepository row, the glossary and both Javadocs; edge cases 2-3 repeat criteria
+> - **doc-writing · clear 1** — so the Non-Goals preamble kept whether the decline was deliberate in the open consultation
+> - **doc-writing · concise 1** — ADR Decision restates chosen option 3: "filtering the veterinarian directory by specialty is a supported capability ( REQ-VET-003 ), not search"
+> - **doc-writing · exact 1** — Veterinarian count is unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — the comparison lives in the query, not in column collation
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Design fits the project's layers. The controller only normalizes the parameter ( normalizeSpecialty ), which counts as binding, and the matching lives in derived repository queries  findBySpecialtiesNameIgnoreCase . The template repeats the  ${specialtyFilter} ? ... : ...  ternary on all five pagination links, which is verbose. Tests have behavior names, but several break the principles.  PAGE_SIZE = 5  copies a production constant, which is hidden coupling. The blank-specialty tests run two requests each. The pagination test checks link markup by counting  split("page=")  segments and also asserts the unfiltered page.  verify(...argThat(pageNumber == 1))  is an interaction assertion.  VetTests  uses bare literals. Documentation is thorough: the PRD, the NG-9 row and preamble, the ADR and its index, the system-design contracts and Known Defects, and the glossary are all updated.
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; — null stands for "no filter" and is passed on through findPaginated and addPaginationModel
+> - **test-quality · proof 2** — assertThat(filteredPage.split("specialty=", -1)).hasSize(paginationLinkSegments.length); — counts parameters, so a wrong or empty specialty value still passes
+> - **test-quality · gaps 2** — First and previous links render only when currentPage > 1; the link test requests page 1 only. Stripping " radiology " is also untested
+> - **maintainability · one-place 2** — ${specialtyFilter} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} — the same conditional is repeated in five links
+> - **maintainability · test-coupling 1** — filteredPage.split("page=", -1) matches markup as text; private static final int PAGE_SIZE = 5 copies the controller's value
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); — no document states that whitespace around a non-blank specialty is ignored
+> - **doc-fit · contradiction 1** — "Cached paged repository reads under the  vets  cache" beside "an unpaged list for the machine-readable surface"
+> - **doc-fit · noise 2** — Whole-name, case-insensitive matching is explained in the PRD prose and criteria, glossary, VetRepository row and both Javadocs; edge cases 2 and 3 repeat criteria
+> - **doc-writing · clear 1** — "so the Non-Goals preamble kept whether the decline was deliberate in the open consultation"
+> - **doc-writing · concise 1** — "HTTP 200, not an error and not a "not found""
+> - **doc-writing · right-level 1** — "the comparison lives in the query, not in column collation" — implementation reasoning in a design overview contract row
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 3 · test-quality 2.25 · maintainability 2 · doc-fit 2.5 · doc-writing 3.25
 
-> Design fits well. Blank-value normalization stays in VetController as request binding. The derived queries findBySpecialtiesNameIgnoreCase sit on VetRepository, and caching follows the existing pattern. Some structure is avoidable, though: the null-vs-filter branch is duplicated in findPaginated and showResourcesVetList, and vetList.html repeats the same ternary in five links. Tests are behavior-named and cover the case, prefix, empty and blank rules. Against that, PAGE_SIZE = 5 copies a production constant, and the blank tests make two requests each. The pagination test counts split("page=") segments, which is brittle, and verify(argThat(...)) restates outcomes. Docs are thorough: the ADR, PRD NG-9 row, REQ-VET-003, the Superseded entry, system-design contracts and the removed known defect all stay current.
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; the null is then branched on in findPaginated, addPaginationModel and showResourcesVetList
+> - **test-quality · proof 2** — assertThat(filteredPage.split("specialty=", -1)).hasSize(paginationLinkSegments.length); counts parameters, so links with an empty or wrong specialty value pass
+> - **test-quality · gaps 2** — Links are rendered for page 1 only, so first and previous links are unproven; stripping of " radiology " and paged case-insensitivity are untested
+> - **test-quality · readable 1** — theVetListPageShouldListTheFilteredVetsOnEveryPage requests only SECOND_PAGE
+> - **maintainability · one-place 2** — th:href="${specialtyFilter} ? @{/vets.html(page=1, specialty=${specialty})} : @{/vets.html(page=1)}" repeated with the same conditional in five links
+> - **maintainability · surprise 1** — th:with="specialtyFilter=${specialty != null}" names a boolean as if it were the filter
+> - **maintainability · test-coupling 2** — filteredPage.split("page=", -1); verify(this.vets).findBySpecialtiesNameIgnoreCase(...); PAGE_SIZE = 5 copies the controller's pageSize
+> - **maintainability · test-weight 1** — RADIOLOGY_PREFIX "radio" and RADIOLOGY_ALMOST_COMPLETE "radiolog" catch the same prefix-matching defect
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); no document states that surrounding whitespace is ignored for a non-blank value, nor records it as an open question
+> - **doc-fit · contradiction 1** — "an unpaged list for the machine-readable surface" against "Cached paged repository reads under the  vets  cache" in the same row
+> - **doc-fit · noise 2** — Whole-name, case-insensitive matching is explained in PRD prose, PRD criteria, system-design, the glossary and two Javadocs; edge cases 2 and 3 repeat criteria
+> - **doc-writing · clear 1** — "so the Non-Goals preamble kept whether the decline was deliberate in the open consultation"
+> - **doc-writing · concise 1** — "given no  specialty  parameter, when either surface is requested, then the full list is returned, as without the filter"
+> - **doc-writing · exact 1** — "Veterinarian count is unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — "the comparison lives in the query, not in column collation" in the contracts table; "Narrowed 2026-12-16" in the PRD row
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

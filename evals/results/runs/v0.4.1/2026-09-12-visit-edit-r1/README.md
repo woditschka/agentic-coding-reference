@@ -63,28 +63,66 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.5) | 3 (±1) | 3.5 (±0) | 3.75 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.61. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2 · test-quality 4 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.75
 
-> Pet.getVisit(Integer) keeps resolution inside the aggregate, and the correction saves through OwnerRepository as the design requires. VisitController reuses the existing date rule through rejectDateNotInTheFuture instead of adding a new one. Two things cost points: loadPetWithVisit now does two jobs depending on whether visitId is null, and the new initVisitBinder allow-list also restricts booking, which the request did not ask for. The tests use BDD names, factories (createAVisit, createAPet), named constants, whole-object samePropertyValuesAs checks and Named parameterized cases. But CORRECTED_DESCRIPTION is reused as filler in the date-refusal tests, and the tests still rely on Mockito stubs. The docs are complete: a narrowing ADR, the old ADR's status line, the README index, the PRD NG-5 row and REQ-VIS-003, the system-design contracts, and open questions for the missing edit link and past-dated visits.
+> - **design-fit · placement 2** — private void rejectDateNotInTheFuture(Visit visit, BindingResult result) called from processVisitCorrectionForm: the future-date rule for correction sits in the controller
+> - **design-fit · model 2** — processVisitCorrectionForm(... @Valid Visit visit ...) then this.owners.save(owner): the binder alters the persisted visit; no Owner operation performs the correction
+> - **design-fit · boundaries 1** — public Visit getVisit(Integer id) is called only from VisitController in the same package
+> - **design-fit · fit-for-purpose 1** — dataBinder.setAllowedFields("date", "description"); "Allow-list on top of the identifier deny-list"
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"): no test submits a field outside the allow-list
+> - **maintainability · surprise 1** — loadPetWithVisit creates and adds a Visit or loads a persisted one, depending on a nullable visitId; only the Javadoc explains it
+> - **maintainability · test-coupling 1** — then(this.owners).should().save(this.owner);
+> - **maintainability · test-weight 1** — named("a visit that does not exist", UNKNOWN_VISIT_ID) repeats thePetShouldResolveNoVisitForAnIdentityItDoesNotHold at web level
+> - **doc-fit · contradiction 1** — "narrowed NG-5 on 2026-09-12 to cancellation alone" versus "Cancelling a visit once booked, or changing it beyond correcting its date and description"
+> - **doc-fit · noise 1** — "no page links to it yet", "No page links to correction", "kept the correction form reachable by its address alone"
+> - **doc-writing · clear 1** — The earlier ADR's statement that a booked visit is immutable holds only for cancellation and for changes beyond date and description.
+> - **doc-writing · concise 1** — The owner stated no reason for the narrowing. This record adds none.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 3 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The change goes through the aggregate. Pet.getVisit(Integer) resolves the visit by identity, only owners.save(owner) persists it, and the loader adds no new Visit when visitId is present, so no duplicate record can appear. It also extracts rejectDateNotInTheFuture instead of copying the check. Against that, the date rule still sits in the controller, loadPetWithVisit now branches two ways, and the setAllowedFields binder quietly changes booking too. The tests use BDD names, factories, named constants and Named parameters, and PetTests adds true unit tests. They lean on Mockito checks (should(never()).save) and mix Hamcrest with AssertJ. Docs are thorough: new ADR, README index, old ADR status, PRD NG-5 and REQ-VIS-003, and the system-design contracts and defects.
+> - **design-fit · placement 1** — private void rejectDateNotInTheFuture(Visit visit, BindingResult result) in VisitController
+> - **design-fit · model 1** — Visit visit = pet.getVisit(visitId); if (visit == null) {
+> - **design-fit · boundaries 2** — Correction gets the pet's persisted Visit; processVisitCorrectionForm binds the request onto it through @Valid Visit visit before validation
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...: no test submits a correction with an empty date; the setAllowedFields rule is also unproven
+> - **maintainability · surprise 1** — loadPetWithVisit creates and adds a new Visit or resolves a persisted one, depending on visitId; the name says neither
+> - **maintainability · test-coupling 1** — private static final String DATE_NOT_IN_THE_FUTURE_CODE = "typeMismatch.visitDate";
+> - **maintainability · test-weight 1** — thePetShouldResolveNoVisitForAnIdentityItDoesNotHold is proven again by the controller case "a visit that does not exist"
+> - **doc-fit · contradiction 1** — "narrowed NG-5 on 2026-09-12 to cancellation alone" against "or changing it beyond correcting its date and description"
+> - **doc-fit · noise 1** — "no page links to it yet", "No page links to correction", "kept the correction form reachable by its address alone"
+> - **doc-writing · clear 1** — The earlier ADR's statement that a booked visit is immutable holds only for cancellation and for changes beyond date and description.
+> - **doc-writing · concise 1** — The owner stated no reason for the narrowing. This record adds none.
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-09-12 to admit correcting a booked visit's date and description"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 3 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.5
 
-> The change fits the existing structure well.  Pet.getVisit(Integer id)  resolves a visit through its aggregate, and the correction reuses the  loadPetWithVisit  loader through the optional  visitId .  @ModelAttribute(name = "owner", binding = false)  blocks tampering with the owner. The future-date rule is pulled into  rejectDateNotInTheFuture  rather than copied, but it still lives in the controller, and one loader now branches between booking and correction. Tests follow  the{Subject}Should{Outcome} , use factories ( createAVisit ,  createAPetWith ), named constants and whole-object comparison, and add a real unit test in  PetTests . The refusal tests check  should(never()).save  but not the PRD's 'visit is unchanged' claim. Docs are thorough: a new ADR, the old ADR's status, the README index, the NG-5 row, REQ-VIS-003 and the system-design contracts are all updated.
+> - **design-fit · placement 1** — private void rejectDateNotInTheFuture(Visit visit, BindingResult result) in VisitController, now also applied to correction
+> - **design-fit · model 1** — Return the persisted Visit with the given id, or null if this Pet has none
+> - **design-fit · boundaries 2** — Visit visit = pet.getVisit(visitId); ... @Valid Visit visit: the request binds onto the stored visit before validation
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...): no test submits a correction with an empty date; setAllowedFields is also unproven
+> - **maintainability · surprise 1** — loadPetWithVisit: "Booking (no visitId) gets a new Visit added to the pet. Correction gets the pet's persisted Visit"
+> - **maintainability · test-coupling 1** — DATE_NOT_IN_THE_FUTURE_CODE = "typeMismatch.visitDate"; then(this.owners).should().save(this.owner)
+> - **maintainability · test-weight 1** — thePetShouldResolveNoVisitForAnIdentityItDoesNotHold and the "a visit that does not exist" controller case
+> - **doc-fit · missing 1** — Mass-assignment row names only the id deny-list; the new visit field allow-list and disabled owner binding are not stated
+> - **doc-fit · contradiction 1** — "narrowed NG-5 on 2026-09-12 to cancellation alone" versus "or changing it beyond correcting its date and description"
+> - **doc-fit · noise 1** — "no page links to it yet", "No page links to correction", "kept the correction form reachable by its address alone"
+> - **doc-writing · clear 1** — The earlier ADR's statement that a booked visit is immutable holds only for cancellation and for changes beyond date and description.
+> - **doc-writing · concise 1** — The owner stated no reason for the narrowing. This record adds none.
+> - **doc-writing · right-level 1** — Narrowed 2026-09-12 to admit correcting a booked visit's date and description
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

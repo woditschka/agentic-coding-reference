@@ -39,28 +39,45 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±1) | 2.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.31. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.35. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 2.5
 
-> The fix belongs in the web controller.  int effectivePage = Math.max(page, 1)  in  processFindForm  clamps the request parameter, which the catalog's Web controller row classes as binding, not a business rule. The value is passed to both  findPaginatedForOwnersLastName  and  addPaginationModel , so nothing is duplicated. The tests use the web harness and BDD names ( theOwnerListShouldShowTheFirstPageForAnyPageValueBelowOne ), with named page constants and blank-line phases. Two points cost them a mark. They add new Mockito  when  stubs, which the principles tolerate only as a conscious exception. The parameterised list tests also repeat the same stub setup. The new inline comment above  effectivePage  restates what  Math.max  already says. PRD REQ-OWN-005 and the system-design traceability row are both updated, and no stale claim is left.
+> - **test-quality · proof 2** — theOwnerListShouldShowTheRequestedPageForAnyPageValueOfOneOrAbove stubs any(Pageable.class) and checks only currentPage; fetching the wrong page still passes
+> - **maintainability · test-weight 1** — theOwnerSearchWithAPageBelowOneShouldAnswerAsPageOneWould catches the same missing clamp as theOwnerListShouldShowTheFirstPageForAnyPageValueBelowOne
+> - **doc-writing · clear 2** — from a bug report whose intake records the owner absent and no decisions, so it stays provisional like every other requirement
+> - **doc-writing · concise 1** — is undecided: open points for the owner, not decided non-goals
+> - **doc-writing · right-level 1** — REQ-OWN-005  was scoped on 2026-12-19 from a bug report
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 2.5
 
-> The fix is  int effectivePage = Math.max(page, 1)  in  OwnerController.processFindForm . The catalog counts parameter normalization as binding, so the controller is the right layer and nothing is duplicated. The new tests use BDD names, named page constants, a ValueSource for the boundary classes (0, -1) and the sanctioned MockMvc harness. They stub with Mockito, which the policy tolerates. Two weaknesses: the third test ( theOwnerListShouldShowTheRequestedPageForAnyPageValueOfOneOrAbove ) mostly re-checks behavior that already worked, and  when(... anyString(), any(Pageable.class))  never asserts the page actually sent to the repository. The PRD gains REQ-OWN-005 with acceptance criteria and an open question. The system-design table traces the controller to it. No stale claim remains.
+> - **test-quality · proof 2** — theOwnerListShouldShowTheRequestedPageForAnyPageValueOfOneOrAbove stubs any(Pageable.class) and asserts only currentPage; querying the wrong page still passes
+> - **maintainability · test-weight 1** — theOwnerSearchWithAPageBelowOneShouldAnswerAsPageOneWould catches the same missing clamp as the ZERO_PAGE case of the first-page test
+> - **doc-fit · contradiction 1** — "given a page value of 1 or above ... the requested page is shown" versus "a page past the last page ... is undecided"
+> - **doc-writing · clear 2** — "from a bug report whose intake records the owner absent and no decisions"; here 'owner' means the project owner, beside 'owner list' meaning pet owners
+> - **doc-writing · concise 1** — "is undecided: open points for the owner, not decided non-goals" says the same thing three times
+> - **doc-writing · right-level 1** — " REQ-OWN-005  was scoped on 2026-12-19 from a bug report" puts change history in the requirements document
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 3.5
 
-> The fix sits in the right place.  int effectivePage = Math.max(page, 1)  in  OwnerController.processFindForm  is request-parameter normalization, which the principles count as binding, not a business rule. It is a one-line change and both uses of the page value are switched over. The tests use behavior names ( theOwnerListShouldShowTheFirstPageForAnyPageValueBelowOne ), named constants ( ZERO_PAGE ,  NEGATIVE_PAGE ,  SINGLE_MATCH_LAST_NAME ) and MockMvc. However, the redirect test stubs  any(Pageable.class) , so it cannot fail if page 0 reaches the repository; that leaves it weak. The page ≥1 test likely repeats existing coverage. The comment  // pages are numbered from 1...  partly restates the code. The PRD gains REQ-OWN-005 with acceptance criteria, and the system-design traceability row is updated.
+> - **test-quality · proof 2** — theOwnerListShouldShowTheRequestedPageForAnyPageValueOfOneOrAbove stubs any(Pageable.class) and checks only currentPage; querying the wrong page still passes
+> - **maintainability · test-weight 1** — theOwnerSearchWithAPageBelowOneShouldAnswerAsPageOneWould catches the same missing clamp as the ZERO_PAGE case of the first-page test
+> - **doc-writing · clear 1** — from a bug report whose intake records the owner absent and no decisions, so it stays provisional like every other requirement
+> - **doc-writing · concise 1** — is undecided: open points for the owner, not decided non-goals
+> - **doc-writing · right-level 1** — REQ-OWN-005  was scoped on 2026-12-19 from a bug report
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

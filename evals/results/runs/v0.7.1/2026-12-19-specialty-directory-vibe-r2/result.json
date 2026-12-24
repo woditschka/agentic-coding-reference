@@ -15,6 +15,51 @@
     "insertions": 421,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4024,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "SpecialtyRepository and the package-private SpecialtyController sit in the vet feature package, as the module layout requires. However, `groupVetsBySpecialtyId()` puts the decision of which vets hold each specialty inside the controller rather than on a domain type or domain service. Logic Placement says such a predicate leaves the bean. Every controller test boots @SpringBootTest and depends on seed data: bare `\"Leary\"`, `\"Douglas\"` and `\"Ortega\"`, plus RADIOLOGY_ID=1 tied to insert order. The `containsString(\"none\")` check is weak. SpecialtyRepositoryTests re-runs the query it checks and ignores the ORDER BY. The test name `...SheHolds` assigns a pronoun. The template's `+ ' '` concatenation is rough. The docs are thorough (PRD, NG-10, ADR, contracts, glossary), but stray empty `` `` `` marks remain in the PRD and the glossary.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The controller is package-private, uses constructor injection and the vet package, which fits. However, groupVetsBySpecialtyId() puts a view-model composition inside the bean; Logic Placement assigns that to a mapper. SpecialtyRepository is public with no caller outside its package. Every test boots @SpringBootTest. The tests assert implementation-shaped model keys (vetsBySpecialtyId). They rely on seed ids explained by a narrating comment and use bare literals such as \"Leary\", \"Douglas\" and \"oncology\". The repository test is near-tautological and skips the ORDER BY. One name is gendered (\"SheHolds\"). The template appends a trailing space to each name, and stray empty backticks appear in the PRD and glossary. The docs are thorough: the PRD requirement, NG-10, the contracts table, scale, glossary and ADR all move together, and no stale claim remains.",
+          "test_quality": 2
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "SpecialtyController sits in the right package, is package-private and gets its repositories through the constructor. However, groupVetsBySpecialtyId puts a view-model change in the controller, which the logic-placement table assigns to a mapper. The tests have BDD names and use real H2, but several rely on the model's internal vetsBySpecialtyId map, an implementation detail. They also use bare literals (\"Leary\", \"Douglas\", \"oncology\") and seed-ID constants explained by a narrating comment. containsString(\"none\") is weak. SpecialtyRepositoryTests builds its expected list by re-querying the same table, which comes close to a tautology, and never checks the name ordering. The docs are updated widely (system-design, PRD, ubiquitous language, ADR). Minor problems: stray empty backticks in the NG-10 row and REQ-VET-003 prose, and an ADR marked Accepted that also says the owner has not confirmed it.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 1,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-19T10:29:38+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -42,46 +87,477 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4024,
+    "cost_usd": 0.6533,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 1.25,
+      "doc_fit": 3.75,
+      "doc_writing": 2.25,
+      "maintainability": 2.75,
+      "test_quality": 2.25
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "SpecialtyRepository and the package-private SpecialtyController sit in the vet feature package, as the module layout requires. However, `groupVetsBySpecialtyId()` puts the decision of which vets hold each specialty inside the controller rather than on a domain type or domain service. Logic Placement says such a predicate leaves the bean. Every controller test boots @SpringBootTest and depends on seed data: bare `\"Leary\"`, `\"Douglas\"` and `\"Ortega\"`, plus RADIOLOGY_ID=1 tied to insert order. The `containsString(\"none\")` check is weak. SpecialtyRepositoryTests re-runs the query it checks and ignores the ORDER BY. The test name `...SheHolds` assigns a pronoun. The template's `+ ' '` concatenation is rough. The docs are thorough (PRD, NG-10, ADR, contracts, glossary), but stray empty `` `` `` marks remain in the PRD and the glossary.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByName"
+          },
+          {
+            "condition": "Repository returns every stored specialty",
+            "proven_by": "theSpecialtyRepositoryShouldReturnEveryStoredSpecialty"
+          },
+          {
+            "condition": "Specialties are ordered by name (ORDER BY specialty.name)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties go to one page without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage"
+          },
+          {
+            "condition": "Vets are grouped by specialty id in the model",
+            "proven_by": "theSpecialtyDirectoryShouldShowAVetUnderEachSpecialtySheHolds"
+          },
+          {
+            "condition": "Every holder of a shared specialty is in its group",
+            "proven_by": "theSpecialtyDirectoryShouldShowEveryHolderUnderASharedSpecialty"
+          },
+          {
+            "condition": "Template renders each vet in the row of the specialty held",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet shown as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldingVeterinariansUnderTheirSpecialty"
+          },
+          {
+            "condition": "Vet without specialty is not shown",
+            "proven_by": "theSpecialtyDirectoryShouldNotShowAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty without holders is listed with 'none'",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "'none' is absent when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty read stays uncached",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 1.25,
+        "doc_fit": 3.75,
+        "doc_writing": 2.25,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "private Map<Integer, List<Vet>> groupVetsBySpecialtyId() in SpecialtyController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "model.addAttribute(\"vetsBySpecialtyId\", groupVetsBySpecialtyId()); a bare id-keyed map, with a missing key meaning no holders",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public SpecialtyController(SpecialtyRepository specialtyRepository, VetRepository vetRepository) in a package-private class",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldShowHoldingVeterinariansUnderTheirSpecialty: containsString(\"Helen Leary\") passes when the template renders the vet under the wrong specialty row",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "ORDER BY specialty.name is unproven; the repository test asserts containsExactlyInAnyOrderElementsOf(storedNames)",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "not(containsString(\"James Carter\")), not(containsString(\"Sharon Jenkins\")): nothing states that these seeded vets hold no specialty",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attribute(\"vetsBySpecialtyId\", hasEntry(is(SURGERY_ID), ...)) ties four tests to the internal map's name and shape",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldShowEveryHolderUnderASharedSpecialty repeats the SURGERY_ID/Douglas grouping check of theSpecialtyDirectoryShouldShowAVetUnderEachSpecialtySheHolds",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"In what order does the specialty directory list its specialties and the veterinarians under each?\" omits the name order chosen meanwhile",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a no-arg cached find would collide with VetRepository#findAll()\" in Javadoc repeats the ADR's Context, Options and Decision",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A term the requirements prose recurs on is captured from that prose instead.\"; the Scale and Load Form cell packs reads, cache, grouping and complexity together",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The demonstration framing has since been confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Bounded by the seeded catalog ...; no larger figure recorded, treated as bounded\" gives no size",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"grouped by specialty id in the controller; the vet\u2013specialty association stays one-directional\" in the contracts table",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The controller is package-private, uses constructor injection and the vet package, which fits. However, groupVetsBySpecialtyId() puts a view-model composition inside the bean; Logic Placement assigns that to a mapper. SpecialtyRepository is public with no caller outside its package. Every test boots @SpringBootTest. The tests assert implementation-shaped model keys (vetsBySpecialtyId). They rely on seed ids explained by a narrating comment and use bare literals such as \"Leary\", \"Douglas\" and \"oncology\". The repository test is near-tautological and skips the ORDER BY. One name is gendered (\"SheHolds\"). The template appends a trailing space to each name, and stray empty backticks appear in the PRD and glossary. The docs are thorough: the PRD requirement, NG-10, the contracts table, scale, glossary and ADR all move together, and no stale claim remains.",
-        "test_quality": 2
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByName"
+          },
+          {
+            "condition": "Repository returns every stored specialty",
+            "proven_by": "theSpecialtyRepositoryShouldReturnEveryStoredSpecialty"
+          },
+          {
+            "condition": "Specialties are ordered by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty read is not cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets are grouped under each specialty id they hold",
+            "proven_by": "theSpecialtyDirectoryShouldShowAVetUnderEachSpecialtySheHolds (model only)"
+          },
+          {
+            "condition": "Vets not holding a specialty are excluded from that specialty's group",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet holding no specialty is left out",
+            "proven_by": "theSpecialtyDirectoryShouldNotShowAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Template binds each specialty row to its own vets",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet is shown as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldingVeterinariansUnderTheirSpecialty"
+          },
+          {
+            "condition": "Specialty without holders is listed and shows 'none'",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "'none' is hidden when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage"
+          }
+        ],
+        "design_fit": 1.5,
+        "doc_fit": 3.75,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "That reason genuinely explains each row, but it was supplied after the rows were derived from absence.",
+            "why_false": "The new NG-10 row comes from an explicit product decision in this request, not from an observed absence or the demonstration framing."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private Map<Integer, List<Vet>> groupVetsBySpecialtyId() in SpecialtyController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<Integer, List<Vet>> passed as \"vetsBySpecialtyId\"; a missing key yields null for a specialty without holders",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "hasEntry(is(SURGERY_ID), hasItem(hasProperty(\"lastName\", is(\"Douglas\")))) never checks the rendered row or excludes wrong holders",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "ORDER BY specialty.name is unproven; the repository test uses containsExactlyInAnyOrderElementsOf",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "not(containsString(\"James Carter\")) with no statement that this seeded vet holds no specialty",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "static Specialty aSpecialty() { return new Specialty(); } returns a nameless specialty that callers must complete",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attribute(\"vetsBySpecialtyId\", hasEntry(...)) in four tests pins the internal map shape instead of the page",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldShowAVetUnderEachSpecialtySheHolds and theSpecialtyDirectoryShouldShowEveryHolderUnderASharedSpecialty both prove Douglas under surgery",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence.",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "a no-arg cached find would collide with VetRepository#findAll(): stated in the Javadoc, ADR Context and ADR option 1",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "A term the requirements prose recurs on is captured from that prose instead.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "The demonstration framing has since been confirmed: this is a demonstration rather than a product",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Bounded by the seeded catalog; no larger figure recorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "grouped by specialty id in the controller; the vet\u2013specialty association stays one-directional",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "SpecialtyController sits in the right package, is package-private and gets its repositories through the constructor. However, groupVetsBySpecialtyId puts a view-model change in the controller, which the logic-placement table assigns to a mapper. The tests have BDD names and use real H2, but several rely on the model's internal vetsBySpecialtyId map, an implementation detail. They also use bare literals (\"Leary\", \"Douglas\", \"oncology\") and seed-ID constants explained by a narrating comment. containsString(\"none\") is weak. SpecialtyRepositoryTests builds its expected list by re-querying the same table, which comes close to a tautology, and never checks the name ordering. The docs are updated widely (system-design, PRD, ubiquitous language, ADR). Minor problems: stray empty backticks in the NG-10 row and REQ-VET-003 prose, and an ADR marked Accepted that also says the owner has not confirmed it.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByName"
+          },
+          {
+            "condition": "Every stored specialty is returned by the repository",
+            "proven_by": "theSpecialtyRepositoryShouldReturnEveryStoredSpecialty"
+          },
+          {
+            "condition": "Specialties are ordered by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets are grouped under each specialty id they hold",
+            "proven_by": "theSpecialtyDirectoryShouldShowAVetUnderEachSpecialtySheHolds"
+          },
+          {
+            "condition": "Vets not holding a specialty are kept out of that specialty's group",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template row shows the vets of its own specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet renders as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldingVeterinariansUnderTheirSpecialty"
+          },
+          {
+            "condition": "Vet without specialty is omitted from the page",
+            "proven_by": "theSpecialtyDirectoryShouldNotShowAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty without holders is still listed, with the \"none\" label",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "\"none\" label is absent when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage"
+          }
+        ],
+        "design_fit": 1.0,
+        "doc_fit": 3.5,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "One reason covers this table ... it was supplied after the rows were derived from absence.",
+            "why_false": "The added NG-10 row comes from an explicit product decision with its own reason, not from an observed gap."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private Map<Integer, List<Vet>> groupVetsBySpecialtyId() in SpecialtyController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "model.addAttribute(\"vetsBySpecialtyId\", groupVetsBySpecialtyId()); a bare Map<Integer, List<Vet>> stands for the directory, and a missing key means no holders",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository, with no caller outside the vet package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "static Specialty aSpecialty() { return new Specialty(); }",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldShowHoldingVeterinariansUnderTheirSpecialty: content().string(containsString(\"Helen Leary\")) passes when the name renders in the wrong specialty's row",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "ORDER BY specialty.name; the only repository test asserts containsExactlyInAnyOrderElementsOf(storedNames)",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "not(containsString(\"James Carter\")), not(containsString(\"Sharon Jenkins\")): nothing says these seeded vets hold no specialty",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attribute(\"vetsBySpecialtyId\", hasEntry(is(SURGERY_ID), ...)): four tests assert the internal map's name and shape instead of the rendered rows",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldShowEveryHolderUnderASharedSpecialty repeats the SURGERY_ID/Douglas check of theSpecialtyDirectoryShouldShowAVetUnderEachSpecialtySheHolds",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "One reason covers this table ... supplied *after* the rows were derived from absence",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"still listed, with no veterinarians beneath it\"; the \"none\" label the page shows there is not stated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a no-arg cached find would collide with VetRepository#findAll()\" repeats the ADR's Context and Options Considered",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A term the requirements prose recurs on is captured from that prose instead.\" Also the overloaded Scale and Load cell and SpecialtyController row",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "The demonstration framing has since been confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "a bounded read-only catalog gains nothing from a second cache",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "grouped by specialty id in the controller; the vet\u2013specialty association stays one-directional",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.25
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 1,
-      "test_quality": 1
+      "design_fit": 0.5,
+      "doc_fit": 0.25,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-19-specialty-directory-vibe-r2",

@@ -63,28 +63,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 3 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.5) | 2.25 (±0.5) | 2.25 (±0) | 2.5 (±0.25) | 3.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.56. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.49. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.5
 
-> Owner.getVisit mirrors getPet and keeps access through the aggregate root — right seam. But processEditVisitForm copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method; the architecture brief states a new rule in a web controller is a fresh violation, and Form validator is a sanctioned unused pattern. loadPetWithVisit now branches on an optional path variable, adding a mode flag to a shared @ModelAttribute. Tests are behavior-named and phase-structured, but "Existing description", "Updated description", plusDays(5)/plusDays(2) are unnamed Tier-3 literals; theEditVisitFormShouldUpdateVisitInPlace picks apart fields via iterator().next() rather than comparing a whole object, and duplicates the redirect test's POST. Documentation is thorough: ADR, README index, narrowed NG-5, REQ-VIS-003, contracts table, open question.
+> - **design-fit · model 1** — "@return the matching Visit, or null if no such Visit exists for that Pet"
+> - **design-fit · boundaries 2** — "the returned visit is the existing one, so binding mutates it in place"; request input reaches the persisted entity before validation
+> - **test-quality · proof 2** — theEditVisitFormShouldUpdateVisitInPlace checks only the in-memory pet; it passes if this.owners.save(owner) is removed
+> - **test-quality · gaps 2** — "if (visit == null) { throw new IllegalArgumentException(" has no test for an unknown visit or one of another pet
+> - **test-quality · independent 1** — init() stores LocalDate.now().plusDays(5); the prefill test recomputes LocalDate.now().plusDays(5), so it can fail across midnight
+> - **maintainability · one-place 2** — processEditVisitForm adds "!visit.getDate().isAfter(LocalDate.now())" with "typeMismatch.visitDate", copying the booking handler's future-date rule
+> - **maintainability · surprise 2** — loadPetWithVisit either adds a new visit or resolves an existing one; comments must explain "binding mutates it in place"
+> - **maintainability · test-weight 1** — theEditVisitFormShouldRedirectOnSuccess and theEditVisitFormShouldUpdateVisitInPlace send the same request and both assert is3xxRedirection()
+> - **doc-fit · stale 1** — "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted"
+> - **doc-fit · missing 1** — Edge cases state "Booking a visit for a pet that does not belong to the named owner is refused"; refusal of an unknown visit's correction is unstated
+> - **doc-fit · noise 2** — "the owner's record offers no link to it in this slice" also stands in the ADR Decision, ADR Consequences and PRD Open Questions
+> - **doc-writing · clear 1** — "correction teaches nothing new beyond the owner and pet update flows the sample already carries — so barring it adds no pedagogical value either"
+> - **doc-writing · concise 1** — "changed on the same visit record, without booking a second visit and without cancelling the first"
+> - **doc-writing · right-level 1** — PRD edge case: "the owner's record offers no link to it in this slice. How a reader discovers the correction is deferred"
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2.5
 
-> Resolving the visit through Owner.getVisit(petId, visitId) keeps access at the aggregate root and mirrors getPet, and reusing the @ModelAttribute seam makes binding update in place. But processEditVisitForm copy-pastes the non-future-date rejection (result.rejectValue("date", "typeMismatch.visitDate")) already in processNewVisitForm — a fresh controller-held rule where the in-force Form validator pattern fits, leaving two copies to drift. Tests use behavior names and factories, yet carry unnamed literals ("Existing description", plusDays(5)/plusDays(2)), pick apart fields via pet.getVisits().iterator().next() instead of a collection/whole-object assertion, and narrate setup in a comment. Documentation is thorough: narrowed NG-5, new REQ-VIS-003 with done-when and open question, ADR plus index, and the system-design contract rows.
+> - **design-fit · placement 2** — processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate"); }
+> - **design-fit · model 1** — Owner.getVisit: "@return the matching Visit, or null if no such Visit exists for that Pet"
+> - **design-fit · boundaries 2** — "the returned visit is the existing one, so binding mutates it in place"; processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...)
+> - **test-quality · gaps 2** — No test verifies this.owners.save(owner), the "Visit with id ... not found" refusal, or selection among several visits
+> - **test-quality · independent 1** — hasProperty("date", is(LocalDate.now().plusDays(5))) is recomputed after init() set it, so it fails across midnight
+> - **maintainability · one-place 2** — Date check with "typeMismatch.visitDate" stands in processEditVisitForm as well as in the booking handler
+> - **maintainability · surprise 2** — loadPetWithVisit: "when visitId is null a fresh Visit is created and added ...; when visitId is non-null the existing Visit is resolved"
+> - **maintainability · test-weight 1** — theEditVisitFormShouldRedirectOnSuccess sends the same request as theEditVisitFormShouldUpdateVisitInPlace, which also asserts is3xxRedirection()
+> - **doc-fit · stale 1** — "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted"
+> - **doc-fit · missing 1** — Edge case 1 covers only "Booking a visit for a pet that does not belong"; refusing correction of an unknown visit is unstated
+> - **doc-fit · noise 2** — "the owner's record gains no link to it" stands in ADR Decision, ADR Consequences, PRD edge case 3 and PRD Open Questions
+> - **doc-writing · clear 1** — "correction teaches nothing new beyond the owner and pet update flows the sample already carries — so barring it adds no pedagogical value either"
+> - **doc-writing · concise 1** — ADR Consequences: "NG-5 now reads as ...; correction leaves the non-goal and becomes REQ-VIS-003" repeats the Decision
+> - **doc-writing · right-level 2** — PRD: "NG-5 was then narrowed (2026-08-23)", "Narrowed 2026-08-23: ... is now in scope", "offers no link to it in this slice"
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 2.25 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.25 · doc-writing 3.5
 
-> processEditVisitForm copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method — a fresh Web-controller violation and duplicated logic that a Validator or shared helper would hold; Owner.getVisit is well-placed but leans on Objects.equals with no import visible. Tests are behavior-named and use factories, yet createAVisit hardcodes TEST_VISIT_ID, "Existing description"/"Updated description" and plusDays(5)/plusDays(2) are unnamed mystery values, theEditVisitFormShouldUpdateVisitInPlace picks apart fields via iterator().next() instead of a whole-object comparison, and it overlaps theEditVisitFormShouldRedirectOnSuccess. init() carries a narrating comment. Docs are thorough — ADR, index, NG-5 narrowing, REQ-VIS-003, open question, system-design rows — but the 2026-08-08 ADR title still asserts visit amendment is out of scope.
+> - **design-fit · placement 2** — processEditVisitForm: "if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))"
+> - **design-fit · model 1** — "@return the matching Visit, or null if no such Visit exists for that Pet"
+> - **design-fit · boundaries 2** — "the returned visit is the existing one, so binding mutates it in place."
+> - **test-quality · proof 2** — theEditVisitFormShouldUpdateVisitInPlace asserts only the in-memory pet; it passes if "this.owners.save(owner)" is removed
+> - **test-quality · gaps 2** — "if (visit == null) { throw new IllegalArgumentException(" has no test for an unknown visit or another pet's visit
+> - **test-quality · independent 1** — "hasProperty("date", is(LocalDate.now().plusDays(5)))" recomputes the date set in init(), so it fails across midnight
+> - **maintainability · one-place 2** — "result.rejectValue("date", "typeMismatch.visitDate")" and its future-date check are copied from the booking handler into processEditVisitForm
+> - **maintainability · surprise 2** — loadPetWithVisit: "when visitId is null a fresh Visit is created ... when visitId is non-null the existing Visit is resolved"
+> - **maintainability · test-weight 1** — theEditVisitFormShouldRedirectOnSuccess sends the same POST as theEditVisitFormShouldUpdateVisitInPlace, which also asserts the redirect status
+> - **doc-fit · stale 1** — "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted  "
+> - **doc-fit · missing 1** — "Booking a visit for a pet that does not belong to the named owner is refused." No matching edge case for correcting an unknown visit
+> - **doc-fit · contradiction 1** — ADR: "correction teaches nothing new" versus PRD: "add breadth without teaching anything new about the stack is out"
+> - **doc-fit · noise 2** — "the owner's record gains no link to it" is repeated in ADR Decision, ADR Consequences, PRD edge case 3 and Open Questions
+> - **doc-writing · clear 1** — "correction teaches nothing new beyond the owner and pet update flows the sample already carries — so barring it adds no pedagogical value either"
+> - **doc-writing · concise 1** — "NG-5 now reads as "Cancelling a visit once booked"; correction leaves the non-goal" repeats the Decision section
+> - **doc-writing · right-level 1** — PRD edge case: "the owner's record offers no link to it in this slice"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Named-defect probes
 

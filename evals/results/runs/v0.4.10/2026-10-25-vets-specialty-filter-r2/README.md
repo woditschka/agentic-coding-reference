@@ -67,28 +67,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.25) | 2.5 (±0.75) | 2.5 (±0) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.78. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3.25 · doc-fit 2.5 · doc-writing 2.25
 
-> Placement is right:  VetController.blankAsAbsent  normalizes the parameter as binding (the catalog's explicit allowance), the match lives in  VetRepository.findBySpecialtyName  JPQL, and the exists-subquery preserves the fetched specialty collection; no new type, no rule added to the controller. Tests are behavior-named and use named data ( SPECIALTY_NO_VET_HOLDS ,  onePerPage ,  radiologistLastNames ), but  theSpecialtyFilterShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty  and  ...BeIgnoredWhenBlankOrWhitespace  each perform two acts over both surfaces, breaking the four-phase shape, and the Postgres test asserts only  isNotEmpty() . The identical  @Query  string is copy-pasted across both repository methods, and the  specialtyParam  template comment restates the expression. Docs are complete: NG-9 narrowed, REQ-VET-003/004 minted, withdrawn ID preserved, stale known-defect row removed, three ADRs indexed.
+> - **design-fit · model 1** — @return the specialty name to narrow by, or {@code null} for no narrowing
+> - **test-quality · gaps 2** — Paged findBySpecialtyName is tested only with exact "radiology"; case-insensitive and whole-name matching on the HTML page's own query are unproven
+> - **maintainability · one-place 1** — The JPQL "where exists (select s from v.specialties s where lower(s.name) = lower(:specialtyName))" is written out on both repository methods
+> - **maintainability · surprise 1** — specialtyParam is the escaped specialty query parameter, empty when unfiltered, so no link renders an empty "specialty="
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page; matched with containsString and "&amp;specialty=" against raw page markup
+> - **maintainability · test-weight 1** — theVetListPageShouldPaginateOverTheNarrowedList asserts mocked totals; choosing the wrong query is already caught by theVetListPageShouldShowOnlyVetsHoldingTheRequestedSpecialty
+> - **doc-fit · contradiction 2** — "only reads keyed by application-chosen values enter it", yet findAll(Pageable) stays cached under the caller's page number
+> - **doc-fit · noise 2** — The uncached-narrowed-read explanation stands in the ADR, Contracts row, Scale and Load intro, table and Limits, Threat Model, and repository Javadoc
+> - **doc-writing · clear 1** — A request for name search, partial matching, or any other free-text lookup of a veterinarian meets a decided row.
+> - **doc-writing · concise 1** — Every path below uses the simplest readable form. \[...\] simplest readable form
+> - **doc-writing · exact 1** — at the recorded directory size this is negligible
+> - **doc-writing · right-level 2** — PRD: "a supported surface since 2026-10-25", "Narrowed 2026-10-25", "exactly as the directory did before the narrowing existed"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Filter lands in the right layers:  VetController.blankAsAbsent  is binding-level normalization the catalog permits, matching moves into  @Query  methods on  VetRepository , and three ADRs record the caching, collation, and non-goal departures. The JPQL appears verbatim in both repository variants, so a fix must be applied twice. Tests read as specifications — BDD names, named tiers ( radiologyInUpperCase ,  SPECIALTY_NO_VET_HOLDS ), and blank, prefix, no-match, and URL-encoding boundaries — but  PostgresIntegrationTests  asserts only  isNotEmpty() , and the blank-value tests drive two surfaces in one act/assert pair. Docs are thorough: the overview's 'no JSON API' claim, the withdrawn-route defect row, contracts, threat model, and NG-9 all move, with new open questions recorded.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null; then  specialtyName != null  is tested in both handler paths
+> - **test-quality · proof 1** — assertThat(vets.findBySpecialtyName(radiologyInUpperCase)).isNotEmpty(); passes if every vet is returned
+> - **test-quality · gaps 2** — Paged findBySpecialtyName is only called with exact "radiology"; case-insensitive and whole-name matching behind /vets.html is unproven, as is non-caching
+> - **maintainability · one-place 2** — "(select s from v.specialties s where lower(s.name) = lower(:specialtyName))" is written out in both repository queries; the null dispatch is repeated in the controller
+> - **maintainability · surprise 1** — specialtyParam=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : '' needs its explanatory comment
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page; links are matched as raw markup text including "&amp;specialty="
+> - **doc-fit · contradiction 2** — "The unbounded  vets  cache admits only application-chosen keys" versus cached findAll(Pageable) keyed by the caller's  page  parameter
+> - **doc-fit · noise 2** — The uncached narrowed read is explained in the VetRepository row, Scale intro, Scale table, Limits bullet, Threat Model, ADR and Javadoc
+> - **doc-writing · clear 1** — A later read that needs caching first bounds the cache, recorded in a new decision.
+> - **doc-writing · concise 1** — "The directory read narrowed to one specialty is uncached." and "simplest readable form" are said again in the table directly below
+> - **doc-writing · exact 2** — "at the recorded directory size this is negligible"; "a read over a handful of rows"; "The specialty table is small"
+> - **doc-writing · right-level 1** — "a supported surface since 2026-10-25" puts change history in the requirement text
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> VetController only binds and dispatches —  blankAsAbsent  normalization is sanctioned binding, no business rule added — and the match lives in parameterized JPQL on  VetRepository , with the subquery choice, vendor-portable  lower() , and the uncached-key decision each justified by an ADR; naming and layering match the catalog. Tests are behavior-named ( theNarrowedVetPageShouldCountOnlyVetsHoldingTheSpecialty ), use named tiers ( onePerPage ,  SPECIALTY_NO_VET_HOLDS ) and existing  helen() / james()  factories, but two tests Act twice (HTML then JSON in  theSpecialtyFilterShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty ), and pagination coverage asserts on raw markup fragments via  hrefToVetPage , which is brittle;  givenRadiologyPagesWithCurrentPage  is reused for a markup specialty. The identical  @Query  string is duplicated across both repository methods. Documentation is thorough: NG-9 narrowed, REQ-VET-003/004 minted, the withdrawn ID preserved, and the stale known-defect row removed.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null;
+> - **test-quality · proof 1** — assertThat(vets.findBySpecialtyName(radiologyInUpperCase)).isNotEmpty();
+> - **test-quality · gaps 2** — Paged findBySpecialtyName is tested only with lower-case "radiology"; case and prefix matching behind /vets.html are unproven, as is the uncached rule
+> - **maintainability · one-place 2** — "(select s from v.specialties s where lower(s.name) = lower(:specialtyName))" is written in two @Query annotations; the null-check dispatch is also repeated in both controller paths
+> - **maintainability · surprise 1** — specialtyParam is the escaped specialty query parameter, empty when unfiltered, so no link renders an empty "specialty="
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page;
+> - **doc-fit · contradiction 2** — "The unbounded  vets  cache admits only application-chosen keys", while the caller-supplied page number still keys the cached findAll(Pageable)
+> - **doc-fit · noise 2** — The uncached-narrowed-read explanation stands in the ADR, Javadoc, Scale and Load intro, its table, the Limits bullet and the Threat Model
+> - **doc-writing · clear 1** — Every path below uses the simplest readable form.
+> - **doc-writing · concise 1** — **Limits:** the  vets  cache has no size limit, so only reads keyed by application-chosen values enter it
+> - **doc-writing · exact 1** — at the recorded directory size this is negligible
+> - **doc-writing · right-level 2** — "a supported surface since 2026-10-25"; "exactly as the directory did before the narrowing existed"; "a supported route since REQ-VET-004"; "the seed holds six veterinarians"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -63,28 +63,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0.25) | 4 (±0.25) | 3.75 (±0.75) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.95. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 3 · doc-writing 3.75
 
-> Placement is idiomatic:  SpecialtyController  is package-private, takes both repositories by constructor, and holds no rule — the grouping/ordering lives in  SpecialtyDirectory.of , an immutable record unit-testable without the framework, which moves the pyramid the right way.  SpecialtyRepository  follows the existing repository pattern; naming avoids prohibited suffixes. Risk:  specialtyList.html  introduces  #{specialties} / #{vets} / #{name}  with no bundle entries in the patch, which REQ-LANG-002's key-comparison test would catch; the  holder.firstName + ' ' + holder.lastName + ' '  trailing-space separator is crude. Tests are behavior-named, four-phase, hand-written doubles over mock frameworks, factories used; but the controller test shares mutable repository beans ( emptyTheClinic ), asserts raw HTML containment including  not(containsString("?page=")) , leaves literals like "Helen"/"radiology" unnamed, and never covers an empty clinic. PRD and system-design contracts, package line, and invariants are all updated.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<SpecialtyEntry> entries), used only by the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage: three specialties and not(containsString("?page=")) still pass if a page size of five is introduced
+> - **test-quality · gaps 2** — No test covers .thenComparing(Vet::getId, ...), holders = List.copyOf(holders), separation of several holders, or the real SpecialtyRepository.findAll()
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage repeats the same three specialties and containsString checks as theSpecialtyDirectoryShouldListEverySpecialtyByStoredName
+> - **doc-fit · noise 2** — "including one no veterinarian holds" stands in the contract row and repository Javadoc, and again in the PRD edge case, open question and SpecialtyEntry Javadoc
+> - **doc-writing · clear 1** — "including one no veterinarian holds — which is unreachable through {@link VetRepository}, since that route arrives at a specialty only by way of a veterinarian"
+> - **doc-writing · concise 1** — "All specialties are shown together on one page rather than a page at a time."
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> SpecialtyController is package-private, takes both repositories by constructor, and delegates all grouping/ordering to SpecialtyDirectory, so no new rule lands in the web layer; SpecialtyRepository mirrors VetRepository's Spring Data shape and the record is immutable with defensive List.copyOf. Tests are BDD-named (theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName), four-phase, factory-constructed, and use hand-written InMemorySpecialties/InMemoryVets instead of a mock framework. Deductions: the createSpecialty/createVeterinarian factories are duplicated verbatim across both test classes rather than extracted into shared vocabulary; InMemory beans are shared mutable fixtures cleared in emptyTheClinic; not(containsString("?page=")) is a hollow proxy for no-pagination; the template's holder.lastName + ' ' trailing-space concatenation is a rendering hack. PRD and system-design contracts, package structure, and invariants all move with the change.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<SpecialtyEntry> entries) — its only callers sit in the vet package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage: three specialties and not(containsString("?page=")); a silent limit of five would still pass
+> - **test-quality · gaps 1** — .thenComparing(Vet::getId, Comparator.nullsLast(Comparator.naturalOrder())) — no test has two holders with the same name
+> - **maintainability · surprise 1** — th:text="${holder.firstName + ' ' + holder.lastName + ' '}" — a trailing space is the only separator between holders
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage repeats the three name assertions of theSpecialtyDirectoryShouldListEverySpecialtyByStoredName
+> - **doc-fit · missing 1** — "Only stability is required today, not a particular order." — neither document names the order chosen: specialty name; holder last, then first name
+> - **doc-fit · noise 1** — "Assembled per request from a specialty read and a veterinarian read; never persisted" repeats the system-design invariant, as does the ordering-in-Java note
+> - **doc-writing · clear 1** — "including one no veterinarian holds — which is unreachable through {@link VetRepository}, since that route arrives at a specialty only by way of a veterinarian"
+> - **doc-writing · concise 1** — "are presented in a stable order rather than an arbitrary one"
+> - **doc-writing · right-level 1** — "It owns the page's ordering in Java rather than in a query."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.5
 
-> SpecialtyController is a thin adapter (two repository reads, delegate, view name), keeping ordering and grouping in the immutable SpecialtyDirectory record, so no new rule lands in a controller and the logic is unit-testable without the framework; SpecialtyRepository follows the Repository/naming rules, though Specialty is not an aggregate root and SpecialtyDirectory matches no catalog pattern exactly without an ADR. Tests are BDD-named, four-phase, factory-built, and use hand-written InMemorySpecialties/InMemoryVets rather than a mock framework; deductions for the shared mutable repository beans reset by emptyTheClinic(), the near-duplicate ShouldShowEverySpecialtyOnOnePage test, and the brittle not(containsString("?page=")). specialtyList.html introduces #{specialties}/#{name}/#{vets} with no bundle change visible, a REQ-LANG-002 risk; docs are updated thoroughly.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<SpecialtyEntry> entries); public interface SpecialtyRepository: only the vet package uses either
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage: only three specialties, so pagination with five per page and links shown only for several pages still passes
+> - **test-quality · gaps 2** — No test covers SpecialtyRepository.findAll against a store, the id tie-break, the holders copy, or the separator between several rendered holders
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage repeats the three containsString checks of theSpecialtyDirectoryShouldListEverySpecialtyByStoredName
+> - **doc-fit · stale 1** — Vet    Persisted veterinarian; exposes specialties sorted by name   ...   REQ-VET-001
+> - **doc-fit · noise 1** — "including one no veterinarian holds" stands in the contract row and SpecialtyRepository Javadoc, and again in the PRD edge case and SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — including one no veterinarian holds — which is unreachable through VetRepository, since that route arrives at a specialty only by way of a veterinarian
+> - **doc-writing · concise 1** — All specialties are shown together on one page rather than a page at a time.
+> - **doc-writing · right-level 1** — It owns the page's ordering in Java rather than in a query.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

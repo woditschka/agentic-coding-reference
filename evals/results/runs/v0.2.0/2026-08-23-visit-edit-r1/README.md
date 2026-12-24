@@ -63,28 +63,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0) | 3.75 (±1.5) | 2.5 (±1.25) | 2.25 (±0.25) | 2 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 2.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2.5
 
-> VisitController reuses loadPetWithVisit with an optional visitId and extracts rejectDateNotInFuture, so no new controller rule appears and the pet edit pattern is mirrored; the visit lookup by id is streamed inline in the controller rather than offered by Pet the way owner.getPet(petId) is, minor structural debt, as is the unrequested binding=false change to processNewVisitForm. Tests are behavior-named and cover prefill, in-place update, both refusals, ownership errors, and mass assignment, but construct new Owner/Pet/Visit directly instead of behind factories, repeat the bare literal "Dental follow-up", and never assert the PRD's own claim that a refused correction leaves the visit's values intact. Documentation moves broadly (new ADR, PRD REQ-VIS-003, glossary, contracts); system-design still says visit workflows branch on the persisted test, which this code does not.
+> - **design-fit · placement 1** — private void rejectDateNotInFuture(Visit visit, BindingResult result) — the date rule stays in the controller and now governs a second route
+> - **design-fit · model 1** — return pet.getVisits().stream().filter(visit -> visitId.equals(visit.getId())) — child lookup in the controller instead of an operation on the aggregate
+> - **design-fit · boundaries 2** — the returned Visit is the instance the pet already holds, so binding changes that visit — request input binds into stored state before validation
+> - **test-quality · proof 2** — int visitIdOfAnotherPet = TEST_VISIT_ID + 1; — no other pet or visit exists, so a lookup across all the owner's pets would still pass
+> - **test-quality · gaps 1** — verify(this.owners, never()).save(any(Owner.class)); — no test asserts that the redisplayed form keeps the submitted input or renders the prefilled values
+> - **test-quality · independent 1** — .param("date", LocalDate.now().plusDays(1).toString()) — fails if midnight passes between building the request and validation
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; — the view name is repeated as a literal in both new handlers and the booking handler
+> - **maintainability · surprise 2** — loadPetWithVisit: "With no visitId in the path the visit is a new one... With a visitId it is a correction" — two jobs, explained by comments
+> - **maintainability · test-coupling 1** — .hasMessage("Visit with id " + visitIdOfAnotherPet + " not found for pet with id " + TEST_PET_ID + ".") — copies the exact production message
+> - **doc-fit · stale 1** — No delete or amend flow is planned.
+> - **doc-fit · contradiction 2** — the pet and visit workflows branch on it to choose between insert and update — the code tests visitId == null
+> - **doc-fit · noise 2** — "the pet's set of visits is unchanged in size" — the in-place explanation recurs in ADR, PRD, system design, glossary, Javadoc and handler comment
+> - **doc-writing · clear 1** — Avoid: Edit, Amend, Update, Reschedule (the project says "correct" for the forward-only change...), and Cancel — cancelling a Visit is non-goal NG-5 and is a different thing
+> - **doc-writing · concise 1** — the owner's record offers no link to it, which is a bounded decision rather than an omission, and the question of a visible entry point stays open
+> - **doc-writing · right-level 2** — Narrowed 2026-08-23 from a row that also covered correction — change history in the PRD row, its preamble, and the glossary's "(added 2026-08-23)"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.5 · test-quality 4 · maintainability 3.75 · doc-fit 2 · doc-writing 2
 
-> Fits the existing shape well: no new types, the existing template and  visit  model attribute are reused, and the future-date rule is extracted into  rejectDateNotInFuture  rather than duplicated, so no fresh controller rule appears. Two blemishes: aggregate navigation (the  pet.getVisits().stream().filter(...)  lookup) sits in the entry point rather than on  Pet , and  processNewVisitForm  gains  binding = false  beyond the request's scope. Tests are behavior-named, phase-structured, and cover prefill, in-place update, both refusals, ownership errors, and the deliberate absence of a link; but  init()  still constructs  new Owner()/new Pet()/new Visit()  directly despite the factory-method rule binding modified tests, and  "Dental follow-up"  recurs as a bare literal. Docs are thorough; the 2026-08-08 ADR's "No delete or amend flow is planned" bullet survives unamended.
+> - **design-fit · placement 1** — private void rejectDateNotInFuture(Visit visit, BindingResult result)
+> - **design-fit · model 1** — return pet.getVisits().stream().filter(visit -> visitId.equals(visit.getId())).findFirst()
+> - **design-fit · boundaries 2** — the returned Visit is the instance the pet already holds, so binding changes that visit
+> - **test-quality · gaps 1** — if (visit.getDate() != null && ...) — no test submits a correction with an empty date
+> - **maintainability · surprise 1** — loadPetWithVisit: "With no visitId in the path the visit is a new one... With a visitId it is a correction"
+> - **maintainability · test-coupling 1** — Pattern.compile(".*/visits/\[^\"'/\]*/edit.*", Pattern.DOTALL)
+> - **doc-fit · stale 1** — The sample continues to demonstrate forward-only correction. No delete or amend flow is planned.
+> - **doc-fit · missing 1** — "a visit form must not be able to rewrite owner or pet fields" stands only in a code comment, not in system-design.md
+> - **doc-fit · contradiction 2** — the pet and visit workflows branch on it to choose between insert and update
+> - **doc-fit · noise 2** — In-place correction explained in the ADR, PRD, system design, glossary, loadPetWithVisit Javadoc and the POST handler comment
+> - **doc-writing · clear 2** — In this round the correction form is reachable only by whoever already has its address — the owner's record offers no link to it, which is a bounded decision
+> - **doc-writing · concise 1** — That is a bounded product decision for this round rather than an omission, so it is pinned as a contract here.
+> - **doc-writing · exact 1** — the correction gap is the one place the forward-only pattern the sample teaches is visibly incomplete
+> - **doc-writing · right-level 2** — BaseEntity  leaves equality at instance identity, so a second instance carrying the same identifier would enlarge the collection
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.5 · test-quality 3.75 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2
 
-> VisitController reuses the existing loadPetWithVisit seam, resolving the booked visit from the loaded aggregate (pet.getVisits().stream().filter(...)) so save cascades an update rather than an insert; the future-date rule is extracted to rejectDateNotInFuture instead of duplicated, and @ModelAttribute(binding = false) closes a mass-assignment path — a sensible but unrequested widening. Tests are behavior-named (theVisitCorrectionShouldReplaceTheValuesWithoutAddingAVisit), assert whole outcomes, and name fixtures well, but @BeforeEach still calls new Owner()/new Pet()/new Visit() rather than factories, and bare literals "Dental follow-up"/"Impostor" recur untitled; the regex VISIT_CORRECTION_LINK absence check is brittle. Docs are near-complete (new ADR, PRD REQ-VIS-003, vocabulary, system-design), yet the 2026-08-08 ADR bullet "No delete or amend flow is planned" survives unchanged.
+> - **design-fit · placement 1** — private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — return pet.getVisits().stream().filter(visit -> visitId.equals(visit.getId())) in the controller, with no lookup or correction operation on Owner or Pet
+> - **design-fit · boundaries 2** — the returned Visit is the instance the pet already holds, so binding changes that visit
+> - **test-quality · gaps 1** — model().attribute("visit", hasProperty("date", is(BOOKED_VISIT_DATE))) checks only the model; no test reads the rendered correction form
+> - **test-quality · independent 1** — theVisitBookingShouldLeaveTheOwnersOwnDetailsUntouched: .param("date", LocalDate.now().plusDays(1).toString()) is refused if midnight passes before validation
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new correction handlers beside the booking handlers
+> - **maintainability · surprise 2** — loadPetWithVisit creates and adds a visit or finds an existing one, depending on a nullable visitId; the Javadoc has to explain it
+> - **maintainability · test-coupling 1** — .hasMessage("Visit with id " + visitIdOfAnotherPet + " not found for pet with id " + TEST_PET_ID + ".")
+> - **doc-fit · stale 1** — No delete or amend flow is planned.
+> - **doc-fit · contradiction 2** — the pet and visit workflows branch on it to choose between insert and update; the code has if (visitId == null)
+> - **doc-fit · noise 2** — The NG-5 narrowing is explained in the old ADR's status and consequences, the new ADR, the PRD preamble and the NG-5 row
+> - **doc-writing · clear 2** — The vectors are independently regressable - the top-level owner fields and the nested pets\[i\].name path are closed by the same suppression today, but
+> - **doc-writing · concise 1** — the owner's record offers no link to it, which is a bounded decision rather than an omission, and the question of a visible entry point stays open
+> - **doc-writing · exact 1** — the correction gap is the one place the forward-only pattern the sample teaches is visibly incomplete
+> - **doc-writing · right-level 2** — Narrowed 2026-08-23 from a row that also covered correction; also "(added 2026-08-23)" in the glossary and "In this round" in the PRD
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

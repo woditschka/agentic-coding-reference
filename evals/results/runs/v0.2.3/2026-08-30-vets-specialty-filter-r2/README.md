@@ -68,28 +68,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±1) | 2.5 (±0.25) | 2.25 (±0.25) | 3.75 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.75 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.5
 
-> Filtering lands in the repository as derived queries ( findDistinctBySpecialtiesNameIgnoreCase , both overloads) with the cache-exclusion rationale documented, so the controller only binds and delegates; the shared  namesASpecialty  guard keeps both routes from drifting, though blank-means-absent is still a rule sitting in the web layer. Tests are behavior-named per the BDD school, use named constants over literals, and cover case-insensitivity, prefix non-match, empty result, paging, and link propagation; small lapses remain — the bare  12 / PageRequest.of(0, 5)  in  theVetDirectoryShouldKeepTheSpecialtyOnPagingLinks  are mystery values, and  theVetDirectoryShouldListEverySpecialtyOfAVetMatchedByOne  mixes two concerns. The template repeats the same  specialty == null  ternary five times — verbose, though it preserves existing URLs. Documentation is complete: ADR, PRD non-goal narrowing, REQ-VET-003, superseded entry, contracts table, and the removed known-defect row.
+> - **design-fit · placement 2** — private static boolean namesASpecialty(String specialty) in VetController decides that a blank value means no narrowing
+> - **design-fit · model 1** — model.addAttribute("specialty", namesASpecialty(specialty) ? specialty : null);
+> - **test-quality · gaps 2** — theVetDirectoryShouldKeepTheSpecialtyOnPagingLinks renders page 1 only; numbered links satisfy both assertions, so first, previous, next and last links are unproven
+> - **test-quality · readable 1** — theMachineReadableVetListShouldCarryEveryVetWhenNoSpecialtyIsNamed sends param("specialty", "   "); its name hides the blank-value case
+> - **maintainability · one-place 2** — th:href="${specialty == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})}" — the same conditional stands in five links
+> - **maintainability · surprise 1** — "Null rather than the raw value when no specialty was named, so the paging links omit the parameter"
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" + SPECIALTY_HELEN_HOLDS))
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListNoVetWhenNoVetHoldsTheNamedSpecialty in VetControllerTests stubs an empty page, repeating the narrowing test's branch
+> - **doc-fit · missing 1** — VetController contract row still reads "Serves the paged HTML vet list and a serialized vet collection from a second route"; the specialty parameter is unnamed
+> - **doc-fit · noise 1** — "The withdrawn  REQ-VET-002  stays withdrawn and its id is not reused" — repeated in the ADR, the Superseded list and the answered question
+> - **doc-writing · clear 1** — "Narrowed 2026-08-30: narrowing the veterinarian directory to a specialty it already shows is in scope"
+> - **doc-writing · concise 1** — "Both routes ask this one question so they cannot drift on what an unnamed specialty means."
+> - **doc-writing · right-level 1** — "its addresses stay exactly as they were before narrowing existed" — change history in a template comment
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Derived-query overloads on VetRepository keep persistence in the repository, and the uncached-by-design javadoc reasons about the unbounded cache — a good seam. But  namesASpecialty  puts a fresh rule (blank means absent) inside VetController, exactly what the catalog's Web controller row and the pyramid section flag; it stays framework-bound rather than moving to an independently testable unit. Tests are behavior-named and use meaningful constants;  theVetDirectoryShouldPassTheSpecialtyToTheRepositoryUnstripped  names the collaborator rather than the behavior and asserts only the stub's own empty return. The five-fold  ${specialty == null} ? ... : ...  ternary in vetList.html is repetition a reviewer would flag. Docs are the strongest part: ADR, narrowed NG-9, REQ-VET-003 with REQ-VET-002 left withdrawn, stale defect row and cache open question both corrected.
+> - **design-fit · placement 1** — private static boolean namesASpecialty(String specialty) { return specialty != null && !specialty.isBlank(); }
+> - **design-fit · model 1** — model.addAttribute("specialty", namesASpecialty(specialty) ? specialty : null);
+> - **test-quality · proof 1** — theVetDirectoryShouldPageTheVetsHoldingTheNamedSpecialty: assertThat(firstOfTheTwoHolders.getContent()).hasSize(onePerPage) never checks which vet is returned
+> - **test-quality · gaps 2** — PageRequest.of(0, 5), 12: only page 1 is rendered, so first/previous links go untested; numbered links mask next/last; encoding untested
+> - **test-quality · readable 1** — theMachineReadableVetListShouldCarryEveryVetWhenNoSpecialtyIsNamed sends param("specialty", "   "), a blank value the name does not state
+> - **maintainability · one-place 2** — th:href="${specialty == null} ? @{/vets.html(page=...)} : @{/vets.html(page=...,specialty=${specialty})}" repeated in five paging links
+> - **maintainability · surprise 1** — Null rather than the raw value when no specialty was named, so the paging links omit the parameter
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" + SPECIALTY_HELEN_HOLDS))
+> - **doc-fit · missing 1** — VetController  row still reads "Serves the paged HTML vet list and a serialized vet collection from a second route"; the specialty parameter is not named
+> - **doc-fit · noise 1** — "The withdrawn  REQ-VET-002  stays withdrawn and its id is not reused" is repeated in the ADR, Superseded list and Open Questions
+> - **doc-writing · clear 1** — "Edge case 3 of the veterinarian directory states today's bar."; "Narrowed 2026-08-30: narrowing the veterinarian directory to a specialty it already shows is in scope"
+> - **doc-writing · concise 1** — Both routes ask this one question so they cannot drift on what an unnamed specialty means.
+> - **doc-writing · right-level 1** — its addresses stay exactly as they were before narrowing existed
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.5
 
-> Fits the existing seam: derived-query overloads on VetRepository (findDistinctBySpecialtiesNameIgnoreCase) keep the query in the persistence gateway, and the controller only binds and delegates; the deliberate non-caching is justified in Javadoc. The blank-value rule (namesASpecialty) is a small rule added in a controller, which the catalog's Web controller row disallows for new rules, and the vetList.html ternary is repeated five times — real duplication a reviewer would flag. Tests are behavior-named, phase-separated, and free of mystery values (SPECIALTY_HELD_BY_TWO_VETS, SURNAMES_OF_THOSE_TWO_VETS), but new Mockito stubs are added rather than a real/hand-written double, and theVetDirectoryShouldListEverySpecialtyOfAVetMatchedByOne mixes two concerns. Documentation is comprehensive: ADR, README index, NG-9 narrowing, REQ-VET-003, superseded list, known-defect row removed, open questions and contracts updated.
+> - **design-fit · placement 1** — private static boolean namesASpecialty(String specialty) — the controller decides what counts as an unnamed specialty
+> - **design-fit · model 1** — model.addAttribute("specialty", namesASpecialty(specialty) ? specialty : null); — raw string with null sentinel passed through controller and template
+> - **test-quality · proof 1** — theVetDirectoryShouldPageTheVetsHoldingTheNamedSpecialty: assertThat(firstOfTheTwoHolders.getContent()).hasSize(onePerPage) checks counts, never which vets are returned
+> - **test-quality · gaps 2** — theVetDirectoryShouldKeepTheSpecialtyOnPagingLinks renders only page 1; numbered links satisfy both assertions, so first, previous, next and last links are unproven
+> - **test-quality · readable 1** — theMachineReadableVetListShouldCarryEveryVetWhenNoSpecialtyIsNamed sends param("specialty", "   "), so the name hides the blank case
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})} — same conditional repeated in five paging links
+> - **maintainability · surprise 1** — "Null rather than the raw value when no specialty was named, so the paging links omit the parameter" — null trick needs comments in controller and template
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" + SPECIALTY_HELEN_HOLDS)) matches escaped markup and parameter order as text
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListNoVetWhenNoVetHoldsTheNamedSpecialty in VetControllerTests stubs an empty page, catching the same routing defect as the narrowing test
+> - **doc-fit · missing 1** — VetController row: "Serves the paged HTML vet list and a serialized vet collection from a second route" omits the specialty parameter both routes accept
+> - **doc-fit · noise 1** — "its two specialty-filtered overloads are uncached" — also stated in the VetRepository contract row and the repository Javadoc
+> - **doc-writing · clear 1** — "NG-9 leaves the open provenance consultation; the Non-Goals preamble names it decided alongside NG-4 and NG-5."
+> - **doc-writing · concise 1** — "in a machine-readable form programs can read"
+> - **doc-writing · right-level 1** — Template comment: "its addresses stay exactly as they were before narrowing existed" — change history in a code comment
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

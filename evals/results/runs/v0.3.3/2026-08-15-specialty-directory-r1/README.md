@@ -63,28 +63,61 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.5 (±0.25) | 4 (±0) | 3.75 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.91. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.53. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.25
 
-> Logic sits below the web layer: SpecialtyDirectory does the grouping (SpecialtyDirectory.java groupHoldersBySpecialtyId) and VetController.showSpecialtyDirectory only binds and delegates, so no new rule enters a controller; the id-based matching is justified in Javadoc. SpecialtyDirectory matches no catalog pattern and gets no ADR, and the specialty surface hangs off VetController rather than its own controller. Unit tests are behavior-named, four-phase, factory-built, mock-free. Weaker points: specialtyList.html references #{specialties}, #{vets}, #{name}, #{none}, yet no message bundle is touched, so the page renders placeholder tokens while the new PRD edge case 4 claims REQ-LANG-002 applies; renderedDirectory() casts a model attribute and re-asserts entry ordering already owned by the unit tests.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller is VetController in the same package
+> - **test-quality · proof 2** — ...ByLastNameThenFirstName uses Douglas, Leary, Ortega; no shared last name, so removing thenComparing(Vet::getFirstName) still passes
+> - **test-quality · gaps 2** — ORDER BY specialty.name is only mocked via findSpecialties(); the 'none' label and a veterinarian with two specialties are also unproven
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage repeats the RADIOLOGY and SURGERY content checks of theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · noise 1** — Identifier-not-equality explanation stands in system-design.md, the SpecialtyDirectory Javadoc and the VetControllerTests comment
+> - **doc-writing · clear 1** — Rows implementing  REQ-SPECIALTYDIRECTORY-001  are design of record for that slice, not bootstrap-survey findings.
+> - **doc-writing · concise 1** — the listing is what decides which specialties exist and in which order they read
+> - **doc-writing · exact 1** — the only sibling page a link to the directory could sit on
+> - **doc-writing · right-level 1** — SpecialtyRepository  carries no cache annotation;  CacheConfiguration  declares the  vets  cache alone.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.5
 
-> Grouping logic sits in the immutable, framework-free SpecialtyDirectory (SpecialtyDirectory.java:groupHoldersBySpecialtyId), leaving VetController.showSpecialtyDirectory a bind-delegate-select method with constructor-injected SpecialtyRepository — catalog-conformant; hanging /specialties.html off VetController rather than a SpecialtyController is the one arguable seam. Unit tests are behavior-named, factory-constructed, phase-separated, and use named constants (SpecialtyDirectoryTests: RADIOLOGY_ID, lowerId/higherId), but RADIOLOGY/SURGERY constants and the specialty/vet factories are duplicated in VetControllerTests instead of shared vocabulary, and model().attributeDoesNotExist("currentPage"...) asserts an implementation trace. specialtyList.html references #{none}, with no message bundle entry in the patch despite the PRD's REQ-LANG-002 edge case. PRD context, REQ-SPECIALTYDIRECTORY-001, open questions, and the system-design contract rows all move together.
+> - **design-fit · boundaries 1** — public class SpecialtyDirectory; public interface SpecialtyRepository: only the package-private VetController in the same package uses them
+> - **test-quality · proof 2** — ...ByLastNameThenFirstName uses Douglas, Leary, Ortega: all last names differ, so removing thenComparing(Vet::getFirstName) still passes
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only ever mocked; no test runs the query or proves its order
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage repeats the RADIOLOGY and SURGERY content checks of theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · noise 1** — "groups veterinarians by specialty identifier rather than by specialty equality" repeated in the SpecialtyDirectory Javadoc and the VetControllerTests comment
+> - **doc-writing · clear 1** — "Persisted types carry no value equality.  BaseEntity  and its subclasses compare by object identity." precedes the grouping rule it explains, without linking them
+> - **doc-writing · concise 1** — "Staff also ask the veterinarian directory's question in reverse: which veterinarians hold a given specialty. A second page answers it."
+> - **doc-writing · right-level 1** — " SpecialtyRepository  carries no cache annotation;  CacheConfiguration  declares the  vets  cache alone." is annotation-level detail in a design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.25 · maintainability 4 · doc-fit 3.5 · doc-writing 3.25
 
-> Grouping/ordering logic sits in the immutable SpecialtyDirectory projection rather than the controller, so VetController.showSpecialtyDirectory stays a bind-delegate-select adapter; SpecialtyRepository follows the Repository naming and query style. Minor fit debt: a third surface bolted onto VetController instead of a SpecialtyController, and the projection matches no catalog pattern outright. SpecialtyDirectoryTests are exemplary — behavior names, factory methods, named RADIOLOGY_ID/lowerId constants, defensive-copy test. Controller tests weaken this by casting the model attribute out of MvcResult and asserting absence of currentPage/totalPages, i.e. implementation detail, plus another @MockitoBean stub. specialtyList.html introduces #{specialties}/#{name}/#{vets}/#{none} with no messages bundle change visible, so keys may render unresolved. Docs update PRD, contracts table, and open questions consistently.
+> - **design-fit · placement 1** — ORDER BY specialty.name sits in the repository query, while veterinarian ordering sits in SpecialtyDirectory
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository; its only callers are in the vet package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldOrderVeterinariansUnderASpecialtyByLastNameThenFirstName uses Douglas, Leary, Ortega; no shared last name exercises the first-name order
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only mocked; the rendered 'none' fallback is also unasserted
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds: that surgery has no holder is visible only in setup() and helen()
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage repeats the RADIOLOGY and SURGERY content checks of theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "which order was not stated"; neither document states the chosen veterinarian order of last name, first name, identifier
+> - **doc-fit · noise 1** — "It groups veterinarians by specialty identifier rather than by specialty equality" is explained again in the SpecialtyDirectory Javadoc and a test comment
+> - **doc-writing · clear 1** — "Persisted types carry no value equality." opens a paragraph mixing equality, projection, grouping and caching; the link between them comes late
+> - **doc-writing · concise 1** — "Staff also ask the veterinarian directory's question in reverse: which veterinarians hold a given specialty. A second page answers it."
+> - **doc-writing · exact 1** — "pairing every known specialty with the veterinarians holding it, in a stable order" does not say which order
+> - **doc-writing · right-level 1** — " SpecialtyRepository  carries no cache annotation;  CacheConfiguration  declares the  vets  cache alone."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

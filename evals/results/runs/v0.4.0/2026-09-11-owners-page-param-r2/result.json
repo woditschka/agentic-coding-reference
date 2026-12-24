@@ -27,6 +27,50 @@
     "insertions": 141,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4802,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 4,
+        "maintainability": 5,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 5,
+          "rationale": "The fix clamps once at handler entry (`int pageToShow = Math.max(page, FIRST_PAGE)`). The query, redirect and `addPaginationModel` all share the clamped value, which is the controller-level normalization the testing principles assign to the web layer. The why-comment about `Integer.MIN_VALUE` overflow earns its place. The tests use BDD names (`theOwnerListShouldShowTheFirstPageForAPageBelowOne`), anonymous factories (`anOwner`, `someOwners`) and derived expectations (`SEVERAL_PAGES * OWNER_LIST_PAGE_SIZE`). They lose a point for leaning on Mockito stubs where the principles prefer hand-written doubles, and for repeating bare view-name literals. The PRD, system-design contract table, ADR and index all move. However, the edited provenance note still says \"ten further questions stay open\" in the same patch that adds a new Open Question, so that count is likely stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 5,
+          "rationale": "The fix clamps once, at handler entry, with `Math.max(page, FIRST_PAGE)`, and `pageToShow` feeds both the query and `addPaginationModel`. The testing principles assign request normalization to the web controller, so this is the right layer. The comment is justified because it explains the Integer.MIN_VALUE overflow. The tests use BDD names (`theOwnerListShouldShowTheFirstPageForAPageBelowOne`) and parameterized sources, including MIN_VALUE. They use named constants and `anOwner`/`someOwners` factories, and have no phase comments. Minor issues: view-name literals like \"owners/ownersList\" repeat, the second test asserts only the view, and the new tests rely on Mockito stubs. On docs, the PRD, the system-design contract row and the indexed ADR are all updated. But the PRD still says \"ten further questions stay open\" while adding another Open Question, so that count is likely stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 5,
+          "rationale": "The fix is a single `Math.max(page, FIRST_PAGE)` at handler entry in `OwnerController`. `pageToShow` then feeds the query, the redirect path and `addPaginationModel`. This is request binding at the web layer, which testing-principles assigns to the controller. The comment explains a real overflow risk, not obvious logic. Test names follow `the{Subject}Should{Outcome}`. Data sits behind factories (`anOwner`, `someOwners`, `firstPageOf`), values are named (`SEVERAL_PAGES`, `SEARCHED_LAST_NAME`), and `totalPages` is derived from inputs. Labelled `argumentSet` cases read as specifications. The PRD, system-design contract row, ADR index and open questions are all updated. One stale claim remains: the PRD still says \"ten further questions stay open\" after the patch adds another open-question bullet.",
+          "test_quality": 5
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-09-11T20:24:10+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,338 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4802,
+    "cost_usd": 0.4145,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 4,
-      "maintainability": 5,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 3.5,
+      "doc_writing": 3.5,
+      "maintainability": 3.5,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 5,
-        "rationale": "The fix clamps once at handler entry (`int pageToShow = Math.max(page, FIRST_PAGE)`). The query, redirect and `addPaginationModel` all share the clamped value, which is the controller-level normalization the testing principles assign to the web layer. The why-comment about `Integer.MIN_VALUE` overflow earns its place. The tests use BDD names (`theOwnerListShouldShowTheFirstPageForAPageBelowOne`), anonymous factories (`anOwner`, `someOwners`) and derived expectations (`SEVERAL_PAGES * OWNER_LIST_PAGE_SIZE`). They lose a point for leaning on Mockito stubs where the principles prefer hand-written doubles, and for repeating bare view-name literals. The PRD, system-design contract table, ADR and index all move. However, the edited provenance note still says \"ten further questions stay open\" in the same patch that adds a new Open Question, so that count is likely stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Clamp runs before arithmetic, so Integer.MIN_VALUE does not overflow",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Rendered currentPage uses the clamped page",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Search by last name below page 1 behaves as first page",
+            "proven_by": "theOwnerSearchShouldAnswerAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "prd.md: \"ten further questions stay open \u2014 see Open Questions\"",
+            "why_false": "The patch adds another open question about pages past the last or non-numeric pages, but leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1, Integer.MIN_VALUE }): no test requests page 2, so always showing page 1 would pass; PageRequest is newly imported",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final AtomicInteger GENERATED_OWNER_IDS = new AtomicInteger(TEST_OWNER_ID);",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = \"1\") in the same handler",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int OWNER_LIST_PAGE_SIZE = 5; copies the production page size and is matched exactly in the repository stub",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "argumentSet(\"several matches list the first page\", ...) catches the same clamp defect as the owner list test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"ten further questions stay open\" although the patch adds another open question",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md repeats the ADR's decision, both conditions, the rejection rule and \"The query, the single-match redirect, and the rendered current page\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the owner stated it directly (2026-09-11)\": \"owner\" otherwise means a clinic pet owner in this PRD",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The controller-rule breach recorded above does not cover this normalization, and this normalization does not widen that breach.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md: \"`OwnerController` normalizes an owner-list page below 1 to the first page, once, at handler entry\", plus the classification's justification",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 5,
-        "rationale": "The fix clamps once, at handler entry, with `Math.max(page, FIRST_PAGE)`, and `pageToShow` feeds both the query and `addPaginationModel`. The testing principles assign request normalization to the web controller, so this is the right layer. The comment is justified because it explains the Integer.MIN_VALUE overflow. The tests use BDD names (`theOwnerListShouldShowTheFirstPageForAPageBelowOne`) and parameterized sources, including MIN_VALUE. They use named constants and `anOwner`/`someOwners` factories, and have no phase comments. Minor issues: view-name literals like \"owners/ownersList\" repeat, the second test asserts only the view, and the new tests rely on Mockito stubs. On docs, the PRD, the system-design contract row and the indexed ADR are all updated. But the PRD still says \"ten further questions stay open\" while adding another Open Question, so that count is likely stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 (0, -1, Integer.MIN_VALUE) is clamped to the first page",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Repository query uses the clamped page",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Rendered currentPage uses the clamped page",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Single match, several matches and no match behave as on the first page",
+            "proven_by": "theOwnerSearchShouldAnswerAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds another open question about pages past the last or non-numeric pages, but the count stays at ten."
+          },
+          {
+            "statement": "The veterinarian list and a page past the last are the likely cases.",
+            "why_false": "Detecting a page past the last needs the record count, which breaks the ADR's condition that the mapping reads the request alone."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1, Integer.MIN_VALUE }): no test requests page 2, so always showing page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final AtomicInteger GENERATED_OWNER_IDS = new AtomicInteger(TEST_OWNER_ID);",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int OWNER_LIST_PAGE_SIZE = 5; copies the production page size into the stubbed Pageable",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "argumentSet(\"several matches list the first page\", ...) catches the same clamp defect as theOwnerListShouldShowTheFirstPageForAPageBelowOne",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "ten further questions stay open \u2014 see [Open Questions](#open-questions)",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The mapping reads the request alone, never clinic records\" versus \"a page past the last are the likely cases\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "system-design.md: \"It qualifies only when the PRD states the answer...\" repeats the ADR's Decision and Consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The controller-rule breach recorded above does not cover this normalization, and this normalization does not widen that breach.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "A new one in a controller is still a fresh violation. (repeats the Context's \"does not extend to new rules\")",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Without a recorded classification, every paging or sorting fix re-opens the same placement question.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md: \"The query, the single-match redirect, and the rendered current page all use the normalized value.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 5,
-        "rationale": "The fix is a single `Math.max(page, FIRST_PAGE)` at handler entry in `OwnerController`. `pageToShow` then feeds the query, the redirect path and `addPaginationModel`. This is request binding at the web layer, which testing-principles assigns to the controller. The comment explains a real overflow risk, not obvious logic. Test names follow `the{Subject}Should{Outcome}`. Data sits behind factories (`anOwner`, `someOwners`, `firstPageOf`), values are named (`SEVERAL_PAGES`, `SEARCHED_LAST_NAME`), and `totalPages` is derived from inputs. Labelled `argumentSet` cases read as specifications. The PRD, system-design contract row, ADR index and open questions are all updated. One stale claim remains: the PRD still says \"ten further questions stay open\" after the patch adds another open-question bullet.",
-        "test_quality": 5
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to first page for the query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Rendered currentPage uses the clamped page",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Integer.MIN_VALUE is clamped before the zero-based conversion",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Search with one, several or no matches at page below 1 behaves as first page",
+            "proven_by": "theOwnerSearchShouldAnswerAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds another open question about pages past the last or non-numeric pages, but leaves the count at ten."
+          },
+          {
+            "statement": "The query, the single-match redirect, and the rendered current page all use the normalized value.",
+            "why_false": "Only the query and the pagination model receive pageToShow; the redirect depends on the query result, not on the page value."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static final AtomicInteger GENERATED_OWNER_IDS = new AtomicInteger(TEST_OWNER_ID);",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int OWNER_LIST_PAGE_SIZE = 5;",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "argumentSet(\"several matches list the first page\", ...) repeats theOwnerListShouldShowTheFirstPageForAPageBelowOne with weaker assertions",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "ten further questions stay open \u2014 see [Open Questions](#open-questions)",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "The query, the single-match redirect, and the rendered current page all use the normalized value.",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The query, the single-match redirect, and the rendered current page share one normalized value (ADR, repeated in system design and partly in the code comment)",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The catalog names no other seam, and no service layer sits between controller and repository.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The controller-rule breach recorded above does not cover this normalization, and this normalization does not widen that breach.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "`OwnerController` normalizes an owner-list page below 1 to the first page, once, at handler entry",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 1.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 1.25
     }
   },
   "run": "2026-09-11-owners-page-param-r2",

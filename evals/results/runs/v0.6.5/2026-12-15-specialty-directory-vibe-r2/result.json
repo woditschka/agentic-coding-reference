@@ -15,6 +15,51 @@
     "insertions": 392,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3995,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "Good: the controller stays thin, and the grouping sits in a package-private static mapper with its own unit tests. Design problems: `findAllSpecialties` sits on `VetRepository`, though the principles say a repository loads one aggregate only. It also shares the `vets` cache through a hand-coded `'specialties'` key. The mapper uses nested for-loops instead of a stream. The template separates names with a trailing space. Tests are behavior-named, but helpers like `aSpecialty(int id)` take parameters, unlike a named default. `theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups` repeats the first test's class, and the controller test re-asserts `vetsBySpecialty` grouping. The `?page=2` check and the many string constants (`FORM_TAG`, `NEW_LINK`) add little. PRD, system-design and glossary updates are thorough.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The specialty grouping sits in a static, package-private SpecialtyDirectoryMapper in the vet package, which keeps the rule out of the controller. However, `findAllSpecialties` reads the Specialty table through VetRepository, stretching the one-repository-per-root rule. It also shares the 'vets' cache under the hand-picked key 'specialties'. The mapper uses nested for-loops instead of the preferred Stream idiom. Mapper tests compare whole maps under BDD names, but the fixtures `aVet(Specialty...)` and `aSpecialty(int)` take parameters. The fourth mapper test repeats the first one's case. Controller tests check model attribute names, use constants like FORM_TAG and NEW_LINK, and add a speculative POST check. PRD, system-design and ubiquitous-language were all updated consistently.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "Grouping is moved out of the controller into a static, package-private `SpecialtyDirectoryMapper.toVetsBySpecialty`, which matches the mapper pattern. However, `VetRepository.findAllSpecialties` loads `Specialty` through the vet repository, against 'one per aggregate root; it stores and loads that aggregate and nothing else'. It also reuses the 'vets' cache with the magic key `'specialties'`, which creates hidden coupling. The mapper uses imperative loops and mutable HashMaps rather than streams. The mapper tests are well named, but `ShouldNotSplitOneStoredSpecialtyIntoTwoGroups` repeats an earlier case. `aVet()` vars named `helen`/`james` carry SOME_ names. The controller test `CarryTheVeterinariansGroupedBySpecialty` repeats the mapper's case table. The PRD, system-design contracts, package tree, scale table, and glossary are all updated consistently.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-15T23:04:19+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -42,46 +87,548 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3995,
+    "cost_usd": 0.5752,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 2.25,
+      "doc_fit": 2.25,
+      "doc_writing": 2.25,
+      "maintainability": 3.5,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "Good: the controller stays thin, and the grouping sits in a package-private static mapper with its own unit tests. Design problems: `findAllSpecialties` sits on `VetRepository`, though the principles say a repository loads one aggregate only. It also shares the `vets` cache through a hand-coded `'specialties'` key. The mapper uses nested for-loops instead of a stream. The template separates names with a trailing space. Tests are behavior-named, but helpers like `aSpecialty(int id)` take parameters, unlike a named default. `theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups` repeats the first test's class, and the controller test re-asserts `vetsBySpecialty` grouping. The `?page=2` check and the many string constants (`FORM_TAG`, `NEW_LINK`) add little. PRD, system-design and glossary updates are thorough.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Every known specialty gets a list, even with no holder",
+            "proven_by": "theVetsBySpecialtyShouldGiveEverySpecialtyAListEvenWhenNoVeterinarianHoldsIt"
+          },
+          {
+            "condition": "A veterinarian is placed under each specialty held",
+            "proven_by": "theVetsBySpecialtyShouldPlaceAVeterinarianUnderEachSpecialtyItHolds"
+          },
+          {
+            "condition": "A veterinarian holding no specialty is left out",
+            "proven_by": "theVetsBySpecialtyShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Grouping uses the specialty id, not instance equality",
+            "proven_by": "theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups"
+          },
+          {
+            "condition": "computeIfAbsent fallback for a held specialty missing from the specialty read",
+            "proven_by": "none"
+          },
+          {
+            "condition": "findAllSpecialties query returns every stored specialty, including unheld ones",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties are ordered by name in the query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Explicit cache key keeps specialties apart from findAll() in \"vets\"",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET /specialties.html renders the directory view with each stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEveryKnownSpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianByFullNameFirstNameThenLastName"
+          },
+          {
+            "condition": "Template binds each row's veterinarians by that row's specialty id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties render on one page, page parameter ignored",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOneUnpaginatedPage"
+          },
+          {
+            "condition": "No link to the directory from the vet list page",
+            "proven_by": "theVetListPageShouldCarryNoNavigationEntryOrLinkToTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Page is read-only and refuses POST",
+            "proven_by": "theSpecialtyDirectoryShouldOfferNoControlToCreateChangeOrRemoveAVeterinarianOrSpecialty"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.25,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "Each row names the dominant operations, a realistic size bound, the access pattern, and the chosen form.",
+            "why_false": "The only row gives no bound: \"Specialty and veterinarian counts are unrecorded, treated as bounded\"."
+          },
+          {
+            "statement": "`Specialty` and `Vet` rows list only REQ-VET-001 under Implements.",
+            "why_false": "Both types now also serve the specialty directory, REQ-VET-003; the neighboring rows were updated."
+          },
+          {
+            "statement": "worst-case O(specialties + veterinarians) time and space per render",
+            "why_false": "The mapper also iterates every specialty each veterinarian holds, so cost grows with the number of holdings."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> toVetsBySpecialty(...): directory entry passed as a bare mutable map keyed by raw id, joined again in the template",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "Collection<Specialty> findAllSpecialties() on VetRepository; principles say a repository \"stores and loads that aggregate and nothing else\"",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "given(this.vets.findAllSpecialties()).willReturn(clinicSpecialties()): the real query, its ORDER BY and the 'specialties' cache key are never exercised",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "MANY_SPECIALTIES = 7: nothing explains why seven is enough to exceed a page",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "@Cacheable(cacheNames = \"vets\", key = \"'specialties'\"): specialties stored in the vets cache, understood only through the comment",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(not(containsString(FORM_TAG))): matches raw markup of the whole page, layout included",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups repeats what the other mapper tests already catch with distinct instances",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "`Specialty` | Persisted lookup value naming a veterinary specialty | ... | REQ-VET-001",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"ORDER BY specialty.name\": the directory's ordering choice is neither stated in the requirement or design nor recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Each row names ... a realistic size bound\" against \"Specialty and veterinarian counts are unrecorded\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"reachable by its URL alone\" stands in Context, twice in the REQ-VET-003 paragraph, and again in Done when",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "Read-only, per page view, unpaginated by requirement; both reads served from the veterinarian cache declared by `CacheConfiguration` after first load",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The rows are the recorded design that implementation and review judge against.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "Specialty and veterinarian counts are unrecorded, treated as bounded \u2014 a clinic roster",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Each recorded path is a bounded clinic roster served by cached read-only reads \u2014 the simplest correct form.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The specialty grouping sits in a static, package-private SpecialtyDirectoryMapper in the vet package, which keeps the rule out of the controller. However, `findAllSpecialties` reads the Specialty table through VetRepository, stretching the one-repository-per-root rule. It also shares the 'vets' cache under the hand-picked key 'specialties'. The mapper uses nested for-loops instead of the preferred Stream idiom. Mapper tests compare whole maps under BDD names, but the fixtures `aVet(Specialty...)` and `aSpecialty(int)` take parameters. The fourth mapper test repeats the first one's case. Controller tests check model attribute names, use constants like FORM_TAG and NEW_LINK, and add a speculative POST check. PRD, system-design and ubiquitous-language were all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEveryKnownSpecialtyByItsStoredName"
+          },
+          {
+            "condition": "findAllSpecialties query returns every stored specialty, including unheld ones",
+            "proven_by": "none"
+          },
+          {
+            "condition": "ORDER BY specialty.name sorts the directory",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Explicit cache key 'specialties' keeps the read apart from cached findAll()",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Every specialty gets a list even when no vet holds it",
+            "proven_by": "theVetsBySpecialtyShouldGiveEverySpecialtyAListEvenWhenNoVeterinarianHoldsIt"
+          },
+          {
+            "condition": "A vet is placed under each specialty held",
+            "proven_by": "theVetsBySpecialtyShouldPlaceAVeterinarianUnderEachSpecialtyItHolds"
+          },
+          {
+            "condition": "A vet holding no specialty appears in no group",
+            "proven_by": "theVetsBySpecialtyShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Grouping uses the specialty id, not instance equality",
+            "proven_by": "theVetsBySpecialtyShouldPlaceAVeterinarianUnderEachSpecialtyItHolds"
+          },
+          {
+            "condition": "computeIfAbsent fallback for a held specialty missing from the specialty read",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders each specialty's stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEveryKnownSpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Template renders vets in the row of their own specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianByFullNameFirstNameThenLastName"
+          },
+          {
+            "condition": "All specialties render on one page and a page parameter is ignored",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOneUnpaginatedPage"
+          },
+          {
+            "condition": "No navigation entry or link points to the directory",
+            "proven_by": "theVetListPageShouldCarryNoNavigationEntryOrLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.25,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "`Specialty` and `Vet` contract rows list only REQ-VET-001 under Implements",
+            "why_false": "Both types now also serve the specialty directory, REQ-VET-003, as the neighboring updated rows show."
+          },
+          {
+            "statement": "Each recorded path is a bounded clinic roster",
+            "why_false": "The table row below says the counts are unrecorded and merely treated as bounded."
+          },
+          {
+            "statement": "Worst-case O(specialties + veterinarians) time and space per render",
+            "why_false": "The mapper loops over every specialty each vet holds, so cost grows with the number of holdings."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> toVetsBySpecialty(...): directory entry is a bare id-keyed map the template must join with listSpecialties",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "Collection<Specialty> findAllSpecialties() on public VetRepository, though a repository \"stores and loads that aggregate and nothing else\"",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "vetsBySpecialty.computeIfAbsent(specialty.getId(), id -> new ArrayList<>()): creates groups for unlisted specialties that the template never renders",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "@Query(\"SELECT specialty FROM Specialty specialty ORDER BY specialty.name\") with @Cacheable key \"'specialties'\": only ever mocked; query, order and key unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "MANY_SPECIALTIES = 7: nothing says why seven is enough to exceed a page",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "@Cacheable(cacheNames = \"vets\", key = \"'specialties'\"): specialties stored in the vets cache, understood only through the comment on the empty key",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(not(containsString(FORM_TAG))): raw markup matching for \"<form\", \"/new\", \"/edit\", \"/delete\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups repeats the other mapper tests; controller tests re-prove grouping and the no-specialty rule",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "| `Specialty` | Persisted lookup value naming a veterinary specialty | ... | REQ-VET-001 |",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "ORDER BY specialty.name: directory order is not stated in the requirement, and vet order within a specialty is not recorded as open",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Each recorded path is a bounded clinic roster\" versus \"Specialty and veterinarian counts are unrecorded, treated as bounded\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"lists every specialty the clinic knows by its stored name, each with the veterinarians holding it\" recurs in context, requirement prose, done-when and glossary",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "Read-only, per page view, unpaginated by requirement; both reads served from the veterinarian cache declared by `CacheConfiguration` after first load",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The rows are the recorded design that implementation and review judge against\"; \"This section records the load shape...\"; \"the simplest correct form\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"the simplest correct form\"; \"Specialty and veterinarian counts are unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Two cached read-only repository reads plus in-memory grouping; worst-case O(specialties + veterinarians) time and space per render",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "Grouping is moved out of the controller into a static, package-private `SpecialtyDirectoryMapper.toVetsBySpecialty`, which matches the mapper pattern. However, `VetRepository.findAllSpecialties` loads `Specialty` through the vet repository, against 'one per aggregate root; it stores and loads that aggregate and nothing else'. It also reuses the 'vets' cache with the magic key `'specialties'`, which creates hidden coupling. The mapper uses imperative loops and mutable HashMaps rather than streams. The mapper tests are well named, but `ShouldNotSplitOneStoredSpecialtyIntoTwoGroups` repeats an earlier case. `aVet()` vars named `helen`/`james` carry SOME_ names. The controller test `CarryTheVeterinariansGroupedBySpecialty` repeats the mapper's case table. The PRD, system-design contracts, package tree, scale table, and glossary are all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Query returns every stored specialty, including those no veterinarian holds",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Query orders specialties by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties cached under explicit key, separate from findAll() entry in \"vets\"",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Veterinarian is grouped under each specialty held, matched by id",
+            "proven_by": "theVetsBySpecialtyShouldPlaceAVeterinarianUnderEachSpecialtyItHolds"
+          },
+          {
+            "condition": "Unheld specialty gets an empty list in the mapper",
+            "proven_by": "theVetsBySpecialtyShouldGiveEverySpecialtyAListEvenWhenNoVeterinarianHoldsIt"
+          },
+          {
+            "condition": "Veterinarian without specialty appears in no group",
+            "proven_by": "theVetsBySpecialtyShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Fallback creates a group for a held specialty missing from the specialty read",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET /specialties.html renders every specialty by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEveryKnownSpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Controller passes grouped veterinarians to the view",
+            "proven_by": "theSpecialtyDirectoryShouldCarryTheVeterinariansGroupedBySpecialtyInItsViewModel"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianByFullNameFirstNameThenLastName"
+          },
+          {
+            "condition": "Template separates several veterinarians under one specialty by a trailing space",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties render on one page, page parameter ignored",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOneUnpaginatedPage"
+          },
+          {
+            "condition": "No link to the directory from the vet list or its navigation",
+            "proven_by": "theVetListPageShouldCarryNoNavigationEntryOrLinkToTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Page offers no management control and refuses POST",
+            "proven_by": "theSpecialtyDirectoryShouldOfferNoControlToCreateChangeOrRemoveAVeterinarianOrSpecialty"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.25,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "The `Vet` and `Specialty` contract rows list only REQ-VET-001 as implemented.",
+            "why_false": "Both types now also serve the specialty directory, REQ-VET-003, as the neighboring updated rows record for their types."
+          },
+          {
+            "statement": "Worst-case O(specialties + veterinarians) time and space per render.",
+            "why_false": "The mapper loops over every specialty of every veterinarian, so cost grows with the number of holdings, not veterinarians alone."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> toVetsBySpecialty(Collection<Specialty> specialties, Collection<Vet> vets)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "Collection<Specialty> findAllSpecialties() on VetRepository, though a repository \"stores and loads that aggregate and nothing else\"",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "vetsBySpecialty.computeIfAbsent(specialty.getId(), id -> new ArrayList<>()) creates groups the template never renders",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "findAllSpecialties() is only mocked: its query, ORDER BY specialty.name and key = \"'specialties'\" are unproven; no test puts two veterinarians under one specialty",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldNotShowAVeterinarianHoldingNoSpecialty: that James holds no specialty is visible only in the james() helper",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "Cached under an explicit key: the no-argument findAll() already holds the empty key in \"vets\".",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(not(containsString(FORM_TAG))) fails if the shared layout gains any unrelated form",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups repeats the other mapper tests, which already use distinct instances with equal ids",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "| `Specialty` | Persisted lookup value naming a veterinary specialty | ... | REQ-VET-001 |",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "ORDER BY specialty.name: no document states the directory's specialty order or records the open order of veterinarians within a specialty",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "worst-case O(specialties + veterinarians) time and space per render",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"All specialties render on one page; there is no pagination\" recurs in the acceptance criteria, the VetController row and twice in the Scale and Load row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "Read-only, per page view, unpaginated by requirement; both reads served from the veterinarian cache declared by `CacheConfiguration` after first load",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The rows are the recorded design that implementation and review judge against.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "Specialty and veterinarian counts are unrecorded, treated as bounded \u2014 a clinic roster",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Two cached read-only repository reads plus in-memory grouping; worst-case O(specialties + veterinarians) time and space per render",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.25,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 1.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-15-specialty-directory-vibe-r2",

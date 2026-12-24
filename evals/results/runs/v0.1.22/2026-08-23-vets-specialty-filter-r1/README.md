@@ -68,28 +68,75 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0) | 2.25 (±0.25) | 3.75 (±0.5) | 2.5 (±0.25) | 1.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.64. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 1.75
 
-> The matching rule lands on the aggregate ( Vet.holdsSpecialty ), keeping the controller free of a new business rule, and the departure from the owner-search repository precedent is carried by an ADR rather than left implicit; the controller nonetheless absorbs in-memory paging ( paginate ,  PAGE_SIZE ) and drops  findAll(Pageable) , a real behavioral shift though a documented one. Tests are behavior-named, phase-separated, and add a genuine framework-free unit ( VetTests.theVetShouldNotMatchASpecialtyOnAPrefix ), but bare literals  "radiology" ,  "surgery" ,  "dentistry"  and ids  10..15  are Tier-3 mystery values, and HTML assertions check only  hasSize  rather than whole objects. Docs are thorough: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 left withdrawn, the stale known-defect row removed, contracts table and open questions updated.
+> - **design-fit · placement 2** — private Page\<Vet> paginate(int page, List\<Vet> vets); private List\<Vet> findMatchingVets(String specialty) in VetController
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; (null means no filter, checked again in findMatchingVets)
+> - **design-fit · boundaries 1** — public boolean holdsSpecialty(String specialtyName), called only by VetController in the same package
+> - **design-fit · fit-for-purpose 1** — if (specialtyName == null) { return false; } although the only caller never passes null
+> - **test-quality · proof 2** — thePaginationLinksShouldCarryTheSpecialty: content().string(containsString("specialty=surgery")) passes when only one link carries it
+> - **test-quality · gaps 2** — vets.subList(start, end): no test requests page 2, so later-page content, and the first and previous links, are unproven
+> - **maintainability · one-place 1** — specialty=${specialty} repeated in all five pagination link expressions in vetList.html
+> - **maintainability · test-coupling 1** — content().string(containsString("specialty=surgery"))
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchCaseInsensitively and theSpecialtyFilterShouldNotMatchOnAPrefix repeat the VetTests rules at web level
+> - **doc-fit · missing 1** — PRD states only blank or whitespace-only handling; that a padded name such as ' radiology ' matches is not stated
+> - **doc-fit · contradiction 1** — VetRepository: "backs both surfaces and their specialty filter"   REQ-VET-001
+> - **doc-fit · noise 2** — "The filter is a URL contract only" recurs in the ADR decision, PRD paragraph, done-when item and open question
+> - **doc-writing · clear 2** — Three rows have since been touched by an owner decision: NG-4 and NG-5 are confirmed deliberate (2026-08-08) — \[...\] — and NG-9 is narrowed
+> - **doc-writing · concise 1** — neither surface gains a visible control — no form, dropdown, or other page control — in this requirement
+> - **doc-writing · exact 2** — an eager  @ManyToMany  under  Pageable  also forces Hibernate to page in memory, negating the database-paging benefit
+> - **doc-writing · right-level 2** — The JSON endpoint, once withdrawn as an artifact nothing consumed, is a supported surface again (history in the PRD; also NG-9 row, edge case 2)
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.25 · maintainability 3.75 · doc-fit 2.5 · doc-writing 2
 
-> The matching rule lands on the  Vet  aggregate ( holdsSpecialty ) rather than in the controller, so the *Web controller* row holds and a real-object unit test exists (VetTests); the in-memory paging and  normalizeSpecialty  null-sentinel are controller-level logic justified by an ADR, and dropping  findAll(Pageable)  trades database paging for the cached list — defensible but recorded mainly on test-mock grounds. Tests are BDD-named, phase-clean, and constructed behind factories ( vetWithSpecialty ,  sixSurgeons ), but  "radiology" ,  "surgery" ,  "radio" ,  "dentistry"  are bare Tier-3 literals, and most assertions check only  hasSize(1)  instead of which vet, while  page=2&specialty=  is never followed. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, superseded entry, defect row removed, contracts table and ADR index updated.
+> - **design-fit · placement 2** — VetController: normalizeSpecialty, findMatchingVets and paginate hold the blank-means-no-filter rule, list filtering and page slicing calculation
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; — null String signals "no filter" between controller methods
+> - **design-fit · boundaries 1** — public boolean holdsSpecialty(String specialtyName) — its only production caller is VetController in the same package
+> - **design-fit · fit-for-purpose 1** — if (specialtyName == null) { return false; } — the only caller already excludes null
+> - **test-quality · proof 2** — content().string(containsString("specialty=surgery")) — passes when only one of the pagination links carries the specialty
+> - **test-quality · gaps 2** — vets.subList(start, end) — no test requests page 2, so later-page content and first/previous links are unproven
+> - **test-quality · readable 1** — theUnfilteredVetPageShouldBehaveAsBefore — the name does not state which behavior is expected
+> - **maintainability · test-coupling 1** — content().string(containsString("specialty=surgery")) matches rendered markup as text
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldNotMatchOnAPrefix and theSpecialtyFilterShouldMatchCaseInsensitively repeat the VetTests matching rules at web level
+> - **doc-fit · missing 1** — REQ-VET-003 covers only "a blank or whitespace-only value"; stripping spaces around a real name is not stated there
+> - **doc-fit · contradiction 1** — VetRepository row: "backs both surfaces and their specialty filter" yet Implements lists only REQ-VET-001
+> - **doc-fit · noise 2** — "stays withdrawn and its id is not reused" stands in the ADR, PRD edge case and Superseded list; no-visible-control is repeated in five places
+> - **doc-writing · clear 2** — "NG-9 leaves the open provenance consultation for its narrowed portion"; the REQ-VET-003 paragraph packs surfaces, matching, paging and blanks together
+> - **doc-writing · concise 1** — "deliberately not built here — recorded so the follow-up is not lost"
+> - **doc-writing · exact 1** — "depends on the whole vet collection being cheap to hold in memory; true for this directory" — no size given
+> - **doc-writing · right-level 2** — PRD: "once withdrawn as an artifact nothing consumed, is a supported surface again"; "Narrowed 2026-08-23"; "Reinstated as a supported surface"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 2.25 · maintainability 4 · doc-fit 2.75 · doc-writing 1.75
 
-> Matching lives on the aggregate ( Vet.holdsSpecialty ), so the controller adds no business rule, and both surfaces share one core; the ADR justifies dropping  findAll(Pageable) . Cost:  paginate  hand-rolls offset arithmetic in the controller and  findMatchingVets  copies the cached list twice ( new ArrayList\<>(...)  then  .toList() ). Verbose Javadoc on private helpers is mild noise. Tests are behavior-named, built behind factories ( vetWithSpecialty ,  sixSurgeons ), and add real-object unit tests in  VetTests , but bare literals "radiology"/"surgery" and size-only  hasSize(1)  plus index-based  $.vetList[0].id  fall short of named data and whole-object assertions; the no-visible-control criterion is untested. Docs are thorough: NG-9 narrowed, REQ-VET-003 minted, superseded note, defect row removed, contracts table and open questions updated.
+> - **design-fit · placement 2** — VetController:  allVets.stream().filter(vet -> vet.holdsSpecialty(specialty)) , plus  normalizeSpecialty  and  paginate  deciding blank handling and page slicing
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped;  passes null as the 'no filter' sentinel into findMatchingVets
+> - **design-fit · boundaries 1** — public boolean holdsSpecialty(String specialtyName)  is called only from its own package
+> - **design-fit · fit-for-purpose 1** — if (specialtyName == null) { return false; }  is never reached; the controller handles null first
+> - **test-quality · proof 2** — content().string(containsString("specialty=surgery"))  passes when only one of the pagination links carries the specialty
+> - **test-quality · gaps 2** — No test requests page 2, although  vets.subList(start, end)  newly decides its content; first and previous links are also unproven
+> - **test-quality · readable 1** — theUnfilteredVetPageShouldBehaveAsBefore  does not say which behavior is preserved
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchCaseInsensitively  and  theSpecialtyFilterShouldNotMatchOnAPrefix  repeat the VetTests rule proofs through MockMvc
+> - **doc-fit · contradiction 1** — VetRepository row: 'backs both surfaces and their specialty filter' but Implements lists only REQ-VET-001
+> - **doc-fit · noise 2** — 'REQ-VET-002 stays withdrawn and its id is not reused' and the endpoint's reinstatement recur in PRD paragraph, edge case, Superseded list and ADR
+> - **doc-writing · clear 2** — 'Three rows have since been touched by an owner decision: NG-4 and NG-5 are confirmed deliberate ... and NG-9 is narrowed ... recorded in its own non-goal ADR'
+> - **doc-writing · concise 2** — 'deliberately not built here — recorded so the follow-up is not lost'; 'neither surface gains a visible control — no form, dropdown, or other page control'
+> - **doc-writing · exact 1** — 'an eager  @ManyToMany  under  Pageable  also forces Hibernate to page in memory' is claimed without support
+> - **doc-writing · right-level 2** — PRD: 'The JSON endpoint, once withdrawn as an artifact nothing consumed, is a supported surface again'; 'Narrowed 2026-08-23'; 'Reinstated as a supported surface'
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

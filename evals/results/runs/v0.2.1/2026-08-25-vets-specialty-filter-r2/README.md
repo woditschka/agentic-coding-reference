@@ -68,28 +68,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.75 (±0.25) | 2 (±0.25) | 2.5 (±0.25) | 2 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.74. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.65. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 3 · maintainability 2 · doc-fit 2.5 · doc-writing 2
 
-> Filtering lands in the repository via derived finders (VetRepository.findDistinctBySpecialtiesNameIgnoreCase), leaving VetController thin — only normalize() and a branch; but the same  specialty.isEmpty() ? findAll : findDistinct...  decision is duplicated in showVetList/showResourcesVetList, and the null-vs-empty model attribute is a subtle seam. Tests are behavior-named and cover case-insensitivity, prefix non-match, blank, empty result, and paging; they lose points for bare literals ("radiology", "Leary", "cardiology") that the three-tier convention would name, and for pinning raw href/class strings in theVetDirectoryPagingShouldKeepTheRequestedSpecialtyOnEveryDirectionalLink. The template repeats the same ternary across six links. Documentation is complete: NG-9 narrowed with ADR, fresh REQ-VET-003, superseded note, contracts table, security rows, obsolete defect row removed, vocabulary entry.
+> - **design-fit · placement 1** — return specialty.isEmpty() ? vetRepository.findAll(pageable) : vetRepository.findDistinctBySpecialtiesNameIgnoreCase(specialty, pageable);
+> - **design-fit · model 1** — model.addAttribute("specialty", specialty.isEmpty() ? null : specialty);
+> - **test-quality · gaps 2** — eq("radiology"), any(Pageable.class) — requested page never checked; unfiltered first/previous links, uncached reads and Distinct also unproven
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=1, specialty=${specialty})} : @{/vets.html(page=1)} — the same conditional is repeated in five links
+> - **maintainability · surprise 1** — Null, not "", so the template can tell "none was asked for" from a real specialty
+> - **maintainability · test-coupling 2** — "href=\"/vets.html?page=1&amp;specialty=radiology\" title=\"First\" class=\"fa fa-fast-backward\""
+> - **maintainability · test-weight 1** — ClinicServiceTests.theVetDirectoryShouldIgnoreLetterCaseWhenMatchingASpecialty also catches what theVetDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty catches there
+> - **doc-fit · contradiction 2** — Only the two unfiltered reads produce cache entries, and their number is fixed by the page count
+> - **doc-fit · noise 2** — the narrowed reads are not cached — repeated in the design paragraph, contract row, threat row and both finder Javadocs
+> - **doc-writing · clear 2** — The owner-search defect recorded above is the trap this repeats.
+> - **doc-writing · concise 1** — Matches on the whole name disregarding letter case, exactly as the paged overload above, and is likewise deliberately not @Cacheable
+> - **doc-writing · exact 1** — an index the seeded specialty list is far too small to need
+> - **doc-writing · right-level 2** — a supported surface since 2026-08-25; Decided 2026-08-25; (requested 2026-08-25) — change history in the design overview and requirements
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.75 · maintainability 2 · doc-fit 2.5 · doc-writing 2
 
-> Matching lands in the repository as a derived  findDistinctBySpecialtiesNameIgnoreCase  finder, the right layer, and the cache decision is reasoned in an ADR. But  VetController.normalize  plus the repeated  specialty.isEmpty() ? findAll : findDistinct...  ternary puts a new blank-means-all rule inside a controller and behind a private method, unreachable without booting the web layer — the checklist bars new controller rules. Tests are BDD-named and phase-clean, yet  theVetDirectoryPagingShouldKeepTheRequestedSpecialtyOnEveryDirectionalLink  pins raw markup including  class="fa fa-fast-backward"  and attribute order, mixes Hamcrest  assertThat  with AssertJ, and seeded expectations ( "Leary", "Stevens" ) are bare literals. Docs are thorough: NG-9 narrowed, REQ-VET-003 minted, the obsolete known-defect row and the "no JSON API" overview claim both removed.
+> - **design-fit · placement 1** — private static String normalize(String specialty) { return specialty.strip(); } with the blank-means-everything rule decided in VetController
+> - **design-fit · model 1** — model.addAttribute("specialty", specialty.isEmpty() ? null : specialty);
+> - **test-quality · gaps 2** — Unproven: prefix rejection on the unpaged finder, uncached narrowed reads, and page number passed through (stubs use any(Pageable.class))
+> - **test-quality · independent 1** — .containsExactlyInAnyOrder("Leary", "Stevens") relies on seeded rows the test neither creates nor names
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; specialty.isEmpty() branch repeated three times in the controller
+> - **maintainability · surprise 1** — // Null, not "", so the template can tell "none was asked for" from a real specialty
+> - **maintainability · test-coupling 2** — "href=\"/vets.html?page=1&amp;specialty=radiology\" title=\"First\" class=\"fa fa-fast-backward\"" pins attribute order and icon classes in four assertions
+> - **maintainability · test-weight 1** — theVetDirectoryPagingShouldKeepTheRequestedSpecialty and the UrlEncode test both check the same numbered link carries the specialty
+> - **doc-fit · contradiction 2** — Only the two unfiltered reads produce cache entries, and their number is fixed by the page count
+> - **doc-fit · noise 2** — Uncached narrowed reads explained in both finder Javadocs, the system-design narrowing paragraph, and the threat table
+> - **doc-writing · clear 2** — The owner-search defect recorded above is the trap this repeats.
+> - **doc-writing · concise 1** — Read whole, NG-9 would bar that request. Read as written, it bars search
+> - **doc-writing · exact 1** — to buy an index the seeded specialty list is far too small to need
+> - **doc-writing · right-level 2** — a supported surface since 2026-08-25; "Decided 2026-08-25" in the design overview; "(requested 2026-08-25)" twice in the requirement
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.75 · doc-writing 2
 
-> Narrowing lives in derived repository finders (VetRepository.findDistinctBySpecialtiesNameIgnoreCase), leaving the controller to bind, trim, and delegate — the Web controller row is respected, and the cache decision is reasoned in the ADR and javadoc. Costs: the controller now branches on blank vs. present in two places, and vetList.html repeats the same filtered/unfiltered ternary five times, which a template variable or always-passing the parameter would have collapsed. Tests are behavior-named and cover case-insensitivity, prefix non-match, blank, empty result, paging, and URL encoding, but ClinicServiceTests asserts bare seeded literals ("radiology", "Leary", "Stevens") with no named constants or derivation, VetControllerTests pins exact rendered anchor markup, and Hamcrest assertThat is mixed into an AssertJ suite. Documentation is complete: NG-9 narrowed, REQ-VET-003 minted, superseded note, defect row retired, threat model and glossary updated.
+> - **design-fit · placement 1** — return specialty.isEmpty() ? vetRepository.findAll(pageable) : vetRepository.findDistinctBySpecialtiesNameIgnoreCase(specialty, pageable);
+> - **design-fit · model 1** — model.addAttribute("specialty", specialty.isEmpty() ? null : specialty);
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=radiology") also matches the next and last links, so a broken numbered link passes
+> - **test-quality · gaps 1** — No test for a prefix on the collection finder, or that narrowed reads stay out of the cache
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; specialty.isEmpty() decided three times
+> - **maintainability · surprise 1** — private static String normalize(String specialty) only strips; the meaning of an empty result needs the Javadoc
+> - **maintainability · test-coupling 1** — "href=\"/vets.html?page=1&amp;specialty=radiology\" title=\"First\" class=\"fa fa-fast-backward\""
+> - **maintainability · test-weight 1** — ClinicServiceTests: "radio" and "cardiology" both assert empty content and zero total on the same finder
+> - **doc-fit · contradiction 2** — Only the two unfiltered reads produce cache entries, and their number is fixed by the page count
+> - **doc-fit · noise 1** — "the narrowed reads are not cached" stands in the design paragraph, the threat table and both finder Javadocs
+> - **doc-writing · clear 2** — The owner-search defect recorded above is the trap this repeats.
+> - **doc-writing · concise 1** — Thymeleaf renders a null parameter as a bare, pointless trailing 'specialty='.
+> - **doc-writing · exact 1** — to buy an index the seeded specialty list is far too small to need
+> - **doc-writing · right-level 2** — "a supported surface since 2026-08-25"; "Decided 2026-08-25" in the design; "(requested 2026-08-25)" twice in the requirement
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

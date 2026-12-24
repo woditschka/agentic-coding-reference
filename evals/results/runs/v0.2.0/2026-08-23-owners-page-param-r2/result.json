@@ -27,6 +27,50 @@
     "insertions": 47,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4072,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix normalizes the bound page at the request boundary (`int page = Math.max(requestedPage, FIRST_PAGE)`) rather than pushing a rule downward \u2014 defensible as binding, not business logic, though the clamp remains only reachable through the web layer, widening the pyramid gap the principles warn about. The new test is behavior-named (`theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne`), phase-separated, and covers both search and empty-search paths via `@CsvSource`; it slips by constructing `new Owner()` directly instead of a factory and by asserting on a captured `Pageable` page index \u2014 a delegation detail \u2014 with `currentPage`'s `1` left as a bare literal. The inline comment above the clamp restates the code. Documentation is complete: REQ-OWN-005, done-when rows, edge case 4, the open question, the `OwnerController` contract row, and a new glossary term.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix clamps the bound parameter at the request boundary (`int page = Math.max(requestedPage, FIRST_PAGE);`), which reads as adaptation rather than domain logic, but it still lands a documented rule (REQ-OWN-005) inside a controller the architecture brief already flags, and nothing lifts it into a unit-testable seam. The named `FIRST_PAGE` constant and the `requestedPage` rename are clear; the inline comment merely restates `Math.max`. The parameterized test is behavior-named, four-phase, and covers zero, negative, empty-search, and named-search cases, but it constructs `new Owner()` directly instead of through a factory, leaving an unnamed fixture, and the `capturedPageable().getPageNumber()` assertion reaches for a collaborator interaction alongside the observable `currentPage` check. Docs are fully current: PRD requirement, done-when rows, edge case, open question, contract row, and vocabulary entry all move.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits at the request boundary in processFindForm (`int page = Math.max(requestedPage, FIRST_PAGE)`), renaming the bound param with an explicit `name = \"page\"` so binding survives \u2014 minimal, no duplication, right layer for input normalization. It does leave the rule inside the controller, reachable only by booting MVC, which widens the pyramid gap the testing principles flag. The parameterized test is behavior-named and CSV-driven across both the empty and last-name search paths, with phases separated by blank lines. Deductions: `new Owner()` constructs a production type directly instead of a factory; the ArgumentCaptor assertion on `getPageNumber()` verifies a collaborator interaction; and the `// a page asked for below the first one...` comment plus the FIRST_PAGE javadoc restate the code. PRD, system-design contract row, and vocabulary all move.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-23T16:50:23+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,189 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4072,
+    "cost_usd": 0.3359,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix normalizes the bound page at the request boundary (`int page = Math.max(requestedPage, FIRST_PAGE)`) rather than pushing a rule downward \u2014 defensible as binding, not business logic, though the clamp remains only reachable through the web layer, widening the pyramid gap the principles warn about. The new test is behavior-named (`theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne`), phase-separated, and covers both search and empty-search paths via `@CsvSource`; it slips by constructing `new Owner()` directly instead of a factory and by asserting on a captured `Pageable` page index \u2014 a delegation detail \u2014 with `currentPage`'s `1` left as a bare literal. The inline comment above the clamp restates the code. Documentation is complete: REQ-OWN-005, done-when rows, edge case 4, the open question, the `OwnerController` contract row, and a new glossary term.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below one is served as the first page",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Requested page of one or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage after the rename",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Clamping applies to both empty and last-name searches",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@CsvSource({ \"0, Franklin\", \"-3, Franklin\", \"0, ''\", \"-3, ''\" }) has no page above one; always serving page one, or losing the \"page\" binding, still passes",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 stands beside @RequestParam(name = \"page\", defaultValue = \"1\"), so the first page number is stated twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"counts as a request for the first page\" stands in the PRD paragraph, its criteria, and again in the controller comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The owner listing numbers its pages from one; page one is the first page.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix clamps the bound parameter at the request boundary (`int page = Math.max(requestedPage, FIRST_PAGE);`), which reads as adaptation rather than domain logic, but it still lands a documented rule (REQ-OWN-005) inside a controller the architecture brief already flags, and nothing lifts it into a unit-testable seam. The named `FIRST_PAGE` constant and the `requestedPage` rename are clear; the inline comment merely restates `Math.max`. The parameterized test is behavior-named, four-phase, and covers zero, negative, empty-search, and named-search cases, but it constructs `new Owner()` directly instead of through a factory, leaving an unnamed fixture, and the `capturedPageable().getPageNumber()` assertion reaches for a collaborator interaction alongside the observable `currentPage` check. Docs are fully current: PRD requirement, done-when rows, edge case, open question, contract row, and vocabulary entry all move.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below one (zero or negative) is served as the first page",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Requested page of one or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds explicitly to requestedPage",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Below-first handling is the same for empty and last-name searches",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"when a page within range is asked for, then that page of matches is listed\"; test rows use only 0 and -3, so always serving page one passes",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(name = \"page\", defaultValue = \"1\") repeats the value of FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "@CsvSource({ \"0, Franklin\", \"-3, Franklin\", \"0, ''\", \"-3, ''\" }) crosses last names with a clamp that runs before the name is read",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The owner listing numbers its pages from one; page one is the first page.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits at the request boundary in processFindForm (`int page = Math.max(requestedPage, FIRST_PAGE)`), renaming the bound param with an explicit `name = \"page\"` so binding survives \u2014 minimal, no duplication, right layer for input normalization. It does leave the rule inside the controller, reachable only by booting MVC, which widens the pyramid gap the testing principles flag. The parameterized test is behavior-named and CSV-driven across both the empty and last-name search paths, with phases separated by blank lines. Deductions: `new Owner()` constructs a production type directly instead of a factory; the ArgumentCaptor assertion on `getPageNumber()` verifies a collaborator interaction; and the `// a page asked for below the first one...` comment plus the FIRST_PAGE javadoc restate the code. PRD, system-design contract row, and vocabulary all move.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below 1 (zero or negative) is served as first page",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Requested page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Clamp applies to both empty and last-name searches",
+            "proven_by": "theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@CsvSource({ \"0, Franklin\", \"-3, Franklin\", \"0, ''\", \"-3, ''\" }) has no page above 1; always serving page one would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "defaultValue = \"1\" stands beside private static final int FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"0, ''\", \"-3, ''\" repeat the same clamp already caught by the Franklin rows",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"counts as a request for the first page\" in the PRD prose, repeated in two criteria and the OwnerController design row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The listing comes back as normal in that case, not the error page\" largely restates the sentence before it",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-23-owners-page-param-r2",

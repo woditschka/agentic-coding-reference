@@ -16,6 +16,51 @@
     "insertions": 435,
     "src_files_changed": 15
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4735,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "Moving the date check into `Visit.hasFutureDate(LocalDate)` lowers the rule out of the controller, and the visit is updated in place. Other logic stays in the controller: `findVisit` filters `pet.getVisits()` there, and the correction is applied with raw `setDate`/`setDescription` calls. `lookupFailure(editing, \u2026)` changes the exception type depending on a flag. `@Size(max = 255, groups = Correction.class)` limits description length on correction only, so create and edit validate differently without saying so. VisitTests has a clean table-driven unit test. The integration tests depend on seeded IDs (6, 7, 4), copy production constants (`VISIT_FORM`, `EDIT_URL`), and check rendered HTML by substring. `bookingShouldReport...` does not follow the naming pattern. The docs are fully updated: new ADR, ADR index, PRD NG-5 row and REQ-VIS-003, and system-design rows.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Moving the future-date predicate onto the domain type (`Visit.hasFutureDate`) puts the rule in the right layer. The controller still carries structural debt: `findVisit` searches `pet.getVisits()` linearly when a lookup on the `Pet` root would fit better. `lookupFailure(editing, ...)` picks the exception type from a flag. `@Size(max = 255, groups = Correction.class)` adds a rule that applies only to corrections, so creation and correction diverge without being asked to. Tests are mostly behavior-named, compare whole objects recursively and include a table-driven `VisitTests`. However, `@DirtiesContext` is heavy and the helpers are scattered between tests. The ADR, the index, the PRD and system-design are all updated. The architecture brief still says non-future-visit-date checks live in controllers.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The date rule moves sensibly into `Visit.hasFutureDate`, which has a pure table-driven unit test in `VisitTests`. Visit lookup still sits in the controller (`findVisit` streams `pet.getVisits()`) instead of the Pet aggregate. `lookupFailure(editing, \u2026)` returns 404 when editing and IllegalArgumentException when booking. `@Size(max=255, groups=Correction.class)` limits description length on edits only, so creation and correction validate differently, and `setRequiredFields(\"date\")` also applies only to edits. The integration tests are behavior-named, phase-separated and cover refusal, scoping and the no-extra-visit rule. They depend on seed IDs (6, 7, 4) and on `@DirtiesContext`. The docs are thorough: a new ADR, the old ADR's status amended, the README index updated, the PRD gains REQ-VIS-003 with its acceptance bullets, and system-design rows are updated.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-15T03:00:16+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -43,46 +88,449 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4735,
+    "cost_usd": 0.6818,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 4
+      "design_fit": 2.75,
+      "doc_fit": 2.75,
+      "doc_writing": 4.0,
+      "maintainability": 3.5,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "Moving the date check into `Visit.hasFutureDate(LocalDate)` lowers the rule out of the controller, and the visit is updated in place. Other logic stays in the controller: `findVisit` filters `pet.getVisits()` there, and the correction is applied with raw `setDate`/`setDescription` calls. `lookupFailure(editing, \u2026)` changes the exception type depending on a flag. `@Size(max = 255, groups = Correction.class)` limits description length on correction only, so create and edit validate differently without saying so. VisitTests has a clean table-driven unit test. The integration tests depend on seeded IDs (6, 7, 4), copy production constants (`VISIT_FORM`, `EDIT_URL`), and check rendered HTML by substring. `bookingShouldReport...` does not follow the naming pattern. The docs are fully updated: new ADR, ADR index, PRD NG-5 row and REQ-VIS-003, and system-design rows.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Visit date must be non-null and after today (hasFutureDate)",
+            "proven_by": "VisitTests.theVisitShouldAcceptTomorrowAndRejectTodayYesterdayAndNoDate"
+          },
+          {
+            "condition": "Correction with today's date is rejected with a date field error",
+            "proven_by": "theCorrectionShouldRedisplayTodayAsAnErrorWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Description over 255 characters is refused on correction",
+            "proven_by": "theCorrectionShouldRejectAnOversizedDescriptionWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Description of exactly 255 characters is accepted on correction",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Blank description is refused on correction",
+            "proven_by": "theCorrectionShouldRedisplayABlankDescriptionWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Date is a required field when visitId is present",
+            "proven_by": "theCorrectionShouldRejectAnOmittedDateInsteadOfDefaultingToTomorrow"
+          },
+          {
+            "condition": "Owner is not bound from request input",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Visit binder allows only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unknown owner or unrelated pet gives 404 when editing",
+            "proven_by": "theEditFormShouldRefuseAnUnknownOwnerAnUnrelatedPetOrAnotherPetsVisit"
+          },
+          {
+            "condition": "Unknown owner or unrelated pet stays IllegalArgumentException when booking",
+            "proven_by": "bookingShouldReportAnUnknownOwnerOrUnrelatedPetAsAnIllegalArgument"
+          },
+          {
+            "condition": "Visit must belong to the pet, on GET and POST",
+            "proven_by": "theEditFormShouldRefuse...AnotherPetsVisit; theCorrectionShouldRefuseAnotherPetsVisitEvenWithAValidForm"
+          },
+          {
+            "condition": "Edit form shows stored date and description, ignoring query parameters",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteConflictingQueryParameters"
+          },
+          {
+            "condition": "Successful correction updates in place without an additional visit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Booking skips date validation when the date is null",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Heading omits 'New' when editing",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Button shows Update Visit when editing",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteConflictingQueryParameters"
+          },
+          {
+            "condition": "Button still shows Add Visit when booking",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "if (visitId != null) { dataBinder.setRequiredFields(\"date\"); } \u2014 the rule that a correction needs a date sits in the web binder",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); \u2014 controller changes a nested visit past the Owner root, unlike owner.addVisit",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "th:unless=\"${editing}\" th:text=\"#{new}\" \u2014 no test asserts that the edit form's heading omits 'New'",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "var correctedDate = LocalDate.now().plusDays(1); \u2014 the success test fails if midnight passes before the controller reads the date",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "Edit mode is decided twice: 'if (visitId != null)' in bindVisit and 'boolean editing = visitId != null' in loadPet",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "void loadPet(...) also puts 'editing' and the owner in the model and selects the failure type by a boolean flag",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var inputValue = \"value=\\\"%s\\\"\"; content().string(containsString(...)) \u2014 markup matched as text although the visit model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "@Size(max = 255, groups = Correction.class) \u2014 REQ-VIS-003 states no length limit, and no document records that bookings differ on length and missing dates",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The cost of locating a visit depends on how many pets the owner has...\" \u2014 repeated by the Visit correction table row directly below",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Cancellation adds a separate outcome for the visit that correcting a mistake does not require.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Pets per owner and visits per pet unrecorded, treated as bounded\" \u2014 a claim with no bound or basis given",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Moving the future-date predicate onto the domain type (`Visit.hasFutureDate`) puts the rule in the right layer. The controller still carries structural debt: `findVisit` searches `pet.getVisits()` linearly when a lookup on the `Pet` root would fit better. `lookupFailure(editing, ...)` picks the exception type from a flag. `@Size(max = 255, groups = Correction.class)` adds a rule that applies only to corrections, so creation and correction diverge without being asked to. Tests are mostly behavior-named, compare whole objects recursively and include a table-driven `VisitTests`. However, `@DirtiesContext` is heavy and the helpers are scattered between tests. The ADR, the index, the PRD and system-design are all updated. The architecture brief still says non-future-visit-date checks live in controllers.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Visit date must be after today; null, today and yesterday are rejected",
+            "proven_by": "VisitTests.theVisitShouldAcceptTomorrowAndRejectTodayYesterdayAndNoDate"
+          },
+          {
+            "condition": "Correction with a date of today is refused with a field error",
+            "proven_by": "theCorrectionShouldRedisplayTodayAsAnErrorWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Correction requires a submitted date (setRequiredFields when visitId is present)",
+            "proven_by": "theCorrectionShouldRejectAnOmittedDateInsteadOfDefaultingToTomorrow"
+          },
+          {
+            "condition": "Booking without a date is still not refused (null guard, no required field)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction description is limited to 255 characters",
+            "proven_by": "theCorrectionShouldRejectAnOversizedDescriptionWithoutChangingTheVisit; 255 accepted in theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Booking stays exempt from the 255-character limit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description on correction is refused and the form redisplayed",
+            "proven_by": "theCorrectionShouldRedisplayABlankDescriptionWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Unknown owner or unrelated pet on the edit URL returns 404",
+            "proven_by": "theEditFormShouldRefuseAnUnknownOwnerAnUnrelatedPetOrAnotherPetsVisit"
+          },
+          {
+            "condition": "Unknown owner or unrelated pet on booking raises IllegalArgumentException",
+            "proven_by": "bookingShouldReportAnUnknownOwnerOrUnrelatedPetAsAnIllegalArgument"
+          },
+          {
+            "condition": "Visit must belong to the pet in the URL, else 404",
+            "proven_by": "theEditFormShouldRefuseAnUnknownOwnerAnUnrelatedPetOrAnotherPetsVisit; theCorrectionShouldRefuseAnotherPetsVisitEvenWithAValidForm"
+          },
+          {
+            "condition": "Edit form shows the stored visit, ignoring query parameters",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteConflictingQueryParameters"
+          },
+          {
+            "condition": "Valid correction updates that visit in place and redirects to the owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Owner and pet are not bound from request input on correction",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Owner is not bound from request input on booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Only date and description bind to the visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Heading omits 'New' when editing and keeps it when booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Button reads 'Update Visit' when editing",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteConflictingQueryParameters"
+          },
+          {
+            "condition": "Button still reads 'Add Visit' when booking",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "REQ-VIS-003: given a nonblank description and a future date, when staff save, then the owner's record opens with the same visit corrected",
+            "why_false": "A nonblank description over 255 characters is refused by the Correction validation group, and no document states that limit."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private Visit findVisit(Pet pet, Integer visitId) { return pet.getVisits().stream().filter(...) \u2014 candidate lookup in the controller, unlike owner.getPet(petId)",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); \u2014 controller mutates a child past the Owner root, while booking uses owner.addVisit",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "@Size(max = 255, groups = Correction.class) \u2014 a correction-only limit and validation group, though the task says to validate like visit creation",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "th:unless=\"${editing}\" th:text=\"#{new}\" \u2014 heading, booking's 'Add Visit' label and booking's exemption from the 255 limit have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "var correctedDate = LocalDate.now().plusDays(1); \u2014 the successful correction fails if midnight passes before the controller reads the date",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "return editing ? new ResponseStatusException(HttpStatus.NOT_FOUND) : new IllegalArgumentException(message); \u2014 a flag selects the exception type and silently drops the message",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var inputValue = \"value=\\\"%s\\\"\"; content().string(containsString(...)) \u2014 prefilled values matched as markup text though the visit model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"given a blank description or a date of today or earlier\" \u2014 the correction-only 255-character refusal is neither stated nor recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The cost of locating a visit depends on how many pets the owner has...\" \u2014 repeated by the Size and Form cells of the table below it",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Pets per owner and visits per pet unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The date rule moves sensibly into `Visit.hasFutureDate`, which has a pure table-driven unit test in `VisitTests`. Visit lookup still sits in the controller (`findVisit` streams `pet.getVisits()`) instead of the Pet aggregate. `lookupFailure(editing, \u2026)` returns 404 when editing and IllegalArgumentException when booking. `@Size(max=255, groups=Correction.class)` limits description length on edits only, so creation and correction validate differently, and `setRequiredFields(\"date\")` also applies only to edits. The integration tests are behavior-named, phase-separated and cover refusal, scoping and the no-extra-visit rule. They depend on seed IDs (6, 7, 4) and on `@DirtiesContext`. The docs are thorough: a new ADR, the old ADR's status amended, the README index updated, the PRD gains REQ-VIS-003 with its acceptance bullets, and system-design rows are updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Visit date must be after today; null, today and yesterday are rejected",
+            "proven_by": "theVisitShouldAcceptTomorrowAndRejectTodayYesterdayAndNoDate"
+          },
+          {
+            "condition": "Correction refuses a description over 255 characters",
+            "proven_by": "theCorrectionShouldRejectAnOversizedDescriptionWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Correction accepts a description of exactly 255 characters",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "The 255 limit does not apply to booking (Correction group only)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction refuses a blank description",
+            "proven_by": "theCorrectionShouldRedisplayABlankDescriptionWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Correction requires a submitted date when visitId is present",
+            "proven_by": "theCorrectionShouldRejectAnOmittedDateInsteadOfDefaultingToTomorrow"
+          },
+          {
+            "condition": "Correction refuses today as the date",
+            "proven_by": "theCorrectionShouldRedisplayTodayAsAnErrorWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Booking skips the date check when the date is null",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Only date and description bind to the visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Submitted owner fields do not bind on correction",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheUrlAndReturnToItsOwner"
+          },
+          {
+            "condition": "Edit form ignores query parameters and shows the stored visit",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteConflictingQueryParameters"
+          },
+          {
+            "condition": "Editing with an unknown owner or unrelated pet returns 404",
+            "proven_by": "theEditFormShouldRefuseAnUnknownOwnerAnUnrelatedPetOrAnotherPetsVisit"
+          },
+          {
+            "condition": "Booking with an unknown owner or unrelated pet raises IllegalArgumentException",
+            "proven_by": "bookingShouldReportAnUnknownOwnerOrUnrelatedPetAsAnIllegalArgument"
+          },
+          {
+            "condition": "Another pet's visit is refused on GET and POST",
+            "proven_by": "theCorrectionShouldRefuseAnotherPetsVisitEvenWithAValidForm"
+          },
+          {
+            "condition": "Heading omits 'New' when editing and keeps it when booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Button reads 'Update Visit' when editing",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteConflictingQueryParameters"
+          },
+          {
+            "condition": "Button still reads 'Add Visit' when booking",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.0,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "REQ-VIS-003: given a nonblank description and a future date, when staff save, the same visit is corrected",
+            "why_false": "The code refuses a nonblank description longer than 255 characters, and the requirement never states that limit."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); the controller finds and mutates the child visit, bypassing the Owner root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "th:unless=\"${editing}\" heading, `if (visit.getDate() != null)` on booking, and the booking side of `groups = Correction.class` have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final int VISIT_ID = 4; relies on unnamed seed data; correctedDate = LocalDate.now().plusDays(1) can fail across midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "return editing ? new ResponseStatusException(HttpStatus.NOT_FOUND) : new IllegalArgumentException(message); loadPet also sets \"editing\"; booking silently skips null dates",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "var inputValue = \"value=\\\"%s\\\"\"; matches markup text although the visit model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "@Size(max = 255, groups = Correction.class): no document states the correction-only length limit or records its difference from booking",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "The cost of locating a visit depends on how many pets the owner has and how many visits the selected pet has.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.5,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 1.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-12-15-visit-edit-codex-r1",

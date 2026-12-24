@@ -36,28 +36,35 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 4 (±0.25) | 5 (±0) | 4 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.39. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.27. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix lands in the right layer:  int requestedPage = Math.max(page, 1)  normalizes bound input once in  processFindForm  and both downstream uses ( findPaginatedForOwnersLastName(requestedPage, ...) ,  addPaginationModel(requestedPage, ...) ) consume it, so no duplicated clamp and no new rule pushed into a helper that would fix only one call site; the rationale comment matches the file's existing commentary style. The test name  theOwnerSearchShouldClampAPageBelowOneToTheFirstPage  and the CsvSource parameterization follow the BDD and data-driven conventions, and the  currentPage  assertion is behavioral. It falls short elsewhere:  new PageImpl\<>(List.of(george(), new Owner()))  constructs a production type directly instead of behind a factory, the  argThat(pageable -> pageable.getPageNumber() == 0)  verify asserts repository interaction detail already implied by the rendered model, and the inline CsvSource comments narrate self-evident literals.
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, 1); the name says the requested value but holds the corrected one, beside the raw page
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), argThat(pageable -> pageable.getPageNumber() == 0));
+> - **doc-writing · clear 1** — a page below the first is a caller error, not a failure: show the first page
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The clamp sits at the single entry point (OwnerController line ~97) and flows to both findPaginatedForOwnersLastName and addPaginationModel, so no duplicated normalization and no layering break; a reviewer could argue the page-to-offset helper is the tighter seam, and  requestedPage  misnames the clamped value (the requested page was 0). The test is behavior-named, parameterized, and phase-separated, but breaches several stated principles:  new Owner()  bypasses a test factory, the inline CsvSource comments restate the data,  when(...)  diverges from the file's BDD  given  style, and the trailing  verify(..., argThat(pageable -> pageable.getPageNumber() == 0))  asserts a collaborator interaction already implied by  model().attribute("currentPage", 1) . No visible documented claim is made stale.
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, 1); (the name says requested, but it holds the corrected page, while page holds the requested one)
+> - **doc-writing · clear 1** — a page below the first is a caller error, not a failure: show the first page
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp is web-layer input normalization placed in the controller that binds the request, minimal and duplication-free (OwnerController:  int requestedPage = Math.max(page, 1) ), so it fits the Web controller pattern rather than adding a domain rule. Maintainability suffers:  requestedPage  is misleading — it holds the clamped value, not what was requested — and the original  page  stays live in scope, so a future use of  page  silently reintroduces the bug. The test is behavior-named and phase-structured, but  new Owner()  calls a production constructor instead of a factory (the suite already has  george() ), the CsvSource inline comments narrate self-evident values, and  argThat(pageable -> pageable.getPageNumber() == 0)  asserts collaborator plumbing the  currentPage  model assertion already covers. No documentation is invalidated.
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, 1); — the name says what was requested, but it holds the clamped page
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

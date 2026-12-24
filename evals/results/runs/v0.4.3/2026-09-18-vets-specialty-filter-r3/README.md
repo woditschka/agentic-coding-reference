@@ -68,28 +68,61 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0.5) | 3.75 (±0) | 2.5 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.56. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> The change sits in the layers the principles name. VetController only normalizes the parameter in  specialtyFilter  (strip, then treat blank as absent), which the catalog counts as binding. Matching lives in derived VetRepository queries ( findDistinctBySpecialtiesNameIgnoreCase ). The uncached choice is recorded in an ADR, and one  pageLink  template fragment builds every page link. Tests use behavior names ( theVetDirectoryPageLinksShouldCarryTheSpecialtyFilter ), and VetRepositoryTests exercises whole-name, case, prefix and distinct matching against the real database. Weaknesses: the new controller tests use Mockito stubs rather than real doubles,  SOME_PAGE_SIZE = 5  silently mirrors the controller's  PAGE_SIZE , and the  page=2  literal is unnamed. The docs are updated throughout: the NG-9 row and its preamble, REQ-VET-003 and REQ-VET-004, the Superseded list, the contracts table, the security inputs, the Vet cache section, the removed known-defect row and the ADR index.
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test requests filtered page 2, padded names, first/previous links, or uncached reads
+> - **maintainability · surprise 1** — \<th:block th:remove="all"> hides the pageLink fragment, and each th:replace needs an unexplained th:block wrapper to keep its th:if
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/vets.html?page=2&amp;specialty=" matches raw markup, including parameter order and escaping
+> - **doc-fit · missing 1** — map(String::strip) makes " surgery " match "surgery"; the documents call this unanswered and never state the built behavior
+> - **doc-fit · contradiction 2** — "Cache growth stays bounded by the unfiltered reads' page count, whatever callers send", yet the request's page number keys cached findAll(pageable)
+> - **doc-fit · noise 1** — Filtered reads being uncached is stated in the ADR, the Vet cache section, the VetRepository table row and the Javadoc
+> - **doc-writing · clear 1** — "the acceptance contract makes no promise either way" uses an undefined term; specialty matching is explained under the heading "Vet cache"
+> - **doc-writing · concise 1** — "Filtering the veterinarian directory by an attribute it already shows is in scope" is repeated in the ADR's options and decision
+> - **doc-writing · exact 1** — "It matches identically on H2, MySQL, and PostgreSQL" has nothing behind it; "At directory size this costs nothing noticeable"
+> - **doc-writing · right-level 1** — "given no filter, when either surface is opened, then it behaves exactly as before the filter existed" puts change history in a requirement
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Design fit is strong.  specialtyFilter  only normalizes the request, which the Web controller row counts as binding, not a business rule. The case-insensitive whole-name match sits in the derived repository queries, and one  pageLink  fragment decides the page links. The cache-bypass ADR is well reasoned. Tests use BDD names, named constants and real-DB  VetRepositoryTests , including prefix and case variants. However, the controller tests stub the repository with Mockito and build  Vet  through the older  james() / helen()  helpers.  SOME_PAGE_SIZE  repeats the controller's  PAGE_SIZE . The docs are thorough: NG-9 is narrowed, REQ-VET-004 is minted, and the defect row is removed. However, the new open question says whether " surgery " matches is unanswered, while  specialtyFilter  already strips spaces, so it matches.
+> - **test-quality · proof 2** — theVetDirectoryPageLinksShouldCarryTheSpecialtyFilter: one containsString match on page=2 passes if the next or last link drops the filter
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page or size reaches the filtered read
+> - **maintainability · surprise 1** — \<th:block th:remove="all"> wraps the pageLink fragment definition; the comment does not explain why it is removed
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/vets.html?page=2&amp;specialty=" matches markup as raw text
+> - **doc-fit · missing 1** — Whether " surgery " matches "surgery" is unanswered; no document states that the code strips the name and matches
+> - **doc-fit · contradiction 2** — Cache growth stays bounded by the unfiltered reads' page count, whatever callers send.
+> - **doc-fit · noise 1** — Filtered reads being uncached is stated in the ADR, the VetRepository row, the Vet cache section and the Javadoc
+> - **doc-writing · clear 1** — it declines a filter that repeats no search pattern and adds no new surface to the directory
+> - **doc-writing · concise 1** — Filtering the veterinarian directory by an attribute the directory already shows is in scope. (repeats option 3 directly above)
+> - **doc-writing · exact 1** — It matches identically on H2, MySQL, and PostgreSQL, unlike the owner search.
+> - **doc-writing · right-level 1** — given no filter, when either surface is opened, then it behaves exactly as before the filter existed
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Design fits well.  VetController  limits itself to binding and delegation:  specialtyFilter  strips blank values, which the catalog counts as binding. Matching lives in derived queries ( findDistinctBySpecialtiesNameIgnoreCase ) on the existing repository, and an ADR explains why those reads are left uncached. New tests follow the  the{Subject}Should{Outcome}  naming school, name their constants ( NO_VET_HOLDS_THIS_SPECIALTY ,  MATCHES_SPANNING_TWO_PAGES ) and add a real  @DataJpaTest  covering case-insensitive and prefix matching. However, they still use Mockito stubs and the existing  james() / helen()  setters rather than factories. The  pageLink  fragment in the Thymeleaf template is somewhat intricate. The docs are thorough: the NG-9 row and preamble, REQ-VET-003/004, the Superseded entry, the system-design rows, and removal of the stale known-defect row.
+> - **test-quality · proof 2** — theSpecialtyFilterShouldListAVetWithSeveralSpecialtiesOnce filters by surgery only; Douglas joins one matching row, so it passes without Distinct
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test requests page 2 of a filtered list; stripping, uncached reads and backward links are also unproven
+> - **maintainability · surprise 1** — \<th:block th:remove="all"> hides the pageLink fragment, and each call needs an unexplained th:block wrapper around th:replace
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/vets.html?page=2&amp;specialty="
+> - **doc-fit · missing 1** — Whether " surgery " matches "surgery" is unanswered: no document says the code currently strips the spaces and matches
+> - **doc-fit · contradiction 2** — Cache growth stays bounded by the unfiltered reads' page count, whatever callers send.
+> - **doc-fit · noise 1** — The uncached request-supplied-text reason stands in the ADR, system-design Vet cache and the VetRepository Javadoc
+> - **doc-writing · clear 1** — it declines a filter that repeats no search pattern and adds no new surface to the directory
+> - **doc-writing · concise 1** — Pet and visit search stay declined exactly as before. The owner has not decided those clauses of the row.
+> - **doc-writing · exact 1** — At directory size this costs nothing noticeable.
+> - **doc-writing · right-level 1** — given no filter, when either surface is opened, then it behaves exactly as before the filter existed
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

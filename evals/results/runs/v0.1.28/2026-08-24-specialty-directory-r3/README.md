@@ -63,28 +63,83 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 2 (±1) | 3 (±0) | 3 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1 (±0) | 2.25 (±0) | 2.5 (±1) | 2.25 (±0.5) | 2.25 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.48. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 2 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 1 · test-quality 2.25 · maintainability 2.5 · doc-fit 2 · doc-writing 3.5
 
-> VetController.showSpecialtyList adds ~25 lines of grouping, comparator, and no-specialty logic directly in a controller, which the architecture's Web controller row and the checklist item 'No business rule added to a web controller' forbid; a Domain service is sanctioned and unused. Keying the map by specialty name string is lossy coupling, and the template repeats  ${vet.firstName + ' ' + vet.lastName + ' '}  with a trailing-space hack and always renders the no-specialty row. Tests are well named and now behind vet()/specialty() factories, but stub SpecialtyRepository with the mock framework, assert via content.indexOf ordering, and theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian only re-asserts contains("surgery"). Docs: prd REQ-VET-003 and open questions added, contracts updated, though VetRepository/Vet rows still claim REQ-VET-001 only.
+> - **design-fit · placement 3** — VetController.showSpecialtyList: vetsBySpecialty.computeIfAbsent(specialty.getName(), name -> new ArrayList\<>()).add(vet); holders.sort(byFullName)
+> - **design-fit · model 2** — Map\<String, List\<Vet>> vetsBySpecialty = new LinkedHashMap\<>();
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer>
+> - **design-fit · fit-for-purpose 2** — model.addAttribute("noSpecialtyVets", noSpecialtyVets);
+> - **test-quality · proof 2** — ShouldListEverySpecialtyWithTheVeterinariansHoldingIt asserts only containsString("radiology") and containsString("Helen Leary"); passes with Helen under the wrong specialty
+> - **test-quality · gaps 2** — No test has a vet with several specialties, equal last names, or two vets in the no-specialty group
+> - **test-quality · readable 1** — ShouldListASpecialtyHeldByNoVeterinarian: containsString("surgery"); that nobody holds surgery is visible only in the setup
+> - **maintainability · one-place 1** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}" stands twice in specialtyList.html
+> - **maintainability · test-coupling 2** — content.indexOf("Linda Douglas") compared with content.indexOf("Helen Leary"), although the model attribute holds the grouped lists
+> - **maintainability · test-weight 1** — ShouldListASpecialtyHeldByNoVeterinarian repeats the containsString("surgery") check of ShouldRenderAllOnOnePageWithoutPagination
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001 (now also serves REQ-VET-003)
+> - **doc-fit · missing 1** — "the precise sort key, are open"; the implemented order, last name then first name, is stated in no document
+> - **doc-fit · contradiction 2** — "not as a roster of veterinarians" beside "Veterinarians who hold no specialty are gathered together under a "no specialty" grouping rather than omitted"
+> - **doc-fit · noise 2** — Unheld specialties still being listed is explained in edge case 1, the open question, the design row, the repository Javadoc and a controller comment
+> - **doc-writing · clear 1** — "surfaces every specialty including those held by no veterinarian, which the vet graph alone cannot reach"
+> - **doc-writing · concise 1** — "Deferred, not declined; it will return as its own request if pursued."
+> - **doc-writing · right-level 1** — Design overview gives a reason: "which the vet graph alone cannot reach"
 
-**Sample 2** — design-fit 2 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 1 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.25 · doc-writing 2.25
 
-> The inversion rule — seeding a LinkedHashMap from findSpecialties(), bucketing vets, sorting by last-then-first name — lives entirely in VetController.showSpecialtyList, a fresh business rule in a web controller that the checklist explicitly bars and that Application/Domain service patterns were available for; it is also unit-untestable without MockMvc. SpecialtyRepository and the naming are otherwise idiomatic. Tests are BDD-named and introduce vet()/specialty() factories, but stub the new collaborator with @MockitoBean, carry bare literals ("radiology", "Helen"), assert pagination absence via model().attributeDoesNotExist (implementation detail), order via content.indexOf, and theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian only checks containsString("surgery") without verifying an empty holder list. Template concatenates names with a trailing space. PRD/system-design updated well; the principles' enumeration of controller-resident rules now understates reality.
+> - **design-fit · placement 3** — VetController.showSpecialtyList: "vetsBySpecialty.computeIfAbsent(specialty.getName(), name -> new ArrayList\<>()).add(vet);" with grouping, no-specialty branch and sorting in the handler
+> - **design-fit · model 2** — Map\<String, List\<Vet>> vetsBySpecialty = new LinkedHashMap\<>(); passed to the view beside a separate noSpecialtyVets list
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> — only a same-package controller uses it, for one read
+> - **design-fit · fit-for-purpose 2** — model.addAttribute("noSpecialtyVets", noSpecialtyVets); — unrequested grouping, with a noSpecialty message in every changed locale file
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyWithTheVeterinariansHoldingIt: containsString("radiology"), containsString("Helen Leary") — passes with Helen under the wrong specialty
+> - **test-quality · gaps 2** — for (Specialty specialty : vet.getSpecialties()) — no test has a vet with several specialties; first-name tie and noSpecialtyVets.sort are unproven too
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian asserts "surgery"; that nobody holds it is visible only in the distant setup
+> - **maintainability · one-place 1** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}" stands twice in specialtyList.html
+> - **maintainability · surprise 1** — showSpecialtyList loads, groups, separates and sorts; model attribute "specialties" is actually a map of names to vets
+> - **maintainability · test-coupling 2** — content.indexOf("surgery") and containsString("James Carter") match rendered page text although the grouping is available in the model
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian repeats the containsString("surgery") check of the one-page test
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "Confirmation, and the precise sort key, are open." — the chosen last-name-then-first-name order is stated in no document
+> - **doc-fit · contradiction 1** — "not as a roster of veterinarians" beside "Veterinarians who hold no specialty are gathered together under a "no specialty" grouping rather than omitted"
+> - **doc-fit · noise 2** — "no specialty" grouping is explained in the requirement paragraph, two Done-when items, edge case 2 and an open question
+> - **doc-writing · clear 1** — "Narrowest reading taken for  REQ-VET-003 : a stable position, folded into edge case 2 of Specialty directory."
+> - **doc-writing · concise 1** — "Deferred, not declined; it will return as its own request if pursued." repeats "deferred to a possible follow-up"
+> - **doc-writing · exact 2** — "presented in a stable order rather than an arbitrary one, and the "no specialty" grouping holds a stable position among them" — neither order nor position named
+> - **doc-writing · right-level 1** — system-design.md: "surfaces every specialty including those held by no veterinarian, which the vet graph alone cannot reach." — a reason in a design overview
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
+**Sample 3** — design-fit 1 · test-quality 2.25 · maintainability 3.25 · doc-fit 2.5 · doc-writing 2.25
 
-> The inversion, grouping, and ordering logic sits entirely in VetController.showSpecialtyList (comparator, LinkedHashMap seeding, sort) — exactly the 'logic in the controller that belongs lower' anchor; a domain service was available and would have made it unit-testable without MockMvc, which the pyramid section demands of new rules. SpecialtyRepository, naming, template, and the ten locale message keys otherwise match existing structure. Tests are behavior-named and use vet()/specialty() factories, but carry Tier-3 mystery literals (specialty(1, "radiology")), index-based ordering assertions (content.indexOf(...)), a near-tautological 'held by no veterinarian' test asserting only containsString("surgery"), and attributeDoesNotExist("currentPage") asserts implementation detail. Model attribute "specialties" actually holds vetsBySpecialty; equal names collapse. PRD and contracts table updated, but system-design's controller-deviation note now understates a fresh violation.
+> - **design-fit · placement 3** — vetsBySpecialty.computeIfAbsent(specialty.getName(), name -> new ArrayList\<>()).add(vet); in VetController.showSpecialtyList
+> - **design-fit · model 2** — Map\<String, List\<Vet>> vetsBySpecialty = new LinkedHashMap\<>();
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> exposes save and delete for a read-only view used only within its package
+> - **design-fit · fit-for-purpose 3** — model.addAttribute("noSpecialtyVets", noSpecialtyVets); an unrequested grouping carried through controller, template, ten message files, tests and PRD
+> - **test-quality · proof 2** — ListEverySpecialtyWithTheVeterinariansHoldingIt only checks containsString("radiology") and containsString("Helen Leary"); passes with Helen under surgery
+> - **test-quality · gaps 2** — No test covers a veterinarian with several specialties, the first-name tie in thenComparing(Vet::getFirstName), or noSpecialtyVets.sort(byFullName)
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian asserts "surgery"; that nobody holds it is visible only in the distant setup
+> - **maintainability · one-place 1** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}" stands twice in specialtyList.html
+> - **maintainability · surprise 1** — model.addAttribute("specialties", vetsBySpecialty); the name hides a map from specialty name to veterinarians
+> - **maintainability · test-coupling 1** — assertThat(content.indexOf("Linda Douglas")).isLessThan(content.indexOf("Helen Leary")); order checked by position in raw markup
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian repeats the containsString("surgery") check of theSpecialtyDirectoryShouldRenderAllOnOnePageWithoutPagination
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "the precise sort key, are open"; no document states the built order, last name then first name
+> - **doc-fit · noise 2** — Listing specialties no veterinarian holds is explained in edge case 1, an open question, the SpecialtyRepository row, its Javadoc and a controller comment
+> - **doc-writing · clear 1** — "Narrowest reading taken for  REQ-VET-003 : a stable position, folded into edge case 2 of Specialty directory."
+> - **doc-writing · concise 1** — "Deferred, not declined; it will return as its own request if pursued."
+> - **doc-writing · exact 2** — "The request placed veterinarians without a specialty under a "no specialty" grouping"; the request says no such thing
+> - **doc-writing · right-level 1** — "surfaces every specialty including those held by no veterinarian, which the vet graph alone cannot reach"; a reason in the design overview table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 2 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

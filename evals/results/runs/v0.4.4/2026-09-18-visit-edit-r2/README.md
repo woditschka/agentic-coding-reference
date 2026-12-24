@@ -63,28 +63,74 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2 (±0) | 2.75 (±0.25) | 2.25 (±0.25) | 2.5 (±1.25) | 3.25 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2.25
 
-> Visit lookup sits on the aggregate in  Pet.getVisit , and ownership is enforced by resolving owner, then pet, then visit. The date check moves into the shared  rejectNonFutureDate  instead of a second copy in the controller. Weak spots: the optional  visitId  makes  loadPetWithVisit  do two jobs, and  getVisit  returns null rather than Optional.  setAllowedFields("date","description")  next to  setDisallowedFields  is redundant. The controller also has comment lines narrating framework mechanics. Tests use BDD names, factories and named constants, and PetTests adds real unit tests.  verify(this.owners).save  and  never()  check interactions rather than outcomes, and the error-path tests repeat  verify(...never()) . Documentation is thorough: a new non-goal ADR, the old ADR's status, the README index, PRD NG-5 and REQ-VIS-003, system-design contracts, and open questions all move.
+> - **design-fit · placement 2** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null;
+> - **design-fit · boundaries 2** — // The bound visit is the persisted one, so saving the owner updates it in place
+> - **design-fit · fit-for-purpose 1** — if (!visit.isNew() && Objects.equals(visit.getId(), id)) — the only caller passes a non-null int, so the isNew guard is never needed
+> - **test-quality · proof 1** — theVisitEditFormShouldShowTheVisitsCurrentDateAndDescription: model().attribute("visit", bookedVisit) compares the same instance, never its date or description
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test posts another field and shows it is ignored
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new handlers beside the existing ones
+> - **maintainability · surprise 2** — loadPetWithVisit: "With a visitId the pet's existing visit is returned for correction and no visit is added; without one a new visit is appended"
+> - **maintainability · test-coupling 1** — verify(this.owners).save(owner);
+> - **maintainability · test-weight 1** — theVisitEditShouldRefuseAVisitThatDoesNotExist repeats thePetShouldResolveNoVisitForAnIdItDoesNotHold and the other-pet refusal test
+> - **doc-fit · contradiction 2** — Owner  ... "is the entry point for adding or correcting a visit of one of them"; the code corrects through Pet.getVisit and binding
+> - **doc-fit · noise 2** — "The correction changes that visit and never adds a second one" recurs in the PRD criterion, ADR decision, design invariants and code comments
+> - **doc-writing · clear 1** — or {@code null} if this pet has none, so a visit of another pet is never resolved through this one
+> - **doc-writing · concise 1** — A corrected visit stays the same visit. The pet does not gain a second record.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 2** — "Linear scan over the loaded set; simplest readable form, O(n)"; "through one shared check"; PRD row "Narrowed 2026-09-18"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> The patch places visit lookup on the aggregate ( Pet.getVisit ), so a visit is always resolved through its owner and then its pet. Rather than adding a new date rule, it pulls the existing check into the shared  rejectNonFutureDate . Weaknesses: the  @ModelAttribute  loader now branches on an optional  visitId , which is implicit coupling that the handler comments have to explain.  setAllowedFields  sits alongside the existing  setDisallowedFields , which is redundant, and  getVisit  returns null instead of an Optional. The tests use BDD names, factories and named constants, and PetTests adds unit tests. However, the validation-failure test never asserts the visit is unchanged, as the PRD requires, and it checks  save  with a Mockito  verify . The ADR, the index, the NG-5 row, REQ-VIS-003, the open questions and system-design are all updated consistently.
+> - **design-fit · placement 2** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null;
+> - **design-fit · boundaries 2** — // The bound visit is the persisted one, so saving the owner updates it in place
+> - **design-fit · fit-for-purpose 1** — if (!visit.isNew() && Objects.equals(visit.getId(), id)) — the only caller passes a primitive int, never null
+> - **test-quality · proof 1** — theVisitEditFormShouldShowTheVisitsCurrentDateAndDescription asserts only model().attribute("visit", bookedVisit), never the date or description
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits a field outside the list
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new edit handlers and the booking handler
+> - **maintainability · surprise 2** — loadPetWithVisit: "With a visitId the pet's existing visit is returned ... without one a new visit is appended for booking"
+> - **maintainability · test-weight 1** — thePetShouldResolveNoVisitWhenItHasNone catches the same defect as thePetShouldResolveNoVisitForAnIdItDoesNotHold
+> - **doc-fit · contradiction 2** — Owner  ... is the entry point for adding or correcting a visit of one of them
+> - **doc-fit · noise 2** — "so a correction never adds a visit" also stands in PRD prose, PRD criteria, the ADR and the loadPetWithVisit Javadoc
+> - **doc-writing · clear 1** — or {@code null} if this pet has none, so a visit of another pet is never resolved through this one
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Linear scan over the loaded set; simplest readable form
+> - **doc-writing · right-level 1** — Linear scan over the loaded set; simplest readable form, O(n) worst-case in that pet's visits
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2 · test-quality 3 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.5
 
-> The change mostly fits the existing structure. Visit lookup goes through the aggregate via  Pet.getVisit , which is unit-tested in PetTests.  loadPetWithVisit  gains an optional  visitId , so the new endpoints reuse the existing model attribute. Extracting  rejectNonFutureDate  removes duplication without adding a new controller rule. The new  setAllowedFields("date","description")  quietly changes binding for the create path too. Tests follow the  the{Subject}Should{Outcome}  naming, use named constants and factories, and check  usingRecursiveComparison  against a derived expected visit. However, they lean on Mockito  verify(never()) , and the null  UNSAVED_VISIT_ID  case is contrived. The narrating comments above  initUpdateVisitForm  and  processUpdateVisitForm  are noise. Documentation is thorough: new ADR, superseded status on the old one, ADR index, PRD NG-5 row, REQ-VIS-003 with open questions, and system-design contract rows.
+> - **design-fit · placement 2** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now also governing corrections
+> - **design-fit · model 1** — public Visit getVisit(Integer id) returns null when absent, and requireVisit must translate it
+> - **design-fit · boundaries 2** — // The bound visit is the persisted one, so saving the owner updates it in place
+> - **design-fit · fit-for-purpose 1** — if (!visit.isNew() && Objects.equals(visit.getId(), id)): the only caller passes a primitive int, so the isNew guard is never needed
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"): no test posts another field; a correction without a date is also unproven
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new edit handlers beside the booking handlers
+> - **maintainability · surprise 2** — loadPetWithVisit: "With a visitId the pet's existing visit is returned for correction and no visit is added; without one a new visit is appended"
+> - **maintainability · test-coupling 1** — verify(this.owners).save(owner); checks the mock call although the in-place result is already asserted
+> - **maintainability · test-weight 1** — thePetShouldResolveNoVisitForAnIdItDoesNotHold is proven again by theVisitEditShouldRefuseAVisitThatDoesNotExist
+> - **doc-fit · contradiction 1** — Owner : "is the entry point for adding or correcting a visit of one of them", but Owner has no correction operation
+> - **doc-fit · noise 1** — "the owner's record offers no link to it yet" is repeated in the PRD open question and the ADR consequences
+> - **doc-writing · clear 1** — or {@code null} if this pet has none, so a visit of another pet is never resolved through this one
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded; "simplest readable form"
+> - **doc-writing · right-level 1** — Linear scan over the loaded set; simplest readable form, O(n) worst-case in that pet's visits
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

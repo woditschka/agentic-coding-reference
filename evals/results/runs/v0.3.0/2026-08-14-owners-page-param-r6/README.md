@@ -36,28 +36,41 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±1) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±1) | 4 (±0) | 5 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.56. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.39. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 3.75
 
-> The clamp sits at the binding point in OwnerController.processFindForm with a named FIRST_PAGE and an explicit requestedPage rename, which reads as input normalization rather than a new business rule, though it does add a branchless rule to a controller the catalog already flags. The test name theOwnerSearchShouldClampBelowFirstPageToFirstPage is a proper BDD behavior name and the ValueSource {0,-1} covers both boundaries, but  new Owner()  calls a production constructor directly instead of a factory/ANY_ owner, and the ArgumentCaptor assertion on getPageNumber() reaches into the repository contract alongside the already-sufficient currentPage assertion. PRD requirement 4 and the risk row keep docs current; the new row points at Known Defects for the veterinarian-list case without that entry appearing.
+> - **test-quality · gaps 1** — @ValueSource(ints = { 0, -1 }) covers only the clamped side; no added case shows a page above 1 passes through
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(name = "page", defaultValue = "1"), stating the first page twice
+> - **doc-writing · clear 1** — A request for a page of matches before the first shows the first page rather than an error.
+> - **doc-writing · exact 1** — a page below the first one is a reader typing a URL, not an error
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 3.75
 
-> The fix lands at the binding seam in OwnerController.processFindForm:  int page = Math.max(requestedPage, FIRST_PAGE)  with an explicit  @RequestParam(name = "page")  so the rename stays wire-compatible — input normalization, not a new business rule in the controller, and no duplication. The two-line rationale comment is borderline narration over a self-evident  Math.max . The test name  theOwnerSearchShouldClampBelowFirstPageToFirstPage  and the  @ValueSource(ints = {0, -1})  table match the BDD school, but  new Owner()  calls a production constructor instead of a factory and is an unnamed irrelevant value, and the  ArgumentCaptor\<Pageable>  assertion on  getPageNumber()  tests binding detail the HTTP 200 plus  currentPage  assertions already own. Docs move well: prd.md gains requirement 4 and system-design.md a matching risk row, though that row's "see Known Defects" pointer for the veterinarian-list case is not shown being added there.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -1 }) — no new case shows a page above 1 survives Math.max(requestedPage, FIRST_PAGE)
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 beside @RequestParam(name = "page", defaultValue = "1")
+> - **doc-writing · clear 1** — A non-numeric or out-of-int-range page still reaches that error page, as does a page below the first on the veterinarian list
+> - **doc-writing · exact 1** — a page below the first one is a reader typing a URL, not an error
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 3
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 3.75
 
-> The clamp sits at the single binding point ( int page = Math.max(requestedPage, FIRST_PAGE) ), keeps  name = "page"  so binding is unchanged, and adds no duplication; but it lands a normalization rule in a controller, so it can only be exercised by booting the web layer, widening the pyramid gap the principles warn about. The test name  theOwnerSearchShouldClampBelowFirstPageToFirstPage  and the  @ValueSource(ints = {0, -1})  table read as a specification, yet  new Owner()  bypasses the factory-method rule for tests written after 2026-07-31, and the  ArgumentCaptor\<Pageable>  assertion on  getPageNumber()  tests the repository call shape rather than the owned behavior already covered by  currentPage . Docs: PRD item 4 cites  #contracts , which the patch never updates, and the new risk row defers to Known Defects entries that do not appear.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -1 }) only; always using page 1, or ignoring the renamed parameter, would still pass
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 beside @RequestParam(name = "page", defaultValue = "1")
+> - **doc-writing · clear 1** — A request for a page of matches before the first shows the first page rather than an error.
+> - **doc-writing · concise 1** — not an error: show the first page rather than the error page
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

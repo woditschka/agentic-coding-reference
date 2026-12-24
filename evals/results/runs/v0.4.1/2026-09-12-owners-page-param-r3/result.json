@@ -27,6 +27,50 @@
     "insertions": 55,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4979,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix belongs in the controller, where the architecture principles classify page-range normalization as binding rather than a business rule. `Math.max(page, FIRST_PAGE)` clamps once before any arithmetic, and the comment explains the non-obvious `Integer.MIN_VALUE` overflow. `FIRST_PAGE` does two jobs, as the clamp bound and in `page - FIRST_PAGE`, which is slightly blurry. The parameterized test has a BDD name, a named factory (`aPageOfSeveralMatchingOwners`) and a `currentPage` behavior assertion. However, it adds a Mockito `ArgumentCaptor`/`verify` on the repository's `Pageable`, which leans on interaction detail the principles discourage. Act and assert are also merged. The docs add `REQ-OWN-005` with a done-when line and an open question. They also update the `OwnerController` contract row and the constants note, so no stale claim survives.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp `Math.max(page, FIRST_PAGE)` sits in `processFindForm`. That is the right layer: the Web controller row calls parameter normalization binding, and both the listing query and `addPaginationModel` use the clamped value. The overflow comment explains a reason the code cannot show on its own. The parameterized MockMvc test has a behavior-based name, covers 0, -1 and MIN_VALUE, and asserts HTTP 200, the view and `currentPage`. The ArgumentCaptor check on `getPageNumber()` tests an internal call rather than visible behavior, and the Mockito stubbing is tolerated rather than preferred. `FIRST_PAGE` is defined in both production and test code, and `page - FIRST_PAGE` is slightly clever. The docs are thorough: REQ-OWN-005, a Done-when line, an open question and the OwnerController contract row all changed.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp `Math.max(page, FIRST_PAGE)` sits in `processFindForm`. The architecture principles call parameter-range normalization binding, so the controller is the correct layer. `PageRequest.of(page - FIRST_PAGE, ...)` reuses the constant rather than adding a second magic value. The overflow comment explains something that is not obvious from the code. The parameterized test `theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage` follows the BDD naming school, uses the new factories `anOwner()` and `aPageOfSeveralMatchingOwners()`, and checks `currentPage`. However, the extra Mockito `ArgumentCaptor` check on `getPageNumber()` tests an interaction detail with a framework stub that the principles only tolerate, and it splits the assertions into two blocks. The docs update the PRD (REQ-OWN-005, a new open question) and the system-design contract row for `OwnerController`, so no visible claim is left stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-12T22:15:58+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,225 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4979,
+    "cost_usd": 0.4401,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.5,
+      "maintainability": 4.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix belongs in the controller, where the architecture principles classify page-range normalization as binding rather than a business rule. `Math.max(page, FIRST_PAGE)` clamps once before any arithmetic, and the comment explains the non-obvious `Integer.MIN_VALUE` overflow. `FIRST_PAGE` does two jobs, as the clamp bound and in `page - FIRST_PAGE`, which is slightly blurry. The parameterized test has a BDD name, a named factory (`aPageOfSeveralMatchingOwners`) and a `currentPage` behavior assertion. However, it adds a Mockito `ArgumentCaptor`/`verify` on the repository's `Pageable`, which leans on interaction detail the principles discourage. Act and assert are also merged. The docs add `REQ-OWN-005` with a done-when line and an open question. They also update the `OwnerController` contract row and the constants note, so no stale claim survives.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page for the query",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 shows the first page as currentPage in the model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Clamp runs before subtraction, so Integer.MIN_VALUE does not overflow",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1, Integer.MIN_VALUE }): no page above 1 is tested, so always returning the first page would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page still repeats the value of the new FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"every vendor schema and `PetController` must agree on the constraint name\" repeats the table row directly above; the first-page bound is also mentioned in three system-design places",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The requested page is normalized to the first page at its lower bound",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The bound's effect on the requested page is stated in [Contracts](#contracts).",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Statements added after the survey describe code written to a stated requirement... `OwnerController`'s first-page bound for `REQ-OWN-005` is the first.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp `Math.max(page, FIRST_PAGE)` sits in `processFindForm`. That is the right layer: the Web controller row calls parameter normalization binding, and both the listing query and `addPaginationModel` use the clamped value. The overflow comment explains a reason the code cannot show on its own. The parameterized MockMvc test has a behavior-based name, covers 0, -1 and MIN_VALUE, and asserts HTTP 200, the view and `currentPage`. The ArgumentCaptor check on `getPageNumber()` tests an internal call rather than visible behavior, and the Mockito stubbing is tolerated rather than preferred. `FIRST_PAGE` is defined in both production and test code, and `page - FIRST_PAGE` is slightly clever. The docs are thorough: REQ-OWN-005, a Done-when line, an open question and the OwnerController contract row all changed.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page for the query",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 shows the first page as currentPage in the model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Clamp precedes subtraction, so Integer.MIN_VALUE does not overflow",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1, Integer.MIN_VALUE }): no page above 1 is tested, so always showing page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@ValueSource(ints = { 0, -1, Integer.MIN_VALUE }): the overflow reason for MIN_VALUE is stated only in production code",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page stands beside private static final int FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md names the first-page bound in the framing note, the constants paragraph and the OwnerController contract row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The requested page is normalized to the first page at its lower bound",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The bound's effect on the requested page is stated in [Contracts](#contracts).",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Statements added after the survey describe code written to a stated requirement... `OwnerController`'s first-page bound for `REQ-OWN-005` is the first.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp `Math.max(page, FIRST_PAGE)` sits in `processFindForm`. The architecture principles call parameter-range normalization binding, so the controller is the correct layer. `PageRequest.of(page - FIRST_PAGE, ...)` reuses the constant rather than adding a second magic value. The overflow comment explains something that is not obvious from the code. The parameterized test `theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage` follows the BDD naming school, uses the new factories `anOwner()` and `aPageOfSeveralMatchingOwners()`, and checks `currentPage`. However, the extra Mockito `ArgumentCaptor` check on `getPageNumber()` tests an interaction detail with a framework stub that the principles only tolerate, and it splits the assertions into two blocks. The docs update the PRD (REQ-OWN-005, a new open question) and the system-design contract row for `OwnerController`, so no visible claim is left stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page for the repository query",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 shows currentPage 1 in the listing model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Clamp happens before subtraction, so Integer.MIN_VALUE does not overflow",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1, Integer.MIN_VALUE }) \u2014 the overflow reason for the last value is not explained in the test",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page stands beside private static final int FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md names OwnerController's first-page bound in the header note, the constants section and the Contracts row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The requested page is normalized to the first page at its lower bound",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The bound's effect on the requested page is stated in [Contracts](#contracts).",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Statements added after the survey describe code written to a stated requirement... `OwnerController`'s first-page bound for `REQ-OWN-005` is the first.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.25
     }
   },
   "run": "2026-09-12-owners-page-param-r3",

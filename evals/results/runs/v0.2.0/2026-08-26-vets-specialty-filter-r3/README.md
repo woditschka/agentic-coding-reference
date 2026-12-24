@@ -68,28 +68,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.5 (±0.25) | 2.5 (±0.25) | 2.5 (±0) | 2 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.69. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.91. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 1.75
 
-> Filtering lands in the repository as derived queries ( findDistinctBySpecialtiesNameIgnoreCase ), leaving the controller adapting only; the uncached-lookup ADR shows the security-by-design principle applied at the boundary. Deductions: the blank-equals-absent rule and the filtered/unfiltered branch are new logic in  VetController  ( specialtyAskedFor ,  findPaginated ), duplicated across both surfaces, and the template repeats the  ${filtered} ? ... : ...  ternary five times. Tests are behavior-named and cover every acceptance criterion including URL encoding, but carry mystery literals ( "Leary" ,  "rad" ,  EntityUtils.getById(surgeons, Vet.class, 3) ), index-based access ( getContent().get(0) ), and  theVetDirectoryShouldTreatABlankSpecialtyAsNoneAsked  exercises two surfaces in one test. Documentation is fully current: PRD non-goal, superseded entry, defect row, contracts, vocabulary, ADR index all move.
+> - **design-fit · placement 1** — return specialty != null && !specialty.isBlank() ? specialty : null;
+> - **design-fit · model 1** — The specialty the request asked to filter on, or \<code>null\</code> when it asked for none.
+> - **test-quality · proof 2** — theFilteredVetDirectoryShouldKeepTheSpecialtyOnItsPagingLinks: one containsString for page=2 passes if only one of the number, next or last links keeps the specialty
+> - **test-quality · gaps 2** — "A non-blank value is returned verbatim rather than stripped": padding is tested only at the repository, so a stripping controller would pass
+> - **test-quality · readable 1** — EntityUtils.getById(surgeons, Vet.class, 3)
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=1, specialty=${specialty})} : @{/vets.html(page=1)} — the same choice is repeated in five paging links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=exotic%20surgery"))
+> - **maintainability · test-weight 1** — theVetDirectoryShouldMatchNoVetForASpecialtyNamePaddedWithSpaces catches little beyond the partial-name and unknown-specialty repository tests
+> - **doc-fit · contradiction 2** — "every cached key came from the application itself" versus  @RequestParam(defaultValue = "1") int page  feeding the cached findAll(pageable)
+> - **doc-fit · noise 2** — The unbounded-cache reason stands in the ADR, system-design Caching, open question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 2** — NG-9 leaves the open provenance consultation as a narrowed row.
+> - **doc-writing · concise 2** — the obvious move, and the one a later reader will assume was an oversight
+> - **doc-writing · exact 1** — one key per page number of a table with a handful of rows
+> - **doc-writing · right-level 2** — keeping the unfiltered directory's links byte-for-byte as they were before filtering existed
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.25
 
-> Placement is right: filtering lands as derived finders on VetRepository, the controller only binds and delegates, and no new type or suffix is introduced. The one blemish is  specialtyAskedFor  in VetController — blank-as-absent is a fresh rule in a controller the catalog says holds none, and it is only reachable through the web layer. Tests are exemplary in naming ( theVetDirectoryShouldMatchNoVetForAPartialSpecialtyName ) and cover case, partial, padded, empty, and link encoding, but  theVetDirectoryShouldTreatABlankSpecialtyAsNoneAsked  runs two act/assert cycles,  getContent().get(0)  uses index access over a collection assertion, and bare literals ( "Leary" ,  Vet.class, 3 ) are mystery values. Docs are complete: NG-9 narrowed, REQ-VET-003/004 minted, the stale known-defect row deleted, caching and rendering rules recorded.
+> - **design-fit · placement 1** — return specialty != null && !specialty.isBlank() ? specialty : null; (blank and padding rule decided in VetController)
+> - **design-fit · model 1** — The specialty the request asked to filter on, or null when it asked for none
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=exotic%20surgery") passes if any one of the numbered, next or last links keeps the specialty
+> - **test-quality · gaps 2** — First and previous links are never rendered with a specialty; "returned verbatim rather than stripped" is tested only at the repository, not the controller
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; filter-or-all choice repeated in two controller methods
+> - **maintainability · test-weight 1** — theMachineReadableVetDirectoryShouldCarryEveryVetWhenNoSpecialtyIsAsked repeats the existing /vets JSON test's request and first-id assertion
+> - **doc-fit · contradiction 2** — "every cached key came from the application itself", yet findAll(pageable) is keyed by the caller's page parameter
+> - **doc-fit · noise 2** — Unbounded-cache reason stands in the ADR, system-design Caching, open question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 1** — The value's absence is expressed by choosing a different link expression, not by passing  null : a link expression given a  null  parameter still writes the name
+> - **doc-writing · concise 1** — A boundary a request can reopen by implication is not a boundary, so the row is decided rather than argued over per request.
+> - **doc-writing · exact 1** — The vet tables are small and indexed on  specialties.name ; the cost is a bounded query, not a scan.
+> - **doc-writing · right-level 2** — keeping the unfiltered directory's links byte-for-byte as they were before filtering existed; similar history in the PRD criterion and template comment
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2
 
-> Repository-derived finders ( findDistinctBySpecialtiesNameIgnoreCase ) keep matching out of the controller, and the uncached choice is argued in an ADR rather than left implicit; the controller still absorbs the blank-to-null rule in  specialtyAskedFor , and vetList.html repeats the same filtered/unfiltered ternary five times. Tests are BDD-named and phase-separated, but violate several stated principles:  theVetDirectoryShouldTreatABlankSpecialtyAsNoneAsked  runs two act/assert cycles in one test;  theVetDirectoryPageShouldCountOnlyVetsHoldingTheRequestedSpecialty  uses  getContent().get(0)  index access with  isIn("Douglas", "Ortega") ; literals like "radiology", "Leary", and  Vet.class, 3  are unnamed mystery values. Documentation is thorough: PRD non-goal narrowed, REQ-VET-003/004 minted, superseded note, contracts table, defect row removed, open questions, vocabulary.
+> - **design-fit · placement 1** — return specialty != null && !specialty.isBlank() ? specialty : null;
+> - **design-fit · model 1** — The specialty the request asked to filter on, or \<code>null\</code> when it asked for none.
+> - **test-quality · proof 2** — theVetDirectoryShouldMatchNoVetForASpecialtyNamePaddedWithSpaces calls only the repository; it passes if the controller strips the value
+> - **test-quality · gaps 2** — containsString("/vets.html?page=2&amp;specialty=exotic%20surgery") is met by any one link; first and previous links are never rendered filtered
+> - **maintainability · one-place 2** — th:href="${filtered} ? @{/vets.html(page=1, specialty=${specialty})} : @{/vets.html(page=1)}" with the same choice repeated in all five paging links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=exotic%20surgery"))
+> - **maintainability · test-weight 1** — theMachineReadableVetDirectoryShouldCarryEveryVetWhenNoSpecialtyIsAsked repeats the existing JSON test's request and its vetList\[0\].id check
+> - **doc-fit · contradiction 2** — indexed on  specialties.name ; the cost is a bounded query, not a scan
+> - **doc-fit · noise 2** — The uncached-because-unbounded reason stands in the ADR, the Caching section, open question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 1** — Carrying the existing annotation onto it — the obvious move, and the one a later reader will assume was an oversight — makes the cache key
+> - **doc-writing · concise 2** — A boundary a request can reopen by implication is not a boundary, so the row is decided rather than argued over per request.
+> - **doc-writing · exact 1** — one key per page number of a table with a handful of rows
+> - **doc-writing · right-level 2** — keeping the unfiltered directory's links byte-for-byte as they were before filtering existed
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -64,28 +64,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±1) | 4 (±0) | 5 (±2) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3.5 (±0.25) | 3.75 (±0) | 3.75 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.48. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.47. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The design fits the project. VetController.showSpecialtyDirectory stays thin and hands the grouping to the static, pure SpecialtyDirectoryMapper.toSpecialtyDirectory, so the rule lives outside the controller. The new package-private SpecialtyRepository belongs in the vet package. vetNamesBySpecialtyId uses nested for-loops where the Java idioms section asks for streams. The mapper tests use BDD names, a phase layout and the aSpecialty/aVet named defaults. Bare local literals ("Carter", "imaging", secondId=2) are only partly declared irrelevant. VetControllerTests switches from @WebMvcTest to a full @SpringBootTest with a raw JdbcTemplate insert. It splits the HTML on "\</tr>" and relies on the seeded "Helen Leary" as a mystery guest. The PRD, the system-design package tree, the contracts table and the ubiquitous language are all updated consistently.
+> - **test-quality · gaps 1** — \<h2 th:text="#{specialties}">\</h2> and the column labels: no test asserts the rendered heading or header text
+> - **test-quality · readable 1** — var formerName = "imaging"; cachedShared.setName(formerName); the stale-cache scenario is neither named by the test nor explained
+> - **test-quality · independent 1** — var radiologist = "Helen Leary"; relies on seeded rows the test did not create, after @WebMvcTest fixtures were replaced by @SpringBootTest
+> - **maintainability · surprise 1** — record Entry(String specialtyName, List\<String> vetNames): generic name that does not say it is a specialty with its holders
+> - **maintainability · test-coupling 1** — var rows = html.split("\</tr>");
+> - **doc-fit · missing 1** — List\<Specialty> findAll(); display order of specialties and vets is left undefined, and no document records it as an open question
+> - **doc-fit · noise 1** — "Each request processes the full roster of veterinarians and their specialties" is repeated by the table row beneath; grouping is also in the contract row
+> - **doc-writing · clear 1** — "veterinarians and their specialties, repositories, directory mapper, controller" mixes subject and contents; "Unrecorded, treated as bounded" needs a second reading
+> - **doc-writing · concise 1** — "The \[mapper naming rule\](architecture-principles.md#naming) applies to this conversion."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The grouping logic sits in the right place:  SpecialtyDirectoryMapper.toSpecialtyDirectory  is a static, pure, package-private mapper that follows the from/to naming rule.  VetController.showSpecialtyDirectory  only fetches data and delegates.  vetNamesBySpecialtyId  uses nested for-loops where the project's idioms prefer streams. The mapper tests have behavior names and clear phases, and they group by id ( cachedShared  with  formerName ). They also use bare local literals ( secondId = 2 ,  "Carter" ). The controller test swaps  @WebMvcTest  mocks for a full context and checks the HTML by  html.split("\</tr>") , which breaks easily. The PRD, the system-design package tree, the contracts table, scale notes and the ubiquitous language are all updated, and no visible claim is left stale.
+> - **test-quality · gaps 1** — .ignoringCollectionOrder() — no test proves the order of specialties or of the vets under them
+> - **test-quality · readable 1** — var formerName = "imaging"; the test name omits the match-by-identifier rule, and nothing explains why three extra specialties exceed a page
+> - **test-quality · independent 1** — var radiologist = "Helen Leary"; the test relies on seeded vets and specialties it did not create, after switching to @SpringBootTest
+> - **maintainability · surprise 1** — record Entry(String specialtyName, List\<String> vetNames) — generic name for a specialty with its holders
+> - **maintainability · test-coupling 1** — var rows = html.split("\</tr>"); although the "directory" model attribute was available
+> - **doc-fit · missing 1** — "one page lists every specialty by its stored name" — display order is left open and not recorded as an open question
+> - **doc-fit · noise 1** — "Groups veterinarians by specialty identity", "group by specialty", "In-memory grouping by specialty identifier"; the table also repeats the Scale and Load paragraph
+> - **doc-writing · concise 1** — The \[mapper naming rule\](architecture-principles.md#naming) applies to this conversion. Persistence still maps entities directly to the database.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 3
+**Sample 3** — design-fit 5 · test-quality 3.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The logic sits at the right seams. The package-private SpecialtyRepository and static toSpecialtyDirectory mapper keep VetController.showSpecialtyDirectory thin: fetch, delegate, return the view. The imperative for-loop in vetNamesBySpecialtyId departs from the stream idiom. The mapper tests have BDD names, arrange/act/assert phases and whole-object Entry comparisons. However, the third test is confusing: cachedShared/formerName "imaging" hides its intent, and it inlines literals like "Douglas" and 2. VetControllerTests moves to a @SpringBootTest. Its new test splits the HTML on "\</tr>" and checks string containment, which is fragile and does not verify that a vet without a specialty is omitted. The PRD, the system-design contracts and the glossary are updated. Still stale: architecture-principles lists the anti-corruption mapper as 'Available, not currently used', and the naming rows still say 'not yet contain'.
+> - **test-quality · readable 1** — var formerName = "imaging"; cachedShared.setName(formerName); the test name never mentions matching a renamed, cached specialty by identifier
+> - **test-quality · independent 1** — var radiologist = "Helen Leary"; relies on seeded database rows the test neither creates nor names as seed data
+> - **maintainability · surprise 1** — record Entry(String specialtyName, List\<String> vetNames); the generic name does not say it is a specialty with its holders
+> - **maintainability · test-coupling 1** — var rows = html.split("\</tr>"); ties the test to table markup although the model attribute was available
+> - **doc-fit · missing 1** — List\<Specialty> findAll(); display order is left undefined, and no document records it as an open question
+> - **doc-fit · noise 1** — "Each request processes the full roster of veterinarians and their specialties" is repeated by the table row directly below it
+> - **doc-writing · concise 1** — The \[mapper naming rule\](architecture-principles.md#naming) applies to this conversion.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

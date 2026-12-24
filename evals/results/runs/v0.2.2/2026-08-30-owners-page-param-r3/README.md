@@ -37,28 +37,44 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 1.5 (±0) | 2.75 (±0.25) | 4 (±1) | 4 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.37. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.29. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 1.5 · maintainability 2.75 · doc-fit 5 · doc-writing 4
 
-> The clamp sits in the same controller that already owns paging, is minimal, and  PageRequest.of(page - FIRST_PAGE, ...)  keeps the offset conversion in one place; the deduction is that requirement 4 in prd.md is a stated rule now living in a web controller, which the catalog's Web controller row treats as a fresh violation. The test name follows  the{Subject}Should{Outcome}  and the ValueSource covers 0 and -5, but it constructs  new Owner()  directly instead of a factory, reuses the misleading fixture name  tasks , and the ArgumentCaptor assertion on  getPageNumber()  reaches past the HTTP behavior into the repository call. The inline comment above  Math.max  restates the code. prd.md keeps the visible documentation current.
+> - **test-quality · proof 3** — theOwnerSearchShouldClampPageBelowOneToFirstPage sends param "page", but code binds  requestedPage ; default 1 satisfies every assertion even with Math.max removed
+> - **test-quality · gaps 2** — @ValueSource(strings = { "0", "-5" }): no test that page=2 still reaches the second page, which the parameter rename breaks
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") repeats the value of FIRST_PAGE = 1
+> - **maintainability · surprise 2** — @RequestParam(defaultValue = "1") int requestedPage: the variable name silently defines the query parameter, so  page  is no longer read
+> - **doc-writing · concise 1** — so clamp it before use: any value below the first page is read as a request for the first page
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 1.5 · maintainability 2.75 · doc-fit 4 · doc-writing 4
 
-> The clamp sits in the controller where the query parameter is bound and delegates unchanged ( int page = Math.max(requestedPage, FIRST_PAGE) ), which reads as request adaptation rather than a new business rule, and  FIRST_PAGE  removes the bare  page - 1  magic offset. The test name  theOwnerSearchShouldClampPageBelowOneToFirstPage  follows the BDD school and the parameterized 0/-5 source covers the boundary, but it drifts from several principles:  new Owner()  is a direct production constructor rather than a factory,  Page\<Owner> tasks  is a misleading fixture name, and the  ArgumentCaptor  assertion on  getPageNumber()  re-tests PageRequest's arithmetic instead of the owned HTTP behavior. The two-line comment above the clamp restates the code. PRD contract 4 records the new rule.
+> - **test-quality · proof 3** — get("/owners").param("page", pageBelowFirst) is never bound to requestedPage; the test passes through the default 1 even with Math.max removed
+> - **test-quality · gaps 2** — @ValueSource(strings = { "0", "-5" }) covers no page above 1, so page=2 always returning the first page goes unnoticed
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") repeats the value of FIRST_PAGE = 1
+> - **maintainability · surprise 2** — @RequestParam(defaultValue = "1") int requestedPage: the variable name silently changes the public query parameter from page
+> - **doc-fit · contradiction 1** — "The lowest page number the listing accepts" against "any value below the first page is read as a request for the first page"
+> - **doc-writing · concise 1** — the page number arrives from the query string, so clamp it before use: any value below the first page is read as
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 1.5 · maintainability 3 · doc-fit 4 · doc-writing 5
 
-> The fix lands at the HTTP boundary where query-param coercion belongs:  int page = Math.max(requestedPage, FIRST_PAGE)  with the param renamed to  requestedPage  reads as request adaptation, not a new controller business rule, and  findPaginatedForOwnersLastName  stays unchanged in behavior. Maintainability is dented by narration the principles explicitly ban — the two-line comment above  Math.max  restates the code — and by  PageRequest.of(page - FIRST_PAGE, pageSize) , which reuses a page-number constant as a zero-based-index offset, conflating two meanings behind one name. The test is behavior-named per the BDD school and parameterized over "0"/"-5", but violates several stated principles for post-2026-07-31 tests:  new Owner()  calls a production constructor instead of a factory, the fixture is named  tasks  (a copied, misleading name), and it reaches for a Mockito  ArgumentCaptor  to assert  getPageNumber()  — a framework stub plus an implementation-leaning assertion, when  model().attribute("currentPage", 1)  already covers the owned behavior. Docs: the new PRD contract line 4 states the clamping rule, and no claim visible in the evidence is left stale.
+> - **test-quality · proof 3** — get("/owners").param("page", pageBelowFirst) — handler binds requestedPage, so the default 1 applies and the test passes without the clamp
+> - **test-quality · gaps 2** — @ValueSource(strings = { "0", "-5" }) — no test requests page=2, which now silently returns the first page
+> - **maintainability · surprise 2** — @RequestParam(defaultValue = "1") int requestedPage — the rename silently changes the query parameter from page, with no explicit name
+> - **doc-fit · contradiction 1** — "The lowest page number the listing accepts" versus "any value below the first page is read as a request for the first page"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

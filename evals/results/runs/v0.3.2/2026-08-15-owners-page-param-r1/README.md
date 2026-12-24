@@ -38,28 +38,44 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 3 (±0) | 4 (±0) | 4 (±0.25) | 3.75 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.44. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 3
 
-> The clamp lands at the binding boundary ( OwnerController.java  boundedPage via Math.max) and is threaded to both the query and addPaginationModel, so the paging links agree with the query — minimal, no duplication. It is still a new rule inside a controller, testable without the web layer had it been lifted into a small type, so the slice test widens the pyramid gap. Tests are BDD-named (theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage), parameterized over 0/-3 and 1/2, assert currentPage rather than implementation detail; minor debts: PageImpl constructed directly rather than behind a factory, and the '// two matches' narration comments. FIRST_PAGE is duplicated in test and production, and defaultValue="1" restates it. Docs move fully: PRD requirement, done-when rows, edge case, open questions, and the OwnerController contract row; only the off-scheme REQ-OWNERSPAGEPARAM-001 id jars.
+> - **test-quality · proof 2** — theOwnerListingShouldOpenTheRequestedPageWhenItIsTheFirstOrLater stubs any(Pageable.class) and asserts only currentPage; querying the wrong page still passes
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = "1") int page
+> - **doc-fit · noise 1** — "opens the first page instead of failing", repeated by "the first page of results is listed" and "the error page is not shown"
+> - **doc-writing · clear 2** — "a page value that is neither a number nor below the first"; "so the query and the model attribute the paging links are built from agree"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The fix is minimal and lands where both consumers agree:  boundedPage  (OwnerController.java:99) feeds  findPaginatedForOwnersLastName  and  addPaginationModel  so query and  currentPage  cannot diverge, with  FIRST_PAGE  naming the bound. But it is a fresh rule inside a controller, which the architecture checklist bars, and the clamp is pure logic that could have been lifted somewhere unit-exercisable — instead both new tests boot MockMvc and stub the repository with a mock framework, widening the pyramid gap the testing brief describes. Test names ( theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage ) read as specifications and  anOwner()  respects factory construction, though the two tests duplicate setup verbatim and carry the same narration comment. Docs are current: PRD requirement, done-whens, edge case, open questions, and the  OwnerController  row all move; only the off-scheme ID  REQ-OWNERSPAGEPARAM-001  jars against  REQ-OWN-00n .
+> - **design-fit · placement 1** — int boundedPage = Math.max(page, FIRST_PAGE); in OwnerController.processFindForm, a rule the PRD states as REQ-OWNERSPAGEPARAM-001
+> - **test-quality · proof 2** — theOwnerListingShouldOpenTheRequestedPageWhenItIsTheFirstOrLater stubs any(Pageable.class) and checks only currentPage; querying page 1 always would still pass
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = "1") int page
+> - **doc-fit · noise 1** — PRD repeats the rule: "opens the first page instead of failing", "first page of results is listed", "the error page is not shown"
+> - **doc-writing · clear 1** — The owner listing's page bound spans two collaborators the row cannot name.
+> - **doc-writing · right-level 1** — The bug report of 2026-08-15 bounds itself to values below the first page.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 3.75 · doc-writing 4
 
-> The clamp lands in  OwnerController.processFindForm  as  int boundedPage = Math.max(page, FIRST_PAGE) , applied to both  findPaginatedForOwnersLastName  and  addPaginationModel , so query and view model agree — minimal and in the binding role a controller owns. It is still a rule the pyramid section says could be exercised without booting the framework, and no unit-testable seam was extracted, so the slice-test gap widens. Tests are BDD-named ( theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage ), parameterized over 0/-3 and 1/2, use  anOwner()  and  FIRST_PAGE  rather than literals, but duplicate their arrange block, keep a narration comment, and construct  PageImpl  directly. Docs move fully: PRD requirement, done-when rows, edge case 4, two open questions, and the  OwnerController  design row; only the ID form  REQ-OWNERSPAGEPARAM-001  breaks convention.
+> - **test-quality · proof 2** — theOwnerListingShouldOpenTheRequestedPageWhenItIsTheFirstOrLater stubs any(Pageable.class) and asserts only currentPage; always querying page one would pass
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") int page stands beside the new FIRST_PAGE = 1
+> - **doc-fit · contradiction 1** — "the view model, which builds the paging links from it" against code comment "the model attribute the paging links are built from"
+> - **doc-fit · noise 1** — Below-first rule stands in the PRD narrative, two done-when lines and edge case 4: "A page below the first behaves the same"
+> - **doc-writing · clear 1** — "a page value that is neither a number nor below the first"; "page bound spans two collaborators the row cannot name"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

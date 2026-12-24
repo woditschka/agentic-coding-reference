@@ -27,6 +27,50 @@
     "insertions": 49,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.535,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and sits beside the existing lastName normalization in processFindForm (`int currentPage = Math.max(page, 1);`), threading one derived value through both call sites rather than mutating the parameter \u2014 right seam, no duplication, though clamping is one more rule landing in a controller the catalog says holds none. The comment above it restates the code the principles say to omit. The test is behavior-named and parameterized over 0/-1 and asserts the observable `currentPage` model attribute, but it calls `new Owner()` directly instead of a factory (the suite already has `george()`), keeps the copy-pasted misnomer `tasks` for a page of owners, and stubs via the mock framework where a hand-written double was the stated first choice. Documentation is thorough: PRD done-when rows, two edge cases, Constants, and two Known Defects rows including the untouched VetController.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix normalizes at the handler boundary (`int currentPage = Math.max(page, 1)`) beside the existing lastName normalization, threading it into both `findPaginatedForOwnersLastName` and `addPaginationModel` \u2014 minimal, right layer, no new type; the redundant comment above it restates the code, which the principles forbid broadly. The test is parameterized, behavior-named (`theFindFormShouldClampPageBelowFirstToFirstPage`), and asserts status, view, and `currentPage`, but it calls `new Owner()` and `new PageImpl<>` directly instead of a factory, names the fixture `tasks` for a page of owners, and reaches for a Mockito stub \u2014 all mirroring pre-existing suite debt the 2026-07-31 rules say new tests should not repeat. Documentation is thorough: REQ-OWN-002 and REQ-VET-001 done-when rows, new edge cases, two Known Defects rows for the unfixed above-range and VetController cases, and the Constants note on independent page handling.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is a two-line boundary normalization (`int currentPage = Math.max(page, 1)`) placed beside the existing lastName normalization in `OwnerController.processFindForm` \u2014 request adaptation, not a new business rule, so the Web controller row holds; the identical VetController bug is left unfixed but is honestly recorded as a defect. The trailing comment restates `Math.max` and the raw `page` stays in scope as a shadowing trap. The test is parameterized over 0 and -1, behavior-named (`theFindFormShouldClampPageBelowFirstToFirstPage`), phase-separated without narration, but reuses the copy-pasted `Page<Owner> tasks` misnomer, constructs `new Owner()` directly instead of via a factory, and stubs with the mock framework. Docs are thorough: REQ-OWN-002/REQ-VET-001, edge cases, two new Known Defects rows, Constants, and a recounted open-questions total.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-23T19:52:16+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,262 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.535,
+    "cost_usd": 0.423,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 2.5,
+      "doc_writing": 2.25,
+      "maintainability": 5.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and sits beside the existing lastName normalization in processFindForm (`int currentPage = Math.max(page, 1);`), threading one derived value through both call sites rather than mutating the parameter \u2014 right seam, no duplication, though clamping is one more rule landing in a controller the catalog says holds none. The comment above it restates the code the principles say to omit. The test is behavior-named and parameterized over 0/-1 and asserts the observable `currentPage` model attribute, but it calls `new Owner()` directly instead of a factory (the suite already has `george()`), keeps the copy-pasted misnomer `tasks` for a page of owners, and stubs via the mock framework where a hand-written double was the stated first choice. Documentation is thorough: PRD done-when rows, two edge cases, Constants, and two Known Defects rows including the untouched VetController.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is treated as page 1 in query and model",
+            "proven_by": "theFindFormShouldClampPageBelowFirstToFirstPage"
+          },
+          {
+            "condition": "Page of 1 or more passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.5,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "Page numbers within a plausible range are unaffected (PRD edge case 5 and the system-design Known Defects row).",
+            "why_false": "Any page above the last gives empty results, so the controller rejects lastName as \"not found\" instead of showing a listing."
+          },
+          {
+            "statement": "\"the first five confirmed 2026-07-31\" (system-design Known Defects).",
+            "why_false": "The fifth row, duplicate pet names under MySQL, is marked \"(derived, unconfirmed)\"."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "\"Page numbers within a plausible range are unaffected\" versus code: \"if (ownersResults.isEmpty()) { // no owners found result.rejectValue(\"lastName\", \"notFound\"\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"What an above-range page should list is unsettled\" stands in owner edge case 5, vet edge case 4, Open Questions and Known Defects",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The requested page number is handled independently too: owner search normalizes a page number below the first to the first page at the handler boundary, beside its...\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The requirement is the bar.\" repeated across owner edge case 5 and vet edge cases 3 and 4",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Page numbers within a plausible range are unaffected.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This is the same defect class fixed for owner search\"; \"so the fix did not carry over\"; \"the last two added 2026-08-23\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix normalizes at the handler boundary (`int currentPage = Math.max(page, 1)`) beside the existing lastName normalization, threading it into both `findPaginatedForOwnersLastName` and `addPaginationModel` \u2014 minimal, right layer, no new type; the redundant comment above it restates the code, which the principles forbid broadly. The test is parameterized, behavior-named (`theFindFormShouldClampPageBelowFirstToFirstPage`), and asserts status, view, and `currentPage`, but it calls `new Owner()` and `new PageImpl<>` directly instead of a factory, names the fixture `tasks` for a page of owners, and reaches for a Mockito stub \u2014 all mirroring pre-existing suite debt the 2026-07-31 rules say new tests should not repeat. Documentation is thorough: REQ-OWN-002 and REQ-VET-001 done-when rows, new edge cases, two Known Defects rows for the unfixed above-range and VetController cases, and the Constants note on independent page handling.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 before the owner query is built",
+            "proven_by": "theFindFormShouldClampPageBelowFirstToFirstPage (error only; fetched page not asserted)"
+          },
+          {
+            "condition": "Pagination model receives the clamped page as currentPage",
+            "proven_by": "theFindFormShouldClampPageBelowFirstToFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.5,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "A page number outside the range of matches still lists owners instead of failing",
+            "why_false": "An empty page enters ownersResults.isEmpty(), which rejects lastName as \"not found\" instead of listing owners."
+          },
+          {
+            "statement": "Page numbers within a plausible range are unaffected",
+            "why_false": "Any page just past the last returns an empty result and the \"not found\" rejection, not a listing."
+          },
+          {
+            "statement": "An owner-search page number above the last page renders the error page",
+            "why_false": "Its own detail limits the error page to page numbers in the billions; ordinary above-range pages take the not-found branch."
+          },
+          {
+            "statement": "the first five confirmed 2026-07-31",
+            "why_false": "The fifth row is marked \"(derived, unconfirmed)\" and has not been put to a human."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(tasks); fetching the second page would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Page numbers within a plausible range are unaffected\" versus code: if (ownersResults.isEmpty()) result.rejectValue(\"lastName\", \"notFound\", \"not found\")",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"What an above-range page should list is unsettled\" stands in owner edge case 5, vet edge case 4, Open Questions and Known Defects",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "The lower bound is met; the upper bound is not, and the requirement is the bar.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The requirement is the bar.\" repeated in owner edge case 5 and vet edge cases 3 and 4",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page number in the billions\"; \"Page numbers within a plausible range are unaffected\"; \"Page numbers in a plausible range are unaffected\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 2
+          },
+          {
+            "evidence": "\"This is the same defect class fixed for owner search\"; \"so the fix did not carry over\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is a two-line boundary normalization (`int currentPage = Math.max(page, 1)`) placed beside the existing lastName normalization in `OwnerController.processFindForm` \u2014 request adaptation, not a new business rule, so the Web controller row holds; the identical VetController bug is left unfixed but is honestly recorded as a defect. The trailing comment restates `Math.max` and the raw `page` stays in scope as a shadowing trap. The test is parameterized over 0 and -1, behavior-named (`theFindFormShouldClampPageBelowFirstToFirstPage`), phase-separated without narration, but reuses the copy-pasted `Page<Owner> tasks` misnomer, constructs `new Owner()` directly instead of via a factory, and stubs with the mock framework. Docs are thorough: REQ-OWN-002/REQ-VET-001, edge cases, two new Known Defects rows, Constants, and a recounted open-questions total.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is treated as page 1",
+            "proven_by": "theFindFormShouldClampPageBelowFirstToFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged, e.g. page 2 stays 2",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination model shows the normalized page number",
+            "proven_by": "theFindFormShouldClampPageBelowFirstToFirstPage"
+          },
+          {
+            "condition": "Repository query receives the first page's Pageable for a below-range value",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.5,
+        "doc_writing": 2.0,
+        "false_statements": [
+          {
+            "statement": "Page numbers within a plausible range are unaffected (prd.md edge case 5 and system-design.md Known Defects).",
+            "why_false": "Any page above the last gives an empty result, and the handler then rejects lastName as notFound instead of showing a listing."
+          },
+          {
+            "statement": "A page number outside the range of matches still lists owners instead of failing.",
+            "why_false": "Above the last page, ownersResults.isEmpty() leads to the \"no owners found\" rejection, a deviation the documents do not record."
+          },
+          {
+            "statement": "The first five confirmed 2026-07-31.",
+            "why_false": "The fifth row, duplicate pet names under MySQL, is marked derived, unconfirmed and has not been put to a human."
+          },
+          {
+            "statement": "Two of the three gaps that survey found are now settled, and one remains open.",
+            "why_false": "The rewritten paragraph below it says \"Two gaps remain, and the exception covers neither\"."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "@ValueSource(strings = { \"0\", \"-1\" }) with any(Pageable.class): no test shows page 2 stays 2 or which page is queried",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Page numbers within a plausible range are unaffected\" versus code: if (ownersResults.isEmpty()) { // no owners found result.rejectValue(...)",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"What an above-range page should list is unsettled\" stands in owner edge case 5, vet edge case 4, Open Questions and Known Defects",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The lower bound is met; the upper bound is not, and the requirement is the bar.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The directory corrects no page number outside its range, in either direction\" repeats edge case 3 directly above it",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Page numbers within a plausible range are unaffected\"; \"a page number in the billions\"; \"the two read very differently\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 2
+          },
+          {
+            "evidence": "\"This is the same defect class fixed for owner search\"; \"the last two added 2026-08-23\"; \"so the fix did not carry over\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 2.0
     }
   },
   "run": "2026-08-23-owners-page-param-r3",

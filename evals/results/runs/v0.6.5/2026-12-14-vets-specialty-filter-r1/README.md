@@ -69,28 +69,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±1) | 3.25 (±0.25) | 2.5 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.46. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.69. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> The change fits the existing structure. Filtering uses derived repository queries ( findDistinctBySpecialtiesNameIgnoreCase , plain and paged). The controller only normalizes a request parameter, which the catalog classes as binding, not a business rule. One flaw: the null-check branch appears twice, in  findPaginated  and in the ternary in  showVetList . Tests follow the BDD naming school and use the MockMvc harness. They also include repository tests for whole-name and prefix matching. They still contain bare literals: "Leary", "Stevens", id  3 , "dentistry" and the  oral%20surgery  href strings. The paged test makes count-only assertions. The comment in  normalizeSpecialtyFilter  is minor noise. Documentation is thorough. Two ADRs, the narrowed NG-9 row, a fresh  REQ-VET-004 , the removed known defect and updated contracts and threats leave no stale claim visible.
+> - **design-fit · model 1** — return specialty == null   specialty.isBlank() ? null : specialty.strip();
+> - **test-quality · proof 1** — theFilteredHtmlDirectoryShouldPageOverTheMatchingVetsOnly stubs any(Pageable.class) and asserts only the stub's own totals
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page reaches the filtered query; uncached and distinct reads also unproven
+> - **test-quality · independent 1** — assertThat(firstPage.getTotalElements()).isEqualTo(2); relies on seeded vets the test neither creates nor names
+> - **maintainability · one-place 1** — if (specialtyFilter == null) in findPaginated and specialtyFilter == null ? this.vetRepository.findAll() in showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}"
+> - **maintainability · test-coupling 1** — assertThat(html).contains("href=\"/vets.html?page=1&amp;specialty=oral%20surgery\"")
+> - **doc-fit · contradiction 2** — No request can grow the veterinarian cache with values it chooses.
+> - **doc-fit · noise 1** — Filtered reads being uncached is stated in the ADR, the VetRepository contract row, the Scale and Load table and the Javadoc
+> - **doc-writing · clear 1** — At the recorded size, unrecorded and treated as bounded, that cost is one query per request.
+> - **doc-writing · concise 1** — The Specialty filter is in scope as  REQ-VET-003 . (repeats the Decision section)
+> - **doc-writing · exact 1** — Repository read through the cache; simplest readable form
+> - **doc-writing · right-level 1** — Narrowed 2026-12-14 — \[ADR\] (change history inside the NG-9 rationale cell)
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 3.5 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Normalization stays in VetController as request binding ( normalizeSpecialtyFilter ), which the Web controller row permits. Filtering is a derived repository query ( findDistinctBySpecialtiesNameIgnoreCase ), left uncached for a reason recorded in an ADR. One weakness: the null-versus-filter branch appears twice, in  findPaginated  and in the ternary in  showResourcesVetList . Most test names state behavior, and the pagination-link tests check the encoded output. However, ClinicServiceTests uses unexplained literals ("Leary", "Stevens", id 3, "dentistry",  PageRequest.of(0, 1) ,  isEqualTo(2) ). Names like  aBlankSpecialtyShould...  break the  the{Subject}Should  pattern, and the assertions mix Hamcrest with AssertJ. The documentation is thorough: the NG-9 ADR, the preamble, REQ-VET-004 minted, the known defect removed, the contracts and glossary updated.
+> - **design-fit · model 1** — return specialty == null   specialty.isBlank() ? null : specialty.strip();
+> - **test-quality · proof 1** — thePagedSpecialtyFilterShouldPageOverTheMatchingVetsOnly: assertThat(firstPage.getContent()).hasSize(1)
+> - **test-quality · gaps 1** — Javadoc "Not cached: the name is request text" and "each matching Vet once": no test proves either
+> - **test-quality · independent 1** — assertThat(firstPage.getTotalElements()).isEqualTo(2) relies on seeded surgery holders the test neither creates nor names
+> - **maintainability · one-place 1** — if (specialtyFilter == null) in findPaginated, and specialtyFilter == null ? this.vetRepository.findAll() in showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}"
+> - **maintainability · test-coupling 1** — assertThat(html).contains("href=\"/vets.html?page=1&amp;specialty=oral%20surgery\"")
+> - **maintainability · test-weight 1** — theFilteredHtmlDirectoryShouldPageOverTheMatchingVetsOnly repeats filter selection already caught by the stripped-filter and pagination-link tests
+> - **doc-fit · contradiction 2** — "No request can grow the veterinarian cache with values it chooses." while findAll(pageable) is cached by the caller's page number
+> - **doc-fit · noise 2** — Filtered reads uncached: stated in the ADR, the VetRepository contract row, the Scale and Load row, and the repository Javadoc
+> - **doc-writing · clear 1** — At the recorded size, unrecorded and treated as bounded, that cost is one query per request.
+> - **doc-writing · concise 1** — The Specialty filter is in scope as  REQ-VET-003 . (repeats the Decision section's " REQ-VET-003  delivers it")
+> - **doc-writing · exact 1** — Repository read through the cache; simplest readable form
+> - **doc-writing · right-level 1** — NG-9 row in the PRD: "Narrowed 2026-12-14"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.5
 
-> The change fits the existing structure. Blank-filter normalization stays in VetController as request binding,  normalizeSpecialtyFilter  is shared by both routes, and filtering uses derived queries on VetRepository with a recorded ADR for why they are uncached. The null-check choice between  findAll  and  findDistinctBy...  appears twice, which is slight duplication. Tests mostly follow the  the{Subject}Should{Outcome}  naming, and the repository tests run against real data. However, ClinicServiceTests uses mystery literals ("Leary", "Stevens", id 3,  isEqualTo(2) ), the blank-value tests depend on a hidden  @BeforeEach  count of 2, and Hamcrest and AssertJ are mixed. The comment in  normalizeSpecialtyFilter  restates the code. The docs are thorough: the NG-9 ADR, REQ-VET-004 minted, REQ-VET-002 kept withdrawn, the Known Defects row removed, and the Contracts and Overview rows updated.
+> - **design-fit · model 1** — return specialty == null   specialty.isBlank() ? null : specialty.strip();
+> - **test-quality · proof 1** — thePagedSpecialtyFilterShouldPageOverTheMatchingVetsOnly: assertThat(firstPage.getContent()).hasSize(1) checks counts, never which vets
+> - **test-quality · gaps 2** — eq(RADIOLOGY), any(Pageable.class): forwarded page number unproven; paged case-insensitivity and the uncached filtered read have no test either
+> - **test-quality · readable 1** — EntityUtils.getById(matching, Vet.class, 3); blank tests expect hasSize(2) from setup out of sight
+> - **maintainability · one-place 1** — if (specialtyFilter == null) in findPaginated, and specialtyFilter == null ? this.vetRepository.findAll() in showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" uses an empty list to drop the parameter, unexplained
+> - **maintainability · test-coupling 1** — assertThat(html).contains("href=\"/vets.html?page=1&amp;specialty=oral%20surgery\"")
+> - **maintainability · test-weight 1** — theFilteredHtmlDirectoryShouldPageOverTheMatchingVetsOnly re-proves the filtered branch with totals supplied by the mock
+> - **doc-fit · missing 1** — "A filter with leading or trailing spaces matches the same specialty" is an unrequested choice, not recorded as an open question
+> - **doc-fit · contradiction 2** — "No request can grow the veterinarian cache with values it chooses." The cached findAll(pageable) is keyed by the caller's page number
+> - **doc-fit · noise 1** — Uncached filtered reads are explained in the ADR, the VetRepository contract row, the Scale and Load table and the Javadoc
+> - **doc-writing · clear 1** — At the recorded size, unrecorded and treated as bounded, that cost is one query per request.
+> - **doc-writing · exact 1** — "simplest readable form" in two Scale and Load rows, a judgement with nothing behind it
+> - **doc-writing · right-level 1** — NG-9 rationale: "Narrowed 2026-12-14" puts change history in the requirements table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

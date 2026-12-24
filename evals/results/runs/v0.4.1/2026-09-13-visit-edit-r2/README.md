@@ -63,28 +63,76 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0) | 2.25 (±0) | 3.25 (±1) | 2.5 (±0) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.74. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 2.25 · maintainability 3.25 · doc-fit 2.5 · doc-writing 2.25
 
-> Design fits well: the correction goes through the aggregate root ( pet.getVisit(visitId)  and then  owners.save(owner) ), the binder is narrowed to date and description, and the date check is shared as  rejectDateNotInFuture . One problem:  rejectMissingDate  puts a new rule in the controller, and the design doc explains why rather than moving it. The loader's optional  visitId  also makes one shared loader handle both routes. Tests use factories, named constants, recursive whole-object comparison and behavior-named parameterized cases, plus unit tests in  PetTests . Some names start with  a...Should  instead of  the{Subject}Should , and constants such as  ONE_FIELD_ERROR  add noise. The docs are thorough: a narrowing ADR, the old ADR's status, the PRD's NG-5 row, REQ-VIS-003, open questions, and the system-design contract and threat rows.
+> - **design-fit · placement 2** — private static void rejectMissingDate(Visit visit, BindingResult result) — a new date rule added to VisitController
+> - **design-fit · model 1** — null means this pet holds no such visit
+> - **design-fit · boundaries 2** — Visit visit = pet.getVisit(visitId); ... return visit; — the request binds straight into the stored visit before validation
+> - **test-quality · proof 2** — anInvalidVisitCorrection...LeaveTheVisitUnchanged asserts only should(never()).save(any()); the stored visit is never checked
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description") has no test; the addVisit/updateVisit label switch and the isNew guard have none either
+> - **test-quality · readable 1** — arguments(named("a blank description", CORRECTED_DATE.toString()), BLANK_DESCRIPTION, ...) — the case label is attached to the date argument
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; is repeated as a literal in each booking and correction handler
+> - **maintainability · surprise 1** — The handler stays non-transactional: the loaded graph is detached, so a refused correction's bound values never reach the database
+> - **maintainability · test-coupling 1** — content().string(containsString(inputValue(STORED_DATE))) matches markup as text
+> - **maintainability · test-weight 1** — theVisitCorrectionFormShouldOfferTheVisitsOwnDateNotTheEarliestBookableDate repeats the STORED_DATE check of the preceding form test
+> - **doc-fit · contradiction 2** — "A correction follows the same rules as a booking." versus "A correction with no visit date is refused" while such a booking is recorded
+> - **doc-fit · noise 2** — The missing-date asymmetry is explained in PRD open questions, the threat table, survey question 2, a controller comment and a test comment
+> - **doc-writing · clear 2** — The correction route's missing-date refusal holds on correction only and is request shape under that row, outside this deviation.
+> - **doc-writing · concise 1** — The Open Questions list records the consequence for a visit whose date has passed.
+> - **doc-writing · exact 1** — The scan misses some literals
+> - **doc-writing · right-level 1** — Narrowed 2026-09-12: correcting a booked visit's date and description is now in scope — change history in the PRD table
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2.5
 
-> The change fits the existing structure.  Pet.getVisit(Integer)  puts the lookup on the aggregate, and the  @ModelAttribute  loader resolves the stored visit without attaching a new one, so no visit is added. Two weaker points: the nullable  visitId  makes  loadPetWithVisit  handle two cases, and  rejectMissingDate  puts a new rule in the controller, defended only as request shape. The tests have behavior names, factories and named constants, and cover the edge cases. However,  anInvalidVisitCorrectionShould...LeaveTheVisitUnchanged  only checks that save is never called, not the visit's values, so its name claims more than it asserts. Some constants are noise ( ONE_FIELD_ERROR ,  NO_FLASH_ATTRIBUTES ). The documentation is thorough: a narrowing ADR, an updated README index, NG-5, REQ-VIS-003, open questions, and system-design rows.
+> - **design-fit · placement 2** — private static void rejectMissingDate(Visit visit, BindingResult result) — a new validation rule in VisitController
+> - **design-fit · model 1** — Pet.getVisit: "null means this pet holds no such visit"
+> - **design-fit · boundaries 2** — processVisitCorrectionForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input directly into the stored visit
+> - **test-quality · proof 2** — anInvalidVisitCorrection...LeaveTheVisitUnchanged asserts only never().save(any()); the bound visit is changed in memory and its values are never checked
+> - **test-quality · gaps 2** — No test for setAllowedFields("date", "description"), the addVisit/updateVisit button label, or the !visit.isNew() filter
+> - **test-quality · readable 1** — arguments(named("a blank description", CORRECTED_DATE.toString()), BLANK_DESCRIPTION, ...) attaches the case label to the date argument
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new handlers beside the existing ones
+> - **maintainability · surprise 2** — loadPetWithVisit attaches a new visit or loads a stored one; "The handler stays non-transactional: the loaded graph is detached"
+> - **maintainability · test-coupling 1** — content().string(containsString(inputValue(STORED_DATE))) matches markup value="..." as text
+> - **maintainability · test-weight 1** — theVisitCorrectionFormShouldOfferTheVisitsOwnDateNotTheEarliestBookableDate repeats the stored-date check of theVisitCorrectionFormShouldShowTheVisitsCurrentDateAndDescription
+> - **doc-fit · contradiction 2** — "A correction follows the same rules as a booking." versus "A correction with no visit date is refused" while such a booking is recorded
+> - **doc-fit · noise 2** — The dateless-booking explanation stands in PRD Open Questions, the design's threat table and open question 2, and the controller comment
+> - **doc-writing · clear 2** — "The correction route's missing-date refusal holds on correction only and is request shape under that row, outside this deviation."
+> - **doc-writing · exact 1** — "The scan misses some literals"
+> - **doc-writing · right-level 1** — PRD: " REQ-VIS-003  records this narrowest reading of the 2026-09-12 request."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 2.25 · maintainability 3.25 · doc-fit 2.5 · doc-writing 2.25
 
-> The change enters the visit through the aggregate: the new Pet.getVisit keeps the lookup in the domain, both handlers reuse the @ModelAttribute loader, and setAllowedFields("date","description") narrows what the form can bind. Two things weaken the fit. rejectMissingDate adds a rule to VisitController, and the code comment and the design doc argue it away as request shape. The loader is also still named loadPetWithVisit although it now branches on a nullable visitId. The tests follow the stated principles well. They have behavior names, factories, named constants, a recursive whole-object comparison, and a PetTests unit test. On the other side, sameInstance asserts implementation detail, a narrating comment sits above the booking test, and constants like ONE_FIELD_ERROR are named without need. The documentation is thorough: a new ADR, the old ADR's status, the README index, the NG-5 row, REQ-VIS-003, open questions, and the system-design contracts and security tables.
+> - **design-fit · placement 2** — private static void rejectMissingDate(Visit visit, BindingResult result) in VisitController: a new rule protecting stored visit state, placed in a web controller
+> - **design-fit · model 1** — "null means this pet holds no such visit" - public Visit getVisit(Integer id) returns a null sentinel
+> - **design-fit · boundaries 2** — "The handler stays non-transactional: the loaded graph is detached, so a refused correction's bound values never reach the database"
+> - **test-quality · proof 2** — anInvalidVisitCorrection...LeaveTheVisitUnchanged asserts only should(never()).save(any()); the visit's values are never checked
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description") has no test; the updateVisit button label and isNew filter are unproven too
+> - **test-quality · readable 1** — arguments(named("a blank description", CORRECTED_DATE.toString()), BLANK_DESCRIPTION, ...) puts the description label on the date argument
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated as a literal in both new correction handlers beside the booking handlers
+> - **maintainability · surprise 1** — loadPetWithVisit: "A booking gets a fresh visit attached to the pet; a correction gets the stored visit and attaches nothing"
+> - **maintainability · test-coupling 1** — return "value=\"" + value + "\""; matches rendered markup as text
+> - **maintainability · test-weight 1** — theVisitCorrectionFormShouldOfferTheVisitsOwnDateNotTheEarliestBookableDate repeats the STORED_DATE check of the preceding form test
+> - **doc-fit · contradiction 2** — "A correction follows the same rules as a booking." versus "A correction with no visit date is refused" while such a booking is recorded
+> - **doc-fit · noise 2** — Dateless booking versus correction is explained in the PRD open question, threat table, design Open Question 2, controller comment and test comment
+> - **doc-writing · clear 2** — "The correction route's missing-date refusal holds on correction only and is request shape under that row, outside this deviation."
+> - **doc-writing · concise 1** — "a correction gets the stored visit and attaches nothing, so the pet gains no visit"
+> - **doc-writing · exact 1** — "The scan misses some literals"
+> - **doc-writing · right-level 1** — system-design Open Question 2: "If the PRD refuses that booking too, the rule holds at every entry point and belongs on  Visit ."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

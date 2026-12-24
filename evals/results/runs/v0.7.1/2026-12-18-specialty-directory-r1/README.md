@@ -64,28 +64,54 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 2.75 (±0.25) | 3.75 (±0.25) | 3.75 (±0.25) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.52. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.83. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The inversion and both orderings sit in a pure, immutable  SpecialtyDirectory  record. Its static creator  fromSpecialtiesAndVets  keeps  VetController.showSpecialtyDirectory  thin: one delegation and a view name.  SpecialtyRepository  is package-private, read-only and minimal.  SpecialtyDirectoryTests  follow the principles: BDD names,  aSpecialty() / aVet()  named defaults, whole-object  isEqualTo  comparisons, and expectations derived as  HELEN + " " + LEARY .  SpecialtyRepositoryDouble  is a hand-written double. Weaknesses:  theSpecialtyDirectoryShouldCarryTheNavigationToOwnerSearchAndTheVetDirectory  tests the shared layout, not this feature. The controller test repeats collaborator content checks, and the VetControllerTests constant block ( FORM_TAG ,  NO_HOLDERS_ENTRY ) is noisy. The PRD (REQ-VET-003 with edge cases), the system-design contracts and package tree, and the ubiquitous-language entry are all updated consistently.
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsHoldersOnOnePage only checks containsString(HELEN_LEARY_DISPLAY_NAME) anywhere on the page, not under radiology
+> - **test-quality · gaps 2** — "Matched by id: the cached vets and the freshly read specialties are distinct instances"; every test shares one instance, and the integration test checks no holder
+> - **maintainability · test-coupling 1** — NO_HOLDERS_ENTRY = "\<li>none\</li>"; OWNER_SEARCH_LINK = "href=\"/owners/find\""
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldLeaveOutAVetHoldingNoSpecialty catches the same broken holder filter as theSpecialtyDirectoryShouldListASpecialtyHeldByNoVetWithNoHolders
+> - **doc-fit · noise 1** — "answers the inverse question: which veterinarians hold a given specialty" stands twice in prd.md, and again as "The inverse view" in the glossary
+> - **doc-writing · clear 1** — " Specialty  is reference data loaded through its own read-only repository, the same shape as  PetType "
+> - **doc-writing · exact 1** — "Simplest readable form, unpaged per REQ-VET-003"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 3.5
 
-> Design fits the vet package well.  SpecialtyDirectory  is a package-private immutable record whose static creator  fromSpecialtiesAndVets  does the inversion and both orderings. The controller handler only binds, delegates and selects the view.  SpecialtyRepository  is one read-only, package-private repository per root.  SpecialtyDirectoryTests  runs without the framework, uses behavior names and whole-object  isEqualTo  comparisons, and builds entities through  aSpecialty() / aVet()  defaults with named values.  SpecialtyRepositoryDouble  is a hand-written double. Weaknesses:  theSpecialtyDirectoryShouldCarryTheNavigationToOwnerSearchAndTheVetDirectory  asserts layout links that no change here could break. The web test repeats collaborator names already covered in the unit suite. The integration test overlaps the controller test. The PRD, system-design contracts and performance row, and the ubiquitous language are all updated consistently.
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsHoldersOnOnePage: containsString(HELEN_LEARY_DISPLAY_NAME) passes with Helen under the wrong specialty; the unit test catches the inversion
+> - **test-quality · gaps 2** — "Matched by id: the cached vets and the freshly read specialties are distinct instances"; tests share one instance, and the integration test checks no holder
+> - **maintainability · test-coupling 1** — NO_HOLDERS_ENTRY = "\<li>none\</li>" matches exact markup as text
+> - **doc-fit · missing 1** — PRD states "alphabetically by name" and "shown as having none" as settled; neither choice is recorded as an open question
+> - **doc-fit · noise 1** — "answers the inverse question: which veterinarians hold a given specialty" stands in PRD Context and the directory section, and again as "inverse view" in the glossary
+> - **doc-writing · clear 1** — "Unrecorded, treated as bounded: the clinic's veterinarians and specialties"
+> - **doc-writing · exact 1** — "Simplest readable form, unpaged per REQ-VET-003"
+> - **doc-writing · right-level 1** — "built by one pure static creator from the specialties and the veterinarians"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The design follows the catalog.  SpecialtyDirectory  is a package-private immutable record with one pure static creator,  fromSpecialtiesAndVets , which owns the inversion and both orderings. The controller only binds and delegates ( showSpecialtyDirectory ). The read-only  SpecialtyRepository  follows the  PetType  shape.  SpecialtyDirectoryTests  is strong: names follow the-Subject-Should-Outcome, data is named, whole-object  isEqualTo  comparisons are used, construction goes through the  aSpecialty() / aVet()  defaults, and no framework is booted.  VetControllerTests  adds a good hand-written  SpecialtyRepositoryDouble , but it repeats collaborator content checks (DENTISTRY/RADIOLOGY/SURGERY contains), the NO_HOLDERS_ENTRY markup check, and a layout-navigation test the slice does not own. It also copies production literals as constants (SPECIALTY_DIRECTORY_VIEW). Docs stay consistent across prd.md (REQ-VET-003), the system-design contracts and package tree, and ubiquitous-language.
+> - **design-fit · model 1** — private static boolean holds(Vet vet, Specialty specialty): a question about one Vet, reached through its collection instead of an operation on Vet
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsHoldersOnOnePage: containsString(HELEN_LEARY_DISPLAY_NAME) passes with Helen rendered under any specialty
+> - **test-quality · gaps 2** — "Matched by id: the cached vets and the freshly read specialties are distinct instances"; every test shares one Specialty instance, and the integration test checks no holder
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldShowNoneForASpecialtyHeldByNoVet: the unheld specialties are created only in setup()
+> - **maintainability · test-coupling 1** — NO_HOLDERS_ENTRY = "\<li>none\</li>" matches exact markup as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldCarryTheNavigationToOwnerSearchAndTheVetDirectory proves the shared layout's links, not directory behavior
+> - **doc-fit · missing 1** — "presents specialties alphabetically by name, and the veterinarians under each by last name": chosen by the author, yet not recorded as an open question
+> - **doc-fit · noise 1** — "answers the inverse question: which veterinarians hold a given specialty" stands in the PRD context and requirement, and again as "inverse view" in the glossary
+> - **doc-writing · exact 1** — "Simplest readable form, unpaged per REQ-VET-003"
+> - **doc-writing · right-level 1** — "built by one pure static creator from the specialties and the veterinarians" puts implementation detail in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -63,28 +63,60 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 3.75 (±0.25) | 3.75 (±1.5) | 2.5 (±1.25) | 2.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.79. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 3.75 · doc-fit 2.5 · doc-writing 2.75
 
-> SpecialtyController binds nothing and only delegates, with grouping/ordering lifted into an immutable record (SpecialtyDirectory.of, SPECIALTY_ORDER/VETERINARIAN_ORDER) — right layer, catalog-conformant naming, no rule added to the controller; minor drags are display formatting (Entry.fullNameOf) living in the domain value, a public SpecialtyRepository consumed only package-locally, and a new #{specialties}/#{vets} template surface with no bundle keys in the patch. Tests are behavior-named, four-phase, hand-written doubles (RecordedSpecialties/RecordedVeterinarians) over a mock framework, whole-object comparison via aDirectoryOf, with empty/single/duplicate-name boundaries; theSpecialtyDirectoryShouldPresentItsEntriesInAStableOrder holds two Act/Assert pairs, the nav test asserts raw href markup, and the first controller test doubles up model plus rendered content. Docs move everywhere they go stale: PRD REQ-VET-003, contracts rows, package line, vocabulary, and three recorded open questions.
+> - **test-quality · gaps 1** — .thenComparing(Vet::getId) — no test has two veterinarians with the same full name
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentItsEntriesInAStableOrder: the name hides the name, last-name, first-name and id rules it proves
+> - **maintainability · one-place 1** — ORDER BY specialty.name, specialty.id repeats SPECIALTY_ORDER = Comparator.comparing(Specialty::getName).thenComparing(Specialty::getId)
+> - **maintainability · test-coupling 1** — .andExpect(view().name("vets/specialtyList")) and DIRECTORY_MODEL_ATTRIBUTE = "specialtyDirectory" pin internal names
+> - **doc-fit · stale 1** — Every term here was extracted from persisted types, table names, seed data, message-bundle keys, and page text during the bootstrap survey.
+> - **doc-fit · contradiction 1** — then a sort per specialty; average O(S + H log H) time — code also runs .sorted(SPECIALTY_ORDER) and loops over all veterinarians
+> - **doc-fit · noise 2** — "reached by its address alone" / no link: PRD paragraph, done-when, open question, contracts row "no page links to it", controller Javadoc
+> - **doc-writing · clear 1** — Hash map keyed by specialty identity, then a sort per specialty; average O(S + H log H) time, O(S + H) space, for S specialties and H holdings
+> - **doc-writing · right-level 2** — Design overview: "Hash map keyed by specialty identity", "the seed holds three specialties and six veterinarians"; glossary: "entries came later"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 3.75 · maintainability 4 · doc-fit 3.75 · doc-writing 2.5
 
-> Placement is right: grouping lives in the immutable  SpecialtyDirectory  record (List.copyOf in both canonical constructors), so  SpecialtyController.showSpecialtyDirectory  only binds, delegates, and selects a view — no new controller rule. Naming matches the catalog and the vocabulary entries added to ubiquitous-language.md. Ordering is stated twice, though:  SpecialtyRepository.findSpecialties 's  ORDER BY specialty.name, specialty.id  is redundant against  SPECIALTY_ORDER , so a contributor could drop either unaware. Tests are behavior-named, four-phase, factory-built via  VetFixtures , and use hand-written  RecordedSpecialties / RecordedVeterinarians  instead of a mock framework; blemishes are  theSpecialtyDirectoryShouldPresentItsEntriesInAStableOrder  performing two acts with two assertions, and the ClinicServiceTests addition hardcoding seed names while shadowing  this.specialties . PRD, design contracts, and vocabulary all move with the change.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (only a test outside the vet package uses it)
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage asserts only model().attribute(...), never that the page renders all six specialties
+> - **test-quality · gaps 1** — .thenComparing(Vet::getId): no test has two veterinarians with the same full name
+> - **maintainability · one-place 1** — ORDER BY specialty.name, specialty.id repeats SPECIALTY_ORDER = comparing(Specialty::getName).thenComparing(Specialty::getId)
+> - **doc-fit · contradiction 1** — average O(S + H log H) time, O(S + H) space, for S specialties and H holdings
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under none" stands in the PRD prose, the PRD criteria and the Specialty directory glossary entry
+> - **doc-writing · clear 1** — Hash map keyed by specialty identity, then a sort per specialty; average O(S + H log H) time, O(S + H) space
+> - **doc-writing · concise 1** — It shows the Veterinarian directory's holdings the other way round and does not replace it.
+> - **doc-writing · right-level 2** — "Hash map keyed by specialty identity"; "the seed holds three specialties and six veterinarians"; "entries came later, from the PRD's own wording"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 3.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.5
 
-> Placement is right: grouping/ordering sits in the immutable  SpecialtyDirectory  record,  SpecialtyController.showSpecialtyDirectory  only reads, delegates and selects a view, and  SpecialtyRepository  follows the repository pattern and naming rules; types are package-private where possible. Two frictions: ordering is expressed twice (the  @Query ORDER BY specialty.name, specialty.id  plus  SPECIALTY_ORDER ), and  specialtyList.html  introduces  #{specialties} ,  #{name} ,  #{vets}  with no bundle entries in the patch, which the REQ-LANG-002 key-walking test named in system-design.md would catch. Tests are behavior-named, factory-backed ( VetFixtures ), hand-written doubles, whole-object comparisons, no phase comments;  theSpecialtyDirectoryShouldPresentItsEntriesInAStableOrder  bundles two acts and two asserts. Docs (PRD, design contracts, vocabulary, open questions) are consistently updated.
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId) has no visible effect: tied veterinarians yield identical name strings
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage asserts only the model attribute, never the rendered rows
+> - **test-quality · gaps 1** — th:text="#{specialties}" and column labels unproven; ORDER BY specialty.name, specialty.id tie unproven
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentItsEntriesInAStableOrder does not say which order it proves
+> - **maintainability · one-place 2** — "ORDER BY specialty.name, specialty.id" repeats SPECIALTY_ORDER; the directory re-sorts, so changing the query has no effect
+> - **maintainability · surprise 1** — void record(Specialty... specialties) { recorded.clear(); ... } replaces earlier records; record() with no argument means clear
+> - **maintainability · test-coupling 1** — not(containsString("href=\"" + SPECIALTY_DIRECTORY_ADDRESS)) matches markup as text
+> - **doc-fit · stale 1** — "Every term here was extracted from persisted types..." left standing, corrected only by the appended last sentence
+> - **doc-fit · contradiction 1** — "then a sort per specialty; average O(S + H log H) time" omits the code's .sorted(SPECIALTY_ORDER)
+> - **doc-fit · noise 2** — No-link rule stands in PRD prose, acceptance criterion, open question, contract row "no page links to it", and controller Javadoc
+> - **doc-writing · clear 1** — "It shows the Veterinarian directory's holdings the other way round and does not replace it."
+> - **doc-writing · concise 1** — "One specialty by its stored name and the full names of the veterinarians holding it." restates the record signature
+> - **doc-writing · right-level 2** — "the seed holds three specialties and six veterinarians"; "at  /specialties.html "; "entries came later... not part of that survey"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

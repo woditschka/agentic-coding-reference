@@ -39,28 +39,34 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 4 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.51. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.32. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix sits exactly where the catalog puts it:  int page = Math.max(requestedPage, 1);  in  processFindForm  is request normalization, which the Web controller row explicitly calls binding rather than a business rule, and the  requestedPage / page  split reads clearly. Docs move with it — new  [REQ-OWN-005]  plus a done-when row in prd.md and the OwnerController Implements cell in system-design.md; no visible claim is left stale. Tests are behavior-named and framework-level as the pyramid requires, but the parameterized  {0, -1}  case already covers the below-one class, so  theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne  proves nothing further, and  argThat(this::isFirstPage)  turns a stub into the assertion: a wrong page yields a null-page crash, not a readable failure.
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne repeats the page-zero clamp already proven by theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix clamps the bound parameter in the controller ( int page = Math.max(requestedPage, 1) ), exactly where the architecture brief places range normalization, with no logic pushed into the domain and no duplication. Tests are behavior-named in the prescribed school and reuse  anOwner() / george() . Two weaknesses:  theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne  re-exercises page 0 already covered by the  @ValueSource(ints = { 0, -1 })  case, adding a second test through the same equivalence class the Coverage section forbids; and  FIRST_PAGE = 1  mirrors the production default, so  FIRST_PAGE - 1  and  secondPage - FIRST_PAGE  read as arithmetic puzzles rather than derived expectations. Docs move completely:  REQ-OWN-005  with its done-when clause in prd.md and the  OwnerController  Implements column in system-design.md.
+> - **test-quality · readable 1** — argThat(pageable -> pageable.getPageNumber() == secondPage - FIRST_PAGE) hides the zero-based page index behind unexplained arithmetic
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne repeats the page 0 case; the clamp does not depend on lastName
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  Math.max(requestedPage, 1)  in  processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the explicit  name = "page"  with a  requestedPage / page  split reads clearly with no duplication. Docs move in step:  [REQ-OWN-005]  is added to the PRD narrative plus a Done-when row, and the  OwnerController  traceability row now lists it. Tests are BDD-named and phase-structured, but  theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne  re-runs page  FIRST_PAGE - 1  = 0, the same equivalence class the  @ValueSource(ints = { 0, -1 })  test already covers, and  argThat(this::isFirstPage)  encodes the expectation in a stub matcher rather than an observable outcome.
+> - **test-quality · readable 1** — argThat(pageable -> pageable.getPageNumber() == secondPage - FIRST_PAGE); the zero-based index conversion is left unexplained
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheFirstPageOfMatchesForPageBelowOne repeats the page-zero clamp already proven by the parameterized test
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

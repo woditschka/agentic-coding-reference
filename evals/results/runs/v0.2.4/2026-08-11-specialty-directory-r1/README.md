@@ -61,28 +61,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.25 (±0) | 3.5 (±0.25) | 4 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.68. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.53. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> SpecialtyController delegates the fold to SpecialtyDirectory.of, keeping the controller free of rules (Web controller row); SpecialtyDirectory is an immutable record with List.copyOf defensive copies, and SpecialtyRepository follows the Repository pattern and naming rules. SpecialtyDirectoryTests are framework-free unit tests, behavior-named (theSpecialtyDirectoryShouldOrderHoldersByLastNameThenFirstName), behind createSpecialty/createVetHolding factories with named IDs. Deductions: ClinicServiceTests.shouldFindAllSpecialtiesInNameOrder breaks the the{Subject}Should{Outcome} school and shadows the field with a local  specialties ; controller tests stub internals with @MockitoBean and assert raw markup (">none\<") and English message prose. noSpecialties lands in base plus nine locales, short of the eleven languages prd.md cites. Docs move fully: REQ-SPEC-001, three contract rows, provenance note, two open questions.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries): public, though only the package-private controller in the same package uses the type
+> - **test-quality · proof 2** — shouldFindAllSpecialtiesInNameOrder: "a query that lost its ORDER BY would read through that index and return the same sequence anyway"
+> - **test-quality · gaps 2** — th:if="${entry.holders.empty}", th:unless="${directory.entries.empty}": no test proves 'none', the empty message or table stays hidden; no-link rule untested
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage tests a record without pages and actually asserts that the given order is preserved
+> - **maintainability · surprise 1** — "The menu argument matches no navigation item on purpose": layout (~{::body},'specialties')
+> - **maintainability · test-coupling 1** — content().string(containsString(">none\<"))
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldHoldNoEntriesWhenTheClinicKnowsNoSpecialty repeats the no-specialty case the controller test already catches
+> - **doc-fit · noise 1** — No value equality on persistence entities is explained in system-design.md, the SpecialtyDirectory.of Javadoc and the createVetHolding Javadoc
+> - **doc-writing · clear 1** — "The order assertion is the weaker half of that guard against H2 specifically — the seeded schema indexes specialties.name, so a query that lost its ORDER BY"
+> - **doc-writing · concise 1** — "A veterinarian holding no specialty appears nowhere on the page — the page lists specialties, not the clinic's roster of veterinarians."
+> - **doc-writing · right-level 1** — system-design.md: "matching holders to specialties by identifier. The persistence entities carry no value equality."
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The fold lives in  SpecialtyDirectory.of  rather than the controller, so  SpecialtyController.showSpecialtyDirectory  only binds and selects a view — no new controller rule; constructor injection, package-private controller, repository read-only with a documented reason for skipping the  vets  cache. Tests are strong:  SpecialtyDirectoryTests  is framework-free, BDD-named, uses  createSpecialty / createVetHolding  factories and named ids, and its copy-making factory guards identity matching. Two deviations:  SpecialtyControllerTests  stubs both repositories with  @MockitoBean  where the policy wants a real or hand-written double first, and  shouldFindAllSpecialtiesInNameOrder  drops the  the{Subject}Should  form;  containsString(">none\<")  also asserts markup. Docs move fully: PRD REQ-SPEC-001 with done-when list, open questions, and three *(designed)* contract rows.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries), used only by the package-private SpecialtyController and same-package tests
+> - **test-quality · proof 2** — shouldFindAllSpecialtiesInNameOrder: "a query that lost its ORDER BY would read through that index and return the same sequence anyway"
+> - **test-quality · gaps 2** — No test proves 'none' is hidden for held specialties, the empty message is hidden when specialties exist, or that no page links here
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage asserts that the given input order is preserved, which the name does not say
+> - **maintainability · surprise 1** — "The menu argument matches no navigation item on purpose": layout (~{::body},'specialties')
+> - **maintainability · test-coupling 1** — content().string(containsString(">none\<")) and containsString("There are no specialties on record")
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldHoldNoEntriesWhenTheClinicKnowsNoSpecialty repeats the empty case proven by theSpecialtyDirectoryShouldReportNoneWhenTheClinicKnowsNoSpecialty
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · noise 1** — "The persistence entities carry no value equality" is explained in system-design.md, the SpecialtyDirectory.of Javadoc and the createVetHolding Javadoc
+> - **doc-writing · clear 1** — "The order assertion is the weaker half of that guard against H2 specifically — the seeded schema indexes specialties.name, so a query that lost..."
+> - **doc-writing · concise 1** — "The page only reads the directory; nothing on it changes a veterinarian or a specialty (NG-2)."
+> - **doc-writing · right-level 1** — system-design.md: "matching holders to specialties by identifier. The persistence entities carry no value equality."
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> The fold lives in  SpecialtyDirectory.of  (an immutable record with defensive copies), leaving  SpecialtyController.showSpecialtyDirectory  to bind, delegate, select a view — the Web controller row honored, and the rule unit-testable without the framework.  SpecialtyRepository  is read-only and its uncached choice is explained against the shared  vets  key. Tests are behavior-named, factory-built, phase-separated, and cover empty/unheld/multi-hold/order. Deductions:  shouldFindAllSpecialtiesInNameOrder  mirrors the method rather than a behavior and asserts bare seeded literals "dentistry"/"radiology";  createSpecialty  is duplicated in both new test classes instead of shared vocabulary;  containsString("There are no specialties on record")  hardcodes a message value. system-design marks the three new contracts *(designed)* "until the implementing code lands" — the code lands in this same patch, so those markers arrive stale.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) is public, though only the package-private SpecialtyController in the same package uses it
+> - **test-quality · proof 2** — shouldFindAllSpecialtiesInNameOrder: "a query that lost its ORDER BY would read through that index and return the same sequence anyway"
+> - **test-quality · gaps 2** — No test asserts 'none' or the noSpecialties message is absent when data exists, the table is hidden when empty, or that no page links here
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage tests the fold and its preserved input order, not a page
+> - **maintainability · surprise 1** — "The menu argument matches no navigation item on purpose": layout (~{::body},'specialties')
+> - **maintainability · test-coupling 1** — content().string(containsString(">none\<"))
+> - **doc-fit · noise 1** — The no-value-equality reason for matching by identifier stands in system-design.md, the SpecialtyDirectory.of Javadoc and the createVetHolding comment
+> - **doc-writing · clear 1** — "The order assertion is the weaker half of that guard against H2 specifically"
+> - **doc-writing · concise 1** — "The page only reads the directory; nothing on it changes a veterinarian or a specialty (NG-2)."
+> - **doc-writing · right-level 1** — system-design.md: "The persistence entities carry no value equality." is an implementation reason in a design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -63,28 +63,66 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.5 (±0) | 3.5 (±1) | 3.75 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.00. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The controller (SpecialtyController.java:36-42) only binds and delegates; the inversion lives in SpecialtyDirectory.of, a pure function unit-tested without the framework, so the new rule lands below the web layer and the ADR records the rejected inverse-mapping option. SpecialtyRepository extends Repository to deny writes — a nice minimal surface. Tests are behavior-named, phase-separated, built through VetFixtures factories with named constants, and compare whole entries via containsExactly. Weaker: SpecialtyControllerTests asserts raw markup literals (">none\<", "nav-link active", "specialties.html?page=") — Tier-3 values coupled to layout detail. specialtyList.html relies on #{specialties}/#{none} keys the patch never adds, and the trailing-space name concatenation is rough. Docs are complete: PRD requirement, open question, contracts table, package line, ADR index.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only production caller is the package-private SpecialtyController in the same package
+> - **design-fit · fit-for-purpose 1** — SpecialtyDirectoryEntry.toString: "this string is what an assertion failure or a debug log shows"; no production code uses it
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePageWithoutPaging uses only two specialties; truncating the list to a page of five would still pass
+> - **test-quality · gaps 2** — specialty.getId().equals(held.getId()) — every test shares one Specialty instance, so the id match needed for cached veterinarians is unproven; findSpecialties is only mocked
+> - **maintainability · one-place 2** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(BY_NAME)" in SpecialtyDirectory; changing the query order has no effect on the page
+> - **maintainability · test-coupling 1** — containsString(">none\<") and not(containsString("nav-link active")) match markup and a CSS class as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians catches nothing the KeepASpecialty and OrderItsEntries tests miss
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\]" stands although the change adds another open question
+> - **doc-fit · noise 1** — " Specialty  carries no mapping back to  Vet " in system-design, repeated in the ADR and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "Option 1 makes  Specialty  own a collection it does not own in the domain, and makes two eager many-to-many sides face each other."
+> - **doc-writing · concise 1** — "The page is reached only by requesting its own address" followed by "Nothing in the interface links to it and no navigation entry names it"
+> - **doc-writing · exact 1** — "pinning it on one layout-rendering page covers "no other page links to the directory" for all of them"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.25
 
-> Placement is exemplary: SpecialtyController delegates only (SpecialtyController.java:37-41), the inversion lives in a pure, unit-testable read model (SpecialtyDirectory.of), SpecialtyRepository extends Repository so no write method leaks, and an ADR records the rejected inverse mapping. Tests are behavior-named, factory-backed (VetFixtures.createAVet), and phase-separated, but SpecialtyControllerTests leans on @MockitoBean stubs and asserts markup detail (">none\<", "nav-link active") rather than behavior. SpecialtyDirectory.isSameSpecialty couples to identity-or-id because BaseEntity lacks equals — documented, still fragile; the read model is public though only the vet package uses it. Docs are near-complete (PRD, system-design contracts, ADR index), yet specialtyList.html introduces #{specialties}/#{none} with no message-bundle hunk, leaving the REQ-LANG-002 edge-case claim unbacked.
+> - **design-fit · boundaries 1** — public static SpecialtyDirectory of(Collection\<Specialty> specialties, Collection\<Vet> veterinarians) — its only callers are in the vet package
+> - **design-fit · fit-for-purpose 1** — SpecialtyDirectory equals, hashCode and toString overrides: no production code uses them, only a test's isEqualTo
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePageWithoutPaging uses two specialties; a page size of five would still pass
+> - **test-quality · gaps 2** — specialty.getId().equals(held.getId()) — every test shares one instance, so the cached-read id match is unproven; findSpecialties query is only mocked
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(BY_NAME)" in SpecialtyDirectory both state the specialty order
+> - **maintainability · test-coupling 1** — content().string(containsString(">none\<")) and not(containsString("nav-link active")) match markup as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians catches the same grouping defects as the keep-unheld and ordering tests
+> - **doc-fit · stale 1** — "ten further questions stay open" left standing although the patch adds an open question
+> - **doc-fit · noise 1** — The one-way mapping and in-memory derivation are explained in the ADR, the system-design paragraph and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "Option 1 makes  Specialty  own a collection it does not own in the domain, and makes two eager many-to-many sides face each other."
+> - **doc-writing · concise 1** — "Nothing in the interface links to it and no navigation entry names it" repeats "reached only by requesting its own address"
+> - **doc-writing · exact 1** — "pinning it on one layout-rendering page covers "no other page links to the directory" for all of them"
+> - **doc-writing · right-level 1** — "so NG-2 stands unchanged. It offers no search or filter, so NG-9 stands unchanged." — change commentary inside a requirement
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Layering is exemplary: SpecialtyController.showSpecialtyDirectory only binds and delegates, the inversion lives in the unit-testable SpecialtyDirectory.of, and SpecialtyRepository extends bare Repository so no write method is reachable; the read-model departure is justified in the new ADR. Tests are behavior-named, factory-built (VetFixtures.createAVet), phase-separated, and cover empty holders, unheld specialties, and render stability; they lose a point for two @MockitoBean repository stubs the principles call a conscious exception and for asserting raw HTML fragments (">none\<", "nav-link active"). Ordering is asserted twice (SpecialtyRepository's ORDER BY plus BY_NAME), and specialtyList.html introduces #{specialties}/#{none} with no message properties in the patch. Docs are thorough, but prd.md still says "ten further questions stay open" after an eleventh was added.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory; public record SpecialtyDirectoryEntry; their only production caller is the package-private SpecialtyController
+> - **design-fit · fit-for-purpose 1** — SpecialtyDirectoryEntry.toString(): "this string is what an assertion failure or a debug log shows"; no production code uses it
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePageWithoutPaging uses only two specialties, so paging at five per page would still pass
+> - **test-quality · gaps 2** — specialty.getId().equals(held.getId()): every test shares one instance, so id matching is unproven; findSpecialties() is only mocked
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(BY_NAME)" in SpecialtyDirectory both state the specialty order
+> - **maintainability · test-coupling 1** — containsString(">none\<") and not(containsString("nav-link active")) match markup as text
+> - **maintainability · test-weight 1** — theVetListShouldNotLinkToTheSpecialtyDirectory and theSpecialtyDirectoryShouldCarryTheSharedNavigationWithoutAnEntryOfItsOwn both catch the same shared-layout link
+> - **doc-fit · stale 1** — "ten further questions stay open" is left standing although the patch adds an open question
+> - **doc-fit · noise 1** — "derived in memory from the two repository reads" is repeated in the ADR, the system-design paragraph and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "Option 1 makes  Specialty  own a collection it does not own in the domain, and makes two eager many-to-many sides face each other."
+> - **doc-writing · concise 1** — "The page reads records and changes none, so NG-2 stands unchanged. It offers no search or filter, so NG-9 stands unchanged."
+> - **doc-writing · exact 1** — "Identity settles the common case; the stored id settles the rest."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

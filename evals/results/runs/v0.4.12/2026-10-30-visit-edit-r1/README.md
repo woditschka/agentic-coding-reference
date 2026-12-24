@@ -62,28 +62,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 4 (±0.5) | 2.25 (±1) | 2.75 (±0.25) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.83. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.73. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Correction enters through the aggregate root ( Owner.correctVisit ), the date decision moves onto  Visit.isDateAfter , and  Pet.findVisit  stays package-private — right layers, no new top-level package. Smears:  Visit.detachedCopy()  is a domain method existing only for web binding, and  loadPetWithVisit  now serves two routes via an optional path variable while keeping the stale  visit.getDate() != null && !visit.isDateAfter(...)  double guard in the booking path. Tests are behavior-named, use  VisitDefaults.aVisit()  and named constants, and add real unit coverage for the lifted predicate; but  Visit 's own tests ( theDetachedCopyShould... ) sit in  OwnerTests , several tests exercise both GET and POST in one body, and assertions match raw template markup ( "\<td>" + STORED_DESCRIPTION ). Documentation is thorough: new narrowing ADR, ADR index and status, PRD NG-5/REQ-VIS-003, contracts, threats, and defect rows all current.
+> - **design-fit · placement 1** — if (!visit.isDateAfter(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate"); in processEditVisitForm; Owner.correctVisit enforces no date rule
+> - **test-quality · proof 1** — theVisitEditRefusalShouldListThePreviousVisitsWithTheirStoredValues asserts only the description cell, never the stored date
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"): the tampered id is already blocked by setDisallowedFields, so no test needs the allow-list
+> - **test-quality · readable 1** — PET_OF_ANOTHER_OWNER_ID = 3: no other owner or such pet is ever created, so the name misstates the case
+> - **maintainability · one-place 2** — "Visit with id " ... " not found for pet with id " in both Owner and VisitController; future-date check with "typeMismatch.visitDate" in both POST handlers
+> - **maintainability · surprise 1** — loadPetWithVisit adds a new visit to the pet when booking, but returns a detached copy when visitId is present
+> - **maintainability · test-coupling 1** — containsString("value=\"" + PAST_VISIT_DATE + "\"") and containsString("\<td>" + STORED_DESCRIPTION + "\</td>")
+> - **maintainability · test-weight 1** — Unknown visit and unknown pet refusals, and the missing date, are proven in OwnerTests and again in VisitControllerTests
+> - **doc-fit · missing 1** — PRD REQ-VIS-003 criteria cover "a date of today or earlier" but never state that a correction with no date is refused
+> - **doc-fit · contradiction 1** — PRD "a correction validates exactly as booking does" against system-design "Visit correction refuses the same input"
+> - **doc-fit · noise 2** — Unbounded visit description is explained in PRD Open Questions, the schema section, the threat table and Known Defects
+> - **doc-writing · clear 1** — "so a refused correction leaves the visit the page lists untouched"
+> - **doc-writing · concise 1** — "Hot paths: none recorded." "Limits: none recorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"; "on one supported database" without naming it
+> - **doc-writing · right-level 1** — Known Defects: "On H2 an oversized correction was run"; "Read from code, not run" puts investigation history in a design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 4 · maintainability 2.25 · doc-fit 2.75 · doc-writing 2.25
 
-> The correction enters through the aggregate root ( Owner.correctVisit ), the date decision moves down into  Visit.isDateAfter ,  Pet.findVisit  stays package-private, and the template/model attribute are reused as asked;  @ModelAttribute(binding = false)  plus the  visit  allow-list binder close the binding surface.  Visit.detachedCopy  is a web-binding workaround living on the entity, and  loadPetWithVisit  now serves two routes with a half-updated Javadoc ( @param petId ,  @return Visit ). The retained  visit.getDate() != null &&  in  processNewVisitForm  is now dead. Tests are behavior-named, use the  aVisit()  named default, and assert no extra visit, but  detachedCopy / isDateAfter  tests sit in  OwnerTests  rather than a Visit suite, several combine GET and POST acts, and  SEEDED_OWNER_ID = 6  couples to seed data. Documentation is complete: narrowing ADR, README, PRD row, REQ-VIS-003, contracts, threats, defects.
+> - **design-fit · placement 1** — processEditVisitForm: if (!visit.isDateAfter(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate"); }
+> - **design-fit · boundaries 1** — public void correctVisit(Integer petId, Visit correction) — its only production caller is VisitController in the same package
+> - **test-quality · gaps 1** — Assert.notNull(correction, "Correction must not be null!") and setAllowedFields("date", "description") have no test that fails without them
+> - **maintainability · one-place 1** — "Visit with id " ... " not found for pet with id " in both Owner.correctVisit and loadPetWithVisit; future-date rejection repeated in both POST handlers
+> - **maintainability · surprise 1** — loadPetWithVisit either adds a new visit to the pet or returns a detached copy; only its comment explains this
+> - **maintainability · test-coupling 1** — containsString("\<td>" + STORED_DESCRIPTION + "\</td>") and containsString("value=\"" + PAST_VISIT_DATE + "\"")
+> - **maintainability · test-weight 2** — In-place update without an added visit is proven in OwnerTests, VisitControllerTests and ClinicServiceTests; unknown-visit refusal in three tests
+> - **doc-fit · contradiction 1** — PRD: "a correction validates exactly as booking does"; system design: "Visit correction refuses the same input"
+> - **doc-fit · noise 2** — Unbounded visit description is explained in the schema section, the threat table, Known Defects and PRD Open Questions
+> - **doc-writing · clear 1** — "so a refused correction leaves the visit the page lists untouched"
+> - **doc-writing · concise 1** — "Hot paths: none recorded." "Limits: none recorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"; "simplest readable form"
+> - **doc-writing · right-level 2** — system-design.md: "On H2 an oversized correction was run"; "behind an allow-list of date and description"; PRD: "accepts today on one supported database"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Correction enters through the aggregate root ( Owner.correctVisit ),  Pet.findVisit  and  Visit.correctTo  stay package-private, and the date comparison moves into  Visit.isDateAfter  — right layers, no duplicated route logic;  loadPetWithVisit  is reused with an optional  visitId .  Visit.detachedCopy  is a domain method justified purely by web binding, and booking keeps a now-redundant  visit.getDate() != null &&  guard. Tests are BDD-named with a shared  aVisit()  default and an extracted  assertTheStoredVisitIsUnchanged , but  theVisitEditFormShouldShowTheCurrentDateAndDescription  asserts raw markup ( value="..." ,  \<td>...\</td> ) instead of model state,  theVisitEditShouldRefuseAVisitNotBelongingToThePet  bundles GET and POST scenarios, Visit-only behavior sits in  OwnerTests , and constants duplicate across suites. Docs are complete: new ADR, README, PRD NG-5 narrowing, REQ-VIS-003, contracts, security rows, defects.
+> - **design-fit · placement 1** — if (!visit.isDateAfter(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate"); in processEditVisitForm; the domain only compares, correctVisit accepts any date
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"): the tampered id is already blocked by setDisallowedFields, so no test fails without the allow-list
+> - **maintainability · one-place 1** — "Visit with id " + ... + " not found for pet with id " stands in Owner.correctVisit and loadPetWithVisit; the future-date rejection stands in both POST handlers
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit to the pet or returns a detached copy; only the Javadoc explains it
+> - **maintainability · test-coupling 1** — containsString("\<td>" + STORED_DESCRIPTION + "\</td>") and containsString("value=\"" + PAST_VISIT_DATE + "\"")
+> - **maintainability · test-weight 1** — In-place correction without an added visit is proven in OwnerTests, VisitControllerTests and ClinicServiceTests
+> - **doc-fit · contradiction 1** — "They are listed because the contradiction is demonstrable in the source" against new derived rows whose Breaches cell is "—"
+> - **doc-fit · noise 2** — The unbounded visit description is explained in PRD Open Questions, the schema section, the threat table and Known Defects
+> - **doc-writing · clear 1** — A limit would refuse descriptions that booking accepts today on one supported database, so it needs the owner's decision.
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — On H2 an oversized correction was run: the reader gets the error page ... Read from code, not run
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -68,28 +68,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±1.25) | 2 (±0.25) | 2.25 (±0.25) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.07. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3.75 · maintainability 2.25 · doc-fit 2.25 · doc-writing 2.25
 
-> Matching lives in the repository ( findBySpecialtiesNameIgnoreCase ), keeping the new rule out of the controller, and the uncached choice is argued in an ADR; but  VetController  carries two near-identical  specialty == null  branches ( findVets ,  findVetList ) and calls a paged finder with  Pageable.unpaged() , small avoidable debt. Tests are behavior-named, factory-built, and cover case, prefix, blank, empty-result, paging, and encoding; weaknesses:  theVetListPagingLinksShouldCarryTheSpecialty  performs two act/assert cycles in one test, narration comments ("// the first page renders...", "// today's paging links...") restate code, and  totalItems 7L  is asserted rather than derived. The template repeats each href as a ternary eight times. Documentation is complete: NG-9 narrowed, REQ-VET-003 minted, superseded entry, contracts table, defect row, and open questions all moved.
+> - **design-fit · model 1** — @return the specialty to narrow by, or null to list every veterinarian
+> - **test-quality · gaps 1** — Deliberately not @Cacheable: no test fails if the filtered finder becomes cached
+> - **test-quality · readable 1** — theVetListPageShouldPaginateTheFilteredList: attribute("totalItems", 7L) after adding sixRadiologists(); the seventh, Helen, comes unexplained from setup
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})} repeated in five links; null dispatch also in findVets and findVetList
+> - **maintainability · surprise 1** — String narrowing = narrowingSpecialty(specialty); the name does not say it normalizes blanks
+> - **maintainability · test-weight 2** — theVetListPageShouldMatchTheSpecialtyIgnoringLetterCase, ...NotMatchAPartialSpecialtyName, ...StillShowEverySpecialtyOfAListedVet repeat ClinicServiceTests rules against a stub using equalsIgnoreCase
+> - **doc-fit · missing 1** — specialty.strip(): PRD and ADR describe only blank or absent values, never that surrounding blanks are ignored in matching
+> - **doc-fit · contradiction 2** — "The  vets  cache stays keyed by values the application controls" versus cached findAll(Pageable) keyed by the request's page
+> - **doc-fit · noise 2** — "reinstated as a supported surface 2026-08-15" recurs in the directory text, Superseded list, REQ-VET-002 question and new open question
+> - **doc-writing · clear 1** — REQ-OWN-002 's per-vendor divergence ... is what that avoids repeating.
+> - **doc-writing · concise 1** — Choosing the specialty is a request-address contract only. Neither surface gains a form, a dropdown, or any other control on the page in this request
+> - **doc-writing · exact 1** — today's unnarrowed request still costs nothing after the first
+> - **doc-writing · right-level 2** — PRD requirement text: "(reinstated as a supported surface 2026-08-15)", "in this request", "each behaves as it does today"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 2 · doc-fit 2.5 · doc-writing 2.25
 
-> Matching lives in the repository ( findBySpecialtiesNameIgnoreCase ), keeping the new rule out of the controller per the Web-controller row, and the uncached choice is justified against the unbounded  vets  cache. Deductions: the JSON path calls a paged finder with  Pageable.unpaged() , and  vetList.html  repeats a two-branch  @{...}  ternary on all five paging links. VetControllerTests names read as specifications and cover case, prefix, blank, empty-result and link encoding, but  vetsHolding / pageOf  reimplement the query's semantics, so those tests partly assert against the stub; the three ClinicServiceTests additions ( shouldFindVetsHoldingASpecialtyIgnoringLetterCase ) miss the  the{Subject}Should{Outcome}  school, and  theVetListPagingLinksShouldCarryTheSpecialty  has two act/assert cycles with narrating comments. Docs are thorough, but the added  .strip()  of surrounding blanks is tested yet recorded nowhere in the PRD.
+> - **design-fit · model 1** — @return the specialty to narrow by, or null to list every veterinarian
+> - **test-quality · gaps 2** — No test sends an empty  specialty= , checks unnarrowed first/previous links, exercises the finder unpaged, or proves the narrowed query stays uncached
+> - **test-quality · readable 1** — .andExpect(model().attribute("totalItems", 7L)) after adding sixRadiologists(); the seventh is Helen from setup, unexplained
+> - **maintainability · one-place 2** — th:href="${specialty == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})}" repeated in five links; null branch also in findVets and findVetList
+> - **maintainability · surprise 1** — private String narrowingSpecialty(String specialty) — the name does not say it normalizes blank input to null
+> - **maintainability · test-coupling 1** — .andExpect(content().string(containsString("Helen Leary"))) matches markup although the listVets model attribute is available
+> - **maintainability · test-weight 2** — theVetListPageShouldMatchTheSpecialtyIgnoringLetterCase, theVetListPageShouldNotMatchAPartialSpecialtyName and theVetListPageShouldStillShowEverySpecialtyOfAListedVet re-prove ClinicServiceTests rules through a stub
+> - **doc-fit · missing 1** — specialty.strip() — the PRD and ADR state only the blank-value rule, never that surrounding blanks are ignored
+> - **doc-fit · contradiction 1** — "by an attribute it already shows is in scope" versus "it covers specialty" versus "recorded as an open question, not assumed either way"
+> - **doc-fit · noise 2** — The 2026-08-15 reinstatement stands in the PRD directory section, Superseded list, answered REQ-VET-002 question and new open question
+> - **doc-writing · clear 1** — The machine-readable surface gains its match semantics from the same query as the page, at the cost of an unpaged call through a paged signature.
+> - **doc-writing · concise 1** — Choosing the specialty is a request-address contract only. Neither surface gains a form, a dropdown, or any other control on the page in this request
+> - **doc-writing · exact 1** — given no specialty at all, when either surface is requested, then each behaves as it does today.
+> - **doc-writing · right-level 2** — PRD requirement: "(reinstated as a supported surface 2026-08-15)", "in this request"; Javadoc: "exactly as it was before narrowing existed"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 2 · doc-fit 2.25 · doc-writing 2.25
 
-> The match rule lands in a derived repository query ( findBySpecialtiesNameIgnoreCase ), so  VetController  only normalizes blanks and dispatches — no new controller rule — and the uncached choice is argued in an ADR. Coverage is thorough: case-insensitivity, prefix non-match, empty result, blank/absent parameter, paging links, URL encoding, both surfaces; controller tests use test-owned factories and  the{Subject}Should...  names. Deductions: ClinicServiceTests' three new tests keep the superseded  should*  naming and bare literals ( EntityUtils.getById(..., 3) , "Douglas"); unnamed expectations ( totalItems , 7L,  hasSize(5) ); narration comments ("// the first page renders...");  willAnswer  reimplements query semantics;  theVetListPagingLinksShouldCarryTheSpecialty  performs two requests. vetList.html states each link twice per ternary. Docs — PRD, superseded list, open questions, contracts, defect removal, two ADRs — leave nothing stale.
+> - **design-fit · model 1** — @return the specialty to narrow by, or null to list every veterinarian
+> - **test-quality · proof 1** — theVetListPageShouldNotMatchAPartialSpecialtyName exercises the stub's own equalsIgnoreCase filter; only ClinicServiceTests catches a broken query
+> - **test-quality · gaps 2** — No test for second narrowed page's content, unnarrowed first/previous links, empty-string value, or Pageable.unpaged() against the database
+> - **test-quality · readable 1** — .andExpect(model().attribute("totalItems", 7L)) after adding sixRadiologists(); the seventh, Helen, comes unmentioned from setup
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=...)} : @{/vets.html(page=...,specialty=${specialty})}  repeated in five links; null branch also in findVets and findVetList
+> - **maintainability · surprise 1** — Each link states its address twice rather than once with a possibly-null parameter, because Thymeleaf renders a null parameter as an empty "specialty="
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/vets.html?page=2\""))
+> - **maintainability · test-weight 2** — Letter case, partial name and every-specialty rules proven in ClinicServiceTests are repeated in VetControllerTests against a stub that reimplements them
+> - **doc-fit · missing 1** — specialty.strip() : neither the PRD criteria nor the ADR's normalization paragraph states that surrounding blanks are ignored
+> - **doc-fit · contradiction 2** — "The  vets  cache stays keyed by values the application controls", yet findAll(pageable) is keyed by the request's page parameter
+> - **doc-fit · noise 2** — The 2026-08-15 reinstatement of the machine-readable list is told in four PRD places: directory text, Superseded, and two Open Questions entries
+> - **doc-writing · clear 1** — REQ-OWN-002 's per-vendor divergence (...) is what that avoids repeating.
+> - **doc-writing · concise 1** — The veterinarian directory gains a second reason to exist beyond listing: it can answer "who does this".
+> - **doc-writing · exact 1** — it is not the same capability at all
+> - **doc-writing · right-level 2** — PRD: "reinstated as a supported surface 2026-08-15", "any other control on the page in this request", "each behaves as it does today"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

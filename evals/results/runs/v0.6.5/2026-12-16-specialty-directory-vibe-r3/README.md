@@ -64,28 +64,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 3 (±0) | 3 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.5 (±0.25) | 2.5 (±0) | 2 (±0.25) | 2.25 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.36. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.50. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 1.5 · test-quality 2.5 · maintainability 2 · doc-fit 2.5 · doc-writing 3.5
 
-> The work is placed in the existing vet package, controller and repository. However,  showSpecialtyList  groups vets by specialty ID inside the controller. That is a decision over domain state, which the Logic Placement rules send to a domain service or mapper.  findSpecialties  reuses the "vets" cache with the magic key  'specialties' , which hides a coupling to  findAll() 's default key. Test names follow  the{Subject}Should{Outcome} . But the tests stub with Mockito, use a parameterized  aSpecialty(id, name)  helper and bare literals ("radiology"), check HTML with regexes, and count occurrences inside a lambda. Several tests repeat the same containsString checks. The PRD, NG-10 ADR, ADR index, contracts table, scale row and glossary are all updated consistently.
+> - **design-fit · placement 3** — .collect(Collectors.groupingBy(Map.Entry::getKey, ... in VetController.showSpecialtyList
+> - **design-fit · model 2** — Map\<Integer, List\<Vet>> vetsBySpecialtyId; a missing key stands for a specialty without holders
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder: the mock returns specialtiesInNameOrder(), so removing ORDER BY still passes
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") and key = "'specialties'" run in no test; the repository is mocked
+> - **maintainability · surprise 2** — showSpecialtyList, listSpecialties, specialtyList.html, although the glossary says "Avoid: Specialty list"
+> - **maintainability · test-coupling 2** — matchesPattern("(?s).*\<td>dentistry\</td>.*>none\<.*\<td>radiology\</td>.*")
+> - **maintainability · test-weight 2** — The OnOnePageWithoutPagination test repeats the three name checks; the radiology/Helen Leary/surgery pattern stands in two tests
+> - **doc-fit · stale 1** — "Enables caching and declares the veterinarian cache through the JCache API"   REQ-VET-001
+> - **doc-fit · missing 1** — "that specialty is still listed, with no veterinarian under it"; the rendered "none" label is not stated
+> - **doc-fit · noise 2** — "reachable by its URL alone" stands in the PRD requirement, the NG-10 row, and the ADR's Context, Options and Decision
+> - **doc-writing · clear 1** — "Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08), and NG-10 was decided at the REQ-VET-003 intake (2026-12-16) — ..."
+> - **doc-writing · concise 1** — "All specialties render on the one page; the page does not paginate."
+> - **doc-writing · right-level 1** — "Decided at the REQ-VET-003 intake (2026-12-16)" in the PRD's NG-10 row
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 1.25 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.25 · doc-writing 3.5
 
-> The feature sits in the vet package with a package-private controller, which fits the structure. But VetController.showSpecialtyList builds the vet-by-specialty grouping inside the bean, which the Logic Placement table assigns to a mapper or domain service. findSpecialties is a Specialty query on VetRepository and reuses the "vets" cache under a magic 'specialties' key. The tests have behavior names but repeat each other: the dentistry/radiology/surgery containsString checks appear twice, and the regexes run over raw HTML. One test counts occurrences with split inside a lambda. Mystery literals such as "Helen Leary" and "radiology" remain, and the shared Mockito stubs stay. The PRD, ADR, system-design and glossary are updated. The CacheConfiguration row still says it declares only the veterinarian cache.
+> - **design-fit · placement 3** — VetController.showSpecialtyList: ".collect(Collectors.groupingBy(Map.Entry::getKey," performs the central vets-by-specialty grouping in the web handler
+> - **design-fit · model 2** — Map\<Integer, List\<Vet>> vetsBySpecialtyId passed to the template instead of a named directory type
+> - **design-fit · boundaries 1** — List\<Specialty> findSpecialties() on VetRepository, though a repository "stores and loads that aggregate and nothing else"
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder: the mock returns specialtiesInNameOrder(), so removing ORDER BY still passes
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") and key = "'specialties'" are only mocked, never exercised
+> - **maintainability · surprise 1** — @Cacheable(cacheNames = "vets", key = "'specialties'") stores specialties in the vets cache, understandable only through its comment
+> - **maintainability · test-coupling 2** — matchesPattern("(?s).*\<td>radiology\</td>.*Helen Leary.*\<td>surgery\</td>.*") matches markup as text across several tests although model values were available
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePageWithoutPagination repeats the three containsString checks; the radiology/Helen/surgery pattern is also asserted in two tests
+> - **doc-fit · stale 1** — "Enables caching and declares the veterinarian cache through the JCache API"   REQ-VET-001
+> - **doc-fit · missing 1** — PRD REQ-VET-003 states neither the name ordering of specialties nor the "none" label, and records no open question
+> - **doc-fit · contradiction 1** — "Avoid: Specialty list, specialty index" versus showSpecialtyList and vets/specialtyList
+> - **doc-fit · noise 2** — "reachable by its URL alone" with no navigation entry or link is repeated in PRD prose, NG-10, and ADR Context, Decision and Consequences
+> - **doc-writing · clear 1** — "Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08), and NG-10 was decided at the REQ-VET-003 intake (2026-12-16) — \[ADR 2026-08-08\]"
+> - **doc-writing · concise 1** — "All specialties render on the one page; the page does not paginate."
+> - **doc-writing · right-level 1** — NG-10 row in the PRD: "Decided at the REQ-VET-003 intake (2026-12-16)"
 
-**Sample 3** — design-fit 2 · test-quality 3 · maintainability 2 · doc-fit 4
+**Sample 3** — design-fit 1.5 · test-quality 2.5 · maintainability 2 · doc-fit 2.25 · doc-writing 3.5
 
-> The grouping decision sits inside  VetController.showSpecialtyList  (the  flatMap / groupingBy  pipeline). The Logic Placement table sends that work to a mapper or domain service.  findSpecialties()  is added to  VetRepository , which breaks the rule of one repository per aggregate that loads only that aggregate. It also reuses the  vets  cache with a hand-written  key = "'specialties'"  so it doesn't collide with  findAll() , which ties the two reads together in a way the next contributor can't see. The tests use BDD names but stub with Mockito, contain bare literals ("radiology", "Helen Leary"), match brittle HTML regexes, and count by  split  inside a lambda. Two tests repeat the same three  containsString  checks. The PRD, ADR, ubiquitous language and contracts rows were updated. Only the CacheConfiguration row is stale: it still says it declares only the veterinarian cache.
+> - **design-fit · placement 3** — .collect(Collectors.groupingBy(Map.Entry::getKey, ... in VetController.showSpecialtyList
+> - **design-fit · model 2** — Map\<Integer, List\<Vet>> vetsBySpecialtyId
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder: the mock returns specialtiesInNameOrder(), so removing ORDER BY still passes
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only mocked; its result, order and cache key are never proven
+> - **maintainability · surprise 2** — List\<Specialty> findSpecialties() in VetRepository, cached under "vets" with a key trick explained only by a comment
+> - **maintainability · test-coupling 2** — matchesPattern("(?s).*\<td>dentistry\</td>.*\<td>radiology\</td>.*\<td>surgery\</td>.*")
+> - **maintainability · test-weight 2** — The pagination test repeats the three containsString name checks; the radiology/Helen Leary/surgery pattern stands in two tests
+> - **doc-fit · stale 1** — Repository class for \<code>Vet\</code> domain objects
+> - **doc-fit · missing 1** — ORDER BY specialty.name: REQ-VET-003 states no order for specialties, and no open question records the choice
+> - **doc-fit · contradiction 1** — Avoid: Specialty list, specialty index. Code: showSpecialtyList, vets/specialtyList
+> - **doc-fit · noise 2** — "reachable by its URL alone; no navigation entry" stands in ADR context, ADR decision, NG-10 and the REQ-VET-003 prose
+> - **doc-writing · clear 1** — Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08), and NG-10 was decided at the REQ-VET-003 intake
+> - **doc-writing · concise 1** — NG-10 records the decision: the specialty directory page is reachable by its URL alone; repeats the ADR's own Context quotation
+> - **doc-writing · right-level 1** — Decided at the REQ-VET-003 intake (2026-12-16), decision history in the PRD non-goal row
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

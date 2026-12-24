@@ -16,6 +16,51 @@
     "insertions": 304,
     "src_files_changed": 15
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4463,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The future-date rule moves out of the controller into `Visit.hasFutureDate(today)`, and lookup goes through a package-private `Pet.findVisit`, both good seams. The controller still copies fields with setters (`booked.setDate`/`setDescription`) instead of calling a named correction operation. It also changes existing not-found handling to `ResponseStatusException` without being asked. `@InitBinder` reads an optional `visitId` path variable to make `date` required only when editing, which is hidden coupling. `visit.setId(booked.getId())` exists only to drive the template's `new` flag. The tests use BDD names, with helpers placed between tests. `VisitEditTests` and `VisitDateTests` sit as extra top-level classes in one file and rely on seed IDs (1 and 2). There is a stray blank line in `theCorrectionShouldRejectAnOmittedDate`. The docs and ADRs are updated, but the NG-5 row lost its rationale text.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Design: the lookup sits on the aggregate as package-private `Pet.findVisit`, and the future-date check moves to `Visit.hasFutureDate(today)`, so both are unit-testable. The shared `hasVisitErrors` removes duplication between the create and edit flows. The controller still copies fields with setters (`booked.setDate/setDescription`). `@InitBinder` makes `date` required only when `visitId` is present, a subtle switch. Tests: `the\u2026Should\u2026` names, a real Spring context and no new mocks. But the unit `VisitDateTests` sits in the controller test file. Bare ids (`OWNER_ID = 1`, `otherOwnerId = 2`, `forgedId = \"-1\"`) and HTML regex assertions remain, and the Spanish-label test goes beyond the request. Docs: the ADR, ADR index, PRD and system-design are all updated. The NG-5 row loses its rationale text.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The change lands in sensible places. `Pet.findVisit` is a package-private lookup on the aggregate, and the future-date rule moves out of the controller into `Visit.hasFutureDate(today)`, with a table-driven unit test in `VisitDateTests`. The edit tests drive a real database through MockMvc, use no mocks, and follow `the\u2026Should\u2026` names. Weaknesses: both test classes are crammed into `VisitControllerTests.java`, helper methods sit between tests, and the regex checks on rendered HTML are brittle. In the controller, `visit.setId(booked.getId())` only makes the template show 'Update', the `@InitBinder` reads a path variable to require the date, and the imports are out of order. Docs: the new ADR, the README index, PRD REQ-VIS-003 and the system-design rows are all updated. The NG-5 row lost its written rationale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 1,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-19T02:39:40+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -43,46 +88,440 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4463,
+    "cost_usd": 0.6133,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 3.0,
+      "doc_fit": 3.75,
+      "doc_writing": 4.0,
+      "maintainability": 3.5,
+      "test_quality": 2.25
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The future-date rule moves out of the controller into `Visit.hasFutureDate(today)`, and lookup goes through a package-private `Pet.findVisit`, both good seams. The controller still copies fields with setters (`booked.setDate`/`setDescription`) instead of calling a named correction operation. It also changes existing not-found handling to `ResponseStatusException` without being asked. `@InitBinder` reads an optional `visitId` path variable to make `date` required only when editing, which is hidden coupling. `visit.setId(booked.getId())` exists only to drive the template's `new` flag. The tests use BDD names, with helpers placed between tests. `VisitEditTests` and `VisitDateTests` sit as extra top-level classes in one file and rely on seed IDs (1 and 2). There is a stray blank line in `theCorrectionShouldRejectAnOmittedDate`. The docs and ADRs are updated, but the NG-5 row lost its rationale text.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Pet.findVisit matches only a visit of the selected pet by id",
+            "proven_by": "theCorrectionShouldRefuseAnotherPetsVisit"
+          },
+          {
+            "condition": "A visit missing from the pet returns 404",
+            "proven_by": "theCorrectionShouldRefuseAnotherPetsVisit"
+          },
+          {
+            "condition": "An unknown owner returns 404 instead of IllegalArgumentException",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A pet not belonging to the owner returns 404 instead of IllegalArgumentException",
+            "proven_by": "none"
+          },
+          {
+            "condition": "hasFutureDate accepts only dates after today",
+            "proven_by": "theVisitDateShouldBeFutureOnlyAfterToday"
+          },
+          {
+            "condition": "hasFutureDate treats a null date as invalid, so booking refuses a blank date",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Date is a required field when visitId is present",
+            "proven_by": "theCorrectionShouldRejectAnOmittedDate"
+          },
+          {
+            "condition": "A correction dated today is rejected and the visit stays unchanged",
+            "proven_by": "theCorrectionShouldRejectToday"
+          },
+          {
+            "condition": "A correction with a blank description is rejected and the visit stays unchanged",
+            "proven_by": "theCorrectionShouldRejectABlankDescription"
+          },
+          {
+            "condition": "A submitted id cannot change the visit's identity",
+            "proven_by": "theCorrectionShouldUpdateTheBookedVisitInPlace"
+          },
+          {
+            "condition": "The edit GET ignores request parameters and shows stored values",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "A valid correction updates in place, adds no visit, and redirects",
+            "proven_by": "theCorrectionShouldUpdateTheBookedVisitInPlace"
+          },
+          {
+            "condition": "The button reads Update Visit for a booked visit",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "The button still reads Add Visit for a new visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A redisplayed invalid edit form keeps its id and the Update label",
+            "proven_by": "none"
+          },
+          {
+            "condition": "The owner page offers no visit edit link",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "Staff can correct either field under the same rules as a new visit.",
+            "why_false": "The binder requires a submitted date only when visitId is present; booking falls back to the default date when it is omitted."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "booked.setDate(visit.getDate()); booked.setDescription(visit.getDescription()); in the controller, bypassing the Owner aggregate root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerPageShouldOmitTheVisitEditLink: doesNotContain(editUrl) matches only the absolute URL, so a relative edit link would pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "visit.setId(booked.getId()) on redisplay, the unknown owner and pet 404s, and the blank date refusal on booking have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThat(pet.getVisits()).singleElement() relies on seeded pet 1 having no visits, which the test never states",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "hasVisitErrors reads as a query but calls result.rejectValue; setAllowedFields also calls setRequiredFields(\"date\")",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsPattern(\"<input[^>]*name=\\\"date\\\"[^>]*value=\\\"\" depends on attribute order in the markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "| NG-5 | Cancelling a booked visit | **ADR:** [Visit cancellation] leaves the Rationale column without a reason; refusal of another pet's visit is also absent from the PRD",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Staff can correct either field under the same rules as a new visit\" versus setRequiredFields(\"date\") only when visitId != null",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Pets per owner and visits per pet unrecorded, treated as bounded\"; \"Accepted for NG-4. Visit cancellation supersedes NG-5.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Design: the lookup sits on the aggregate as package-private `Pet.findVisit`, and the future-date check moves to `Visit.hasFutureDate(today)`, so both are unit-testable. The shared `hasVisitErrors` removes duplication between the create and edit flows. The controller still copies fields with setters (`booked.setDate/setDescription`). `@InitBinder` makes `date` required only when `visitId` is present, a subtle switch. Tests: `the\u2026Should\u2026` names, a real Spring context and no new mocks. But the unit `VisitDateTests` sits in the controller test file. Bare ids (`OWNER_ID = 1`, `otherOwnerId = 2`, `forgedId = \"-1\"`) and HTML regex assertions remain, and the Spanish-label test goes beyond the request. Docs: the ADR, ADR index, PRD and system-design are all updated. The NG-5 row loses its rationale text.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Visit is looked up by id within the named pet, else 404",
+            "proven_by": "theCorrectionShouldRefuseAnotherPetsVisit"
+          },
+          {
+            "condition": "Unknown owner now answers 404, for creation too",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet missing from owner now answers 404, for creation too",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit date must be after today",
+            "proven_by": "theVisitDateShouldBeFutureOnlyAfterToday; theCorrectionShouldRejectToday"
+          },
+          {
+            "condition": "Null date is not future, so a blank date on creation is refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Date is a required field when visitId is present",
+            "proven_by": "theCorrectionShouldRejectAnOmittedDate"
+          },
+          {
+            "condition": "Omitted date on creation still takes the default when visitId is absent",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Only date and description bind to the visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner and pet are never bound from request input (binding = false)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit GET shows the stored visit and ignores query parameters",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Blank description is refused on edit",
+            "proven_by": "theCorrectionShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Future-date error is added only when date has no error yet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Successful edit updates in place and redirects",
+            "proven_by": "theCorrectionShouldUpdateTheBookedVisitInPlace"
+          },
+          {
+            "condition": "Rejected edit restores the id so the form stays in update mode",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Button reads Update Visit for a booked visit",
+            "proven_by": "theEditFormShouldShowTheBookedVisit; theEditFormShouldShowTheUpdateButtonInSpanish"
+          },
+          {
+            "condition": "Button still reads Add Visit for a new visit",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "Staff can correct either field under the same rules as a new visit.",
+            "why_false": "The binder requires a date only when visitId is present; creation with an omitted date keeps the constructor's default."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "booked.setDate(visit.getDate()); booked.setDescription(visit.getDescription()); in the controller, bypassing the Owner root and any named correction operation",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerPageShouldOmitTheVisitEditLink: doesNotContain(editUrl) checks only the absolute URL, so a relative edit link would pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "visit.setId(booked.getId()) after rejection, the blank date on creation, and the new owner and pet 404 responses have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThat(pet.getVisits()).singleElement() relies on seeded pet 1 having no visits, which the test never states",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "private boolean hasVisitErrors(...) also calls result.rejectValue(\"date\", \"typeMismatch.visitDate\"), so the query name hides a mutation",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": ".containsPattern(\"<input[^>]*name=\\\"date\\\"[^>]*value=\\\"\" ...) depends on attribute order in the markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionShouldRejectToday repeats the \"0, false\" boundary case of VisitDateTests at full application level",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "| NG-5 | Cancelling a booked visit | **ADR:** ... | gives no reason in the Rationale column; the PRD omits refusal of another pet's visit",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Staff can correct either field under the same rules as a new visit\" versus setRequiredFields(\"date\") only when visitId != null",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"NG-5 excludes cancellation alone.\" can be read as cancellation being the exception to NG-5",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The change lands in sensible places. `Pet.findVisit` is a package-private lookup on the aggregate, and the future-date rule moves out of the controller into `Visit.hasFutureDate(today)`, with a table-driven unit test in `VisitDateTests`. The edit tests drive a real database through MockMvc, use no mocks, and follow `the\u2026Should\u2026` names. Weaknesses: both test classes are crammed into `VisitControllerTests.java`, helper methods sit between tests, and the regex checks on rendered HTML are brittle. In the controller, `visit.setId(booked.getId())` only makes the template show 'Update', the `@InitBinder` reads a path variable to require the date, and the imports are out of order. Docs: the new ADR, the README index, PRD REQ-VIS-003 and the system-design rows are all updated. The NG-5 row lost its written rationale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Date is a required field only when a visitId is present",
+            "proven_by": "theCorrectionShouldRejectAnOmittedDate"
+          },
+          {
+            "condition": "Only date and description bind into the submitted visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unknown owner returns 404 instead of IllegalArgumentException",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unknown pet, or pet of another owner, returns 404",
+            "proven_by": "none"
+          },
+          {
+            "condition": "POST for a visit not belonging to the pet returns 404",
+            "proven_by": "theCorrectionShouldRefuseAnotherPetsVisit"
+          },
+          {
+            "condition": "GET for a visit not belonging to the pet returns 404",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET edit ignores request parameters and shows stored values",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Date must be after today",
+            "proven_by": "theVisitDateShouldBeFutureOnlyAfterToday, theCorrectionShouldRejectToday"
+          },
+          {
+            "condition": "Null date counts as not future, so booking with a cleared date is refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Future-date error is skipped when the date already has an error",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description is rejected on correction",
+            "proven_by": "theCorrectionShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Valid correction updates the visit in place and redirects",
+            "proven_by": "theCorrectionShouldUpdateTheBookedVisitInPlace"
+          },
+          {
+            "condition": "Failed correction restores the visit id so the form stays in edit mode",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Submit button reads Update Visit when editing",
+            "proven_by": "theEditFormShouldShowTheBookedVisit, theEditFormShouldShowTheUpdateButtonInSpanish"
+          },
+          {
+            "condition": "Submit button still reads Add Visit when creating",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 2.75,
+        "doc_writing": 5.0,
+        "false_statements": [
+          {
+            "statement": "Staff can correct either field under the same rules as a new visit.",
+            "why_false": "An omitted date is refused on correction through setRequiredFields, while a new visit silently takes tomorrow's default date."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "booked.setDate(visit.getDate()); booked.setDescription(visit.getDescription()); in the controller, bypassing the Owner aggregate root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerPageShouldOmitTheVisitEditLink: doesNotContain(editUrl) matches only the absolute path; an edit link with a relative href would pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "visit.setId(booked.getId()) on failure, the null-date refusal for new bookings, and the owner and pet 404s have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThat(pet.getVisits()).singleElement() relies on seeded pet 1 having no visits, which the test never states",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; now stands as a literal in four handler returns",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "private boolean hasVisitErrors(Visit visit, BindingResult result) reads as a query but calls result.rejectValue",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsPattern(\"<input[^>]*name=\\\"date\\\"[^>]*value=\\\"\" ...) depends on attribute order in the markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionShouldRejectToday proves again the today boundary covered by VisitDateTests \"0, false\"",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-5 rationale cell holds only an ADR link; PRD omits refusal of another pet's visit and of a cleared booking date",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Staff can correct either field under the same rules as a new visit\" versus if (visitId != null) dataBinder.setRequiredFields(\"date\")",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.25
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 1,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.5,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-19-visit-edit-codex-r1",

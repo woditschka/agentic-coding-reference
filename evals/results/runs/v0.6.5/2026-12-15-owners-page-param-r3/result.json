@@ -28,6 +28,51 @@
     "insertions": 71,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4069,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is one line, `int page = Math.max(requestedPage, 1);`, in `processFindForm`. That is request-parameter normalization, which the Web controller row classes as binding, so it sits at the right layer. Renaming the parameter with `name = \"page\"` keeps the URL contract. The tests use BDD names and the MockMvc harness. However, four web tests cover a one-line predicate. Two of them, single-match redirect and not-found, rerun existing branches, which the Coverage section calls proof of nothing further. Bare literals remain: \"Franklin\", \"Unknown Surname\", `ints = { 0, -1 }`, and a local `secondPage = 2`. `PAGE_ZERO` and `FIRST_PAGE_INDEX` both equal 0, which blurs their roles. Docs are kept current: the PRD adds REQ-OWN-005 with done-when criteria, and the system-design traceability row is updated.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix `int page = Math.max(requestedPage, 1);` sits in `OwnerController.processFindForm`. The principles count normalizing a request parameter as binding, so the web layer is the right home. The `name = \"page\"` rename keeps the URL contract. Test names follow `the{Subject}Should{Outcome}`, and the MockMvc tests check observable outcomes. However, four tests cover a one-line clamp. The single-match and no-match tests repeat the same class, against the Coverage rule. Bare literals `\"Franklin\"`, `\"Unknown Surname\"` and `{ 0, -1 }` are mystery values. `FIRST_PAGE` copies the production default. `argThat(isRequestFor(...))` adds Mockito stubbing that new tests should avoid. The PRD adds REQ-OWN-005 with done-when criteria, and the system-design trace row is updated, so no stale claim remains.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix, `int page = Math.max(requestedPage, 1);`, is in the controller. The principles count normalizing a request parameter as binding rather than a business rule, so this is the right layer, and the change is minimal. Tests use BDD names and the web harness. However, `isRequestFor`/`argThat` adds new Mockito stubbing where an observable outcome would do. Literals such as \"Franklin\", \"Unknown Surname\" and `{ 0, -1 }` are unnamed mystery values. `PAGE_ZERO` repeats a value already in the ValueSource. The single-match and no-match tests run the same clamping class through branches the controller already had, which is repetition the Coverage rules discourage. The PRD adds REQ-OWN-005 with acceptance criteria, and system-design.md traces it to OwnerController, so no visible claim goes stale.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-15T00:17:36+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,46 +97,166 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4069,
+    "cost_usd": 0.4328,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is one line, `int page = Math.max(requestedPage, 1);`, in `processFindForm`. That is request-parameter normalization, which the Web controller row classes as binding, so it sits at the right layer. Renaming the parameter with `name = \"page\"` keeps the URL contract. The tests use BDD names and the MockMvc harness. However, four web tests cover a one-line predicate. Two of them, single-match redirect and not-found, rerun existing branches, which the Coverage section calls proof of nothing further. Bare literals remain: \"Franklin\", \"Unknown Surname\", `ints = { 0, -1 }`, and a local `secondPage = 2`. `PAGE_ZERO` and `FIRST_PAGE_INDEX` both equal 0, which blurs their roles. Docs are kept current: the PRD adds REQ-OWN-005 with done-when criteria, and the system-design traceability row is updated.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page values below 1 are raised to the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "Page values of 1 or above stay unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to the renamed argument requestedPage",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [
+          {
+            "statement": "given a page numbered 1 or above, when the search runs, then that page of matches is listed",
+            "why_false": "A search with one match redirects to the owner and one with none shows the find form, so no page is listed."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowFirst and theOwnerSearchShouldReportNoOwnerFoundForPageBelowFirst catch the same missing clamp as the parameterized listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"given a page numbered 1 or above, when the search runs, then that page of matches is listed\" ignores the single-match and no-match outcomes",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix `int page = Math.max(requestedPage, 1);` sits in `OwnerController.processFindForm`. The principles count normalizing a request parameter as binding, so the web layer is the right home. The `name = \"page\"` rename keeps the URL contract. Test names follow `the{Subject}Should{Outcome}`, and the MockMvc tests check observable outcomes. However, four tests cover a one-line clamp. The single-match and no-match tests repeat the same class, against the Coverage rule. Bare literals `\"Franklin\"`, `\"Unknown Surname\"` and `{ 0, -1 }` are mystery values. `FIRST_PAGE` copies the production default. `argThat(isRequestFor(...))` adds Mockito stubbing that new tests should avoid. The PRD adds REQ-OWN-005 with done-when criteria, and the system-design trace row is updated, so no stale claim remains.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 before the listing query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to the renamed argument requestedPage",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Page below 1 with a single match still redirects to the owner",
+            "proven_by": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowFirst"
+          },
+          {
+            "condition": "Page below 1 with no match still reports notFound",
+            "proven_by": "theOwnerSearchShouldReportNoOwnerFoundForPageBelowFirst"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [
+          {
+            "statement": "given a page numbered 1 or above, when the search runs, then that page of matches is listed",
+            "why_false": "A search with exactly one match redirects to the owner's record, and one with no match shows the find form; neither lists a page."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowFirst and theOwnerSearchShouldReportNoOwnerFoundForPageBelowFirst catch the same missing clamp as the parameterized listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "given a page numbered 1 or above, when the search runs, then that page of matches is listed",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix, `int page = Math.max(requestedPage, 1);`, is in the controller. The principles count normalizing a request parameter as binding rather than a business rule, so this is the right layer, and the change is minimal. Tests use BDD names and the web harness. However, `isRequestFor`/`argThat` adds new Mockito stubbing where an observable outcome would do. Literals such as \"Franklin\", \"Unknown Surname\" and `{ 0, -1 }` are unnamed mystery values. `PAGE_ZERO` repeats a value already in the ValueSource. The single-match and no-match tests run the same clamping class through branches the controller already had, which is repetition the Coverage rules discourage. The PRD adds REQ-OWN-005 with acceptance criteria, and system-design.md traces it to OwnerController, so no visible claim goes stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1 (Math.max)",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "Page value of 1 or above stays unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Page below 1 with a single match redirects to that owner",
+            "proven_by": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowFirst"
+          },
+          {
+            "condition": "Page below 1 with no match reports notFound",
+            "proven_by": "theOwnerSearchShouldReportNoOwnerFoundForPageBelowFirst"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [
+          {
+            "statement": "given a page numbered 1 or above, when the search runs, then that page of matches is listed",
+            "why_false": "A search with one match redirects to the owner, and one with none reports notFound; neither lists a page."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowFirst and theOwnerSearchShouldReportNoOwnerFoundForPageBelowFirst catch the same missing clamp as the parameterized listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "given a page numbered 1 or above, when the search runs, then that page of matches is listed",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-15-owners-page-param-r3",

@@ -69,28 +69,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 2.5 (±0.5) | 3.5 (±0) | 3.75 (±0.25) | 2.75 (±0.75) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.45. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.93. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 3.5 · doc-fit 3.75 · doc-writing 2.75
 
-> The change sits in the right layers. VetController only normalizes the blank filter ( specialtyFilter ), and the derived queries  findDistinctBySpecialtiesNameIgnoreCase  keep matching in VetRepository, bypassing the cache. It adds some noise:  specialtyParameter  is passed as a list to drive the template, and two comments narrate the code ("this is binding, not a business rule"). The tests use BDD names and cover the edge cases, but they lean on seed data (DOUGLAS, SURGEONS=2) and on the hidden findAll stub for ALL_VETS. Two tests only echo stubbed totals, the partial-name test has two acts, and the hard-coded href strings are brittle. The docs are thorough: ADR, PRD NG-9 row and preamble, REQ-VET-003/004, the superseded entry, the contracts table, the defects row removal and the glossary entry are all current.
+> - **design-fit · fit-for-purpose 1** — private static final String SURGERY = "surgery"; is declared in ClinicServiceTests and no test uses it
+> - **test-quality · proof 1** — theVetPageShouldIgnoreAnEmptyOrSpacesOnlySpecialtyFilter: unstubbed filtered query returns null, falling back to findAll; only the JSON twin catches a broken blank check
+> - **test-quality · gaps 2** — containsString("href=\"/vets.html?page=2&amp;specialty=large%20animal\"") only; first, previous and last links and a filtered request for page 2 are unproven
+> - **maintainability · one-place 1** — specialty=${specialtyParameter} is repeated in five separate pagination links in vetList.html
+> - **maintainability · surprise 1** — // A list so the page links omit the parameter when empty and URL-encode it when present
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/vets.html?page=2&amp;specialty=large%20animal\"")) fixes attribute markup and parameter order
+> - **doc-fit · missing 1** — "Both accept an optional specialty filter": no changed document names the  specialty  query parameter that forms the URL contract
+> - **doc-fit · noise 1** — Cache bypass stands in three places: "bypass the cache", "uncached", and "Not cached: the key is request-supplied"
+> - **doc-writing · clear 2** — "A filter naming no specialty, or only spaces, is no filter." also reads as a filter naming an unknown specialty, which must return an empty list
+> - **doc-writing · concise 1** — // A blank filter means no filter; this is binding, not a business rule.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 2.75
 
-> Design fit: matching lives in derived repository queries ( findDistinctBySpecialtiesNameIgnoreCase ). The controller only normalizes blank values in  specialtyFilter , which is binding and allowed by the Web controller row. The Optional map/orElseGet branching appears twice, once per endpoint. Test quality: tests use the BDD naming, separate phases with blank lines and name their constants. Weak spots: the paged repository tests repeat the unpaged case table,  giveDouglasASecondSpecialtyNamedLikeSurgery  filters a stream with  .get() ,  ALL_VETS = 2  silently depends on setup, and the controller tests mostly assert values the stubs returned. Maintainability: comments such as 'this is binding, not a business rule' are narration. Doc fit: the ADR, ADR index, NG-9 row, PRD requirements, Superseded entry, contracts, known-defects row and glossary were all updated.
+> - **test-quality · proof 2** — theVetPageLinksShouldCarryTheSpecialtyFilterUrlEncoded: one containsString for page=2, matched by either the numbered or next link; first, previous, last links may drop the filter
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test requests a filtered page beyond the first or checks the page passed
+> - **maintainability · one-place 1** — The filter-or-findAll choice and @RequestParam(name = "specialty", required = false) are each written in both showVetList and showResourcesVetList
+> - **maintainability · surprise 1** — "A list so the page links omit the parameter when empty and URL-encode it when present": specialtyParameter holds a list for one value
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=2&amp;specialty=large%20animal\"") and not(containsString("specialty")) match raw markup of the whole page
+> - **doc-fit · contradiction 1** — "Filtered: one parameterized derived query per request" although the paged route returns Page\<Vet>, which also needs a count query
+> - **doc-fit · noise 1** — "filtering the directory by an attribute it already shows is in scope" stands in the ADR's options, the ADR's decision and the NG-9 row
+> - **doc-writing · clear 2** — "A filter naming no specialty, or only spaces, is no filter." An unknown name also names no specialty, yet must give an empty list
+> - **doc-writing · concise 1** — "A blank filter means no filter; this is binding, not a business rule." The second half is self-justification
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.25 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> The filter uses Spring Data derived queries ( findDistinctBySpecialtiesNameIgnoreCase , paged and unpaged), the right seam. Blank normalization stays in the controller as binding, and the cache is bypassed with a stated reason.  specialtyParameter  as a list is a clever trick that needs a comment to read. Tests follow  the{Subject}Should{Outcome}  and cover case, whole-name, empty, blank, distinct paging and link encoding, but have flaws.  ALL_VETS = 2  silently mirrors the  @BeforeEach  fixture.  jsonPath("$.vetList[0]...")  uses index access.  theSpecialtyFilterShouldNotMatchAPartOfASpecialtyName  acts twice. Docs are thorough: ADR, PRD rows/REQ-VET-003/004, superseded entry, system-design contracts and data row, glossary, and the removed known-defect row.
+> - **test-quality · proof 2** — theVetPageLinksShouldCarryTheSpecialtyFilterUrlEncoded: one containsString for page=2 passes if the next, last, first or previous link drops the filter
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page reaches the filtered query
+> - **test-quality · readable 1** — theVetDirectoryShouldListOnlyTheVetsHoldingTheSpecialtyFilter: "VetDirectory" means the JSON endpoint, though the glossary uses directory for both forms
+> - **maintainability · one-place 1** — specialty=${specialtyParameter} is repeated in all five pagination links of vetList.html
+> - **maintainability · surprise 1** — // A list so the page links omit the parameter when empty and URL-encode it when present
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/vets.html?page=2&amp;specialty=large%20animal\""))
+> - **doc-fit · noise 1** — Uncached filtered reads stand in the VetRepository row ("bypass the cache"), the data table ("uncached") and the Javadoc ("Not cached")
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation; the Non-Goals preamble names it decided.
+> - **doc-writing · concise 1** — // A blank filter means no filter; this is binding, not a business rule.
+> - **doc-writing · exact 1** — Rejected by the owner: it declines a filter the directory's own content invites.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

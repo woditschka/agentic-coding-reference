@@ -69,28 +69,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 3.75 (±0) | 2.5 (±0) | 4 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.42. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3.75 · maintainability 2.5 · doc-fit 4 · doc-writing 3.5
 
-> The match rule sits on the entity as package-private  Vet.hasSpecialty , the right home for it. The filter, though, slices pages by hand with  skip / limit / PageImpl  in the controller's  findPaginated . That is in-memory paging logic in a controller, where a repository query would fit better. The tests swap the Mockito stub for a hand-written  @TestBean  double, use BDD names and phase blank lines, and table-drive the whole-name/case rule in  VetTests . Some literals are unnamed: "dentistry", "Specialist"+id, and the hard-coded  page=3  in the pagination-link test, which is coupled to page size. The template's  pageUrl  concatenation is clear. On docs, the patch adds an NG-9 ADR, mints REQ-VET-003, rewords the REQ-VET-002 withdrawal and drops its pending-removal note, and updates the Contracts table, Overview and outputs. It also removes the known-defect row. No stale claim survives.
+> - **design-fit · placement 1** — VetController.findPaginated: matches.stream().skip(pageable.getOffset()).limit(pageSize).toList()
+> - **test-quality · gaps 1** — containsExactlyInAnyOrder(first, last, first, first, last, last): on page 2 of 3, previous equals first and next equals last
+> - **test-quality · readable 1** — var last = "/vets.html?" + encodedSpecialty + "&amp;page=3"; the 3 depends on an unstated page size of 5
+> - **maintainability · one-place 2** — specialty.isBlank() decides the absent-filter rule in findPaginated, in showResourcesVetList and again in vetList.html
+> - **maintainability · surprise 1** — pageUrl=... @{/vets.html(specialty=${specialty},page='')} holds an unfinished URL, completed by ${pageUrl + i}
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\[.\]html\[?\]\[^\"\]+)\"") matches raw markup, including &amp; and parameter order
+> - **doc-fit · missing 1** — REQ-VET-003 "covers the supported JSON directory": no document says why the withdrawn endpoint was reinstated, nor that padded names do not match
+> - **doc-writing · clear 1** — Readers can share a filtered URL across pages.
+> - **doc-writing · concise 1** — A prefix alone does not match a longer specialty name. (repeats "The whole name must match, ignoring case.")
+> - **doc-writing · exact 1** — Readers want to limit the list to veterinarians holding a particular specialty.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 3.75 · maintainability 2.5 · doc-fit 4 · doc-writing 3.5
 
-> The whole-name, case-insensitive match is a package-private  Vet.hasSpecialty , so the domain decision sits on the entity and has its own unit table in VetTests. VetController, however, hand-rolls pagination over the filtered list ( skip / limit / new PageImpl ), work the repository layer would normally do. The tests replace Mockito with a hand-written  @TestBean  double and use  the…Should…  names, but  thePaginationLinksShouldRetainTheEncodedSpecialty  hard-codes  page=3 , matches HTML with a regex and asserts duplicates with  containsExactlyInAnyOrder . VetTests also uses bare specialty literals. The template's  pageUrl  concatenation is clean. On docs, the PRD, NG-9, the Superseded entry, the ADR index, Contracts and Overview were updated, but the rewrite drops earlier provenance prose and records no open question.
+> - **design-fit · placement 1** — var content = matches.stream().skip(pageable.getOffset()).limit(pageSize).toList(); (page slicing calculated in VetController)
+> - **test-quality · gaps 1** — middlePage = "2" of three pages: previous equals first and next equals last, so the rewritten previous/next targets are not distinguished
+> - **test-quality · readable 1** — "&amp;page=3" depends on SPECIALIST_COUNT = 12 and the controller's page size of 5, neither explained in the test
+> - **maintainability · one-place 2** — specialty.isBlank() decides 'no filter' in findPaginated, in showResourcesVetList and again in vetList.html
+> - **maintainability · surprise 1** — pageUrl=... @{/vets.html(specialty=${specialty},page='')} then ${pageUrl + i}: a URL prefix relying on a trailing empty page parameter
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\[.\]html\[?\]\[^\"\]+)\"") with expected "&amp;page=1" fixes markup escaping and parameter order
+> - **doc-fit · missing 1** — NG-9 Rationale cell now holds only the ADR link; neither it nor the ADR says why pet and visit search stay excluded
+> - **doc-writing · clear 1** — Readers can share a filtered URL across pages.
+> - **doc-writing · concise 1** — Matching a known specialty gives readers a precise way to narrow the list.
+> - **doc-writing · exact 1** — both lists include all veterinarians with the usual HTML pagination
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3.75 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.75
 
-> The whole-name, case-insensitive match lives in a domain method,  Vet.hasSpecialty , as Logic Placement asks, and it has its own table-driven unit test in VetTests.  VetController.findPaginated  pages the filtered list in memory with  PageImpl , and  matchingVets  filters in the controller. That is workable but adds structural debt. In the tests, a hand-written  @TestBean  double replaces Mockito and the names follow the BDD pattern. Weak spots:  theHtmlDirectoryShouldPageOnlyMatchingVets  makes an extra request just to learn the page size, and the regex-based link test uses a literal  page=3  instead of deriving it. The PRD, a new non-goal ADR, the ADR index, the system-design contract rows and I/O, and the removed known-defect row are all updated consistently.
+> - **test-quality · gaps 1** — containsExactlyInAnyOrder(first, last, first, first, last, last): on page 2 of 3, previous equals first and next equals last
+> - **test-quality · readable 1** — SPECIALIST_COUNT = 12 and "&amp;page=3": the last page follows from an unstated page size of 5
+> - **maintainability · one-place 2** — specialty.isBlank() decides "no filter" in findPaginated, in showResourcesVetList and again in vetList.html
+> - **maintainability · surprise 1** — @{/vets.html(specialty=${specialty},page='')} is an incomplete URL named pageUrl, completed by ${pageUrl + i}
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\[.\]html\[?\]\[^\"\]+)\"") with literal "&amp;page=3" fixes parameter order and page size
+> - **doc-fit · missing 1** — NG-9 rationale cell holds only an ADR link; the ADR says pet and visit exclusions "stand" without giving the reason
+> - **doc-fit · noise 1** — "The whole name must match, ignoring case", then "A prefix alone does not match a longer specialty name", again in the Vet row
+> - **doc-writing · clear 1** — Readers can share a filtered URL across pages.
+> - **doc-writing · exact 1** — Matching a known specialty gives readers a precise way to narrow the list.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -16,6 +16,51 @@
     "insertions": 297,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4441,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Controller blank-normalization via selectedSpecialty is legitimate request binding, and the template refactor with hasPrevious/hasNext/filter fits cleanly. However, VetRepository.findBySpecialty puts the matching rule in a @Transactional default method that loads every Specialty and filters in Java with equalsIgnoreCase, which is logic in the persistence gateway, and the cryptic collation comment hides why. JSON uses Pageable.unpaged() through a paged method, an awkward seam. Tests drop Mockito for real data, use BDD names and clean phases, and cover prefix, blank, empty, distinct-paging and link retention. They still carry mystery SQL ids and seed names, and numberedAndDirectionalLinks=3 couples to page size. Docs are thorough (ADR, index, NG-9, REQ-VET-003, Superseded, system-design), but the patch silently deletes an unrelated PRD provisional-status blockquote.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The controller only binds and normalizes the parameter through `selectedSpecialty`, which fits the Web controller row. The weak spot is `VetRepository.findBySpecialty`: a default method loads every Specialty through `findSpecialties()`, matches in Java with `equalsIgnoreCase`, and then queries by id. That puts matching logic in a repository and makes the repository load a type that is not its aggregate. The JSON handler uses `isPresent()`/`get()` where an Optional chain would fit, and `pageSize = 5` is now inlined. The tests use the real context instead of Mockito, follow `the\u2026Should\u2026` names and cover blanks, prefixes, pagination links and distinct counts, though they scrape HTML with a regex. The docs are thorough: the ADR, the index, REQ-VET-003 and system-design are all updated. However, the PRD blockquote was deleted outright and NG-9 lost its rationale text.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Normalizing blank values to absent in `selectedSpecialty` is request binding, so it fits the controller. Other logic is misplaced: `VetRepository.findBySpecialty` is a default method that loads every specialty and matches names in memory with `equalsIgnoreCase`, putting decision logic in the repository. The controller inlines `pageSize = 5` and splits the specialty-or-all choice between `map/orElseGet` and a ternary. Switching to `@SpringBootTest` drops the mocks, and every test follows `the\u2026Should\u2026`, but some rely on regex HTML scraping and hardcoded seed ids (7, 4, 5). The ADR, PRD, Superseded entry and system design are updated, though the patch deletes the PRD's unrelated 'demonstration confirmed' blockquote.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-15T03:53:18+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -44,46 +89,536 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4441,
+    "cost_usd": 0.6474,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 3,
-      "test_quality": 4
+      "design_fit": 2.5,
+      "doc_fit": 3.25,
+      "doc_writing": 3.5,
+      "maintainability": 3.25,
+      "test_quality": 3.5
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Controller blank-normalization via selectedSpecialty is legitimate request binding, and the template refactor with hasPrevious/hasNext/filter fits cleanly. However, VetRepository.findBySpecialty puts the matching rule in a @Transactional default method that loads every Specialty and filters in Java with equalsIgnoreCase, which is logic in the persistence gateway, and the cryptic collation comment hides why. JSON uses Pageable.unpaged() through a paged method, an awkward seam. Tests drop Mockito for real data, use BDD names and clean phases, and cover prefix, blank, empty, distinct-paging and link retention. They still carry mystery SQL ids and seed names, and numberedAndDirectionalLinks=3 couples to page size. Docs are thorough (ADR, index, NG-9, REQ-VET-003, Superseded, system-design), but the patch silently deletes an unrelated PRD provisional-status blockquote.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Specialty name matches ignoring case",
+            "proven_by": "theJsonDirectoryShouldListOnlyVetsHoldingTheSpecialtyIgnoringCase, theHtmlDirectoryShouldPageOnlyVetsHoldingTheSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Whole name must match, a prefix does not",
+            "proven_by": "theHtmlDirectoryShouldReturnAnEmptyPageForASpecialtyPrefix"
+          },
+          {
+            "condition": "Accented and sharp-s spellings stay distinct",
+            "proven_by": "theJsonDirectoryShouldDistinguishAccentedSpecialtyNames, theJsonDirectoryShouldDistinguishSharpSFromTwoLetters"
+          },
+          {
+            "condition": "No matching specialty returns an empty page or list with 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty, theHtmlDirectoryShouldReturnAnEmptyPageForASpecialtyPrefix"
+          },
+          {
+            "condition": "Absent, empty or blank value on HTML shows the full paged directory",
+            "proven_by": "theHtmlDirectoryShouldStayPagedForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "Absent, empty or blank value on JSON lists every vet",
+            "proven_by": "theJsonDirectoryShouldStayCompleteForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "A vet holding several matching specialties appears once",
+            "proven_by": "theJsonDirectoryShouldIncludeEveryDistinctMatchAcrossPages, theHtmlDirectoryShouldCountDistinctMatchesBeforeSelectingTheSecondPage"
+          },
+          {
+            "condition": "Filtered HTML results are paged and counted after filtering",
+            "proven_by": "theHtmlDirectoryShouldCountDistinctMatchesBeforeSelectingTheSecondPage"
+          },
+          {
+            "condition": "Filtered JSON results are unpaged",
+            "proven_by": "theJsonDirectoryShouldIncludeEveryDistinctMatchAcrossPages"
+          },
+          {
+            "condition": "Filtered results are ordered by id",
+            "proven_by": "theHtmlDirectoryShouldCountDistinctMatchesBeforeSelectingTheSecondPage"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty",
+            "proven_by": "theFirstAndLastPagesShouldKeepTheSpecialtyInEveryLink"
+          },
+          {
+            "condition": "Unfiltered pagination links omit the specialty parameter",
+            "proven_by": "theHtmlDirectoryShouldStayPagedForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "Previous and next differ from first and last on a middle page",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 3.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "The repository interfaces are declarative: Spring Data derives their implementations from method names and a small number of explicit queries.",
+            "why_false": "VetRepository now holds a hand-written default method that filters specialties in Java and branches on the result."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": ".filter(specialty -> name.equalsIgnoreCase(specialty.getName())) inside VetRepository.findBySpecialty",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "model.addAttribute(\"selectedSpecialty\", selected.orElse(null));",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "Collection<Specialty> findSpecialties(); and findDistinctBySpecialtiesIdInOrderById are public on VetRepository, though only findBySpecialty calls them",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theJsonDirectoryShouldDistinguishAccentedSpecialtyNames: on the default H2 database a collation-dependent query would likely pass too",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "@CsvSource({ \"1, 2\", \"2, 1\" }): with two pages, previous equals first and next equals last, so rewritten middle-page links are unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "List.of(\"James Carter\", \"Helen Leary\", \"Linda Douglas\", \"Rafael Ortega\", \"Henry Stevens\") relies on seed rows the tests neither create nor mention",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "Both showVetList and showResourcesVetList decide between findBySpecialty and findAll, each in a different style",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "filter=${selectedSpecialty ?: {}} uses an empty collection to drop the link parameter, without explanation",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "Pattern.compile(\"<tr>\\\\s*<td>([^<]*)</td>\") parses names from markup although the listVets model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theJsonDirectoryShouldListOnlyVetsHoldingTheSpecialtyIgnoringCase and theHtmlDirectoryShouldPageOnlyVetsHoldingTheSpecialtyIgnoringCase prove the same shared matching rule",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "the repository interfaces are declarative \u2014 Spring Data derives their implementations at runtime from method names and a small number of explicit queries",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9's Rationale cell is only an ADR link, and neither gives a reason for excluding pet and visit searches",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The whole name must match, ignoring case\" recurs in edge case 2, the VetRepository row and the Scale and Load table",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded | Resolve the specialty by whole name across database profiles, ignoring only case",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The directory query uses the following workload assumptions.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 3.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The controller only binds and normalizes the parameter through `selectedSpecialty`, which fits the Web controller row. The weak spot is `VetRepository.findBySpecialty`: a default method loads every Specialty through `findSpecialties()`, matches in Java with `equalsIgnoreCase`, and then queries by id. That puts matching logic in a repository and makes the repository load a type that is not its aggregate. The JSON handler uses `isPresent()`/`get()` where an Optional chain would fit, and `pageSize = 5` is now inlined. The tests use the real context instead of Mockito, follow `the\u2026Should\u2026` names and cover blanks, prefixes, pagination links and distinct counts, though they scrape HTML with a regex. The docs are thorough: the ADR, the index, REQ-VET-003 and system-design are all updated. However, the PRD blockquote was deleted outright and NG-9 lost its rationale text.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML: blank, empty or absent specialty lists the full paged directory",
+            "proven_by": "theHtmlDirectoryShouldStayPagedForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "JSON: blank, empty or absent specialty lists every vet",
+            "proven_by": "theJsonDirectoryShouldStayCompleteForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "HTML: present specialty lists only vets holding it",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyVetsHoldingTheSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "JSON: present specialty lists only vets holding it",
+            "proven_by": "theJsonDirectoryShouldListOnlyVetsHoldingTheSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Specialty name matches ignoring case",
+            "proven_by": "theJsonDirectoryShouldListOnlyVetsHoldingTheSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Whole name must match; a prefix does not",
+            "proven_by": "theHtmlDirectoryShouldReturnAnEmptyPageForASpecialtyPrefix"
+          },
+          {
+            "condition": "Matching ignores only case, not alternate letter forms",
+            "proven_by": "theJsonDirectoryShouldDistinguishSharpSFromTwoLetters"
+          },
+          {
+            "condition": "No matching specialty returns an empty result with HTTP 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Vet holding several matching specialties appears and counts once",
+            "proven_by": "theHtmlDirectoryShouldCountDistinctMatchesBeforeSelectingTheSecondPage"
+          },
+          {
+            "condition": "Filtered JSON is unpaged and returns all matches",
+            "proven_by": "theJsonDirectoryShouldIncludeEveryDistinctMatchAcrossPages"
+          },
+          {
+            "condition": "Filtered matches are ordered by id across pages",
+            "proven_by": "theHtmlDirectoryShouldCountDistinctMatchesBeforeSelectingTheSecondPage"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty when filtered",
+            "proven_by": "theFirstAndLastPagesShouldKeepTheSpecialtyInEveryLink"
+          },
+          {
+            "condition": "Pagination links omit the specialty when unfiltered",
+            "proven_by": "theHtmlDirectoryShouldStayPagedForAnAbsentEmptyOrBlankSpecialty"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "the repository interfaces are declarative \u2014 Spring Data derives their implementations at runtime from method names and a small number of explicit queries",
+            "why_false": "VetRepository.findBySpecialty is now a handwritten default method that loads specialties and filters them in Java."
+          },
+          {
+            "statement": "business rules live in controllers and validators",
+            "why_false": "The specialty matching rule now lives in the VetRepository default method."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "VetRepository default method: `.filter(specialty -> name.equalsIgnoreCase(specialty.getName()))` puts the matching predicate in the persistence gateway",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "model.addAttribute(\"selectedSpecialty\", selected.orElse(null));",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "`Collection<Specialty> findSpecialties();` and `findDistinctBySpecialtiesIdInOrderById` are public on the repository, called only by findBySpecialty",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theJsonDirectoryShouldDistinguishAccentedSpecialtyNames: default H2 separates accents anyway, so a database comparison would pass; the sharp-s test catches that mistake",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "`List.of(\"Linda Douglas\", \"Rafael Ortega\")`, `allVets` and `firstPage` rely on seeded sample rows the tests neither create nor name",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 2
+          },
+          {
+            "evidence": "Filtered-or-findAll choice is written twice: `selected.map(...).orElseGet(...)` in showVetList and `selected.isPresent() ? ... : ...` in showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "`filter=${selectedSpecialty ?: {}}` relies on an empty collection dropping the URL parameter, with no explanation",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`Pattern.compile(\"<tr>\\\\s*<td>([^<]*)</td>\")` reads vet names from markup although the `listVets` model attribute is available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theJsonDirectoryShouldIncludeEveryDistinctMatchAcrossPages and theHtmlDirectoryShouldCountDistinctMatchesBeforeSelectingTheSecondPage both prove the same distinct query",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the repository interfaces are declarative \u2014 Spring Data derives their implementations at runtime from method names and a small number of explicit queries\"",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Resolve the specialty by whole name across database profiles\" never says that all specialties are loaded and matched in application code",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A prefix alone does not match a longer specialty name\" repeats \"The whole name must match\"; the rule stands again in the contracts and load tables",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Resolve the specialty by whole name across database profiles, ignoring only case\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The directory query uses the following workload assumptions.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" gives no bound or basis",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Normalizing blank values to absent in `selectedSpecialty` is request binding, so it fits the controller. Other logic is misplaced: `VetRepository.findBySpecialty` is a default method that loads every specialty and matches names in memory with `equalsIgnoreCase`, putting decision logic in the repository. The controller inlines `pageSize = 5` and splits the specialty-or-all choice between `map/orElseGet` and a ternary. Switching to `@SpringBootTest` drops the mocks, and every test follows `the\u2026Should\u2026`, but some rely on regex HTML scraping and hardcoded seed ids (7, 4, 5). The ADR, PRD, Superseded entry and system design are updated, though the patch deletes the PRD's unrelated 'demonstration confirmed' blockquote.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Blank, empty or absent specialty selects the unfiltered HTML path",
+            "proven_by": "theHtmlDirectoryShouldStayPagedForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "Blank, empty or absent specialty selects the unfiltered JSON path",
+            "proven_by": "theJsonDirectoryShouldStayCompleteForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "Present specialty filters the HTML list",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyVetsHoldingTheSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Present specialty filters the JSON list",
+            "proven_by": "theJsonDirectoryShouldListOnlyVetsHoldingTheSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Name match ignores case",
+            "proven_by": "theJsonDirectoryShouldListOnlyVetsHoldingTheSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Name match covers the whole name, not a prefix",
+            "proven_by": "theHtmlDirectoryShouldReturnAnEmptyPageForASpecialtyPrefix"
+          },
+          {
+            "condition": "Name match distinguishes sharp s from ss",
+            "proven_by": "theJsonDirectoryShouldDistinguishSharpSFromTwoLetters"
+          },
+          {
+            "condition": "Surrounding whitespace on a non-blank value is kept, so nothing matches",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No matching specialty id returns an empty page",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Vet holding several matching specialties is counted once",
+            "proven_by": "theHtmlDirectoryShouldCountDistinctMatchesBeforeSelectingTheSecondPage"
+          },
+          {
+            "condition": "Filtered vets are ordered by id across pages",
+            "proven_by": "theHtmlDirectoryShouldCountDistinctMatchesBeforeSelectingTheSecondPage"
+          },
+          {
+            "condition": "JSON returns all matches unpaged",
+            "proven_by": "theJsonDirectoryShouldIncludeEveryDistinctMatchAcrossPages"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty",
+            "proven_by": "theFirstAndLastPagesShouldKeepTheSpecialtyInEveryLink"
+          },
+          {
+            "condition": "Pagination links omit specialty when unfiltered",
+            "proven_by": "theHtmlDirectoryShouldStayPagedForAnAbsentEmptyOrBlankSpecialty"
+          },
+          {
+            "condition": "Previous and next target adjacent pages, distinct from first and last",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 1.5,
+        "doc_fit": 3.25,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "the repository interfaces are declarative \u2014 Spring Data derives their implementations at runtime from method names and a small number of explicit queries",
+            "why_false": "VetRepository now has a hand-written default method that filters specialties in Java and branches on the result."
+          },
+          {
+            "statement": "business rules live in controllers and validators",
+            "why_false": "The specialty matching rule now lives in the VetRepository interface."
+          },
+          {
+            "statement": "A Spring Data query pages distinct matches for HTML and returns all matches for JSON",
+            "why_false": "Incomplete: the code first loads every specialty and matches names in memory before that query runs."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": ".filter(specialty -> name.equalsIgnoreCase(specialty.getName())) inside VetRepository.findBySpecialty",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "model.addAttribute(\"selectedSpecialty\", selected.orElse(null));",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "Collection<Specialty> findSpecialties(); and findDistinctBySpecialtiesIdInOrderById are public on the repository, called only by its default method",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theJsonDirectoryShouldDistinguishAccentedSpecialtyNames would also pass on the test database with a case-insensitive query; the sharp-s test covers the related mistake",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "@CsvSource({ \"1, 2\", \"2, 1\" }): no middle page separates previous/next from first/last; a padded value such as \" surgery \" is untested",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "var surgeryVets = containsInAnyOrder(\"Douglas\", \"Ortega\"); relies on seed data the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "Both handlers repeat @RequestParam(defaultValue = \"\") String specialty and the choice between findBySpecialty and findAll",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "filter=${selectedSpecialty ?: {}} uses an empty collection to drop the URL parameter, without explanation",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "Pattern.compile(\"<tr>\\\\s*<td>([^<]*)</td>\") parses markup although the listVets model attribute is available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theJsonDirectoryShouldDistinguishAccentedSpecialtyNames and theJsonDirectoryShouldDistinguishSharpSFromTwoLetters guard the same exact-comparison rule",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "the repository interfaces are declarative \u2014 Spring Data derives their implementations at runtime from method names",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "No document records the open choice on surrounding whitespace, or that accented names are distinguished",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A Spring Data query pages distinct matches\" omits that the code loads all specialties and matches names in memory",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Whole-name, case-ignoring matching stands in the PRD bullet, the VetRepository row and the Scale and Load table",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Resolve the specialty by whole name across database profiles, ignoring only case",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The directory query uses the following workload assumptions.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 3.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.75
     }
   },
   "run": "2026-12-15-vets-specialty-filter-codex-r2",

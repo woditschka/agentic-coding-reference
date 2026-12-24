@@ -27,6 +27,50 @@
     "insertions": 22,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4582,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands exactly where the brief puts it: `Math.max(requestedPage, 1)` in `OwnerController.processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no deviation is widened and no new type is needed. The test is behavior-named (`theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages`), table-driven over both sub-1 classes, phase-separated without narration, and asserts the observable outcome (status 200, view, `currentPage` 1) rather than the stub interaction. It loses a point for the framework stub where a hand-written double or real repository would fit, and for copying the suite's misleading `Page<Owner> tasks` name into new code. Docs move in step: `[REQ-OWN-005]`, its done-when row, edge case 4, and the `OwnerController` contract row all land; no visible claim is left stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix lands exactly where the architecture brief puts it: `OwnerController.processFindForm` clamps with `int page = Math.max(requestedPage, 1)`, and the Web controller row names normalizing a request parameter to its permitted range as binding, not a business rule \u2014 no new type, no layer drift, and `name = \"page\"` keeps the wire contract after the rename. Docs move with it: `[REQ-OWN-005]` gains prose, a done-when row, and edge case 4, and the `OwnerController` contract row lists the new requirement; no stale claim is visible. The test is behavior-named, four-phase, parameterized over both below-1 classes, asserts the observable `currentPage` 1, and reuses `george()`/`anOwner()`; `Page<Owner> tasks` is a misleading copied name, and the `when(...)` stub is tolerated rather than preferred.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands exactly where the architecture brief puts it: the Web controller row names normalizing a request parameter to its permitted range as binding, not a business rule, so `int page = Math.max(requestedPage, 1);` in OwnerController.processFindForm is the right layer, and adding the explicit `name = \"page\"` alongside the renamed binding keeps the HTTP surface unchanged. The test is behavior-named (`theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages`), table-driven with both boundary classes, and asserts the clamp through observable output (`model().attribute(\"currentPage\", 1)`) rather than interaction. Against that, the arranged page is named `tasks` while holding owners \u2014 a misleading name copied from the surrounding suite \u2014 and the stub reaches for the mock framework that the principles merely tolerate. Docs move in step: REQ-OWN-005 with a done-when row, edge case 4, and the OwnerController contract row; no visible claim is left stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-11-05T18:49:49+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,117 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4582,
+    "cost_usd": 0.2957,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands exactly where the brief puts it: `Math.max(requestedPage, 1)` in `OwnerController.processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no deviation is widened and no new type is needed. The test is behavior-named (`theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages`), table-driven over both sub-1 classes, phase-separated without narration, and asserts the observable outcome (status 200, view, `currentPage` 1) rather than the stub interaction. It loses a point for the framework stub where a hand-written double or real repository would fit, and for copying the suite's misleading `Page<Owner> tasks` name into new code. Docs move in step: `[REQ-OWN-005]`, its done-when row, edge case 4, and the `OwnerController` contract row all land; no visible claim is left stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages"
+          },
+          {
+            "condition": "Page value above 1 passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter stays bound as \"page\" after the variable was renamed",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "A page number of zero and a negative page number are both below 1, and both show the first page.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix lands exactly where the architecture brief puts it: `OwnerController.processFindForm` clamps with `int page = Math.max(requestedPage, 1)`, and the Web controller row names normalizing a request parameter to its permitted range as binding, not a business rule \u2014 no new type, no layer drift, and `name = \"page\"` keeps the wire contract after the rename. Docs move with it: `[REQ-OWN-005]` gains prose, a done-when row, and edge case 4, and the `OwnerController` contract row lists the new requirement; no stale claim is visible. The test is behavior-named, four-phase, parameterized over both below-1 classes, asserts the observable `currentPage` 1, and reuses `george()`/`anOwner()`; `Page<Owner> tasks` is a misleading copied name, and the `when(...)` stub is tolerated rather than preferred.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 (zero or negative) is treated as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages"
+          },
+          {
+            "condition": "Page value of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter stays bound as \"page\" after the variable rename",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "A page number of zero and a negative page number are both below 1, and both show the first page.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands exactly where the architecture brief puts it: the Web controller row names normalizing a request parameter to its permitted range as binding, not a business rule, so `int page = Math.max(requestedPage, 1);` in OwnerController.processFindForm is the right layer, and adding the explicit `name = \"page\"` alongside the renamed binding keeps the HTTP surface unchanged. The test is behavior-named (`theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages`), table-driven with both boundary classes, and asserts the clamp through observable output (`model().attribute(\"currentPage\", 1)`) rather than interaction. Against that, the arranged page is named `tasks` while holding owners \u2014 a misleading name copied from the surrounding suite \u2014 and the stub reaches for the mock framework that the principles merely tolerate. Docs move in step: REQ-OWN-005 with a done-when row, edge case 4, and the OwnerController contract row; no visible claim is left stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 (0 or negative) is treated as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name, default 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePages"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "prd.md edge case 4 repeats the REQ-OWN-005 prose and its Done-when line: \"both below 1, and both show the first page\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-11-05-owners-page-param-r2",

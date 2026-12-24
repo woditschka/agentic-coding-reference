@@ -39,28 +39,34 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 4 (±1) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.44. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix is  int currentPage = Math.max(page, 1);  in  OwnerController.processFindForm , and  currentPage  is passed to both  findPaginatedForOwnersLastName  and  addPaginationModel . The principles call this kind of parameter normalization binding, so it belongs in the controller. Tests are web-level and behavior-named; the parameterized test names its rows ( theOwnerListingShouldTreatZeroAndNegativePagesAsTheFirstPage ) and the values are named. The  ArgumentCaptor / verify  interaction check partly repeats the  currentPage  model assertion, which the mocking policy calls noise. The captor block is also copy-pasted across both tests.  FIRST_PAGE_INDEX = FIRST_PAGE - 1  repeats the zero-based paging convention in the test. Docs stay current: REQ-OWN-005 is added with a Done-when bullet, the system-design trace is updated, and an open question covers the cases left unspecified. The glossary edits are wider than the fix needs.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), pageableCaptor.capture());
+> - **doc-writing · clear 1** — it resolves on the recorded request's word, and no owner has confirmed it
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix is one line in the controller:  int currentPage = Math.max(page, 1) . The architecture principles count range normalization as binding, so the web controller is the right layer. Both the query and the pagination model now use  currentPage . The tests use behavior names, are phase-structured and have named constants ( ZERO_PAGE ,  NEGATIVE_PAGE , a derived  FIRST_PAGE_INDEX ). However, both tests add Mockito  ArgumentCaptor / verify  interaction checks. Those checks partly repeat the  currentPage  model assertion and are copied rather than extracted. The old narrating comments in  processFindForm  remain. The docs stay current: REQ-OWN-005 is added with a Done-when bullet, the  OwnerController  row in system-design links it, and an open question covers the unspecified cases. The ubiquitous-language rewording adds churn but leaves no stale claim.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), pageableCaptor.capture());
+> - **doc-writing · clear 1** — it resolves on the recorded request's word, and no owner has confirmed it
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix  int currentPage = Math.max(page, 1);  is in OwnerController, and  currentPage  is used for both the repository query and the pagination model. Normalizing a request parameter's range counts as binding under the Web controller row, so this is the right layer and nothing is duplicated. The tests use BDD names, named constants (ZERO_PAGE, NEGATIVE_PAGE, SECOND_PAGE), a parameterized test that names its rows, and web-harness assertions on status, view and currentPage. However, the ArgumentCaptor/verify block is an interaction assertion that mostly restates what HTTP 200 and currentPage already show. FIRST_PAGE_INDEX = FIRST_PAGE - 1 also mirrors a production convention. The docs add REQ-OWN-005 to the PRD, system-design and the vocabulary. However, the PRD banner now says "every unmarked requirement" although no marking scheme exists.
+> - **doc-writing · clear 1** — it resolves on the recorded request's word, and no owner has confirmed it
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

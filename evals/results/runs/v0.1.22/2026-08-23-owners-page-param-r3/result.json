@@ -27,6 +27,50 @@
     "insertions": 28,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3545,
+      "dropped_patch_files": 1,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix, `page = Math.max(1, page)` at the top of `processFindForm`, is minimal and sits at the HTTP binding seam where request normalization belongs, though reassigning the method parameter mutates bound input rather than deriving a local, and it nudges more logic into a controller the architecture brief already flags. The test name `theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne` reads as a specification and the CsvSource covers 0 and -1, but the assertion goes through `ArgumentCaptor`/`verify` on `findByLastNameStartingWith`, asserting a collaborator interaction rather than the observable listing, and `isEqualTo(0)` is an unexplained literal; a model-attribute assertion would express the same behavior without the mock framework. `createAnOwner()` is a thin factory with no generated data. No visible documentation goes stale.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix clamps once at the entry point (`page = Math.max(1, page);`), so every downstream use \u2014 the Pageable build and the pagination model \u2014 sees the corrected value; normalizing a bound request param is controller-appropriate adaptation, not a new business rule, though reassigning the method parameter is a mild smell over a local. The test name `theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne` reads as a specification and the CsvSource covers 0 and -1, but the test declares an int-valued param as `String` and concatenates it, adds an irrelevant second owner via `createAnOwner()` that no assertion needs, and verifies through a Mockito `ArgumentCaptor` on `findByLastNameStartingWith`, asserting a bare `0` \u2014 an interaction detail and an unnamed literal where the HTTP-visible outcome was already asserted. No documentation is made stale by the patch.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The one-line clamp (`page = Math.max(1, page)`) sits at the request-binding seam where the Web controller pattern places normalization, adds no duplication, and needs no new type; reassigning the bound parameter instead of a named local (`int requestedPage`) is the only structural nit. The test is well named per the BDD school (`theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne`), covers both the boundary and a value past it via `@CsvSource({\"-1\", \"0\"})`, and is phase-separated. It weakens on principles: `verify(...)` plus `ArgumentCaptor` asserts the repository interaction rather than the owned HTTP behavior, `isEqualTo(0)` is an unexplained literal, `String page` for numeric data is odd, and the new `createAnOwner()` factory coexists with a direct `george()` construction. No documentation in evidence is made stale.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-23T18:37:15+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,129 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3545,
+    "cost_usd": 0.5136,
     "dropped_patch_files": 1,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix, `page = Math.max(1, page)` at the top of `processFindForm`, is minimal and sits at the HTTP binding seam where request normalization belongs, though reassigning the method parameter mutates bound input rather than deriving a local, and it nudges more logic into a controller the architecture brief already flags. The test name `theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne` reads as a specification and the CsvSource covers 0 and -1, but the assertion goes through `ArgumentCaptor`/`verify` on `findByLastNameStartingWith`, asserting a collaborator interaction rather than the observable listing, and `isEqualTo(0)` is an unexplained literal; a model-attribute assertion would express the same behavior without the mock framework. `createAnOwner()` is a thin factory with no generated data. No visible documentation goes stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1",
+            "proven_by": "theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne"
+          },
+          {
+            "condition": "Page value above 1 passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@CsvSource({ \"-1\", \"0\" }) \u2014 no case shows that a page above 1 still reaches the repository unchanged",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "new PageImpl<>(List.of(george(), createAnOwner())) \u2014 why a second, blank owner is needed is unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), pageableCaptor.capture());",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix clamps once at the entry point (`page = Math.max(1, page);`), so every downstream use \u2014 the Pageable build and the pagination model \u2014 sees the corrected value; normalizing a bound request param is controller-appropriate adaptation, not a new business rule, though reassigning the method parameter is a mild smell over a local. The test name `theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne` reads as a specification and the CsvSource covers 0 and -1, but the test declares an int-valued param as `String` and concatenates it, adds an irrelevant second owner via `createAnOwner()` that no assertion needs, and verifies through a Mockito `ArgumentCaptor` on `findByLastNameStartingWith`, asserting a bare `0` \u2014 an interaction detail and an unnamed literal where the HTTP-visible outcome was already asserted. No documentation is made stale by the patch.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is treated as page 1",
+            "proven_by": "theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above is passed on unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@CsvSource({ \"-1\", \"0\" }) only; no test shows page=2 stays page 2, so always using page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "List.of(george(), createAnOwner()): nothing says a second owner is needed to get the list view",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The one-line clamp (`page = Math.max(1, page)`) sits at the request-binding seam where the Web controller pattern places normalization, adds no duplication, and needs no new type; reassigning the bound parameter instead of a named local (`int requestedPage`) is the only structural nit. The test is well named per the BDD school (`theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne`), covers both the boundary and a value past it via `@CsvSource({\"-1\", \"0\"})`, and is phase-separated. It weakens on principles: `verify(...)` plus `ArgumentCaptor` asserts the repository interaction rather than the owned HTTP behavior, `isEqualTo(0)` is an unexplained literal, `String page` for numeric data is odd, and the new `createAnOwner()` factory coexists with a direct `george()` construction. No documentation in evidence is made stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1",
+            "proven_by": "theOwnerListShouldShowFirstPageWhenPageParamIsBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@CsvSource({ \"-1\", \"0\" }) only; replacing the clamp with `page = 1` passes, and the visible page=1 test checks only status and view",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "List.of(george(), createAnOwner()) \u2014 nothing explains why a second, blank owner is needed to get the list view",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 1.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-23-owners-page-param-r3",

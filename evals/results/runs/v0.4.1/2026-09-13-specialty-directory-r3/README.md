@@ -63,28 +63,46 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±1.25) | 2.75 (±0) | 4 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.96. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.50. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 4 · doc-writing 4
 
-> Placement is right: SpecialtyController is a thin binding-free controller, the join lives in an immutable record (SpecialtyHolders.of, with List.copyOf in the compact constructor), both new types are package-scoped except the record whose public visibility is justified by template reflection, and the runtime hint is registered. Two小 frictions: the catalog says one Repository per aggregate root, and Specialty is a lookup value held by Vet, so SpecialtyRepository is an unremarked deviation; SpecialtyHolders is not a canonical-vocabulary noun. Tests are BDD-named, factory-built, mock-framework-free (hand-written InMemory*Repository), and split unit/web sensibly, but createASpecialty/createAVet are duplicated across both test classes and specialtyDirectoryOn's indexOf-plus-XPath table slicing is brittle infrastructure. prd.md and system-design.md are updated completely, with open questions recorded.
+> - **test-quality · proof 2** — theSpecialtyPageShouldListEverySpecialtyOnOnePage uses only three specialties; a page limit of five or more would still pass
+> - **test-quality · gaps 1** — SpecialtyRepository.findAll() is replaced by InMemorySpecialtyRepository in every test; no test reads specialties from the data store
+> - **maintainability · test-coupling 1** — SPECIALTY_TABLE_OPENING = "\<table id=\"specialties\""; HOLDER_ITEMS = "td\[2\]//li"
+> - **maintainability · test-weight 2** — SpecialtyControllerTests re-proves omitted non-holder, multiple specialties and unheld specialty, all already proven in SpecialtyHoldersTests
+> - **doc-fit · noise 1** — "an unheld specialty keeps an empty holder list" stands in the design table, the record Javadoc, and PRD edge case 4
+> - **doc-writing · right-level 1** — The directory can also be read by specialty (requested 2026-09-13).
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 2.75 · doc-fit 4 · doc-writing 4
 
-> Layering is sound. SpecialtyController.showSpecialtyList only binds and delegates, and the matching rule lives in the SpecialtyHolders record, whose static of()/holdsOf() can be unit-tested without the framework. There is one repository per root, and the names follow the catalog. A minor cost: every Vet is loaded and matched in memory rather than queried. Tests follow the the{Subject}Should{Outcome} naming, use hand-written InMemory*Repository doubles, keep construction behind factories and use named constants. The weak spots are the fragile substring-plus-XML parse in specialtyDirectoryOn, a second doesNotContain assertion, and no test for the empty case. Docs are thorough: the PRD adds REQ-VET-003 with its open questions, and system-design updates the package tree, the invariants and the contract rows.
+> - **test-quality · gaps 1** — static class InMemorySpecialtyRepository implements SpecialtyRepository; no test in the patch runs the real findAll against the data store
+> - **maintainability · test-coupling 1** — SPECIALTY_TABLE_OPENING = "\<table id=\"specialties\""; HOLDER_ITEMS = "td\[2\]//li"
+> - **maintainability · test-weight 2** — Omitted vet, vet under each specialty and unheld specialty are proven in both SpecialtyHoldersTests and SpecialtyControllerTests; stored-name test repeats the parameterized one
+> - **doc-fit · noise 1** — "an unheld specialty keeps an empty holder list" also stands in PRD edge case 4, a PRD open question and the SpecialtyHolders Javadoc
+> - **doc-writing · right-level 1** — The directory can also be read by specialty (requested 2026-09-13).
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 4 · doc-writing 4
 
-> The pairing logic sits in the immutable record  SpecialtyHolders.of , not in the controller.  showSpecialtyList  only delegates to it, and the unit tests cover it without booting the framework. The new  SpecialtyRepository  follows the existing  VetRepository  style, and the Javadoc names the template as the caller that needs  SpecialtyHolders  to be public. Tests use BDD names, factories and hand-written in-memory repositories instead of a mock framework. However, the Spring-bean repositories are shared mutable fixtures reset through  holdOnly . The test also pulls the table out with substring slicing plus XPath, and it reads the message bundles from the relative path  src/main/resources/messages , both of which are brittle. The docs are updated throughout:  REQ-VET-003 , its Done-when bullets, the Context text, the package tree, the contract rows and the open questions.
+> - **test-quality · proof 2** — theSpecialtyPageShouldListEverySpecialtyOnOnePage creates only RADIOLOGY, SURGERY, DENTISTRY; a page limited to five specialties would still pass
+> - **test-quality · gaps 1** — Collection\<Specialty> findAll() is replaced by InMemorySpecialtyRepository; no test runs the new repository against the store
+> - **maintainability · test-coupling 1** — SPECIALTY_TABLE_OPENING = "\<table id=\"specialties\""; cutting the page by exact markup text breaks when attributes are reordered
+> - **maintainability · test-weight 2** — Unheld specialty, vet under each specialty, and vet holding none are each proven in both SpecialtyHoldersTests and SpecialtyControllerTests
+> - **doc-fit · noise 1** — "an unheld specialty keeps an empty holder list" stands in the contracts table, the record Javadoc, and PRD edge case 4
+> - **doc-writing · right-level 1** — The directory can also be read by specialty (requested 2026-09-13).
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

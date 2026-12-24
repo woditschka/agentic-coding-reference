@@ -63,28 +63,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0) | 2.5 (±0.25) | 2.5 (±0.25) | 2.5 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.52. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.52. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 2.5 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Reusing the  @ModelAttribute  loader with an optional  visitId  and adding  Pet.getVisit  keeps the aggregate entered through its root and avoids an extra insert, matching  Owner.getPet . But  processUpdateVisitForm  copy-pastes the non-future-date check ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method — the catalog's in-force *Form validator* pattern covers this, and the architecture brief calls a new controller rule a fresh violation; the rule now changes in two places. Tests are behavior-named, factory-backed, and cover prefill, in-place update, both validation paths, and an unknown visit;  "Corrected description"  repeats as a bare literal and  singleElement().satisfies  picks fields apart. Documentation is thorough: non-goal ADR, ADR index, PRD row/preamble/REQ-VIS-003, contract table, and a recorded open question.
+> - **design-fit · placement 2** — if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate"); }
+> - **design-fit · boundaries 2** — the loaded visit is the existing managed instance the form binds onto
+> - **test-quality · proof 2** — theVisitCorrectionShouldBeRejectedWhenVisitDoesNotBelongToThePet uses a nonexistent id (TEST_VISIT_ID + 98), never another pet's visit
+> - **test-quality · gaps 2** — this.owners.save(owner); no test verifies the save on success or its absence on rejection
+> - **test-quality · readable 1** — int unknownVisitId = TEST_VISIT_ID + 98;
+> - **maintainability · one-place 2** — processUpdateVisitForm restates the future-date check and "typeMismatch.visitDate" that visit creation already applies in the same controller
+> - **maintainability · surprise 2** — loadPetWithVisit now either loads an existing visit or creates and adds one, explained by "Correction flow: bind the form onto the EXISTING managed visit"
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted
+> - **doc-fit · missing 1** — Edge cases list "Booking a visit for a pet that does not belong to the named owner is refused" but not correcting a visit of another pet
+> - **doc-fit · noise 2** — "Cancelling a booked visit remains out of scope" is restated in the preamble, NG-5 row, Visits section and several ADR sections
+> - **doc-writing · clear 1** — on success the corrected visit replaces the original and the owner's record is shown
+> - **doc-writing · concise 1** — The sample gains an edit-in-place flow for visits, parallel to the owner and pet correction flows. No visit is deleted or cancelled.
+> - **doc-writing · exact 1** — Rejected: the owner wants the correction flow demonstrated, and the row's original rationale conflated two distinct capabilities.
+> - **doc-writing · right-level 1** — Narrowed 2026-08-23 from the original "changing or cancelling" scope
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> The correction flow reuses the existing template and binds onto the managed visit, and Pet.getVisit mirrors the aggregate-root accessor style, but processUpdateVisitForm copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method — a fresh Web-controller rule violation where the catalog's sanctioned Form validator was available without an ADR, and now two places must change together. Tests are behavior-named, four-phase, and factory-backed, but "Corrected description" is a repeated bare literal (Tier 3),  TEST_VISIT_ID + 98  is arbitrary, and the init() comment narrates code. Documentation is complete: ADR, ADR index, narrowed NG-5 row and preamble, REQ-VIS-003 with done-when clauses, contracts table rows, and the recorded past-date open question.
+> - **design-fit · placement 2** — processUpdateVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · boundaries 2** — bind the form onto the EXISTING managed visit so a save cascades an UPDATE
+> - **test-quality · proof 2** — theVisitCorrectionShouldBeRejectedWhenVisitDoesNotBelongToThePet uses unknownVisitId = TEST_VISIT_ID + 98; no visit of another pet exists
+> - **test-quality · gaps 2** — this.owners.save(owner); no test verifies the save, so removing it leaves every new test passing
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") with its future-date condition is repeated in the update handler beside the booking handler
+> - **maintainability · surprise 2** — loadPetWithVisit now either loads an existing visit or creates and adds a new one, depending on a nullable visitId
+> - **doc-fit · missing 1** — Edge cases list only "Booking a visit for a pet that does not belong to the named owner is refused"; refusal of a foreign visit is unstated
+> - **doc-fit · contradiction 1** — "changed in place" versus "on success the corrected visit replaces the original"
+> - **doc-fit · noise 2** — "Cancelling a booked visit remains out of scope" recurs in the preamble, NG-5 row, Visits paragraph, and the ADR's Decision and Consequences
+> - **doc-writing · clear 1** — Narrowed 2026-08-23 from the original "changing or cancelling" scope — ADR; the original scope was confirmed deliberate 2026-08-08 — ADR
+> - **doc-writing · concise 1** — "No visit is deleted or cancelled." repeats the ADR's Decision section
+> - **doc-writing · exact 1** — "the owner wants the correction flow demonstrated" has nothing behind it in the request
+> - **doc-writing · right-level 1** — PRD row: "Narrowed 2026-08-23 from the original "changing or cancelling" scope"
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.25 · doc-writing 3.5
 
-> Reusing loadPetWithVisit with an optional visitId to bind onto the managed Visit is a neat seam, and Pet.getVisit keeps lookup inside the aggregate root. But processUpdateVisitForm copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method rather than adopting the sanctioned Form validator; the catalog says a new controller rule is a fresh violation, and the duplication is now two places to change. Tests are behavior-named, four-phase, and factory-built, with a real update-in-place assertion via singleElement(); weakened by the bare literal "Corrected description" (Tier 3) and a narration comment in init(). Documentation is exemplary: ADR, README row, NG-5 narrowing, REQ-VIS-003 done-when clauses, contract-table rows, and the past-date open question all recorded.
+> - **design-fit · placement 2** — processUpdateVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · boundaries 2** — bind the form onto the EXISTING managed visit so a save cascades an UPDATE
+> - **test-quality · proof 2** — theVisitShouldBeUpdatedInPlaceWithoutAddingAnotherVisitRecord asserts only the in-memory owner; it passes with this.owners.save(owner) removed
+> - **test-quality · gaps 2** — No test for the "Your visit has been updated" message, a missing date, or a POST to an unknown visit
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") with its date check is repeated for correction beside the booking handler's rule
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit or loads an existing one, depending on optional visitId
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted
+> - **doc-fit · missing 1** — Edge case covers only "Booking a visit for a pet that does not belong"; refusing correction of a visit not the pet's is unstated
+> - **doc-fit · contradiction 1** — "can be changed in place" versus "on success the corrected visit replaces the original"
+> - **doc-fit · noise 2** — Correction in, cancellation out is explained in the preamble, NG-5 row, Visits paragraph, and ADR Context, Decision and Consequences
+> - **doc-writing · clear 1** — Narrowed 2026-08-23 from the original "changing or cancelling" scope — ADR; the original scope was confirmed deliberate 2026-08-08 — ADR
+> - **doc-writing · concise 1** — Cancelling a booked visit remains out of scope (NG-5).
+> - **doc-writing · right-level 1** — NG-5 row: Narrowed 2026-08-23 from the original "changing or cancelling" scope
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

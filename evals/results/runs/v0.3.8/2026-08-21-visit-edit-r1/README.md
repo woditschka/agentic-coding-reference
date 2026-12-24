@@ -63,28 +63,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0) | 3 (±1) | 2.75 (±1.25) | 2.75 (±0.25) | 3.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 3 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> The controller reuses  loadPetWithVisit  as the resolution seam, returning the managed  Visit  so binding updates in place (VisitController.java:85-91) — no duplicate visit, and  owners.save(owner)  keeps the repository the sole write path.  Pet.getVisit  mirrors the existing lookup idiom. But  rejectDateNotAfterToday  extends the controller-held date rule to a second route instead of adopting the sanctioned Form validator, which the architecture brief names as available without an ADR. Tests are behavior-named and constant-driven, yet PetTests calls  new Pet() / new Visit()  directly and the touched  init()  still constructs  new Owner() / new Pet() , violating the factory rule for tests written or modified now;  verify(this.owners).save(...)  adds mock-framework interaction assertion. Docs are thorough: new ADR, README index, NG-5 narrowing, REQ-VISITEDIT-001, contracts rows, and a Correction vocabulary entry all current.
+> - **design-fit · placement 2** — private void rejectDateNotAfterToday(Visit visit, BindingResult result) in VisitController, now also governing correction
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null;
+> - **design-fit · boundaries 2** — a correction is bound onto the instance already held in the owner's graph
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...): no test submits a correction without a date, and no refusal test checks that nothing is saved
+> - **maintainability · surprise 1** — loadPetWithVisit: "without a visitId the pet gains a new visit to book, with one the pet's existing visit is returned"
+> - **maintainability · test-weight 1** — theCorrectionOfAnAlreadyPastVisitShouldBeRefusedWhenItKeepsThatDate catches the same defect as theVisitCorrectionShouldBeRefusedWhenTheDateIsNotLaterThanToday
+> - **doc-fit · missing 1** — processVisitCorrectionForm redirects without the confirmation booking gives; the PRD says only "then the owner's record is shown"
+> - **doc-fit · contradiction 1** — Both visit routes resolve owner, pet, and visit from the path on every request
+> - **doc-fit · noise 2** — "changes the visit that was booked rather than adding a second one" recurs in PRD prose, criteria, ADR, glossary, system design and code comments
+> - **doc-writing · clear 1** — Avoid: Appointment, Booking, Consultation, Treatment for the record itself; for changing one, the operation is a Correction, not an edit or an amendment.
+> - **doc-writing · concise 1** — The corrected visit is the instance the owner's graph already holds, so the new values are on the pet's visit and no second visit is created
+> - **doc-writing · right-level 1** — Narrowed 2026-08-21 from "changing or cancelling": correcting a booked visit's date and description is now in scope
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 4 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Correction reuses  loadPetWithVisit  and the  visit  model attribute, resolving the booked instance so the pet's collection stays the same size;  Pet.getVisit  mirrors the existing lookup idiom and the view name becomes a constant. The date rule is factored into  rejectDateNotAfterToday  rather than duplicated, but stays in the controller where the catalog's Form validator pattern was available, so the deviation widens instead of narrowing. Tests are behavior-named, phase-separated, cover both refusal paths and both cross-ownership edge cases, and use a  bookedVisit()  factory — but bodies still call  new Pet() / new Owner()  directly,  singleElement().satisfies  picks fields apart instead of comparing a whole visit, and  verify(owners).save(owner)  asserts interaction. Docs are complete: new non-goal ADR, index, prior ADR status, PRD row and REQ-VISITEDIT-001, contracts table, vocabulary.
+> - **design-fit · placement 2** — private void rejectDateNotAfterToday(Visit visit, BindingResult result) in VisitController, now also governing corrections
+> - **design-fit · model 1** — Return the Visit with the given id, or null if none found for this Pet.
+> - **design-fit · boundaries 2** — a correction is bound onto the instance already held in the owner's graph
+> - **test-quality · gaps 1** — if (visit.getDate() != null && ...): no test submits a correction with a missing date
+> - **maintainability · surprise 2** — loadPetWithVisit: "Serves both route pairs: without a visitId the pet gains a new visit to book, with one the pet's existing visit is returned"
+> - **maintainability · test-coupling 1** — verify(this.owners).save(this.owner);
+> - **maintainability · test-weight 1** — theCorrectionOfAnAlreadyPastVisitShouldBeRefusedWhenItKeepsThatDate catches the same condition as theVisitCorrectionShouldBeRefusedWhenTheDateIsNotLaterThanToday
+> - **doc-fit · contradiction 1** — Both visit routes resolve owner, pet, and visit from the path on every request
+> - **doc-fit · noise 2** — "rather than adding a second one" recurs in PRD prose, acceptance criteria, ADR, system design, glossary and code comments
+> - **doc-writing · clear 1** — Treatment for the record itself; for changing one, the operation is a Correction, not an edit or an amendment.
+> - **doc-writing · concise 1** — so a mistake made while booking does not have to stand
+> - **doc-writing · right-level 1** — The owner's record gains no link in the request that introduced  REQ-VISITEDIT-001
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 3 · maintainability 2.75 · doc-fit 2.75 · doc-writing 2.5
 
-> Correction binds onto the instance already in the owner graph (VisitController.loadPetWithVisit returning pet.getVisit(visitId)), so save(owner) cascades an in-place update with no second visit — the right seam, and Pet.getVisit mirrors the existing Owner.getPet idiom. Docking design-fit: the non-future-date rule is re-applied at a new controller call site (rejectDateNotAfterToday) rather than lifted into the in-force Form validator pattern. Tests are behavior-named and cover prefill, in-place update, redirect, both validation refusals, and cross-owner/pet refusal, but PetTests calls new Pet()/new Visit() directly against the factory-method principle, picks apart fields inside satisfies(...) instead of comparing whole objects, and carries narration comments ("the repository is the only write path..."). Docs are complete: ADR, ADR index, PRD row plus open questions, system-design contracts, and vocabulary all move.
+> - **design-fit · placement 2** — private void rejectDateNotAfterToday(Visit visit, BindingResult result) in VisitController now decides the date rule for correction too
+> - **design-fit · model 1** — Pet.getVisit: "Return the Visit with the given id, or null if none found for this Pet."
+> - **design-fit · boundaries 2** — "a correction is bound onto the instance already held in the owner's graph"; request values overwrite the stored visit before validation
+> - **test-quality · gaps 2** — Refusal tests assert field errors and view only; none verifies that owners.save is not called on a refused correction
+> - **maintainability · surprise 2** — loadPetWithVisit: "Serves both route pairs: without a visitId the pet gains a new visit to book, with one the pet's existing visit is returned"
+> - **maintainability · test-weight 1** — theCorrectionOfAnAlreadyPastVisitShouldBeRefusedWhenItKeepsThatDate exercises the same date check as theVisitCorrectionShouldBeRefusedWhenTheDateIsNotLaterThanToday
+> - **doc-fit · contradiction 1** — "the row's own reason does not cover correction" against the old row's "amendment would add lifecycle state"
+> - **doc-fit · noise 2** — "changes the visit that was booked rather than adding a second one" is repeated in ADR, PRD prose, PRD criterion, system design, glossary and code comments
+> - **doc-writing · clear 1** — "The sample therefore still corrects records forward and still deletes nothing: NG-4 stands unchanged, and cancellation stays with it."
+> - **doc-writing · concise 1** — "Return the Visit with the given id, or null if none found" is repeated by "@return the Visit with the given id, or null if no such Visit exists"
+> - **doc-writing · right-level 2** — PRD: "Narrowed 2026-08-21 from "changing or cancelling""; "NG-5 was then narrowed (2026-08-21)"; "reached by its own address; the owner's record carries no link to it yet"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

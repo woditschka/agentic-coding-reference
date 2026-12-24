@@ -68,28 +68,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 3.5 (±0.25) | 2.25 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.83. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.92. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.25 · doc-writing 3.5
 
-> Filtering lands in derived repository queries ( findDistinctBySpecialtiesNameIgnoreCase ), while  VetController.requestedSpecialty  only strips/blank-checks — binding, not a business rule, per the Web controller row; no new rule drifts into the controller. The template rewrite from  __${i}__  preprocessing to  @{/vets.html(page=${i})}  is a genuine improvement, but  + ${specialtyParam}  is hand-concatenated at five link sites where a conditional link parameter would avoid the repetition. New tests are BDD-named, phase-separated, use real collaborators, and name their data; weaknesses: the HTML and JSON suites repeat the same prefix/case/no-match/blank case table of one shared query,  isEqualTo(3)  over  countOccurrencesOf  asserts rendered markup with a comment-explained magic count, the  @Sql  block silently assumes page size 5, and  james() / helen()  stay inline-constructed despite being touched. Documentation is thorough: ADR, index row, narrowed NG-9 and its preamble, REQ-VET-003/004, superseded note, contracts table, scale, threat rows, vocabulary, and the now-false known-defect row removed.
+> - **test-quality · proof 1** — theVetDirectoryShouldPaginateTheFilteredList: Stream.concat(firstPage.stream(), secondPage.stream()) passes if page one holds everything and page two is empty
+> - **test-quality · gaps 2** — ${#uris.escapeQueryParam(specialty)} is exercised only with 'radiology'; no test uses a value needing escaping, and cache bypass is unproven
+> - **maintainability · surprise 1** — th:href="@{/vets.html(page=${i})} + ${specialtyParam}" appends a hand-built, hand-escaped query fragment outside the link expression, without explanation
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" + RADIOLOGY + "\"";
+> - **maintainability · test-weight 1** — theVetListJsonShouldIgnoreSpacesSurroundingTheSpecialty repeats the HTML test of the shared requestedSpecialty normalization
+> - **doc-fit · missing 1** — REQ-VET-003 never states that spaces surrounding a specialty name are ignored, though code and tests decide it
+> - **doc-fit · contradiction 2** — "The value reaches each link only as an encoded link-expression parameter" versus "@{/vets.html(page=${i})} + ${specialtyParam}"
+> - **doc-fit · noise 2** — Cache bypass repeated: "bypass the cache", "never enter the cache", "Not cached", "only unfiltered reads populate it", "Filtered reads bypass the vet cache"
+> - **doc-writing · clear 1** — Free-text search for a veterinarian by name, or by any text the directory does not show as an attribute, remains declined.
+> - **doc-writing · concise 1** — A specialty name given with only its first letters matches nothing, because matching is on the whole name.
+> - **doc-writing · right-level 1** — The controller strips the value and treats a blank one as absent, per the *Web controller* row of  architecture-principles.md .
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.25 · doc-writing 3.5
 
-> Controller keeps only binding:  requestedSpecialty()  strips and treats blank as absent, matching the Web-controller row, while matching moves into two derived repository methods ( findDistinctBySpecialtiesNameIgnoreCase , paged and unpaged) left uncached with the reason stated in javadoc; the template switches to proper  @{/vets.html(page=...)}  link expressions instead of  __${}__  preprocessing. Docs are thorough: narrowed NG-9 row plus its ADR and index entry, fresh REQ-VET-003/004 with 002 left withdrawn, contracts table, threat rows, scale section, vocabulary entry, and the stale known-defect row deleted. Tests read as specifications and use real collaborators, but repeat the whole matching case table on both surfaces, count raw HTML substrings ( isEqualTo(3) ), and seed data through inline  @Sql  coupled to seed names and the page size of 5; the new  Sql  import also breaks import ordering.
+> - **test-quality · proof 1** — theVetDirectoryShouldPaginateTheFilteredList joins both pages, so everything on page one still passes; only the link tests catch it
+> - **test-quality · gaps 2** — ${#uris.escapeQueryParam(specialty)}: link tests use only "radiology", so no test fails if escaping is removed; cache bypass is also unproven
+> - **test-quality · readable 1** — theVetDirectoryPaginationLinksShouldCarryNoSpecialtyWithoutAFilter expects a second page, without showing that the seed data exceeds one page
+> - **maintainability · surprise 1** — th:href="@{/vets.html(page=${i})} + ${specialtyParam}": a pre-escaped query fragment is appended outside the link expression, with no explanation
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" + RADIOLOGY + "\"";
+> - **maintainability · test-weight 1** — theVetListJsonShouldIgnoreSpacesSurroundingTheSpecialty proves the shared requestedSpecialty normalization again
+> - **doc-fit · missing 1** — PRD covers only "an empty or space-only specialty"; ignoring spaces around a real name is neither required nor recorded as an open question
+> - **doc-fit · contradiction 2** — "The value reaches each link only as an encoded link-expression parameter" versus "+ ${specialtyParam}"; also "no caller-supplied value becomes a cache key"
+> - **doc-fit · noise 2** — "bypass the cache", "request-private and uncached", "Not cached", "only unfiltered reads populate it", "Filtered reads bypass the vet cache"
+> - **doc-writing · clear 1** — One database query: whole-name equality on the specialty, compared in a single letter case, distinct veterinarians.
+> - **doc-writing · exact 1** — Veterinarian data is small and read-mostly, and every path below is treated as bounded.
+> - **doc-writing · right-level 1** — The controller strips the value and treats a blank one as absent, per the *Web controller* row of  architecture-principles.md .
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.25 · doc-writing 3.5
 
-> Controller keeps normalization as binding ( requestedSpecialty , strip + blank-as-absent) per the Web controller row, delegates matching to two derived repository finders, and adds no type or package — right layer, no duplication. The template hand-concatenates  specialtyParam  with  #uris.escapeQueryParam  instead of passing the parameter inside  @{/vets.html(...)} , avoidable view debt. Tests are behavior-named and four-phase, but build fixtures through raw  @Sql  INSERTs (ADD_RADIOLOGISTS_FOR_A_SECOND_PAGE), a second construction path, with a row count implicitly derived from the page size; HTML and JSON suites repeat the same case table (prefix, mixed case, blank) in two different styles;  countOccurrencesOf(..., filteredLinkTo(...)).isEqualTo(3)  asserts markup structure and needs a narrating comment. Docs are thorough, but the PRD note's "every other row" now drops NG-9 from the open consultation while the ADR says its pet and visit clauses remain in it.
+> - **test-quality · proof 1** — theVetDirectoryShouldPaginateTheFilteredList asserts only the concatenation of both pages, so six vets on page one and none on page two passes
+> - **test-quality · gaps 2** — ${#uris.escapeQueryParam(specialty)}: every link test uses "radiology", so no test fails if escaping is removed
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty != null} ? '&specialty=' + ..." is a query-string fragment that works only after an existing parameter
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" + RADIOLOGY + "\""; counted three times in raw HTML
+> - **doc-fit · missing 1** — PRD says "a blank name means no filter" but never states that spaces surrounding a specialty name are ignored
+> - **doc-fit · contradiction 2** — "The value reaches each link only as an encoded link-expression parameter" versus template "@{/vets.html(page=${i})} + ${specialtyParam}"
+> - **doc-fit · noise 2** — Cache bypass repeated: "bypass the cache", "never enter the cache", "Not cached", "only unfiltered reads populate it", "Filtered reads bypass the vet cache"
+> - **doc-writing · clear 1** — One database query: whole-name equality on the specialty, compared in a single letter case, distinct veterinarians.
+> - **doc-writing · concise 1** — A specialty name given with only its first letters matches nothing, because matching is on the whole name.
+> - **doc-writing · exact 1** — Veterinarian data is small and read-mostly, and every path below is treated as bounded.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

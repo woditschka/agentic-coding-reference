@@ -38,28 +38,46 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 4 (±0) | 3 (±0) | 3.75 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 3 · doc-writing 3.75
 
-> The fix is minimal and in the right layer:  Math.max(page, 1)  into  pageToShow  is request adaptation, not a new business rule, and it is applied to both the repository query and the pagination model. Two warts: the comment  // a page below the first is read as the first page  restates  Math.max , and the new requirement id  REQ-OWNERSPAGEPARAM-001  breaks the  REQ-OWN-00n  vocabulary. Tests are behavior-named, blank-line phased, and use  ANY_NEGATIVE_PAGE , but they construct  new Owner()  and  PageImpl  directly instead of a factory, repeat three near-identical bodies that a parameterized test would collapse, and assert via Mockito  ArgumentCaptor / verify  on the repository call. Docs: PRD requirement, done-when, edge cases, open questions, and the system-design contract row and invariant note all move; no visible stale claim.
+> - **test-quality · gaps 2** — int pageToShow = Math.max(page, 1); no test requests page 2 or higher, so always showing page 1 would pass
+> - **maintainability · test-weight 1** — theOwnerListingByLastNameShouldReturnFirstPageWhenPageIsBelowFirst repeats the page=0 test; the clamp does not depend on last name
+> - **doc-fit · noise 2** — "A page below the first is read as the first page" stands in PRD prose, acceptance criteria, edge cases 4 and 5, and the design
+> - **doc-writing · concise 1** — settles only values below the first page, which is what was asked for
+> - **doc-writing · right-level 1** — for both the repository query and the view model; the vet listing does not
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 3 · doc-writing 3.25
 
-> The fix is a two-line clamp ( int pageToShow = Math.max(page, 1) ) applied at both use sites in  processFindForm , which reads as request adaptation rather than a business rule, so the Web controller row holds; it matches surrounding style and adds no duplication. Both docs move: prd.md gains REQ-OWNERSPAGEPARAM-001 with done-when and edge cases, system-design.md updates the Implements column and the invariants paragraph — no visible stale claim, though the requirement ID breaks the REQ-OWN-00X vocabulary. Tests are behavior-named and phase-structured, but repeat near-identical arrange blocks three times, call  new Owner()  instead of a factory, and reach for Mockito's ArgumentCaptor. The  // a page below the first is read as the first page  comment restates the code.
+> - **test-quality · gaps 2** — int pageToShow = Math.max(page, 1); no test requests a page above 1, so always showing page 1 would pass
+> - **maintainability · test-weight 1** — theOwnerListingByLastNameShouldReturnFirstPageWhenPageIsBelowFirst repeats the page=0 test; the clamp does not depend on last name
+> - **doc-fit · noise 2** — "A page below the first is read as the first page" stands in PRD prose, a done-when criterion, and edge cases 4 and 5
+> - **doc-writing · clear 1** — Which page is fetched is the controller's contract with the repository, and a stubbed repository returns the same page whatever it is asked for, so
+> - **doc-writing · concise 1** — whatever its distance below — zero and any negative value alike
+> - **doc-writing · exact 1** — The page index the controller asked the repository for.
+> - **doc-writing · right-level 1** — The 2026-08-16 report named the owner listing only.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 3 · doc-writing 3.75
 
-> The fix is a minimal clamp at the web boundary ( int pageToShow = Math.max(page, 1); ), which reads as request normalization rather than a new business rule, and it matches the file's existing comment style — though it introduces two call sites ( findPaginatedForOwnersLastName(pageToShow, ...)  and  addPaginationModel(pageToShow, ...) ) that a future edit could desynchronize, and the comment restates the code. Tests follow the BDD naming school and are phase-separated, with  ANY_NEGATIVE_PAGE  naming its tier, but  new Owner()  calls a production constructor directly,  "Franklin"  is a bare literal, and the three near-identical tests beg for a parameterized case. Docs are thorough: PRD requirement, done-when rows, edge cases, open questions, and both system-design touchpoints are current.
+> - **test-quality · gaps 2** — int pageToShow = Math.max(page, 1);  new tests use only 0 and -3; always showing page 1 would pass them all
+> - **maintainability · test-weight 1** — theOwnerListingByLastNameShouldReturnFirstPageWhenPageIsBelowFirst repeats the page=0 check; the clamp does not depend on last name
+> - **doc-fit · noise 2** — "A page below the first is read as the first page" stands in the PRD paragraph, acceptance criteria, edge cases 4 and 5, and system design
+> - **doc-writing · concise 1** — "whatever its distance below — zero and any negative value alike"
+> - **doc-writing · right-level 1** — "The 2026-08-16 report named the owner listing only."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

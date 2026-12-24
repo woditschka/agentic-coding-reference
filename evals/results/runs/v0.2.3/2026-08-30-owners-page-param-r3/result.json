@@ -27,6 +27,50 @@
     "insertions": 30,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4739,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in OwnerController as request adaptation (`int currentPage = Math.max(page, 1)`) and both call sites are updated, matching the Web controller pattern without adding a business rule; leaving VetController for a separate, documented slice is defensible but leaves the same request-binding concern in two places. The test is behavior-named, four-phase, parameterized over 0 and -3, and asserts HTTP 200, currentPage and view. It falls short of the principles by constructing `new Owner()` directly instead of an anonymous factory, reaching for a Mockito stub with `when(...)` (the file elsewhere uses `given`), and verifying via `argThat(requested -> requested.getPageNumber() == 0)`, an interaction detail. Docs are complete: PRD requirement plus acceptance bullet, vet edge case, and a Known Defects row (marred only by a stray `**`).",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands in the layer that owns paging: `int currentPage = Math.max(page, 1)` in `processFindForm`, threaded to both `findPaginatedForOwnersLastName` and `addPaginationModel`; clamping inside the private helper would have kept it to one site, and the comment restates the code. The new test is well named (`theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne`), CSV-parameterized over 0 and -3, phase-separated, and asserts status, `currentPage`, and view. It also violates stated principles: `new Owner()` calls a production constructor directly with no factory or role name, the second owner's significance is unexplained, `verify(..., argThat(requested -> requested.getPageNumber() == 0))` asserts the Pageable the repository receives rather than owned behavior, and `when(...)` diverges from the file's `given(...)`. Docs are thorough: PRD bullet, vet edge case, and a Known Defects row (stray `**` typo).",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix clamps once at entry (`int currentPage = Math.max(page, 1)`) and threads it to both the query and `addPaginationModel`, so the model's `currentPage` and the page request stay consistent \u2014 right seam, no duplication, though it adds one more rule to a controller the catalog says holds none, and the clamp stays untestable without booting the web layer. `theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne` is BDD-named, CsvSource-parameterized over 0 and -3, and phase-separated without narration; it loses points for `new Owner()` (bare production constructor, unnamed irrelevant filler) and the `argThat(requested -> requested.getPageNumber() == 0)` verify, which re-tests offset conversion the model assertion already covers. Docs move fully: PRD clause plus acceptance bullet, and the sibling VetController gap is recorded as a known defect (stray `**` in that row).",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-08-30T16:09:38+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,141 @@
     "route_decision": "dispatch"
   },
   "quality_judge": {
-    "cost_usd": 0.4739,
+    "cost_usd": 0.3154,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 5.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in OwnerController as request adaptation (`int currentPage = Math.max(page, 1)`) and both call sites are updated, matching the Web controller pattern without adding a business rule; leaving VetController for a separate, documented slice is defensible but leaves the same request-binding concern in two places. The test is behavior-named, four-phase, parameterized over 0 and -3, and asserts HTTP 200, currentPage and view. It falls short of the principles by constructing `new Owner()` directly instead of an anonymous factory, reaching for a Mockito stub with `when(...)` (the file elsewhere uses `given`), and verifying via `argThat(requested -> requested.getPageNumber() == 0)`, an interaction detail. Docs are complete: PRD requirement plus acceptance bullet, vet edge case, and a Known Defects row (marred only by a stray `**`).",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is queried as the first page (page index 0)",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page value below 1 is shown as currentPage 1 in the model",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "A request for a page before the first page of the directory reaches the error page today, whereas the owner listing shows the first page.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The page-boundary acceptance bullet is the bar.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands in the layer that owns paging: `int currentPage = Math.max(page, 1)` in `processFindForm`, threaded to both `findPaginatedForOwnersLastName` and `addPaginationModel`; clamping inside the private helper would have kept it to one site, and the comment restates the code. The new test is well named (`theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne`), CSV-parameterized over 0 and -3, phase-separated, and asserts status, `currentPage`, and view. It also violates stated principles: `new Owner()` calls a production constructor directly with no factory or role name, the second owner's significance is unexplained, `verify(..., argThat(requested -> requested.getPageNumber() == 0))` asserts the Pageable the repository receives rather than owned behavior, and `when(...)` diverges from the file's `given(...)`. Docs are thorough: PRD bullet, vet edge case, and a Known Defects row (stray `**` typo).",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 is shown as currentPage 1 in the model",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Veterinarian page-boundary fact stands in PRD prose, its acceptance bullet, PRD edge case 3, and the system-design defect row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The page-boundary acceptance bullet is the bar.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix clamps once at entry (`int currentPage = Math.max(page, 1)`) and threads it to both the query and `addPaginationModel`, so the model's `currentPage` and the page request stay consistent \u2014 right seam, no duplication, though it adds one more rule to a controller the catalog says holds none, and the clamp stays untestable without booting the web layer. `theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne` is BDD-named, CsvSource-parameterized over 0 and -3, and phase-separated without narration; it loses points for `new Owner()` (bare production constructor, unnamed irrelevant filler) and the `argThat(requested -> requested.getPageNumber() == 0)` verify, which re-tests offset conversion the model assertion already covers. Docs move fully: PRD clause plus acceptance bullet, and the sibling VetController gap is recorded as a known defect (stray `**` in that row).",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 queries the first page of owners",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 gives the listing currentPage 1",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"whereas the owner listing shows the first page\" repeats the PRD prose, its acceptance bullet and the system-design row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The page-boundary acceptance bullet is the bar.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Repairing the directory is a separate slice\" repeats the section intro \"none is fixed here\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-30-owners-page-param-r3",

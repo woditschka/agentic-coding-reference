@@ -63,28 +63,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0) | 2.75 (±0) | 3.75 (±0.5) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.98. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.53. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 3.75 · doc-writing 2.25
 
-> Placement is idiomatic:  SpecialtyDirectory  is an immutable record read model that keeps grouping/sorting out of  SpecialtyController , whose mapping only binds nothing, delegates to  SpecialtyDirectory.of(...)  and selects  vets/specialtyList  — no new controller rule;  SpecialtyRepository  follows the read-only repository pattern, and all three types stay package-private. Unit tests read as specifications: behavior names, blank-line phases, counter-based factories ( createASpecialty ,  createAVeterinarian ), whole-object equality, no mock framework, hand-written doubles in  Repositories . Weaker spots:  theSpecialtyDirectoryShouldCarryStandardNavigation  asserts layout links the test doesn't own;  PetClinicIntegrationTests.theSpecialtyDirectoryShouldListSeededHolderUnderSeededSpecialty  couples to a whitespace regex over markup and runs phases unseparated. Docs move everywhere the change touches: prd REQ-VET-003, vocabulary entries, contracts table, package line, Scale and Load.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByNameOnOnePage: not(containsString(PAGINATION_PARAMETER)) with only two specialties; a page size of five would still pass
+> - **test-quality · gaps 1** — "no navigation entry or link from another page leads to it" has no test; the defensive List.copyOf calls are unproven too
+> - **maintainability · test-coupling 2** — containsPattern("\<td>" + seededSpecialty + "\</td>\\s*\<td>\\s*\<ul\[^>\]*>..."); renderedCell, renderedListItem and href constants also match raw markup
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListSeededHolderUnderSeededSpecialty proves specialty and full-name rendering again, already covered in SpecialtyControllerTests
+> - **doc-fit · contradiction 1** — "holders grouped in memory by specialty identity, then sorted", while the code sorts vets before grouping
+> - **doc-fit · noise 1** — "last-name, then first-name order" stands in the PRD edge case, the design contracts row and the Entry Javadoc
+> - **doc-writing · clear 1** — "Both sets loaded whole, veterinarians through the vet cache; holders grouped in memory by specialty identity, then sorted. Simplest readable form"
+> - **doc-writing · concise 1** — "**Hot paths:** none recorded." "**Limits:** none recorded."
+> - **doc-writing · exact 1** — "Shared read-mostly; the application has no write path for either set"
+> - **doc-writing · right-level 2** — Design overview carries "six veterinarians and three specialties", the grouping algorithm, and "so the persistence-entity exception does not cover it"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 3.5 · doc-writing 2.5
 
-> Placement is idiomatic:  SpecialtyController  only binds nothing, delegates, and names a view, while grouping and ordering sit in the immutable  SpecialtyDirectory  record (List.copyOf in both canonical constructors), with a read-only  SpecialtyRepository  behind the repository pattern and package-private visibility throughout.  SpecialtyDirectoryTests  reads as specification: factory methods,  SOME_ /role-named constants, blank-line phases, whole-object equality against a constructed  SpecialtyDirectory , plus empty/multi-hold/tie boundaries; controller doubles are hand-written  @TestConfiguration  beans, not framework stubs. Deductions: assertions bind to markup ( "\<td>" + text + "\</td>" , the  containsPattern("\<td>radiology\</td>\\s*\<td>...")  regex in PetClinicIntegrationTests), the new integration test has no phase separation and uses local  seededSpecialty  rather than constants, and  theSpecialtyDirectoryShouldCarryStandardNavigation  asserts layout links this page does not own. Docs move everywhere the change touches: PRD REQ-VET-003, contracts rows, package structure, vocabulary, open questions.
+> - **test-quality · proof 2** — ListEverySpecialtyByNameOnOnePage: not(containsString(PAGINATION_PARAMETER)) with only two specialties; a page-size limit would still pass
+> - **test-quality · gaps 1** — theSpecialtyDirectoryShouldCarryStandardNavigation checks existing links only; no test asserts that no link to /specialties.html exists
+> - **maintainability · test-coupling 2** — containsPattern("\<td>" + seededSpecialty + "\</td>\\s*\<td>\\s*\<ul\[^>\]*>..."); also renderedCell, renderedListItem and href strings
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName and the integration test both prove "Helen Leary" rendered in a list item
+> - **doc-fit · stale 1** — CacheConfiguration    Enables caching and declares the vet cache through the JCache API   ...   REQ-VET-001
+> - **doc-fit · contradiction 1** — holders grouped in memory by specialty identity, then sorted
+> - **doc-fit · noise 1** — "It pairs veterinarians with specialties by persisted identity" recurs in the Scale and Load row and the code comment
+> - **doc-writing · clear 1** — Relationships: Read by Veterinarian; the Specialty directory reads the same records by Specialty.
+> - **doc-writing · exact 1** — Simplest readable form
+> - **doc-writing · right-level 2** — the seed data holds six veterinarians and three specialties; grouped in memory by specialty identity; so the persistence-entity exception does not cover it
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 4 · doc-writing 2.25
 
-> Grouping and ordering live in the immutable  SpecialtyDirectory  record (SpecialtyDirectory.java:31-63), leaving  SpecialtyController.showSpecialtyDirectory  to bind nothing and select a view — catalog-conformant, constructor-injected, package-private. Minor drift:  SpecialtyRepository  is a Repository for a lookup value, not an aggregate root.  SpecialtyDirectoryTests  reads as specification: BDD names, factories, generated ids, whole-record equality, no phase comments. Knocks:  createASpecialty / createAVeterinarian  are duplicated in SpecialtyControllerTests.java:104-119 instead of shared vocabulary;  theSpecialtyDirectoryShouldCarryStandardNavigation  asserts the layout fragment's links, behavior it doesn't own; the new PetClinicIntegrationTests case (lines 66-74) glues all phases together behind a whitespace-sensitive regex.  SPECIALTY_ORDER.thenComparing(Specialty::getId)  NPEs on an unsaved specialty. Docs move everywhere visible: REQ-VET-003 with done-when and edge cases, contracts table, package structure, scale row, two vocabulary entries, two open questions.
+> - **test-quality · proof 2** — ListEverySpecialtyByNameOnOnePage: not(containsString(PAGINATION_PARAMETER)) with only two specialties; a page limit above two would still pass
+> - **test-quality · gaps 1** — No test proves "no navigation entry or link from another page leads to it"; List.copyOf copies are also unproven
+> - **maintainability · test-coupling 2** — containsPattern("\<td>" + seededSpecialty + "\</td>\\s*\<td>\\s*\<ul\[^>\]*>..."); also renderedCell, renderedListItem and href strings match markup as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName repeats the "Helen Leary" rendering check in PetClinicIntegrationTests
+> - **doc-fit · noise 1** — Pairing by identity stands in the invariants paragraph, the Scale and Load row, and the comment "Keyed by id, not by instance"
+> - **doc-writing · clear 1** — Relationships: Read by Veterinarian; the Specialty directory reads the same records by Specialty.
+> - **doc-writing · concise 1** — Staff can also read the directory the other way round.
+> - **doc-writing · exact 1** — Simplest readable form
+> - **doc-writing · right-level 2** — the seed data holds six veterinarians and three specialties; "so the persistence-entity exception does not cover it"; " Specialty  defines no equality of its own"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

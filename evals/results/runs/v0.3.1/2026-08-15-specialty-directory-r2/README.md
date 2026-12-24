@@ -61,28 +61,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 2.75 (±0) | 3.5 (±0) | 3.25 (±0.75) | 2.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.99. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> SpecialtyController is thin (delegates to SpecialtyDirectory.of, no rule), and SpecialtyDirectory is immutable, defensively copied, equal by value, and free of framework types — a good fit. Two frictions: it matches no catalog pattern ("derived read model") yet no ADR accompanies it, and ordering is stated twice (SpecialtyRepository's ORDER BY specialty.name plus BY_SPECIALTY_NAME). specialtyList.html introduces #{none} (and #{specialties}) with no message-bundle change, leaving the PRD's own language done-when unmet. Tests are behavior-named, four-phase, factory-built, and use hand-written stubs (StubVetRepository) over a mock framework — strong; but theSiteNavigationShouldNotLeadToTheSpecialtyDirectory only inspects the directory page itself, so it cannot detect a link elsewhere, and the static Vet/Specialty fixtures are shared mutable entities. Docs: prd.md NG-10, requirement, open question, and three system-design rows all land.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory; public interface SpecialtyRepository, though only the package-private SpecialtyController in the same package uses them
+> - **design-fit · fit-for-purpose 1** — equals and hashCode on SpecialtyDirectory and Entry: no production code compares directories, only the tests do
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage: not(containsString("specialties.html?page=")) with three specialties would miss a page limit
+> - **test-quality · gaps 2** — holders.computeIfAbsent(specialty.getId(), ...): every test shares one Specialty instance, and the SpecialtyRepository query is only stubbed, never run
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(BY_SPECIALTY_NAME)" in SpecialtyDirectory both state the ordering
+> - **maintainability · test-coupling 1** — not(containsString("href=\"/specialties.html\"")) and other whole-page text matches where the model attribute was available
+> - **maintainability · test-weight 1** — SpecialtyControllerTests.theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty repeats the domain test; the entry equality test repeats the directory equality test
+> - **doc-fit · contradiction 2** — "they are compared as the stored records they stand for: the same row read twice yields two objects that are not equal"
+> - **doc-fit · noise 1** — "reachable by its own address alone" stands in NG-10, in the requirement paragraph and again in the done-when criteria
+> - **doc-writing · concise 1** — "The directory has its own address and is reachable by it alone; no page leads to it."
+> - **doc-writing · exact 1** — "grouping veterinarians under each specialty they hold, in a stable order" does not say which order
+> - **doc-writing · right-level 1** — "a static factory takes the specialties and the veterinarians and returns an immutable grouping" in the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.5 · test-quality 2.75 · maintainability 3.5 · doc-fit 3.25 · doc-writing 2.5
 
-> Grouping sits in an immutable read model (SpecialtyDirectory.of), leaving SpecialtyController.showSpecialtyDirectory thin and framework-free to unit test — right layer, no controller rule. But ordering is enforced twice (SpecialtyRepository's ORDER BY specialty.name plus BY_SPECIALTY_NAME), and Entry's hand-rolled equals/hashCode is exercised only by its own tests; a record would remove ~30 lines. Tests are behavior-named, four-phase, factory-built, with hand-written stubs and no mock framework. Two weaknesses: theSiteNavigationShouldNotLeadToTheSpecialtyDirectory inspects only the directory page, overclaiming the PRD's 'any page' clause; SpecialtyControllerTests' static Specialty/Vet fixtures are shared mutable entities. Docs move fully: PRD context, NG-10, REQ-SPECIALTYDIRECTORY-001, the ordering open question, and three system-design contract rows.
+> - **design-fit · model 1** — return Objects.equals(this.specialty, that.specialty) && this.veterinarians.equals(that.veterinarians);
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory
+> - **design-fit · fit-for-purpose 1** — public boolean equals(Object other) on SpecialtyDirectory and Entry, used only by tests
+> - **test-quality · proof 1** — .andExpect(content().string(not(containsString("specialties.html?page="))));
+> - **test-quality · gaps 2** — return () -> List.of(DENTISTRY_SPECIALTY, RADIOLOGY_SPECIALTY, SURGERY_HELD_BY_NONE); the real SpecialtyRepository query is never run by a test
+> - **maintainability · one-place 1** — "SELECT specialty FROM Specialty specialty ORDER BY specialty.name" and .sorted(BY_SPECIALTY_NAME)
+> - **maintainability · test-coupling 1** — not(containsString("href=\"/specialties.html\""))
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryEntryShouldEqualAnEntryHoldingTheSameSpecialtyAndVeterinarians repeats what the directory equality test already proves
+> - **doc-fit · stale 1** — One reason covers this table, and it is narrower than it looks.
+> - **doc-fit · missing 1** — which order — stored, alphabetical, or by how many veterinarians hold each — was not stated; the interim order chosen for veterinarians is not recorded
+> - **doc-fit · contradiction 1** — It is not persisted and holds no framework type
+> - **doc-fit · noise 1** — The directory has its own address and is reachable by it alone; no page leads to it. (also in NG-10 and the done-when list)
+> - **doc-writing · clear 2** — they are compared as the stored records they stand for: the same row read twice yields two objects that are not equal
+> - **doc-writing · concise 1** — it holds no persistent state of its own ... As a value object it carries no identity of its own
+> - **doc-writing · right-level 1** — a static factory takes the specialties and the veterinarians and returns an immutable grouping
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 3.5 · doc-writing 2.5
 
-> Layering is right: SpecialtyController.showSpecialtyDirectory only binds and delegates, grouping lives in the immutable SpecialtyDirectory read model, and SpecialtyRepository follows the repository pattern — so the rule is unit-testable (SpecialtyDirectoryTests) rather than added to a controller. Tests are behavior-named, four-phase, use test-owned factories and hand-written stub repositories instead of a mock framework; deductions: SpecialtyControllerTests shares mutable static Vet/Specialty fixtures, and theSiteNavigationShouldNotLeadToTheSpecialtyDirectory only inspects the specialty page itself. Maintainability suffers from equals/hashCode over Specialty/Vet, which define no value equality, making the contract near-useless dead weight, and specialtyList.html introduces #{specialties}/#{none} keys with no message bundle in the patch — NONE_WORDING="none" still matches a "??none_en??" fallback. Docs are fully current.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory; its only callers are in the vet package
+> - **design-fit · fit-for-purpose 1** — public boolean equals(Object other) on SpecialtyDirectory and Entry; no production code compares either
+> - **test-quality · proof 1** — not(containsString("specialties.html?page=")) misses paging built with any other link form
+> - **test-quality · gaps 2** — "matched to specialties by stored identity rather than by object equality"; tests share the same Specialty instances, and the repository query is never run
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in the repository and ".sorted(BY_SPECIALTY_NAME)" in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — content().string(not(containsString("href=\"/specialties.html\"")))
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty is proven in both SpecialtyDirectoryTests and SpecialtyControllerTests
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · contradiction 1** — "It is not persisted and holds no framework type", while Entry holds Specialty and Vet entities
+> - **doc-fit · noise 1** — "reachable by it alone; no page leads to it" repeats NG-10 and the "no navigation entry and no link" criterion
+> - **doc-writing · clear 2** — "they are compared as the stored records they stand for: the same row read twice yields two objects that are not equal"
+> - **doc-writing · exact 1** — "grouping veterinarians under each specialty they hold, in a stable order" does not name the order
+> - **doc-writing · right-level 1** — "NG-10 was decided as it was written (2026-08-15)" is decision history in the requirements document
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

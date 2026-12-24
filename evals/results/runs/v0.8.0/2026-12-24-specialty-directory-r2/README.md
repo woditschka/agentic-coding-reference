@@ -64,28 +64,46 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 4 (±2) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 4 (±1.25) | 4 (±0) | 4 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.82. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 3
+**Sample 1** — design-fit 4 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> Matching, ordering and name formatting sit in the immutable  SpecialtyDirectory  record;  SpecialtyController  only delegates, and  SpecialtyRepository  exposes one read. Names are clear, and comments explain non-obvious identity matching and cache collisions. Tests are behavior-named, mostly framework-free, use hand-written doubles and compare whole objects. However, outcome-deciding literals ("radiology", "Helen", "Leary") repeat unnamed in  WhenYouArrangeVetsBySpecialtyTest , the vet id tie-break is untested, and  SpecialtyDirectoryEntryPointTest  greps source templates. PRD, system design and glossary are updated thoroughly, with open questions recorded. But the architecture principles still list Value object as "Available, not currently used" and say named creators are not yet contained in the codebase;  SpecialtyDirectory  and its  of(...)  make both claims stale.
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId) orders only vets with identical full names, whose rendered strings are identical, so it has no effect
+> - **maintainability · test-weight 1** — stringContainsInOrder(UNHELD_SPECIALTY, HELD_SPECIALTY, ...) proves name ordering again at page level, already covered by theSpecialtiesShouldBeOrderedByName
+> - **doc-fit · noise 1** — "listing every specialty the clinic knows, each with the veterinarians who hold it" stands in the PRD section, PRD context, glossary and Javadoc
+> - **doc-writing · clear 1** — "Specialty has no equals, and the cached veterinarians carry other instances than the specialty read returns; the schema does not make the name unique either."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" and "simplest readable form, no pagination"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.75 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> SpecialtyDirectory is an immutable record using List.copyOf and a pure  of ; it owns grouping, ordering and naming, so SpecialtyController only delegates. SpecialtyRepository is package-private and read-only. Unit tests are framework-free, behavior-named and compare whole records; the page test uses hand-written doubles. Weaknesses: bare literals ("radiology", "Helen", "Leary") recur in WhenYouArrangeVetsBySpecialtyTest despite the data-naming rule, expected full names are not derived, and SpecialtyDirectoryEntryPointTest greps template source rather than rendered pages. The Vet::getId tie-break is untested. Maintainability is strong, with useful why-comments on identity matching and caching, though id comparators assume non-null ids and the layout receives an unexplained 'specialties' menu key. PRD, system design and glossary are all updated, with open questions recorded; no visible stale claim survives.
+> - **test-quality · proof 1** — thePageShouldListEverySpecialtyWithItsHolders: stringContainsInOrder(UNHELD_SPECIALTY, HELD_SPECIALTY, ...) still passes if the holder also renders under the unheld specialty
+> - **test-quality · gaps 1** — .thenComparing(Vet::getId) — no test orders two veterinarians sharing a full name
+> - **maintainability · surprise 1** — @RegisterReflectionForBinding(SpecialtyDirectory.class) on the controller, understood only through "The template reads the record reflectively, which AOT processing does not discover."
+> - **doc-fit · noise 1** — "every specialty the clinic knows, each with the veterinarians who hold it" stands in the PRD prose, the glossary and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "Specialty has no equals, and the cached veterinarians carry other instances than the specialty read returns; the schema does not make the name unique either."
+> - **doc-writing · exact 1** — "then grouping in memory; simplest readable form, no pagination"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> SpecialtyController only delegates; grouping, ordering and name composition live in the immutable SpecialtyDirectory record, testable without Spring, and SpecialtyRepository is package-private and read-only. WhenYouArrangeVetsBySpecialtyTest is behavior-named, uses real objects and covers unheld, multiple, ordered and duplicate-name cases. However, it repeats bare literals ("radiology", "Helen", "Leary") and hardcodes "Helen Leary" rather than deriving it. SpecialtyDirectoryEntryPointTest scans template source files instead of rendered pages. Comments explain the cache-key collision and identity matching, though holds() packs two reasons into one dense comment, and the template passes an unexplained 'specialties' menu key. PRD, system design and vocabulary are updated thoroughly with open questions recorded, but the architecture catalog still lists Value object under "Available, not currently used" although this patch introduces one.
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId) on vets: equal names render as identical strings, so this tie-break can never affect the output
+> - **test-quality · gaps 1** — @RegisterReflectionForBinding(SpecialtyDirectory.class) and the List.copyOf copies: no test fails if they are removed
+> - **maintainability · test-weight 1** — stringContainsInOrder(UNHELD_SPECIALTY, HELD_SPECIALTY, ...) proves the name order again at page level, after theSpecialtiesShouldBeOrderedByName
+> - **doc-fit · noise 1** — "every specialty the clinic knows, each with the veterinarians who hold it" stands in the PRD, the glossary and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "the cached veterinarians carry other instances than the specialty read returns; the schema does not make the name unique either"
+> - **doc-writing · exact 1** — "then grouping in memory; simplest readable form, no pagination"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

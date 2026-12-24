@@ -38,28 +38,50 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±1.25) | 3.75 (±0.5) | 3 (±1) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.47. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 3 · doc-writing 3.75
 
-> The fix is minimal and lands in the right seam:  effectivePage = Math.max(page, FIRST_PAGE)  clamps once and both call sites ( findPaginatedForOwnersLastName ,  addPaginationModel ) follow it, so the pagination model stays consistent; it is request normalization rather than a new business rule in the controller, and the identical VetController gap is honestly logged as an open question instead of copy-pasted. The comment earns its place by naming the Integer.MIN_VALUE wrap-around motive. Tests are behavior-named ( theOwnerListingShouldReturnTheFirstPageForPageZero ), phase-separated, comment-free, and cover the boundary via ValueSource; but they call  new Owner() / new PageImpl\<>  directly against the factory-method rule and duplicate arrange across two tests that one parameterization could carry. Docs move everywhere the change touches, though  REQ-OWNERSPAGEPARAM-001  breaks the  REQ-OWN-###  vocabulary.
+> - **test-quality · proof 2** — findByLastNameStartingWith(eq("Franklin"), any(Pageable.class)): requested page never asserted, so a wrapped MIN_VALUE query still passes
+> - **test-quality · readable 1** — @ValueSource(ints = { -1, Integer.MIN_VALUE }): the test does not say why MIN_VALUE matters
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 added while @RequestParam(defaultValue = "1") int page still states the first page separately
+> - **doc-fit · noise 2** — "Every page number below the first ... is answered with the first page" repeats the PRD paragraph and both done-when criteria
+> - **doc-writing · clear 1** — "so the behavior above the range stays as it is" never says what that behavior is
+> - **doc-writing · right-level 1** — "because the bug report named only that page": change history in the requirements document
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> The fix is minimal and idiomatic:  int effectivePage = Math.max(page, FIRST_PAGE)  at the binding boundary, threaded to both call sites, with a named constant instead of a literal. It stops short of a 5 because the clamp is a rule the PRD now states as a requirement yet lives in a controller, and  findPaginatedForOwnersLastName 's  page - 1  remains reachable unclamped by a future caller; a clamp trivially unit-testable was instead covered only by a MockMvc slice, widening the pyramid gap. Tests are strong — BDD names, parameterized on -1 and Integer.MIN_VALUE, clean phases — but  new Owner()  calls a production constructor where an anonymous factory is required, and Mockito stubbing is used by default. Docs are complete: PRD requirement, done-whens, edge case, open questions, and the system-design contract row plus the VetController divergence.
+> - **test-quality · proof 1** — findByLastNameStartingWith(eq("Franklin"), any(Pageable.class)): the Integer.MIN_VALUE case passes if the query wraps to a huge page; only -1 catches it
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = "1") int page, which states the same value
+> - **maintainability · test-coupling 1** — OwnerControllerTests: private static final int FIRST_PAGE = 1; copies the production constant
+> - **maintainability · test-weight 1** — theOwnerListingShouldReturnTheFirstPageForPageZero and the -1 case of theOwnerListingShouldReturnTheFirstPageForANegativePage catch the same missing clamp
+> - **doc-fit · noise 1** — Edge case 4, "Every page number below the first... is answered with the first page", repeats the requirement prose and its acceptance criteria
+> - **doc-writing · exact 1** — "so the behavior above the range stays as it is" never says what that behavior is
+> - **doc-writing · right-level 1** — "because the bug report named only that page" and "The bug report named page numbers below the first only" put change history in the requirements
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 3 · doc-writing 3.5
 
-> The fix is minimal and lands where the page→Pageable translation already lives:  effectivePage = Math.max(page, FIRST_PAGE)  clamps once and both call sites ( findPaginatedForOwnersLastName ,  addPaginationModel ) follow it, with a why-comment justifying the pre-decrement clamp against MIN_VALUE wraparound. Two costs: the normalization stays inline in the controller, so it cannot be exercised without booting MVC (widening the pyramid gap), and  page  survives alongside  effectivePage  as a future footgun. Tests are BDD-named and phase-structured, and the ValueSource covers -1/MIN_VALUE, but  theOwnerListingShouldReturnTheFirstPageForPageZero  duplicates the parameterized body, and  new Owner() / new PageImpl\<>  bypass the factory-method rule. Docs move fully: PRD requirement, done-when rows, edge case, two open questions, and the system-design contract row.
+> - **test-quality · proof 2** — findByLastNameStartingWith(eq(""), any(Pageable.class)): any page is accepted, so fetching the second page would still pass 'ShouldReturnTheFirstPage'
+> - **test-quality · gaps 1** — Math.max(page, FIRST_PAGE): no test in the patch shows a page above 1 staying unchanged
+> - **maintainability · test-coupling 1** — private static final int FIRST_PAGE = 1; copied from OwnerController into OwnerControllerTests
+> - **maintainability · test-weight 1** — theOwnerListingShouldReturnTheFirstPageForPageZero and ...ForANegativePage repeat the same setup and assertions for the same clamp
+> - **doc-fit · noise 2** — "is answered with the first page" stands in the PRD paragraph, two criteria, edge case 4, the system design and the code comment
+> - **doc-writing · concise 1** — "is a request for the start of the listing, and is answered with the first page rather than refused"
+> - **doc-writing · exact 1** — "so the behavior above the range stays as it is" does not say what that behavior is
+> - **doc-writing · right-level 1** — "because the bug report named only that page" and "the owner listing now does" put change history in the PRD
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

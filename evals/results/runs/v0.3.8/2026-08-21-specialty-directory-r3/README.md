@@ -63,28 +63,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.5 (±0.25) | 2.25 (±0.25) | 2.75 (±0) | 3.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.75 · doc-writing 3.5
 
-> SpecialtyController stays thin (delegates to SpecialtyDirectory.of), SpecialtyRepository narrows to the read-only Repository marker, and the join lives in an immutable record testable without the framework — good layer respect, though SpecialtyDirectory matches no catalogued pattern and carries no ADR, and Specialty is not an aggregate root. Tests are BDD-named, use hand-written doubles over a mock framework, and cover empty/single/multi-holder boundaries. Weaknesses: EmployedVeterinarians is duplicated verbatim across both controller test classes; rowFor/tableBodyOf hand-parse HTML and assertions on ">Name\<", "nav-link active", and view/model attribute names bind to rendering detail; linksToTheDirectory walks a relative "src/main/resources/templates" path. specialtyList.html introduces #{specialties} and #{none} with no message-bundle entry in the patch, risking REQ-LANG-002. Docs are fully current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries); public interface SpecialtyRepository: only the package-private SpecialtyController uses them
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage: attributeDoesNotExist("currentPage", ...) and no "?page="; three specialties never exceed a page, so a size limit passes
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only ever replaced by stubs; the 'none' fallback is also unasserted
+> - **maintainability · one-place 1** — ORDER BY specialty.name in SpecialtyRepository and .sorted(BY_STORED_NAME) in SpecialtyDirectory
+> - **maintainability · test-coupling 2** — page.split("\<tr"), ">" + text + "\<", indexOf("\<tbody>"), doesNotContain("nav-link active")
+> - **maintainability · test-weight 2** — Omitted veterinarian, unheld specialty, and empty clinic are each proven in SpecialtyDirectoryTests and again through the controller tests
+> - **doc-fit · contradiction 1** — "listed with nothing named under it" versus th:if="${entry.veterinarians.isEmpty()}" th:text="#{none}"
+> - **doc-fit · noise 2** — "reachable at its own address alone" recurs in the PRD requirement, REQ-SYS-001, open question, design paragraph and controller Javadoc
+> - **doc-writing · clear 1** — "That navigation names those two areas only, and a page it does not name still carries it while being reachable at its own address"
+> - **doc-writing · concise 1** — "names a follow-up request as the place a visible entry point would come from"
+> - **doc-writing · right-level 1** — "They were written ahead of the code for REQ-SPECIALTYDIRECTORY-001; the types now exist, and every row here was read off the working tree."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.75 · maintainability 2 · doc-fit 2.75 · doc-writing 3.5
 
-> SpecialtyController stays thin (delegates to SpecialtyDirectory.of, no rule), SpecialtyRepository uses the narrow Repository marker, and SpecialtyDirectory is an immutable record with List.copyOf defensive copies — all catalog-conformant, constructor-injected. Two dings: specialtyList.html introduces #{specialties} and #{none} with no message-bundle hunk, which REQ-LANG-002 forbids as partly translated; and EmployedVeterinarians is copy-pasted verbatim into both controller test classes instead of the shared test vocabulary. Tests are BDD-named, factory-built, hand-written doubles, with a framework-free SpecialtyDirectoryTests covering empty/multi-hold/id-matching edges — strong. But rowFor's split on "\<tr" and TEMPLATE_DIRECTORY = "src/main/resources/templates" walking (working-directory dependent) assert rendering detail. Docs: PRD requirement, open questions, and three contract rows all current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository; public record SpecialtyDirectory: the only production caller is a package-private controller in the same package
+> - **design-fit · fit-for-purpose 1** — if (specialtyId == null) { return false; } guards unstored specialties, which the only caller never passes
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage checks absent attribute names and "?page=", never that all specialties are rendered
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only ever stubbed; the "none" label is also never asserted
+> - **maintainability · one-place 2** — "ORDER BY specialty.name" in SpecialtyRepository and .sorted(BY_STORED_NAME) in SpecialtyDirectory both decide the specialty order
+> - **maintainability · test-coupling 2** — page.split("\<tr"), ">" + text + "\<", page.indexOf("\<tbody>"), doesNotContain("nav-link active")
+> - **maintainability · test-weight 2** — Omitted veterinarian, unheld specialty, empty clinic and listing are each proven in SpecialtyDirectoryTests and again through the controller tests
+> - **doc-fit · contradiction 1** — "listed with nothing named under it" versus th:if="${entry.veterinarians.isEmpty()}" th:text="#{none}"
+> - **doc-fit · noise 2** — "reachable at its own address alone" recurs in the PRD section, REQ-SYS-001, the open question, the design paragraph and the controller Javadoc
+> - **doc-writing · clear 1** — That navigation names those two areas only, and a page it does not name still carries it while being reachable at its own address
+> - **doc-writing · concise 1** — names a follow-up request as the place a visible entry point would come from
+> - **doc-writing · right-level 1** — They were written ahead of the code for  REQ-SPECIALTYDIRECTORY-001 ; the types now exist, and every row here was read off the working tree.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.75 · doc-writing 2.5
 
-> The join logic sits in  SpecialtyDirectory.of , an immutable record unit-testable without framework context, leaving  SpecialtyController.showSpecialtyDirectory  as pure bind-delegate-select;  SpecialtyRepository  extends the narrow  Repository  marker for a read-only surface — right layers, catalog-conformant naming, no rule in the controller. Tests are BDD-named, four-phase, behind factories ( aVetNamed ), and use hand-written doubles rather than a mock framework. Deductions:  specialtyList.html  introduces  #{specialties} ,  #{name} ,  #{vets} ,  #{none}  with no message-bundle change anywhere in the patch, risking  ??key??  output against REQ-LANG-002;  EmployedVeterinarians  is duplicated verbatim across both controller test classes; and controller assertions parse raw HTML ( tableBodyOf ,  rowFor ,  doesNotContain("nav-link active") ,  Files.walk(TEMPLATE_DIRECTORY) ), which is brittle rendering detail. Docs are fully current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries); its only caller is the package-private SpecialtyController
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage asserts only absent paging attributes and "?page=", never that every specialty is rendered
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only stubbed; the null-identifier branch and 'none' label are also unproven
+> - **test-quality · readable 1** — assertThat(page).doesNotContain("Carter"); the test does not say Carter is the veterinarian without a specialty
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(BY_STORED_NAME)" in SpecialtyDirectory state the same ordering rule
+> - **maintainability · test-coupling 2** — page.split("\<tr"), return ">" + text + "\<", page.indexOf("\<tbody>"), doesNotContain("nav-link active")
+> - **maintainability · test-weight 2** — Omitted veterinarian, unheld specialty and empty clinic are each proven in SpecialtyDirectoryTests and again through the controller tests
+> - **doc-fit · contradiction 1** — "listed with nothing named under it" versus template th:text="#{none}"
+> - **doc-fit · noise 2** — "reachable at its own address alone" recurs in the specialty requirement, REQ-SYS-001, the open question, the design paragraph and the controller Javadoc
+> - **doc-writing · clear 1** — "a page it does not name still carries it while being reachable at its own address"
+> - **doc-writing · concise 1** — "names a follow-up request as the place a visible entry point would come from"
+> - **doc-writing · right-level 2** — "Three rows postdate the survey." "They were written ahead of the code for REQ-SPECIALTYDIRECTORY-001; the types now exist"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

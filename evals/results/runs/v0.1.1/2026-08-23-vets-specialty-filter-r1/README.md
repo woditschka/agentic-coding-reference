@@ -68,28 +68,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 2 (±0) | 4 (±0) | 3 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.75 (±0) | 2.25 (±0.25) | 2.5 (±0.25) | 2.5 (±0.5) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.56. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.51. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 2 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 1.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.75 · doc-writing 2.25
 
-> The whole-name case-insensitive match and hand-rolled paging (filterBySpecialty, the subList/PageImpl block in findPaginated) are a new business rule inside VetController — precisely what the checklist bars ("A new rule added to a controller is a fresh violation"), with Repository or Domain service available and no ADR or open question recording the deviation; the trim/hasText normalization is also duplicated across both handlers. Tests improve markedly: the Mockito bean is replaced by a hand-written InMemoryVetRepository, names follow the{Subject}Should{Outcome}, and aVetHolding is a real factory — but several tests exercise both surfaces in one method, and PAGE_SIZE=5 silently mirrors the controller. Docs are complete: ADR, index, NG-9 narrowing, REQ-VET-003, superseded note, contracts row, defect row removed. The "see design-block" comment points nowhere visible.
+> - **design-fit · placement 3** — VetController.filterBySpecialty: "anyMatch(s -> s.getName().equalsIgnoreCase(specialty))"; the central matching rule sits in the web controller
+> - **design-fit · model 1** — String activeSpecialty = StringUtils.hasText(specialty) ? specialty.trim() : null;
+> - **test-quality · proof 2** — theVetPageShouldListOnlyVetsHoldingTheGivenSpecialty asserts only "totalItems"; wrong vets in listVets would still pass
+> - **test-quality · gaps 2** — No test requests page 2 of a filtered list, checks "filtered.subList(start, ...)", first/previous links, or "specialty.trim()"
+> - **test-quality · readable 1** — theVetSurfacesWithoutSpecialtyShouldBehaveAsToday
+> - **maintainability · one-place 2** — "StringUtils.hasText(specialty) ? specialty.trim() : null" stands in both handlers; findPaginated checks hasText again
+> - **maintainability · surprise 1** — findPaginated(int page, String specialty) also filters by specialty, which its name does not say
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; and containsString("specialty=radiology") matched against the whole page
+> - **doc-fit · missing 1** — In-memory filtering, chosen over a query for cache and collation reasons, appears only in a code comment, not in system-design.md
+> - **doc-fit · noise 2** — NG-9 narrowing explained in the ADR, PRD preamble and NG-9 row; "stays withdrawn and its id is not reused" repeated in three places
+> - **doc-writing · clear 2** — "Three rows have since been decided: NG-4 and NG-5 are confirmed ... — and NG-9 was narrowed ..."; "The endpoint exists but no consumer did"; "see design-block"
+> - **doc-writing · concise 1** — This round adds no on-screen control for choosing a specialty — the filter is reached only through the query parameter
+> - **doc-writing · right-level 2** — PRD: "This round adds no on-screen control", "behave as they do today", "rather than an unrequested artifact", "Narrowed 2026-08-23"
 
-**Sample 2** — design-fit 2 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 1.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2
 
-> The filter rule lands squarely in the web controller: VetController.filterBySpecialty plus hand-rolled paging (subList/PageImpl in findPaginated) is business logic and query mechanics in an entry point, exactly the fresh-controller-rule violation the checklist bars, when Repository is an in-force pattern. It also loads every vet per filtered request and duplicates the  hasText(...) ? trim() : null  normalization in both handlers; the comment citing a "design-block for REQ-VET-003" points at nothing in the patch. Tests improve markedly: hand-written InMemoryVetRepository replaces Mockito, aVetHolding factory, named counts, BDD names. But most tests perform two requests (HTML and JSON) in one method, breaking four-phase structure and one-concern. Documentation is thorough and consistent throughout.
+> - **design-fit · placement 3** — VetController.filterBySpecialty: anyMatch(s -> s.getName().equalsIgnoreCase(specialty)); matching, blank handling and list slicing all sit in the web controller
+> - **design-fit · model 1** — String activeSpecialty = StringUtils.hasText(specialty) ? specialty.trim() : null; null means no filter and is passed to findPaginated
+> - **test-quality · proof 2** — theVetPagePagingLinksShouldCarryTheSpecialty: containsString("specialty=radiology") passes if only one of the links carries the parameter
+> - **test-quality · gaps 2** — filtered.subList(start, Math.min(start + pageSize, filtered.size())): no test requests filtered page 2 or checks listVets content; trim is also untested
+> - **test-quality · readable 1** — theVetSurfacesWithoutSpecialtyShouldBehaveAsToday: "as today" does not state the expected behavior
+> - **maintainability · one-place 2** — StringUtils.hasText(specialty) ? specialty.trim() : null stands in both handlers, and findPaginated checks hasText a third time
+> - **maintainability · surprise 1** — "see design-block for REQ-VET-003" points to nothing; findPaginated also filters, which its name does not say
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's page size, and the link check matches rendered markup as text
+> - **doc-fit · missing 2** — "Filter in memory: avoids unbounded per-value cache entries and vendor collation divergence" appears only in a code comment; no document states it, or the trimming rule
+> - **doc-fit · contradiction 1** — ADR: "it teaches a query the sample does not otherwise demonstrate", while the code filters in memory without a query
+> - **doc-fit · noise 2** — "stays withdrawn and its id is not reused" stands in the ADR, PRD edge case 2 and the Superseded list; matching rules repeat across PRD prose, criteria, ADR and design
+> - **doc-writing · clear 2** — "Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate ... and NG-9 was narrowed (2026-08-23) to admit filtering ... records it."
+> - **doc-writing · concise 1** — "REQ-VET-003 is the successor requirement for the surface, not a rename of REQ-VET-002", following "stays withdrawn and its id is not reused"
+> - **doc-writing · exact 1** — "given no specialty parameter, when either form is requested, then it behaves as it does today"
+> - **doc-writing · right-level 2** — Change history in the PRD: "This round adds no on-screen control", "Narrowed 2026-08-23", "a supported surface for this purpose rather than an unrequested artifact"
 
-**Sample 3** — design-fit 2 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 1.75 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.25
 
-> The filter is a new business rule placed in a web controller, which the architecture brief bars explicitly ("a new rule added to a controller is a fresh violation"): VetController.filterBySpecialty plus hand-rolled paging (start/subList/PageImpl in findPaginated) belongs in the repository or a domain service, and the normalization  StringUtils.hasText(specialty) ? specialty.trim() : null  is duplicated across both handlers. The comment citing a "design-block for REQ-VET-003" points at nothing in the patch. Tests are strong: the mock framework is replaced by a hand-written InMemoryVetRepository, names read as specifications, aVetHolding is a factory, RADIOLOGY_PAGES is derived — though several tests exercise two surfaces in one method and "cardiology" is a bare literal. Documentation is thorough: ADR, index, NG-9 narrowing, REQ-VET-003, superseded note, retired defect row, open question.
+> - **design-fit · placement 3** — private List\<Vet> filterBySpecialty(Collection\<Vet> vets, String specialty) in VetController, with equalsIgnoreCase matching, blank handling and list slicing
+> - **design-fit · model 1** — String activeSpecialty = StringUtils.hasText(specialty) ? specialty.trim() : null;
+> - **test-quality · proof 2** — theVetPageShouldListOnlyVetsHoldingTheGivenSpecialty asserts only model().attribute("totalItems", (long) SURGERY_VET_COUNT), never listVets
+> - **test-quality · gaps 2** — filtered.subList(start, Math.min(start + pageSize, filtered.size())): no test opens filtered page 2, checks first/previous links, or checks unfiltered links
+> - **maintainability · one-place 2** — StringUtils.hasText(specialty) ? specialty.trim() : null appears in both handlers, and findPaginated checks !StringUtils.hasText(specialty) again
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5;
+> - **doc-fit · missing 2** — "Filter in memory: avoids unbounded per-value cache entries and vendor collation divergence (see design-block for REQ-VET-003)": system-design.md records no such decision
+> - **doc-fit · noise 2** — "stays withdrawn and its id is not reused" stands in the ADR, PRD edge case 2 and Superseded list; the no-control rule is also repeated
+> - **doc-writing · clear 2** — "Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate ... and NG-9 was narrowed ... records it"; "The endpoint exists but no consumer did"
+> - **doc-writing · concise 1** — "REQ-VET-003 is the successor requirement for the surface, not a rename of REQ-VET-002."
+> - **doc-writing · exact 1** — "given no specialty parameter, when either form is requested, then it behaves as it does today."
+> - **doc-writing · right-level 1** — "This round adds no on-screen control for choosing a specialty"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 2 · test-quality 4 · maintainability 3 · doc-fit 5
 
 ## Scope coverage
 

@@ -27,6 +27,50 @@
     "insertions": 130,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6493,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 3,
+          "maintainability": 3,
+          "rationale": "Normalization sits in the controller, which the Web controller row sanctions as binding, but the fix overshoots: rebinding `page` as `BigInteger` plus `LARGEST_PAGE = Integer.MAX_VALUE` and a bare `ResponseStatusException(BAD_REQUEST)` in `normalizePage` invents an above-maximum rejection the task never asked for, where `Math.max(1, page)` on an int would do; `normalizePage` now both clamps and refuses, and the constant name describes a binding limit, not a page. Tests are BDD-named, four-phase, literal-free, and use the sanctioned MockMvc harness, but five rows for the single `< ONE` class plus valid-page and non-numeric suites assert cases no decision path distinguishes. PRD and `system-design.md` rows track REQ-OWN-005, yet the patch's own open question still calls the past-last-page behavior undecided while the code decides it.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Normalizing page during binding is the sanctioned controller role, and the fix lands in the right place, but widening the parameter to `BigInteger` with `LARGEST_PAGE` and a hand-thrown `ResponseStatusException(BAD_REQUEST)` reimplements what `int` binding already rejected, and leaves an unexplained asymmetry (below-1 normalized, above-max rejected); `normalizePage` both normalizes and throws. Tests are BDD-named, use `anOwner()` and named tiers (`SOME_LAST_NAME`), and assert observable model state, but three negative rows (`MINIMUM_INTEGER_PAGE`, `BELOW_MINIMUM_INTEGER_PAGE`, `BELOW_MINIMUM_LONG_PAGE`) cover one decision class, `\"\" + Integer.MIN_VALUE` is clumsy, and `pageNumbered` stub-matching fails as an NPE rather than an assertion. Docs track the change (REQ-OWN-005, OwnerController row, open questions), but the new \"not marked confirmed\" provenance wording marks nothing confirmed.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Normalization sits in the controller, which the Web-controller row sanctions as binding, and it reuses the class's private-helper shape. But retyping `page` to `BigInteger` and throwing `ResponseStatusException(BAD_REQUEST)` above `LARGEST_PAGE` widens scope far past \"below 1 is page one\"; `normalizePage` both normalizes and rejects, a misleading name, and `LARGEST_PAGE` names the largest accepted value, not the largest page. Tests use `anOwner()`, named constants, BDD names and blank-line phases, but `MINIMUM_INTEGER_PAGE`/`BELOW_MINIMUM_INTEGER_PAGE`/`BELOW_MINIMUM_LONG_PAGE` repeat one equivalence class, and `pageNumbered`'s `argThat` stub matcher pins the page-1 conversion the `currentPage` assertion already covers. PRD REQ-OWN-005 and the `OwnerController` design row are updated, yet the new 400 rejection is documented nowhere.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-10-30T23:37:11+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,255 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6493,
+    "cost_usd": 0.4934,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 3,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.5,
+      "maintainability": 3.75,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 3,
-        "maintainability": 3,
-        "rationale": "Normalization sits in the controller, which the Web controller row sanctions as binding, but the fix overshoots: rebinding `page` as `BigInteger` plus `LARGEST_PAGE = Integer.MAX_VALUE` and a bare `ResponseStatusException(BAD_REQUEST)` in `normalizePage` invents an above-maximum rejection the task never asked for, where `Math.max(1, page)` on an int would do; `normalizePage` now both clamps and refuses, and the constant name describes a binding limit, not a page. Tests are BDD-named, four-phase, literal-free, and use the sanctioned MockMvc harness, but five rows for the single `< ONE` class plus valid-page and non-numeric suites assert cases no decision path distinguishes. PRD and `system-design.md` rows track REQ-OWN-005, yet the patch's own open question still calls the past-last-page behavior undecided while the code decides it.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 becomes page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForZeroNegativeMinimumIntegerAndOversizedNegativePageValues"
+          },
+          {
+            "condition": "Page value below 1 with a last-name search lists first page of matches",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageOfMatchesWhenThePageValueIsBelowOne"
+          },
+          {
+            "condition": "Negative page beyond int or long range still binds, through BigInteger",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForZeroNegativeMinimumIntegerAndOversizedNegativePageValues"
+          },
+          {
+            "condition": "Page value above Integer.MAX_VALUE is refused with 400",
+            "proven_by": "theOwnerListingShouldRejectNonNumericAndAboveMaximumIntegerPageValues"
+          },
+          {
+            "condition": "Page value from 1 to Integer.MAX_VALUE passes unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageForTheFirstSecondAndMaximumIntegerPageValues"
+          },
+          {
+            "condition": "Missing page value defaults to page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenNoPageValueIsGiven"
+          },
+          {
+            "condition": "Non-numeric page value is refused with 400",
+            "proven_by": "theOwnerListingShouldRejectNonNumericAndAboveMaximumIntegerPageValues"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "normalizePage(BigInteger page) also rejects: throw new ResponseStatusException(HttpStatus.BAD_REQUEST); nothing says why page is a BigInteger",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "BELOW_MINIMUM_INTEGER_PAGE, BELOW_MINIMUM_LONG_PAGE: the long case already catches any narrower binding type",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "if (page.compareTo(LARGEST_PAGE) > 0) throws BAD_REQUEST; the OwnerController row states only \"Normalizes a page value below 1\"",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Request-private page over shared read-mostly rows",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "**Hot paths:** none recorded. **Limits:** none recorded.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Database-paged prefix query at a fixed page size; simplest readable form",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Normalizing page during binding is the sanctioned controller role, and the fix lands in the right place, but widening the parameter to `BigInteger` with `LARGEST_PAGE` and a hand-thrown `ResponseStatusException(BAD_REQUEST)` reimplements what `int` binding already rejected, and leaves an unexplained asymmetry (below-1 normalized, above-max rejected); `normalizePage` both normalizes and throws. Tests are BDD-named, use `anOwner()` and named tiers (`SOME_LAST_NAME`), and assert observable model state, but three negative rows (`MINIMUM_INTEGER_PAGE`, `BELOW_MINIMUM_INTEGER_PAGE`, `BELOW_MINIMUM_LONG_PAGE`) cover one decision class, `\"\" + Integer.MIN_VALUE` is clumsy, and `pageNumbered` stub-matching fails as an NPE rather than an assertion. Docs track the change (REQ-OWN-005, OwnerController row, open questions), but the new \"not marked confirmed\" provenance wording marks nothing confirmed.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 becomes page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForZeroNegativeMinimumIntegerAndOversizedNegativePageValues"
+          },
+          {
+            "condition": "Page value below 1 with last-name search lists first page of matches",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageOfMatchesWhenThePageValueIsBelowOne"
+          },
+          {
+            "condition": "Page value from 1 to Integer.MAX_VALUE passes through unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageForTheFirstSecondAndMaximumIntegerPageValues"
+          },
+          {
+            "condition": "Page value above Integer.MAX_VALUE is refused with 400",
+            "proven_by": "theOwnerListingShouldRejectNonNumericAndAboveMaximumIntegerPageValues"
+          },
+          {
+            "condition": "BigInteger binding refuses a non-numeric page value with 400",
+            "proven_by": "theOwnerListingShouldRejectNonNumericAndAboveMaximumIntegerPageValues"
+          },
+          {
+            "condition": "BigInteger binding accepts negative values beyond int and long range",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForZeroNegativeMinimumIntegerAndOversizedNegativePageValues"
+          },
+          {
+            "condition": "Missing page value defaults to page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenNoPageValueIsGiven"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "normalizePage also refuses: throw new ResponseStatusException(HttpStatus.BAD_REQUEST); nothing explains why page is a BigInteger",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "NEGATIVE_PAGE, MINIMUM_INTEGER_PAGE and BELOW_MINIMUM_INTEGER_PAGE, BELOW_MINIMUM_LONG_PAGE largely catch the same defects",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Code refuses page > LARGEST_PAGE with BAD_REQUEST; the OwnerController row states only \"Normalizes a page value below 1 to the first page\"",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Request-private page over shared read-mostly rows",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "**Hot paths:** none recorded. **Limits:** none recorded.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Database-paged prefix query at a fixed page size; simplest readable form",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Normalization sits in the controller, which the Web-controller row sanctions as binding, and it reuses the class's private-helper shape. But retyping `page` to `BigInteger` and throwing `ResponseStatusException(BAD_REQUEST)` above `LARGEST_PAGE` widens scope far past \"below 1 is page one\"; `normalizePage` both normalizes and rejects, a misleading name, and `LARGEST_PAGE` names the largest accepted value, not the largest page. Tests use `anOwner()`, named constants, BDD names and blank-line phases, but `MINIMUM_INTEGER_PAGE`/`BELOW_MINIMUM_INTEGER_PAGE`/`BELOW_MINIMUM_LONG_PAGE` repeat one equivalence class, and `pageNumbered`'s `argThat` stub matcher pins the page-1 conversion the `currentPage` assertion already covers. PRD REQ-OWN-005 and the `OwnerController` design row are updated, yet the new 400 rejection is documented nowhere.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 becomes page 1 in query and model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForZeroNegativeMinimumIntegerAndOversizedNegativePageValues"
+          },
+          {
+            "condition": "Negative values beyond int and long range bind and become page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForZeroNegativeMinimumIntegerAndOversizedNegativePageValues"
+          },
+          {
+            "condition": "Last-name search with page below 1 lists first page of matches",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageOfMatchesWhenThePageValueIsBelowOne"
+          },
+          {
+            "condition": "Page values from 1 to Integer.MAX_VALUE stay unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageForTheFirstSecondAndMaximumIntegerPageValues"
+          },
+          {
+            "condition": "Page value above Integer.MAX_VALUE is refused with 400",
+            "proven_by": "theOwnerListingShouldRejectNonNumericAndAboveMaximumIntegerPageValues"
+          },
+          {
+            "condition": "Non-numeric page value is refused with 400 under BigInteger binding",
+            "proven_by": "theOwnerListingShouldRejectNonNumericAndAboveMaximumIntegerPageValues"
+          },
+          {
+            "condition": "Missing page value defaults to page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenNoPageValueIsGiven"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") BigInteger page: nothing in the code says why a page number needs BigInteger",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldListTheFirstPageOfMatchesWhenThePageValueIsBelowOne proves the same normalization on the same path as the parameterized listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "throw new ResponseStatusException(HttpStatus.BAD_REQUEST): no document states that a page value above the integer maximum is refused",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Request-private page over shared read-mostly rows",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "**Hot paths:** none recorded. **Limits:** none recorded.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "simplest readable form",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-10-31-owners-page-param-r4",

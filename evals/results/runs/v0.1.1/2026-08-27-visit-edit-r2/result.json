@@ -27,6 +27,50 @@
     "insertions": 196,
     "src_files_changed": 3
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5885,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The endpoints reuse the existing template and the loadPetWithVisit seam sensibly, but processEditVisitForm copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) into a second controller method \u2014 the architecture brief calls a new controller rule a fresh violation, and the duplicate now has two places to change. Pet.getVisit's `!visit.isNew()` guard plus Objects.equals is redundant, and the two \"Spring MVC calls method loadPetWithVisit(...)\" comments restate the framework. Tests are behavior-named, four-phase, and route construction through createOwnerWithPet/createFutureVisit, but carry mystery literals (plusDays(3)/plusDays(5), \"Corrected description\"), assert `plusDays(3)` rather than deriving it, mislabel the outcome-driving id as SOME_VISIT_ID, and leave the new visit-not-found branch untested. Docs are complete: ADR, index, NG-5 narrowing, REQ-VIS-003, open questions.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is sound: `Pet.getVisit(Integer)` mirrors the existing `getPet` seam, and the `loadPetWithVisit` model attribute is reused via an optional `visitId` path variable. But `processEditVisitForm` copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) into a second controller method \u2014 a fresh controller-hosted business rule the catalog's in-force Form validator pattern covers, now duplicated in two places. Tests are exemplary on naming (`theEditVisitFormShouldAddNoNewVisitRecord`), phases, and factories, but carry Tier-3 literals (`plusDays(3)`, `plusDays(5)`, \"Corrected description\") and leave the new not-found `IllegalArgumentException` path untested. Documentation is complete: narrowing ADR, README index row, NG-5 rewritten, REQ-VIS-003 with done-when clauses, and two open questions recorded.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The controller reuses the existing loadPetWithVisit seam cleanly and Pet.getVisit mirrors the entity's existing accessor style, but processEditVisitForm copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) instead of sharing it \u2014 a fresh business rule in a controller and a two-place edit for the next contributor. Tests are BDD-named and use createOwnerWithPet/createFutureVisit factories with four clean phases, but SOME_VISIT_ID labels a value the lookup depends on, and plusDays(3)/plusDays(5) plus repeated \"Corrected description\" are unnamed literals; the update test picks apart fields rather than comparing a whole visit. Documentation is complete: new non-goal ADR, README index row, narrowed NG-5, REQ-VIS-003 with done-when clauses, and both open questions recorded.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-08-27T17:24:16+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,508 @@
     "route_decision": null
   },
   "quality_judge": {
-    "cost_usd": 0.5885,
+    "cost_usd": 0.4807,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 4
+      "design_fit": 2.25,
+      "doc_fit": 2.5,
+      "doc_writing": 2.5,
+      "maintainability": 2.75,
+      "test_quality": 2.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The endpoints reuse the existing template and the loadPetWithVisit seam sensibly, but processEditVisitForm copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) into a second controller method \u2014 the architecture brief calls a new controller rule a fresh violation, and the duplicate now has two places to change. Pet.getVisit's `!visit.isNew()` guard plus Objects.equals is redundant, and the two \"Spring MVC calls method loadPetWithVisit(...)\" comments restate the framework. Tests are behavior-named, four-phase, and route construction through createOwnerWithPet/createFutureVisit, but carry mystery literals (plusDays(3)/plusDays(5), \"Corrected description\"), assert `plusDays(3)` rather than deriving it, mislabel the outcome-driving id as SOME_VISIT_ID, and leave the new visit-not-found branch untested. Docs are complete: ADR, index, NG-5 narrowing, REQ-VIS-003, open questions.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "No visitId in path: create a new visit and add it to pet",
+            "proven_by": "none (no new test; pre-existing creation tests may cover it)"
+          },
+          {
+            "condition": "visitId present: load that pet's existing visit",
+            "proven_by": "theEditVisitFormShouldPrefillCurrentDateAndDescription"
+          },
+          {
+            "condition": "Unknown visitId for the pet is refused with IllegalArgumentException",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit selects the matching id among several visits",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit skips new, unsaved visits",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit returns null when no visit matches",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit date of today or earlier is rejected",
+            "proven_by": "theEditVisitFormShouldRejectANonFutureDate"
+          },
+          {
+            "condition": "Null date skips the future-date check on edit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description is rejected on edit",
+            "proven_by": "theEditVisitFormShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Validation errors redisplay the form",
+            "proven_by": "theEditVisitFormShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Valid edit changes date and description on the same visit",
+            "proven_by": "theEditVisitFormShouldUpdateTheVisitInPlace"
+          },
+          {
+            "condition": "Valid edit adds no visit to the pet",
+            "proven_by": "theEditVisitFormShouldAddNoNewVisitRecord"
+          },
+          {
+            "condition": "Valid edit is persisted through owners.save",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid edit redirects to the owner detail page",
+            "proven_by": "theEditVisitFormShouldUpdateTheVisitInPlace"
+          },
+          {
+            "condition": "Valid edit sets the flash message 'Your visit has been updated'",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "ADR index: 'Deleting Records and Amending Booked Visits Are Deliberately Out of Scope | Accepted'",
+            "why_false": "Amending a booked visit's date and description is now in scope; the row carries no sign of the narrowing, only the next row does."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { in processEditVisitForm",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "public Visit getVisit(Integer id) ... return null;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input onto the loaded entities, then this.owners.save(owner)",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theEditVisitFormShouldUpdateTheVisitInPlace asserts only this.pet.getVisit(SOME_VISIT_ID); it passes if owners.save(owner) is removed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "throw new IllegalArgumentException(\"Visit with id \" + visitId + \" not found for pet with id \" ...) has no test; no test uses two visits",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "is(LocalDate.now().plusDays(3)) and \"Original checkup\" are set only in init(), out of the test's sight",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "is(LocalDate.now().plusDays(3)) is recomputed after init() computed it, so the test fails across midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "result.rejectValue(\"date\", \"typeMismatch.visitDate\") with its future-date condition is copied from visit creation into processEditVisitForm",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "loadPetWithVisit now either adds a new visit or looks up an existing one, depending on a nullable visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ... | Accepted",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "Edge cases state only 'Booking a visit for a pet that does not belong to the named owner is refused'; refusal of an unknown visit is unstated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Correction in, cancellation out is explained in the table preamble, NG-5 row, REQ-VIS-003 boundary, and ADR context, decision and consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "the row's remainder \u2014 removing a booked visit from a pet \u2014 is unchanged and continues to stand with NG-4's deletion rationale",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "No product answer was given; recorded rather than waited on. (stated twice)",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: 'The correction form reuses the booking template', 'reuse the template unchanged', 'was narrowed into scope 2026-08-27', 'in this round'",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is sound: `Pet.getVisit(Integer)` mirrors the existing `getPet` seam, and the `loadPetWithVisit` model attribute is reused via an optional `visitId` path variable. But `processEditVisitForm` copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) into a second controller method \u2014 a fresh controller-hosted business rule the catalog's in-force Form validator pattern covers, now duplicated in two places. Tests are exemplary on naming (`theEditVisitFormShouldAddNoNewVisitRecord`), phases, and factories, but carry Tier-3 literals (`plusDays(3)`, `plusDays(5)`, \"Corrected description\") and leave the new not-found `IllegalArgumentException` path untested. Documentation is complete: narrowing ADR, README index row, NG-5 rewritten, REQ-VIS-003 with done-when clauses, and two open questions recorded.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "No visitId in path: a new visit is added to the pet",
+            "proven_by": "none in the patch; existing creation tests exercise this path"
+          },
+          {
+            "condition": "visitId in path: that pet's existing visit is loaded",
+            "proven_by": "theEditVisitFormShouldPrefillCurrentDateAndDescription"
+          },
+          {
+            "condition": "Visit id not found for the pet: IllegalArgumentException refuses the request",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are new",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit matches by id among several visits",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction date of today or earlier is rejected",
+            "proven_by": "theEditVisitFormShouldRejectANonFutureDate"
+          },
+          {
+            "condition": "Missing correction date skips the future-date check",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description on correction is rejected and form redisplayed",
+            "proven_by": "theEditVisitFormShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Valid correction changes the visit's date and description",
+            "proven_by": "theEditVisitFormShouldUpdateTheVisitInPlace"
+          },
+          {
+            "condition": "Valid correction adds no visit to the pet",
+            "proven_by": "theEditVisitFormShouldAddNoNewVisitRecord"
+          },
+          {
+            "condition": "Valid correction is persisted through owners.save",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid correction sets the flash message 'Your visit has been updated'",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "ADR index: 'Deleting Records and Amending Booked Visits Are Deliberately Out of Scope', Accepted",
+            "why_false": "Amending a booked visit's date and description is now in scope; the entry carries no sign of being narrowed, only the next row does."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Pet.getVisit: 'or null if no such Visit exists for this Pet'; the controller must check for null",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request parameters into the loaded entities, then owners.save(owner)",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theEditVisitFormShouldUpdateTheVisitInPlace checks only the in-memory pet; it passes if this.owners.save(owner) is removed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test for: throw new IllegalArgumentException(\"Visit with id \" + visitId + \" not found for pet with id \"",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "Prefill test expects plusDays(3) and \"Original checkup\", both set only in init()",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "is(LocalDate.now().plusDays(3)) is computed again after init() set the date; fails when midnight falls between",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "The future-date check with \"typeMismatch.visitDate\" is written again in processEditVisitForm beside the one for visit creation",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "loadPetWithVisit now either adds a new visit to the pet or looks up an existing one, depending on visitId == null",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "README row: 'Deleting Records and Amending Booked Visits Are Deliberately Out of Scope' | Accepted",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "Edge cases name only 'Booking a visit for a pet that does not belong to the named owner'; refusing an unknown visit is unstated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Correction in, cancellation out is explained in the PRD blockquote, NG-5 row, REQ-VIS-003 Boundary, and ADR Context, Decision and Consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "'The owner narrowed correction in and left cancellation out.'",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "'No product answer was given; recorded rather than waited on.' stands in both new open questions",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: 'NG-5 was then narrowed (2026-08-27)', 'narrowed *into* scope 2026-08-27', 'reuse the template unchanged, leaving the booking label'",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The controller reuses the existing loadPetWithVisit seam cleanly and Pet.getVisit mirrors the entity's existing accessor style, but processEditVisitForm copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) instead of sharing it \u2014 a fresh business rule in a controller and a two-place edit for the next contributor. Tests are BDD-named and use createOwnerWithPet/createFutureVisit factories with four clean phases, but SOME_VISIT_ID labels a value the lookup depends on, and plusDays(3)/plusDays(5) plus repeated \"Corrected description\" are unnamed literals; the update test picks apart fields rather than comparing a whole visit. Documentation is complete: new non-goal ADR, README index row, narrowed NG-5, REQ-VIS-003 with done-when clauses, and both open questions recorded.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "visitId absent: a new Visit is created and added to the pet",
+            "proven_by": "none in patch; creation tests stand in unchanged code"
+          },
+          {
+            "condition": "visitId present: the existing visit is loaded and prefilled",
+            "proven_by": "theEditVisitFormShouldPrefillCurrentDateAndDescription"
+          },
+          {
+            "condition": "Visit not found for the pet: IllegalArgumentException is thrown",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit returns only the visit whose id matches",
+            "proven_by": "none (the fixture holds a single visit)"
+          },
+          {
+            "condition": "Pet.getVisit skips new, unsaved visits",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit date of today or earlier is rejected",
+            "proven_by": "theEditVisitFormShouldRejectANonFutureDate"
+          },
+          {
+            "condition": "Edit date null skips the future-date check",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description on edit is rejected and the form redisplayed",
+            "proven_by": "theEditVisitFormShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Request values bind onto the existing visit",
+            "proven_by": "theEditVisitFormShouldUpdateTheVisitInPlace"
+          },
+          {
+            "condition": "Valid edit adds no visit to the pet",
+            "proven_by": "theEditVisitFormShouldAddNoNewVisitRecord"
+          },
+          {
+            "condition": "Valid edit saves the owner",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Invalid edit does not save the owner",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Successful edit sets the flash message",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "ADR index: \"Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\" | Accepted",
+            "why_false": "Correcting a booked visit is now in scope; the row carries no sign of the narrowing, though the next row states it."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { in processEditVisitForm",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Return the Visit with the given id, or null if none found for this Pet.",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input onto the loaded entities, then owners.save(owner)",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theEditVisitFormShouldUpdateTheVisitInPlace asserts only the in-memory pet; it passes with this.owners.save(owner) removed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "throw new IllegalArgumentException(\"Visit with id \" + visitId + \" not found for pet...\") has no test; no fixture has two visits",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "is(LocalDate.now().plusDays(3)) and \"Original checkup\" come from createFutureVisit(3, \"Original checkup\") in init()",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "is(LocalDate.now().plusDays(3)) is computed again after init(), so the test can fail across midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "result.rejectValue(\"date\", \"typeMismatch.visitDate\") repeats the creation handler's future-date rule and message key in processEditVisitForm",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "loadPetWithVisit now either adds a new visit or looks up an existing one, depending on a nullable visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "[Deleting Records and Amending Booked Visits Are Deliberately Out of Scope](...) | Accepted",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "Edge cases state only \"Booking a visit for a pet that does not belong to the named owner is refused\"; refusing an unknown visit is unstated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"cancelling it stays out\" recurs in the PRD note, NG-5 row, Boundary 1, and the ADR's Context, Decision and Consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "the row's remainder \u2014 removing a booked visit from a pet \u2014 is unchanged and continues to stand with NG-4's deletion rationale",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No product answer was given; recorded rather than waited on.\" closes both new open questions",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD carries change history: \"was narrowed *into* scope 2026-08-27\", \"NG-5 was then narrowed (2026-08-27)\", \"in this round\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-27-visit-edit-r2",

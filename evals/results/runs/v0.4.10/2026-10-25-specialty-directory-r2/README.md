@@ -63,28 +63,53 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 4 (±0) | 3.75 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.60. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.48. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.5
 
-> Placement is idiomatic:  SpecialtyController  binds nothing and delegates, grouping lives in the immutable  SpecialtyDirectory  record (List.copyOf in both constructors), and  SpecialtyRepository  follows the repository pattern — no business rule added to a controller. Deductions: the directory pre-formats display strings ( vet.getFirstName() + " " + vet.getLastName() ), pushing presentation into a vet-package value object, and  specialtyList.html  leans on  #{specialties} / #{vets}  keys with no message bundle in the patch, plus the  th:text="${holder + ' '}"  spacing hack. Unit tests are behavior-named, factory-backed, literal-free and whole-object compared; but  theSpecialtyDirectoryPageShouldShowEverySpecialtyWithItsHoldersAndTheSharedNavigation  bundles concerns and re-tests the layout via  OWNER_SEARCH_LINK , and constants are duplicated across both test classes. prd.md, system-design.md contracts/scale, and ubiquitous-language.md all move; no visible stale claim survives.
+> - **test-quality · proof 2** — ShouldShowEverySpecialtyWithItsHolders asserts containsString(HELEN_FULL_NAME) anywhere on the page; holders rendered under the wrong specialty still pass
+> - **test-quality · gaps 2** — computeIfAbsent(held.getId(), id -> new ArrayList\<>()).add(fullName): no test has two vets holding the same specialty
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" matches shared layout markup as text
+> - **doc-fit · contradiction 1** — "worst-case O(S + H) time and space" while the code runs for (Vet vet : vets) over every vet
+> - **doc-fit · noise 1** — Unheld specialty still listed: PRD edge case 1, PRD open question, SpecialtyRepository row and two Javadocs
+> - **doc-writing · clear 1** — "Two whole-collection reads plus one pass keyed by specialty identity: worst-case O(S + H) time and space, H the vet–specialty pairs"; S is undefined
+> - **doc-writing · concise 1** — "Simplest readable form" is a self-justification that adds no fact
+> - **doc-writing · right-level 1** — "(Added 2026-10-25 from the owner's request for a "specialty directory page".)" puts change history in the glossary
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 3.5
 
-> Placement is right: SpecialtyController binds nothing and delegates grouping to the immutable SpecialtyDirectory record, keeping the rule out of the controller and unit-testable (SpecialtyDirectory.of), and SpecialtyRepository follows the repository/naming conventions. Deductions: specialtyList.html introduces #{specialties} with no message-bundle entry added anywhere in the patch, and reuses the same key for both the heading and the specialty column header; holders render via th:text="${holder + ' '}" on a self-closed span — a spacing hack. VetTestFactory gives every vet SOME_VET_ID=10; grouping keys on getId(), so null-id specialties would collide. Tests are factory-built, behavior-named, hand-written stubs, no mock framework; but theSpecialtyDirectoryPageShouldShow...AndTheSharedNavigation bundles navigation into the directory assertion. Docs (PRD REQ-VET-003, contracts table, vocabulary, open questions) are fully current.
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldShowEverySpecialtyWithItsHolders... only checks containsString(HELEN_FULL_NAME) anywhere on the page, not under radiology
+> - **test-quality · gaps 2** — computeIfAbsent(held.getId(), id -> new ArrayList\<>()).add(fullName): no test has two vets holding the same specialty
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as raw markup text in the page
+> - **doc-fit · contradiction 1** — "worst-case O(S + H) time and space", while the code runs for (Vet vet : vets) over every vet
+> - **doc-fit · noise 1** — Unheld specialty still listed: PRD edge case 1, PRD open question, SpecialtyRepository row and Javadoc, SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "one pass keyed by specialty identity: worst-case O(S + H) time and space, H the vet–specialty pairs" leaves S undefined
+> - **doc-writing · exact 1** — "Simplest readable form"
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copies seed data counts into the design overview
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 4 · doc-writing 3.25
 
-> Placement is idiomatic:  SpecialtyController  binds nothing and delegates to  SpecialtyDirectory.of , keeping the grouping in an immutable record with  List.copyOf  defensive copies, and  SpecialtyRepository  mirrors  VetRepository 's  Repository\<Specialty, Integer>  + read-only  findAll  style — no rule lands in the controller. Tests are behavior-named, phase-separated, constructor-free via  VetTestFactory , and use hand-written repository stubs rather than a mock framework; unit coverage sits below the web test. Weak points: the controller test folds the unrelated navigation concern ( OWNER_SEARCH_LINK ) into one name/assertion,  createVet  reuses  SOME_VET_ID  instead of unique data,  specialtyList.html  renders holders via  th:text="${holder + ' '}"  with  #{specialties} / #{vets}  keys no patched properties file defines, and null-id specialties would collide in  holdersBySpecialtyId . Docs move everywhere the change touches.
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldShowEverySpecialtyWithItsHolders... only checks containsString(RADIOLOGY), containsString(HELEN_FULL_NAME), never which specialty the holder stands under
+> - **test-quality · gaps 2** — computeIfAbsent(held.getId(), id -> new ArrayList\<>()).add(fullName): no test has two vets holding one specialty, so overwriting earlier holders would pass
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as raw markup text in the page body
+> - **doc-fit · noise 1** — Unheld specialty still listed: PRD edge case 1, PRD open question, SpecialtyRepository design row, and both Javadocs
+> - **doc-writing · clear 1** — Rows exist only for paths a slice has designed against.
+> - **doc-writing · concise 1** — Simplest readable form
+> - **doc-writing · exact 1** — worst-case O(S + H) time and space, H the vet–specialty pairs
+> - **doc-writing · right-level 1** — (Added 2026-10-25 from the owner's request for a "specialty directory page".)
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

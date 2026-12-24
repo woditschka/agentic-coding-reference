@@ -63,28 +63,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±1) | 3 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.25 (±0) | 2.5 (±0) | 3.5 (±1.25) | 2.5 (±1) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.56. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.44. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 1.25 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Repository and controller match catalog patterns and package placement, but SpecialtyController.showSpecialtyList does the inverse-index work itself — loading all vets, filtering by holds(), sorting by byFullName, building the LinkedHashMap. That is a new rule in a web controller (a fresh violation, not covered by the recorded deviation) and it is unit-testable logic left where only a slice test reaches it. Tests are BDD-named with test-owned factories, but stub both repositories via @MockitoBean, hide all Arrange in @BeforeEach with a narrating fixture comment, and assert through raw HTML containsString, including not(containsString("/specialties.html?page=")) as the no-pagination proof. Template message keys #{specialties} and #{none} arrive with no properties entries visible. PRD and contracts table are updated, open questions recorded.
+> - **design-fit · placement 3** — List\<Vet> holders = allVets.stream().filter(vet -> holds(vet, specialty)).sorted(byFullName).toList();
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> specialtiesWithVets = new LinkedHashMap\<>();
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer>
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians asserts only containsString("dentistry"), "radiology", "surgery"; no veterinarian is checked
+> - **test-quality · gaps 2** — held.getId().equals(specialty.getId()) is tested only with shared instances; "ORDER BY specialty.name" is mocked away by findSpecialties()
+> - **maintainability · surprise 1** — Comparator\<Vet> byFullName = Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName); full name is shown first name first
+> - **maintainability · test-weight 1** — stringContainsInOrder("dentistry", "radiology", "surgery") repeats the three containsString checks of the first test
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — Confirm the intended sort key (for example specialty name, then veterinarian family name); the key actually built is never stated
+> - **doc-fit · noise 2** — "reached by its own address alone" recurs in the requirement paragraph, its criterion, an open question and the controller Javadoc
+> - **doc-writing · clear 1** — Key by the specialty from this single load and match vets by id: BaseEntity has no equals/hashCode, so identity keying across loads would mismatch.
+> - **doc-writing · concise 1** — the product owner made all product decisions and will not answer further
+> - **doc-writing · exact 1** — are presented in a stable order rather than an arbitrary one
+> - **doc-writing · right-level 1** — recorded here rather than in the Non-Goals table or a non-goal ADR, pending a follow-up request
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 1.25 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> SpecialtyController.showSpecialtyList performs the whole join in the web layer: loads every vet, builds a byFullName comparator, filters each specialty's holders and assembles a LinkedHashMap. The catalog's Web controller row and the checklist bar ("no business rule added to a web controller") point this at a domain service or repository query; it is also framework-only testable, widening the pyramid gap the testing principles describe. Naming, the SpecialtyRepository mirror of PetTypeRepository, and the equals/hashCode comment are good. specialtyList.html uses #{specialties}/#{name}/#{vets}/#{none} but no message bundle is added, and the "none" assertion in theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian passes even on an unresolved ??none_en?? key. Tests are BDD-named with factories, but ids and names are bare literals and stubs are Mockito by default. PRD and system-design contracts are both current.
+> - **design-fit · placement 3** — SpecialtyController:  allVets.stream().filter(vet -> holds(vet, specialty)).sorted(byFullName).toList() ; grouping, holding rule and ordering all sit in the web controller
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> specialtiesWithVets = new LinkedHashMap\<>();  passes the directory entry as a bare map keyed by an entity without equals
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer>  is public and exposes save/delete, though only a same-package read-only controller uses it
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians asserts only  containsString("dentistry") , "radiology", "surgery"; radiology and surgery holders could be swapped unnoticed
+> - **test-quality · gaps 2** — held.getId().equals(specialty.getId()) : tests share the same Specialty instances, so identity matching would pass;  ORDER BY specialty.name  is mocked away
+> - **maintainability · surprise 1** — "BaseEntity has no equals/hashCode, so identity keying across loads would mismatch."; the map is safe only for a reader of this comment
+> - **maintainability · test-coupling 2** — content().string(stringContainsInOrder("dentistry", "none", "radiology")) ; grouping and order are matched as page text although the model holds the values
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage rechecks the same three specialty names as theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "Confirm the intended sort key (for example specialty name, then veterinarian family name)"; the vet order actually built, last then first name, is never stated
+> - **doc-fit · noise 2** — "reached by its own address alone" recurs in the paragraph, the last Done-when item, the open question and the controller Javadoc; Done-when restates the paragraph
+> - **doc-writing · clear 1** — "Key by the specialty from this single load and match vets by id: BaseEntity has no equals/hashCode, so identity keying across loads would mismatch."
+> - **doc-writing · concise 1** — "the product owner made all product decisions and will not answer further"
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one" names no sort key
+> - **doc-writing · right-level 1** — "recorded here rather than in the Non-Goals table or a non-goal ADR" puts document bookkeeping into the requirements
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 1.25 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.25
 
-> SpecialtyController.showSpecialtyList performs the specialty→vet join itself: loads every vet, filters with the private holds() id-match predicate, and sorts by byFullName. That is a new rule in a web controller, which the catalog's Web controller row and the checklist explicitly forbid for new work; a repository query or domain service was available without an ADR. Tests are well named (theSpecialtyDirectoryShould…), use factory helpers, and cover the empty-specialty and ordering edges, but ids/names are bare literals (specialty(1, "dentistry")), a shared @BeforeEach fixture serves all six tests, and mock-framework stubs are the default rather than the exception. The template uses #{specialties}/#{none} with no message bundle entry added — a missing key still renders text containing "none", so the test cannot catch it. Docs: PRD and contracts gain REQ-SPEC-001 rows, but the Specialty and VetRepository rows still claim REQ-VET-001 only.
+> - **design-fit · placement 3** — List\<Vet> holders = allVets.stream().filter(vet -> holds(vet, specialty)).sorted(byFullName).toList(); in SpecialtyController
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> specialtiesWithVets = new LinkedHashMap\<>();
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer>
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage: only three specialties, not(containsString("/specialties.html?page="))
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only ever mocked: given(this.specialties.findSpecialties())
+> - **maintainability · surprise 1** — BaseEntity has no equals/hashCode, so identity keying across loads would mismatch.
+> - **maintainability · test-coupling 1** — content().string(stringContainsInOrder("dentistry", "none", "radiology")) matches page text although the model holds the grouping
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage checks the same three names as theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — Confirm the intended sort key (for example specialty name, then veterinarian family name). The vet sort key actually built is not stated.
+> - **doc-fit · noise 1** — no navigation entry and no link from any other page leads to it; also in the requirement paragraph and the open question
+> - **doc-writing · clear 1** — a deferral, not a settled non-goal — recorded here rather than in the Non-Goals table or a non-goal ADR, pending a follow-up request that either adds
+> - **doc-writing · concise 1** — The page is reached by its own address alone — no navigation carries the reader to it, and no other page links to it
+> - **doc-writing · exact 1** — are presented in a stable order rather than an arbitrary one
+> - **doc-writing · right-level 1** — the product owner made all product decisions and will not answer further
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

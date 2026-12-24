@@ -16,6 +16,51 @@
     "insertions": 250,
     "src_files_changed": 5
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3669,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The package-private SpecialtyRepository and the static SpecialtyDirectoryMapper.fromVets live in the right package, and the controller only delegates to them. Two things weaken the fit. The mapper returns a raw Map<Integer, List<Vet>> keyed by id, and the template joins it to a separate specialty list through vetsBySpecialty[specialty.id], which couples the two quietly. The mapper also uses nested for-loops, although the principles prefer streams. The tests use behavior names and a hand-written repository lambda, which is good. But the pure mapper has no unit test, so the pyramid rule is missed. namesUnder parses HTML with regex and </tr> splitting, which is fragile. \"Linda\"/\"Douglas\" are mystery values, and the shared findAll stub was widened for every test. PRD and system-design are updated consistently.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The route sits in VetController with a package-private SpecialtyRepository, and the controller only delegates, so the layering is sound. But SpecialtyDirectoryMapper.fromVets is not mapping a foreign format: it holds the grouping logic. It uses nested for-loops instead of streams and returns a mutable HashMap keyed by raw ids, which the template looks up with vetsBySpecialty[specialty.id]. The grouping is never unit-tested, and all coverage goes through MockMvc. The test names follow the BDD style and the SpecialtyRepository double is a hand-written lambda. However, the tests check rows by scraping HTML with regexes, specialtyNamed derives ids from SPECIALTY_NAMES.indexOf, which is hidden coupling, and 'Linda'/'Douglas' are unexplained literals. The PRD, the package tree, the contracts table and the scale table are all updated consistently.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The change uses the right seams: a hand-written SpecialtyRepository, a package-private mapper and a thin controller method. But SpecialtyDirectoryMapper.fromVets is grouping logic written as nested imperative for-loops, against the Streams idiom, and it returns a raw Map<Integer, List<Vet>> keyed by id that the template looks up with vetsBySpecialty[specialty.id]. The mapper has no unit test of its own and is only exercised through MockMvc, which goes against the pyramid rule. The tests use BDD names and a lambda double instead of a mock. However, they parse HTML with regex, and namesUnder splits on </tr> and filters with contains(specialty), which is fragile. The names \"Linda\" and \"Douglas\" are unexplained literals, and specialtyNamed derives ids from indexOf. The PRD, the contracts table and the package structure were all updated, and no stale claims remain.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-19T03:04:10+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -43,46 +88,259 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3669,
+    "cost_usd": 0.4389,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 3.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 3.0,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The package-private SpecialtyRepository and the static SpecialtyDirectoryMapper.fromVets live in the right package, and the controller only delegates to them. Two things weaken the fit. The mapper returns a raw Map<Integer, List<Vet>> keyed by id, and the template joins it to a separate specialty list through vetsBySpecialty[specialty.id], which couples the two quietly. The mapper also uses nested for-loops, although the principles prefer streams. The tests use behavior names and a hand-written repository lambda, which is good. But the pure mapper has no unit test, so the pyramid rule is missed. namesUnder parses HTML with regex and </tr> splitting, which is fragile. \"Linda\"/\"Douglas\" are mystery values, and the shared findAll stub was widened for every test. PRD and system-design are updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders every specialty by stored name on one page",
+            "proven_by": "theDirectoryShouldListAllStoredSpecialtyNamesOnOnePage"
+          },
+          {
+            "condition": "Specialties are ordered by name ascending",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets are grouped under each specialty they hold, matched by specialty id",
+            "proven_by": "theDirectoryShouldShowExactlyTheHoldersFullNamesUnderEachSpecialty"
+          },
+          {
+            "condition": "Vet name renders as first name, then last name",
+            "proven_by": "theDirectoryShouldShowExactlyTheHoldersFullNamesUnderEachSpecialty"
+          },
+          {
+            "condition": "Specialty without holders still renders, with an empty list",
+            "proven_by": "theDirectoryShouldKeepAnUnheldSpecialtyWithoutNames"
+          },
+          {
+            "condition": "Vet without specialties is absent from the page",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "No link to the directory from vet list or shared navigation",
+            "proven_by": "theVetListAndNavigationShouldHaveNoSpecialtyDirectoryLink"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> fromVets(Collection<Vet> vets) \u2014 bare mutable map; unheld specialties become a null lookup in the template",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "findAllByOrderByNameAsc() is replaced by a lambda, and names are checked with containsExactlyInAnyOrderElementsOf, so ordering is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "Pattern.compile(\"<th scope=\\\"row\\\">(?<name>[^<]+)</th>\"); page.split(\"</tr>\"); Pattern.compile(\"<li[^>]*>(?<name>[^<]+)</li>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "\"one page lists every specialty by its stored name\" \u2014 the alphabetical order chosen in findAllByOrderByNameAsc is stated nowhere, nor recorded as open",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The route sits in VetController with a package-private SpecialtyRepository, and the controller only delegates, so the layering is sound. But SpecialtyDirectoryMapper.fromVets is not mapping a foreign format: it holds the grouping logic. It uses nested for-loops instead of streams and returns a mutable HashMap keyed by raw ids, which the template looks up with vetsBySpecialty[specialty.id]. The grouping is never unit-tested, and all coverage goes through MockMvc. The test names follow the BDD style and the SpecialtyRepository double is a hand-written lambda. However, the tests check rows by scraping HTML with regexes, specialtyNamed derives ids from SPECIALTY_NAMES.indexOf, which is hidden coupling, and 'Linda'/'Douglas' are unexplained literals. The PRD, the package tree, the contracts table and the scale table are all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory",
+            "proven_by": "theDirectoryShouldListAllStoredSpecialtyNamesOnOnePage"
+          },
+          {
+            "condition": "Every specialty renders by its stored name on one page",
+            "proven_by": "theDirectoryShouldListAllStoredSpecialtyNamesOnOnePage (repository stubbed)"
+          },
+          {
+            "condition": "Repository query returns all stored specialties, sorted by name ascending",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets are grouped under each specialty they hold, by specialty id",
+            "proven_by": "theDirectoryShouldShowExactlyTheHoldersFullNamesUnderEachSpecialty"
+          },
+          {
+            "condition": "A vet with several specialties appears under each one",
+            "proven_by": "theDirectoryShouldShowExactlyTheHoldersFullNamesUnderEachSpecialty"
+          },
+          {
+            "condition": "Vet shown as first name, then last name",
+            "proven_by": "theDirectoryShouldShowExactlyTheHoldersFullNamesUnderEachSpecialty"
+          },
+          {
+            "condition": "Specialty nobody holds renders with an empty list",
+            "proven_by": "theDirectoryShouldKeepAnUnheldSpecialtyWithoutNames"
+          },
+          {
+            "condition": "Vet without specialties is absent",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "No navigation entry or vet list link leads to the page",
+            "proven_by": "theVetListAndNavigationShouldHaveNoSpecialtyDirectoryLink"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> fromVets(Collection<Vet> vets) \u2014 directory entry is a bare id-keyed map the template joins via vetsBySpecialty[specialty.id]",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "return () -> SPECIALTY_NAMES.stream()... replaces findAllByOrderByNameAsc; no test runs the query, and containsExactlyInAnyOrderElementsOf ignores the order",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "given(this.vets.findAll()).willReturn(List.of(james(), helen(), multiSpecialtyVet())) sits in setup() below the tests whose expectations depend on it",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "Pattern.compile(\"<th scope=\\\"row\\\">(?<name>[^<]+)</th>\"), page.split(\"</tr>\") and Pattern.compile(\"<li[^>]*>(?<name>[^<]+)</li>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "findAllByOrderByNameAsc sorts specialties by name; neither the requirement nor the design states this order or records it as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The change uses the right seams: a hand-written SpecialtyRepository, a package-private mapper and a thin controller method. But SpecialtyDirectoryMapper.fromVets is grouping logic written as nested imperative for-loops, against the Streams idiom, and it returns a raw Map<Integer, List<Vet>> keyed by id that the template looks up with vetsBySpecialty[specialty.id]. The mapper has no unit test of its own and is only exercised through MockMvc, which goes against the pyramid rule. The tests use BDD names and a lambda double instead of a mock. However, they parse HTML with regex, and namesUnder splits on </tr> and filters with contains(specialty), which is fragile. The names \"Linda\" and \"Douglas\" are unexplained literals, and specialtyNamed derives ids from indexOf. The PRD, the contracts table and the package structure were all updated, and no stale claims remain.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theDirectoryShouldListAllStoredSpecialtyNamesOnOnePage"
+          },
+          {
+            "condition": "Every specialty is rendered by its name on one page",
+            "proven_by": "theDirectoryShouldListAllStoredSpecialtyNamesOnOnePage"
+          },
+          {
+            "condition": "Repository query returns all stored specialties from the database",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties are ordered by name ascending",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets are grouped under each specialty they hold, by specialty id",
+            "proven_by": "theDirectoryShouldShowExactlyTheHoldersFullNamesUnderEachSpecialty"
+          },
+          {
+            "condition": "Vet is shown as first name, then last name",
+            "proven_by": "theDirectoryShouldShowExactlyTheHoldersFullNamesUnderEachSpecialty"
+          },
+          {
+            "condition": "Specialty nobody holds still appears, with no names",
+            "proven_by": "theDirectoryShouldKeepAnUnheldSpecialtyWithoutNames"
+          },
+          {
+            "condition": "Vet without specialty is absent from the page",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "No navigation entry or vet list link leads to the page",
+            "proven_by": "theVetListAndNavigationShouldHaveNoSpecialtyDirectoryLink"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> fromVets(Collection<Vet> vets); template joins with ${vetsBySpecialty[specialty.id]}, null for an unheld specialty",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "findAllByOrderByNameAsc() is replaced by a lambda stub, and containsExactlyInAnyOrderElementsOf ignores order; neither the query nor the name ordering is proven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThat(namesUnder(page, RADIOLOGY)).containsExactlyInAnyOrder(radiologyHolder, sharedHolder); who holds what sits in distant helpers and setup()",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyDirectoryMapper.fromVets(...) does not say it returns vets grouped by specialty id, with unheld specialties missing",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "Pattern.compile(\"<th scope=\\\"row\\\">(?<name>[^<]+)</th>\"); page.split(\"</tr>\"); Pattern.compile(\"<li[^>]*>(?<name>[^<]+)</li>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "findAllByOrderByNameAsc() decides alphabetical order; REQ-VET-003 and the SpecialtyRepository row state no order, and no open question records it",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "| Specialty directory | unrecorded, treated as bounded | unrecorded |",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.25,
+      "test_quality": 1.25
     }
   },
   "run": "2026-12-19-specialty-directory-codex-r2",

@@ -63,28 +63,63 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 5 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.25) | 2.5 (±0) | 3.75 (±1) | 2.75 (±0.25) | 2.25 (±1.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.64. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 2.5 · maintainability 3 · doc-fit 2.75 · doc-writing 2
 
-> The edit path reuses  loadPetWithVisit  via an optional  visitId , extracts the shared  rejectVisitDateNotInFuture  check rather than adding a second copy, and mirrors PetController's  VIEWS_*  constant and init/process naming; entering the graph through the owner root fits the aggregate rule. Deduction:  findVisit  is aggregate traversal sitting in the controller, where  Owner.getPet  shows the accessor belongs on  Pet  and would be unit-testable without the web layer. Tests are behavior-named, factory-built ( createABookedVisit ), constant-tiered, and parameterized, but  hasProperty("date", ...)  picks fields instead of comparing whole objects and  hasMessageContaining  asserts message text. Correctness depends on binding mutating the loaded visit in place — commented, still subtle. Docs: ADR, index, PRD non-goal/REQ-VIS-003, and system-design contracts all move; no visible stale claim.
+> - **design-fit · placement 2** — private void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — private Visit findVisit(Pet pet, int visitId) streams pet.getVisits() in the controller instead of an Owner or Pet operation
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input onto the stored owner and visit before validation
+> - **test-quality · proof 2** — theCorrectionOfAnotherPetsVisitShouldBeRefused uses VISIT_ID_OF_ANOTHER_PET = 99, but no other pet or visit 99 exists in the fixture
+> - **test-quality · gaps 2** — this.owners.save(owner); no test verifies the save, so removing it leaves every new test passing
+> - **maintainability · surprise 2** — // The loaded visit is one the pet already holds, so binding corrects that visit in place; loadPetWithVisit both loads and creates
+> - **doc-fit · stale 1** — README row: Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted
+> - **doc-fit · noise 2** — The narrowing is explained in the old ADR's status and two amendments, the new ADR, the PRD preamble and the NG-5 row
+> - **doc-writing · clear 2** — The sample no longer corrects only forward-created records.
+> - **doc-writing · concise 1** — The owner's decision, quoted from the 2026-09-08 intake: repeats the Decision paragraph directly above it
+> - **doc-writing · exact 2** — "Rejected by the owner: a record that cannot be corrected is a gap"; "has never been requested"; "ten further questions" became "further questions"
+> - **doc-writing · right-level 1** — Narrowed 2026-09-08 from "changing or cancelling": correcting a booked visit is now REQ-VIS-003
 
-**Sample 2** — design-fit 4 · test-quality 5 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.5 · maintainability 3.75 · doc-fit 3 · doc-writing 2.25
 
-> The controller reuses the existing  @ModelAttribute("visit")  loader, resolving the visit by walking the owner→pet graph ( findVisit ), matching the documented no-Visit-repository invariant, and extracts the pre-existing non-future check into  rejectVisitDateNotInFuture  rather than adding a new controller rule; the dual-purpose loader with a nullable  visitId  and a stale  @return Pet  javadoc is minor debt. Tests are behavior-named ( theCorrectedVisitShouldNotAddAVisitToThePet ), phase-separated, factory-built ( createABookedVisit ), constants tiered ( BOOKED_DATE ,  SOME_DESCRIPTION ), with the refusal cases parameterized and the no-extra-visit expectation derived from  visitCountBeforeCorrection . Docs move completely: new narrowing ADR, amended 2026-08-08 ADR status/consequences, ADR index, NG-5 row, REQ-VIS-003 with done-when clauses, open questions, and system-design contract rows.
+> - **design-fit · placement 2** — private void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also applied to correction
+> - **design-fit · model 1** — private Visit findVisit(Pet pet, int visitId) streams pet.getVisits() in the controller instead of an operation on the aggregate
+> - **design-fit · boundaries 2** — The loaded visit is one the pet already holds, so binding corrects that visit in place
+> - **test-quality · proof 2** — theCorrectionOfAnotherPetsVisitShouldBeRefused uses VISIT_ID_OF_ANOTHER_PET = 99, but no other pet or visit 99 is created
+> - **test-quality · gaps 2** — this.owners.save(owner); no test verifies the save, so removing it leaves every correction test passing
+> - **maintainability · one-place 1** — return "redirect:/owners/{ownerId}"; repeated in processNewVisitForm and processUpdateVisitForm
+> - **maintainability · surprise 1** — loadPetWithVisit: if (visitId != null) return findVisit(pet, visitId); otherwise creates and adds a new visit
+> - **doc-fit · noise 2** — The narrowing is explained in the old ADR's status, decision and consequences, the new ADR, the PRD preamble and the NG-5 row
+> - **doc-writing · clear 2** — The sample no longer corrects only forward-created records.
+> - **doc-writing · concise 1** — The owner's decision, quoted from the 2026-09-08 intake: "Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope..."
+> - **doc-writing · exact 1** — Rejected by the owner: a record that cannot be corrected is a gap the sample should not demonstrate.
+> - **doc-writing · right-level 1** — Narrowed 2026-09-08 from "changing or cancelling": correcting a booked visit is now REQ-VIS-003
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.5 · maintainability 4 · doc-fit 2.75 · doc-writing 3.5
 
-> VisitController reuses the existing loadPetWithVisit seam via an optional visitId path variable, extracts the shared VIEWS_VISITS_CREATE_OR_UPDATE_FORM constant and rejectVisitDateNotInFuture rather than copying the rule, and reaches the visit by walking the owner aggregate (findVisit), matching the recorded 'no repository for Visit' invariant; the two explanatory comments earn their place. Docs are complete: new narrowing ADR, amended 2026-08-08 ADR status and consequences, ADR index, NG-5 row, REQ-VIS-003 with done-when rows and edge case 3, two open questions, and the system-design contract rows. Tests are behavior-named, factory-built, constant-driven and parameterized, but since OwnerRepository is a stub, nothing asserts owners.save(owner) — dropping the save would still pass every new test.
+> - **design-fit · placement 2** — private Visit findVisit(Pet pet, int visitId) — "which is what refuses a visit id belonging to another pet or owner"
+> - **design-fit · boundaries 2** — "The loaded visit is one the pet already holds, so binding corrects that visit in place"
+> - **test-quality · proof 2** — theCorrectionOfAnotherPetsVisitShouldBeRefused uses VISIT_ID_OF_ANOTHER_PET = 99, but no other pet or visit 99 exists in the fixture
+> - **test-quality · gaps 2** — this.owners.save(owner); in processUpdateVisitForm: no test fails if the save is removed, or if a refused correction is saved
+> - **maintainability · surprise 1** — loadPetWithVisit: "visitId the visit being corrected, or null when a visit is being booked"; one method either loads or creates and attaches
+> - **doc-fit · contradiction 1** — "Every individual requirement remains provisional" beside "REQ-VIS-003 is the one exception to the derivation above"
+> - **doc-fit · noise 2** — The narrowing is retold in the old ADR's status, decision and consequences, the new ADR, the PRD preamble and the NG-5 row
+> - **doc-writing · clear 1** — "The sample no longer corrects only forward-created records."
+> - **doc-writing · exact 1** — "Rejected by the owner: a record that cannot be corrected is a gap the sample should not demonstrate." The request states no such reason
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-09-08 from "changing or cancelling": correcting a booked visit is now REQ-VIS-003"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

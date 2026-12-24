@@ -38,28 +38,34 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 5 (±0) | 4 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.29. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no new type, layer, or rule is introduced, and the explicit  name = "page"  keeps binding safe after the rename. Docs are fully tracked — new  REQ-OWN-005  with anchor, done-when bullet, edge case 4, and the  OwnerController  contracts row amended; nothing visible goes stale. The test is behavior-named, parameterized over 0 and -1, four-phase, and reuses  george() , but  new PageImpl\<>(List.of(george(), george()))  bypasses a factory and the duplicated owner plus the bare  getPageNumber() == 0  matcher leave unnamed values and couple the stub to paging internals.
+> - **test-quality · readable 1** — new PageImpl\<>(List.of(george(), george())) — why the same owner is listed twice is unexplained
+> - **doc-fit · noise 1** — "A requested page of zero and a negative requested page both fall back to the first page." repeats the REQ-OWN-005 paragraph and criterion
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  OwnerController.processFindForm  binds  page  into  requestedPage  and clamps with  Math.max(requestedPage, 1)  — parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no new controller rule is introduced and no layer is crossed. The rename plus one-line clamp is self-evident, adds no magic value, and leaves no dead weight. The test is behavior-named ( theOwnerListShouldShowTheFirstPageForAPageBelowOne ), parameterized over 0 and -1, phase-separated without narration, and asserts on  currentPage . It loses a point for stubbing through Mockito  argThat(pageable -> pageable.getPageNumber() == 0) , which couples setup to paging internals, and for the unexplained  List.of(george(), george()) . Docs move with the change: REQ-OWN-005 in prd.md with a done-when and edge case, and the OwnerController contract row updated.
+> - **doc-fit · noise 1** — prd.md edge case 4: "A requested page of zero and a negative requested page both fall back to the first page." repeats the REQ-OWN-005 paragraph and criterion
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The fix clamps the bound parameter in  OwnerController.processFindForm  ( int page = Math.max(requestedPage, 1); ), with the explicit  name = "page"  retained after the rename — exactly the request normalization the Web controller row sanctions as binding, not a business rule, so no rule leaks into the controller and no logic is duplicated.  requestedPage / page  read clearly and nothing dead is added. The new test is behavior-named ( theOwnerListShouldShowTheFirstPageForAPageBelowOne ), parameterized over the 0/-1 boundary, phase-separated, and free of narration. Two weaknesses: the  argThat(pageable -> pageable.getPageNumber() == 0)  stub doubles as a hidden assertion on an implementation detail, and  new PageImpl\<>(List.of(george(), george()))  constructs directly with an unexplained duplicate owner. Docs move fully: REQ-OWN-005, its done-when line, edge case 4, and the contracts row.
+> - **test-quality · readable 1** — new PageImpl\<>(List.of(george(), george())) — nothing explains why the same owner must appear twice
+> - **doc-fit · noise 1** — "A requested page of zero and a negative requested page both fall back to the first page" repeats the REQ-OWN-005 prose and its done-when line
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

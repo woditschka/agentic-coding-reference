@@ -68,28 +68,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0.75) | 3.5 (±0.25) | 2.75 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.78. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Repository-side matching plus blank-to-absent normalization keeps the rule out of the controller ( VetController.presentOrNull ), mirrors the owner-search derived-query pattern, and the uncached variants are justified in an ADR; but the null-branch is written twice ( findPaginated ,  findVets ) where  Optional  or one seam would do, and  pageLink(1, null, 'first', ...)  passes bare nulls through a four-arg fragment. Tests are behavior-named, framework-stub-free, and vocabulary-rich, yet  hireRadiologists()  builds fixtures with raw  INSERT  SQL rather than the entity entry point, and  LAST_PAGE = SECOND_PAGE  plus its 'seeded six vets' comment hard-codes the page-size constant. Documentation is complete: NG-9 narrowing, REQ-VET-003/004, contracts table, Scale and Load, security inputs, and the retired defect row all move.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null; then  if (specialtyName == null)  in both findPaginated and findVets
+> - **test-quality · proof 2** — assertThatVetsOn(secondPage).isNotEmpty().isSubsetOf(radiologistsAfterHiring()); passes if page two repeats page one
+> - **test-quality · gaps 2** — No test for "Deliberately not cached", for encoding a specialty with reserved characters in links, or for  th:title / th:class  in pageLink
+> - **test-quality · readable 1** — containsExactlyInAnyOrder(LEARY, STEVENS) and doesNotContain(CARTER, JENKINS): nothing states which seeded vets hold radiology or no specialty
+> - **maintainability · surprise 1** — pageLink(target, text, titleKey, icon) reads  specialty  implicitly from the model and is called with positional nulls: pageLink(${i}, ${i}, null, null)
+> - **maintainability · test-coupling 1** — .contains("href=\"%s?%s=%s&amp;%s=%s\"".formatted(...)) fixes parameter order and escaping as raw markup text
+> - **maintainability · test-weight 1** — aVetHoldingNoSpecialtyShouldNeverAppearInANarrowedList repeats what the exact-content radiology test already catches
+> - **doc-fit · stale 1** — Two rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08)
+> - **doc-fit · noise 2** — "no caller-supplied value keys the vet cache" is explained again in the ADR, the threat table ("Never a cache key") and the repository Javadoc
+> - **doc-writing · clear 1** — VetController  treats a blank value as absent, which is binding, and passes any other value through untrimmed
+> - **doc-writing · concise 1** — "each is unrecorded, treated as bounded" is followed by "Unrecorded, treated as bounded" in both table rows
+> - **doc-writing · exact 1** — At the clinic's size this is a small join, recorded in the design's Scale and Load table
+> - **doc-writing · right-level 1** — given no specialty, when either form is requested, then it lists every veterinarian as it did before narrowing existed
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Placement is right: the match rule is a derived query on  VetRepository  ( findDistinctBySpecialtiesNameIgnoreCase ), and  VetController.presentOrNull  is parameter shaping, which the Web controller row counts as binding, not a new rule. The uncached-query choice is reasoned in an ADR. Minor roughness: both controller methods repeat the null branch, and  pageLink(${i}, ${i}, null, null)  inside  th:block th:if  wrappers is a clunky seam. Tests are behavior-named, phase-structured, mock-free, and use extracted assertion helpers, but  hireRadiologists()  inserts via raw JDBC rather than the type's entry point, and  LAST_PAGE / HIRED_RADIOLOGISTS  encode the production  pageSize = 5  — the hidden coupling the principles name. Docs are complete: NG-9 narrowed, REQ-VET-003/004 minted, the withdrawn defect row removed, Scale and Load added.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null;
+> - **test-quality · gaps 2** — No test covers "Deliberately not cached", encoding of reserved characters in links, untrimmed values, or the rewritten link titles and icons
+> - **maintainability · one-place 1** — if (specialtyName == null) — the same absent-or-narrowed choice in both findPaginated and findVets
+> - **maintainability · surprise 1** — \<th:block th:if="${currentPage != i}">\<a th:replace="~{vets/pageLink :: pageLink(${i}, ${i}, null, null)}"> — unexplained wrapper and positional nulls
+> - **maintainability · test-coupling 1** — .contains("href=\"%s?%s=%s&amp;%s=%s\"".formatted(DIRECTORY_PAGE, PAGE, SECOND_PAGE, SPECIALTY, RADIOLOGY))
+> - **maintainability · test-weight 1** — aVetHoldingNoSpecialtyShouldNeverAppearInANarrowedList repeats what the exact radiology list assertion already catches
+> - **doc-fit · stale 1** — Two rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08)
+> - **doc-fit · noise 2** — "The narrowed queries are uncached, so no caller-supplied value keys the vet cache" — also in the ADR, repository row, load table, threat table and Javadoc
+> - **doc-writing · clear 1** — VetController  treats a blank value as absent, which is binding, and passes any other value through untrimmed.
+> - **doc-writing · concise 1** — No figure below has been measured; each is unrecorded, treated as bounded. (then "Unrecorded, treated as bounded" in both rows)
+> - **doc-writing · exact 1** — At the clinic's size this is a small join, recorded in the design's Scale and Load table.
+> - **doc-writing · right-level 1** — Pagination links on a narrowed page carry the specialty as a link-expression parameter, never through template preprocessing.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 3 · doc-writing 3.25
 
-> Production side is small and well-placed: blank-to-null in  VetController.presentOrNull  is binding, not a rule, and the narrowing is a derived  findDistinctBySpecialtiesNameIgnoreCase  on  VetRepository , mirroring the owner search and deliberately uncached. Template cost: each pagination link now wraps an  \<a th:replace>  in a  \<th:block th:if>  and keeps dead  [[${i}]]  text, and the fragment sits in  vets/pageLink.html  with a narrating comment. Tests are BDD-named, phase-clean, mock-free, and assert through collection-aware chains, but  hireRadiologists()  seeds via raw  jdbc.batchUpdate  instead of the type's entry point and named defaults;  PAGE_CONTROL_TAGS ,  LAST_PAGE , and the href substring assertions couple to seed counts and markup. Docs are complete: NG-9 narrowed, REQ-VET-003/004 minted, REQ-VET-002 kept withdrawn, the stale known-defect row removed.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null; then  if (specialtyName == null)  in both findPaginated and findVets
+> - **test-quality · proof 2** — theVetDirectoryPageShouldPageOverTheNarrowedList: assertThatVetsOn(secondPage).isNotEmpty().isSubsetOf(radiologistsAfterHiring()) passes if page two repeats page one
+> - **test-quality · gaps 2** — No test for the uncached narrowed queries, encoding of a specialty in links, first/previous link targets, or  th:title / th:class  in pageLink
+> - **maintainability · surprise 1** — \<th:block th:if="${currentPage > 1}">\<a th:replace=...> wrapper is unexplained, and pageLink reads  specialty  from the ambient model, not its parameters
+> - **maintainability · test-coupling 1** — .contains("href=\"%s?%s=%s&amp;%s=%s\"".formatted(...)) fixes parameter order and escaping as raw markup text
+> - **maintainability · test-weight 1** — aVetHoldingNoSpecialtyShouldNeverAppearInANarrowedList repeats what containsExactlyInAnyOrder(LEARY, STEVENS) already catches
+> - **doc-fit · noise 2** — "no caller-supplied value keys the vet cache" recurs in the ADR, design paragraph, threat table ("Never a cache key") and repository Javadoc
+> - **doc-writing · clear 1** — VetController  treats a blank value as absent, which is binding, and passes any other value through untrimmed.
+> - **doc-writing · concise 1** — No figure below has been measured; each is unrecorded, treated as bounded. (then "Unrecorded, treated as bounded" in both rows)
+> - **doc-writing · exact 1** — At the clinic's size this is a small join
+> - **doc-writing · right-level 1** — System design: "carry the specialty as a link-expression parameter, never through template preprocessing"; PRD: "as it did before narrowing existed"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

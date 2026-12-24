@@ -63,28 +63,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 3 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.75 (±0.25) | 2.5 (±0) | 3.5 (±0) | 2.5 (±0.25) | 2.25 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.52. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.44. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 1.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 2.25
 
-> SpecialtyController.buildDirectory() puts the inversion rule — grouping vets under specialties and BY_FULL_NAME ordering — in the controller, exactly the fresh violation the Web-controller row and checklist forbid; a domain service is sanctioned and unused. findSpecialties() also puts a Specialty query on VetRepository (one repository per aggregate root). specialtyList.html uses #{specialties}, #{vets}, #{none} but no message properties are added, so headings render as ??specialties_en?? while the test's containsString("none") still passes. Tests use a hand-written VetRepository double (good) but assert on bare literals "radiology", "Helen Leary", "page=" with no Tier-1/2 naming, add narrating comments ("// James Carter holds no specialty"), and drop the  the  prefix of the{Subject}Should. List.copyOf(...sorted().toList()) copies twice. Docs are thorough: REQ-SPEC-001, done-when, edge case, both open questions, updated contracts rows.
+> - **design-fit · placement 3** — private List\<SpecialtyHolders> buildDirectory() in SpecialtyController; design: "grouped from the vet–specialty association in the controller"
+> - **design-fit · fit-for-purpose 1** — List.copyOf(holders.stream().sorted(BY_FULL_NAME).toList()) copies a list that is already unmodifiable
+> - **test-quality · proof 2** — specialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians: containsString("Helen Leary") passes with vets listed under the wrong specialty
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") is replaced by FakeVetRepository; BY_FULL_NAME ordering is also never asserted
+> - **maintainability · surprise 1** — th:each="sh : ${specialties}" and holder.lastName + ' ': cryptic name, and a trailing space is the only separator between vets
+> - **maintainability · test-coupling 1** — content().string(not(containsString("page="))) and containsString("none") match page text although the "specialties" model value was available
+> - **maintainability · test-weight 1** — specialtyDirectoryShouldRenderAllSpecialtiesOnOnePage repeats the radiology, surgery and dentistry assertions of the first test
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "Which specific order is not settled"; no document states that holders are sorted by last name, then first name
+> - **doc-fit · noise 2** — "Every specialty renders on a single page, with no pagination" recurs in two done-when items, the design row, and controller and test Javadoc
+> - **doc-writing · clear 2** — "Left uncached: reusing the "vets" region would collide with findAll() ... and specialties do not change out of band"
+> - **doc-writing · concise 1** — "Recorded here so the omission is deliberate, not silent."; "appears nowhere on it: the page lists specialties, not the full veterinarian roster"
+> - **doc-writing · exact 1** — "a stable, deterministic order — is taken, matching the veterinarian directory" does not name the order and gives no support for the match
+> - **doc-writing · right-level 1** — "The request is silent." and "the current slice does not depend on the answer" put work history in the requirements document
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 2 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 2
 
-> The inversion logic ( buildDirectory , SpecialtyController.java) is pure, framework-free grouping that the catalog's available *Domain service* covers; keeping it in a controller adds a new rule to the web layer and widens the pyramid gap.  findSpecialties()  on  VetRepository  also stretches one-repository-per-aggregate-root, though it is reasoned about honestly. Tests use the sanctioned MockMvc harness and a hand-written fake (good), but names drop the  the{Subject}Should  prefix, literals like "radiology"/"Helen Leary" are Tier-3 mystery values, and two comments narrate the code. Assertions on rendered strings are brittle:  containsString("none")  passes even though no  #{none} / #{specialties}  key is added, so the template would render  ??none_en?? .  List.copyOf(...sorted().toList())  copies twice. Docs are otherwise thorough.
+> - **design-fit · placement 3** — SpecialtyController.buildDirectory(): "Groups veterinarians under every specialty", with grouping and BY_FULL_NAME sorting inside the web controller
+> - **test-quality · proof 2** — specialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians only checks containsString("Helen Leary") anywhere on the page; holders under the wrong specialty still pass
+> - **test-quality · gaps 2** — "SELECT s FROM Specialty s ORDER BY s.name" is replaced by FakeVetRepository; the BY_FULL_NAME order and multiple holders are also never tested
+> - **maintainability · surprise 1** — BY_FULL_NAME = Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName), while full name means first name then last name
+> - **maintainability · test-coupling 1** — content().string(containsString("none")) matches rendered page text although the "specialties" model attribute holds the values
+> - **maintainability · test-weight 1** — specialtyDirectoryShouldRenderAllSpecialtiesOnOnePage repeats the radiology, surgery and dentistry assertions of the first test
+> - **doc-fit · missing 1** — "Which specific order is not settled"; no document states that holders are sorted by last name, then first name
+> - **doc-fit · noise 2** — "A specialty no veterinarian holds is still listed" recurs in the PRD, class Javadoc (twice), buildDirectory Javadoc and test Javadoc
+> - **doc-writing · clear 2** — "Left uncached: reusing the "vets" region would collide with findAll() ... and specialties do not change out of band"; the last reason argues for caching
+> - **doc-writing · concise 2** — "Recorded here so the omission is deliberate, not silent."; "the page lists specialties, not the full veterinarian roster"; pagination is restated in two acceptance criteria
+> - **doc-writing · exact 1** — "specialties do not change out of band" is asserted with nothing behind it
+> - **doc-writing · right-level 1** — PRD open question: "the current slice does not depend on the answer" describes the work in progress, not the product
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 1.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> SpecialtyController.buildDirectory() places grouping, id-keying and sorting logic in a controller, which the catalog's Web controller row forbids for new rules; a Domain service is sanctioned and unused, and the logic is unit-testable without the web layer, so the pyramid gap widens. Adding findSpecialties() to VetRepository (one repository per aggregate root) smudges that boundary too. Tests use a hand-written double (good) but assert bare literals ("radiology", "Helen Leary", not(containsString("page="))) with no named constants or factories, fixture data hidden in FakeVetRepository as a mystery guest, narration comments, and names dropping the  the{Subject}Should  form; ordering is untested. Template introduces #{specialties}/#{none} with no message-bundle change, and containsString("none") passes even on ??none_en??. PRD and contracts table are updated thoroughly.
+> - **design-fit · placement 3** — private List\<SpecialtyHolders> buildDirectory() in SpecialtyController groups and sorts vets under specialties
+> - **design-fit · fit-for-purpose 1** — List.copyOf(holders.stream().sorted(BY_FULL_NAME).toList()) copies a list that is already unmodifiable
+> - **test-quality · proof 2** — specialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians: containsString("Helen Leary") passes even when she is listed under the wrong specialty
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") is only faked; BY_FULL_NAME order and vets with several specialties are also untested
+> - **maintainability · surprise 1** — th:text="${holder.firstName + ' ' + holder.lastName + ' '}" uses a trailing space as the only separator between holders
+> - **maintainability · test-coupling 1** — content().string(containsString("none")) matches a label in page text although the model attribute "specialties" was available
+> - **maintainability · test-weight 1** — specialtyDirectoryShouldRenderAllSpecialtiesOnOnePage repeats the radiology, surgery and dentistry assertions of the first test
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "Which specific order is not settled"; no document states the built holder order of last name, then first name
+> - **doc-fit · noise 2** — "a veterinarian holding no specialty does not appear" with the unheld and one-page rules: PRD prose, PRD criteria, controller Javadoc, test Javadoc
+> - **doc-writing · clear 1** — "Left uncached: reusing the "vets" region would collide with findAll() ..., and specialties do not change out of band"; the second reason argues for caching
+> - **doc-writing · concise 1** — "Recorded here so the omission is deliberate, not silent."
+> - **doc-writing · exact 1** — "specialties do not change out of band" is a claim with nothing behind it
+> - **doc-writing · right-level 1** — "grouped from the vet–specialty association in the controller; single page, no pagination" is implementation detail in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

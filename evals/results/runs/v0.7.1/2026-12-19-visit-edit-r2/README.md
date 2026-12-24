@@ -64,28 +64,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.75) | 2.75 (±0.25) | 3.75 (±0.25) | 4 (±0.25) | 3.5 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.98. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 3 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The patch moves the date rule out of the controller and into  Visit.isDatedOnOrBefore . It adds  Pet.getVisit  so a visit is looked up only within its own pet.  initVisitBinder  limits binding to date and description, and  binding = false  on Owner leaves the controller thin. The controller keeps a small  rejectDateNotAfterToday  adapter, which is acceptable.  VisitTests  and  PetTests  are unit tests that need no framework, use BDD names, a table-driven boundary test and a named  REFERENCE_DAY . The controller tests use Mockito stubs and  should().save  checks, and repeat the view-name literal instead of reusing the new constant. Docs are thorough: a new ADR, an amended ADR, the README, the PRD and its open question, system-design and the glossary. One claim goes stale: architecture-principles still says non-future-visit-date checks live in controller methods.
+> - **design-fit · boundaries 2** — "return pet.getVisit(visitId)" as the bound model attribute: request input writes into the loaded visit before validation; getVisit is also public without an outside caller
+> - **test-quality · proof 1** — theVisitCorrectionShouldBeRefusedForAPetOfAnotherOwner uses ANOTHER_OWNERS_PET_ID = 3, but no other owner or such pet is created
+> - **test-quality · gaps 2** — "@ModelAttribute(binding = false) Owner owner" and "setAllowedFields("date", "description")": no test submits an owner or other extra field
+> - **maintainability · surprise 1** — loadPetWithVisit: "A booking attaches a new visit to the pet; a correction resolves the existing visit", two jobs switched by a nullable visitId
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldBeRefusedForAVisitThatDoesNotExist and theVisitCorrectionShouldBeRefusedForAVisitOfAnotherPet catch the same lookup defect as thePetShouldFindNoVisitForAnIdItDoesNotHold
+> - **doc-fit · contradiction 1** — "so visits are the one record the sample cannot fix" against NG-2 "Managing veterinarians or their specialties through the application"
+> - **doc-fit · noise 1** — "NG-5 declines cancellation alone" repeats the NG-5 row below it; the glossary adds "cancelling a Visit is out of scope"
+> - **doc-writing · clear 1** — "Whether the visit is dated no later than the given day, which a booking or correction must not be; a visit without a date is left to"
+> - **doc-writing · exact 1** — "a visit without a date is left to the date's own binding error": nothing in the patch shows an empty date produces such an error
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> The design mostly fits. The date rule moves out of the controller into  Visit.isDatedOnOrBefore , so booking and correction share it.  Pet.getVisit(Integer)  resolves the visit within its aggregate, and an allow-list binder on  visit  blocks mass assignment. Two weak spots: the controller still decides when the rule applies ( rejectDateNotAfterToday ), and  getVisit  is public with no caller outside the package. The tests follow the BDD naming school and include unit suites for  Visit  (table-driven) and  Pet . However, the three success tests repeat the same POST,  then(owners).should().save  restates an outcome other assertions cover, and  LocalDate.now()  appears as a bare value. The ADR, PRD, system-design and glossary updates are thorough. The architecture brief's claim that non-future-visit-date checks live in controller methods is now partly stale and was not updated.
+> - **design-fit · model 1** — return pet.getVisit(visitId) — the visit is fetched and changed past the Owner root, while booking goes through owner.addVisit
+> - **design-fit · boundaries 1** — public Optional\<Visit> getVisit(Integer id); public boolean isDatedOnOrBefore(LocalDate day) — no caller outside the owner package
+> - **test-quality · proof 1** — theVisitCorrectionShouldBeRefusedForAPetOfAnotherOwner uses ANOTHER_OWNERS_PET_ID = 3, but no other owner or pet 3 is ever created
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description") and @ModelAttribute(binding = false) Owner owner — no test submits an extra visit or owner field
+> - **maintainability · surprise 1** — loadPetWithVisit: "A booking attaches a new visit to the pet; a correction resolves the existing visit ... and attaches nothing"
+> - **maintainability · test-coupling 1** — then(this.owners).should().save(this.owner); repeated in the visit-count test, where the save call is not the named behavior
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldBeRefusedForAVisitThatDoesNotExist and ...ForAVisitOfAnotherPet both exercise the same empty getVisit branch, also covered by PetTests
+> - **doc-fit · noise 1** — "NG-5 declines cancellation alone" — repeated in the PRD note, the NG-5 row, and the glossary's "cancelling a Visit is out of scope"
+> - **doc-writing · clear 1** — Whether the visit is dated no later than the given day, which a booking or correction must not be; a visit without a date is left to
+> - **doc-writing · concise 1** — @return whether the visit has a date and that date is not later than {@code day} — says the Javadoc's first sentence again
+> - **doc-writing · exact 1** — so visits are the one record the sample cannot fix
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3.75 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 3.25
 
-> The date rule moves out of the controller into  Visit.isDatedOnOrBefore , and visit lookup sits on the aggregate as  Pet.getVisit(id) , which is good placement. The edit POST uses  @ModelAttribute(binding = false) Owner  and an allow-list  @InitBinder("visit") . Debt remains:  loadPetWithVisit  now branches on an optional  visitId , and the controller keeps the  rejectValue  wrapper. Tests use  the{Subject}Should{Outcome}  names, named constants,  aPet() / aBookedVisit()  defaults and a table-driven  VisitTests . However, they lean on Mockito interaction checks ( then(...).should().save ) alongside outcome assertions, and inline  LocalDate.now() . The docs updates are thorough: a new ADR, the old ADR's status, the README index, the PRD, system-design and the glossary. But the architecture principles still say non-future-visit-date checks live in controller methods, and nothing in the patch updates that line.
+> - **design-fit · model 1** — return pet.getVisit(visitId) — the controller takes the child visit from Pet and the binder mutates it; Owner has no correction operation
+> - **design-fit · boundaries 1** — public Optional\<Visit> getVisit(Integer id); public boolean isDatedOnOrBefore(LocalDate day) — only callers are in the owner package
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); @ModelAttribute(binding = false) Owner owner — no test submits an extra field
+> - **maintainability · surprise 1** — loadPetWithVisit: "A booking attaches a new visit to the pet; a correction resolves the existing visit" — two jobs, one name
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldBeRefusedForAVisitThatDoesNotExist repeats the lookup miss caught by the other-pet test and PetTests
+> - **doc-fit · noise 1** — "NG-5 declines cancellation alone" — repeated in the PRD note, the NG-5 row, the old ADR status and the new ADR
+> - **doc-writing · clear 1** — "Whether the visit is dated no later than the given day, which a booking or correction must not be; a visit without a date is left to"
+> - **doc-writing · concise 1** — "@return whether the visit has a date and that date is not later than {@code day}" repeats the sentence above it
+> - **doc-writing · exact 1** — "so visits are the one record the sample cannot fix"
+> - **doc-writing · right-level 1** — "binds only its date and description" — bound field list copied into the design's contract row and again into the threat table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

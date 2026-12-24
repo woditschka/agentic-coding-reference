@@ -38,28 +38,36 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 4 (±0.25) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.35. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.27. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix is minimal and lands at a defensible seam:  int requestedPage = Math.max(page, FIRST_PAGE)  normalizes bound input in  processFindForm  and both downstream call sites use it, with no duplication; a purist reading would push the clamp into  findPaginatedForOwnersLastName , where  page - 1  actually lives, and the two-line explanatory comment edges toward narration.  theOwnerSearchShouldClampPageBelowOneToFirstPage  is a proper BDD name and the  @ValueSource(ints = {0, -5})  boundary pair is well chosen, but the test reaches for a Mockito stub and  ArgumentCaptor  on  findByLastNameStartingWith  and asserts  getPageNumber()).isZero()  — re-testing the repository's zero-based translation rather than the listing behavior it owns — and  new Owner()  bypasses the factory-method rule. No documentation visible in the patch is made stale.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") int page keeps its own literal first page
+> - **doc-writing · exact 1** — a page below the first is a bookmark or hand-edited URL, not an error
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The clamp is boundary normalization at the right seam:  int requestedPage = Math.max(page, FIRST_PAGE)  with a named constant, applied to both the repository call and  addPaginationModel , leaving  findPaginatedForOwnersLastName  untouched — no duplication, no new domain rule pushed into the controller. The test name  theOwnerSearchShouldClampPageBelowOneToFirstPage  follows the BDD school, and  @ValueSource(ints = {0, -5})  covers the boundary and below. But it violates several stated principles:  new Owner()  is a direct production constructor with no factory and no explanation of why a second element is needed (single results redirect); the  ArgumentCaptor / getPageNumber()).isZero()  assertion tests the repository's zero-based offset — implementation detail already implied by the  currentPage  assertion; and the captor setup breaks four-phase ordering by arranging after Act. No documentation in evidence goes stale.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") keeps the same first-page value as a literal
+> - **doc-writing · exact 1** — a page below the first is a bookmark or hand-edited URL, not an error
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix is minimal and lands at the right seam:  Math.max(page, FIRST_PAGE)  normalizes a bound request parameter inside the web controller, which the catalog's Web controller row permits as binding rather than a business rule, and the named constant plus  requestedPage  local keeps intent legible; the two-line comment states why, not what. The test name  theOwnerSearchShouldClampPageBelowOneToFirstPage  reads as a specification and the parameterized  {0, -5}  covers the boundary and beyond, but  new Owner()  calls a production constructor directly instead of a suite factory, contrary to the post-2026-07-31 rule, and the ArgumentCaptor assertion on  getPageNumber()).isZero()  re-tests Spring Data's 0-based translation, an implementation detail the  currentPage  model assertion already covers behaviorally. No documentation visible in the patch is made stale.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = "1"), so the first page is stated twice
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page while page holds the requested one
+> - **doc-writing · exact 1** — a page below the first is a bookmark or hand-edited URL, not an error
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

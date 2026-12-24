@@ -62,28 +62,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0) | 4 (±0) | 3.5 (±0) | 2.75 (±1) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.88. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.84. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 2.5 · test-quality 4 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Extracting the non-future-date rule into package-private  VisitValidator  (with an injected  today ) moves a rule out of the controller rather than widening the deviation, and  Pet.findVisit  keeps visit lookup behind the aggregate root;  @ModelAttribute(binding = false) Owner owner  on the correction POST closes mass assignment and is tested. Dings: the binder's  if (visitId != null) setRequiredFields("date")  makes correction stricter than booking via an implicit path-variable branch, and  new VisitValidator(...)  is constructed in-place. Tests add real unit suites (PetTests, VisitValidatorTests) with behavior names and no narration, but assert rendered HTML substrings ( value="..." ,  tableCell ), hand-write  @AfterEach deleteTheOwner  teardown, and test  supports()  directly. Docs are thorough, yet architecture-principles' claim that the non-future-visit-date check "live[s] in controller methods" is now stale.
+> - **design-fit · placement 2** — if (visitId != null) { dataBinder.setRequiredFields("date"); }
+> - **design-fit · boundaries 2** — return pet.findVisit(visitId) as the bound "visit" model attribute: request input binds into the stored entity before validation
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"); no test fails if this line is removed
+> - **maintainability · surprise 1** — loadPetWithVisit now either loads a stored visit or creates and attaches a new one, depending on a nullable visitId
+> - **maintainability · test-coupling 1** — containsString("value=\"" + FUTURE_DATE + "\"") and tableCell(...) match markup as text
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldRefuseAPastVisitsUnchangedDate repeats the rule proven by theVisitValidatorShouldRefuseTodayAndYesterday and the today test
+> - **doc-fit · contradiction 1** — "under the booking rules  \[REQ-VIS-003\] " against "A booking submitted with no date is recorded without one"
+> - **doc-fit · noise 2** — URL-alone access is restated in the ADR's options, decision and consequences, in NG-10, and in the REQ-VIS-003 prose
+> - **doc-writing · clear 1** — A booking submitted with no date is recorded without one. Corrections do not change this (see Open Questions).
+> - **doc-writing · concise 1** — It gives no reason for either, and this record supplies none.
+> - **doc-writing · right-level 1** — The correction route's binder requires the date, and that route leaves  Owner  unbound
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.5 · test-quality 4 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.5
 
-> The date rule moves out of  VisitController.processNewVisitForm  into a  VisitValidator  matching the catalog's Form validator pattern and naming, with  today  injected (explicit dependency, unit-testable);  Pet.findVisit  keeps resolution inside the aggregate, and  @ModelAttribute(binding = false) Owner  plus  setAllowedFields  closes mass assignment — reads like the original authors. Tests are behavior-named, four-phase, with named defaults and no mystery literals, and  VisitValidatorTests  adds genuine pyramid base; but  aPet() / aVisit() / anOwner()  are duplicated across three suites,  containsString("value=\"" + FUTURE_DATE)  and  tableCell(...)  couple to template markup,  supports(...)  asserts framework detail, and  @AfterEach deleteTheOwner  is per-test teardown. Docs are near-exhaustive, but  architecture-principles.md 's "non-future-visit-date checks live in controller methods" is now false and unmoved.
+> - **design-fit · placement 2** — if (visitId != null) { dataBinder.setRequiredFields("date"); }
+> - **design-fit · boundaries 2** — return pet.findVisit(visitId) as the "visit" model attribute: the form binds straight into the stored Visit, with no operation on the Owner root
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"); no test submits another visit field
+> - **maintainability · surprise 1** — loadPetWithVisit either loads a stored visit or creates and attaches a new one, depending on a nullable visitId
+> - **maintainability · test-coupling 1** — containsString("value=\"" + FUTURE_DATE + "\"") and tableCell(...) match markup as text
+> - **maintainability · test-weight 1** — Refusal of today is proven in VisitValidatorTests, VisitControllerTests and again in refusedCorrections "a date of today"
+> - **doc-fit · stale 1** — That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence.
+> - **doc-fit · missing 1** — previous.id != visit.id: no document states that the correction form lists the pet's other visits without the one being corrected
+> - **doc-fit · noise 1** — The required correction date stands in the REQ-VIS-003 prose, its done-when, an open question, the VisitController row and the threat table
+> - **doc-writing · clear 1** — A booking submitted with no date is recorded without one. Corrections do not change this (see Open Questions).
+> - **doc-writing · concise 1** — It gives no reason for either, and this record supplies none.
+> - **doc-writing · right-level 1** — The correction route's binder requires the date, and that route leaves  Owner  unbound
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.5 · test-quality 4 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> The non-future-date rule moves out of the controller into a pattern- and naming-conformant  VisitValidator  with an injected  today , and  Pet.findVisit  puts visit lookup on the aggregate child reached through  Owner  — placement the catalog endorses, with the view-name constant removing the duplicated literal. Tests are behavior-named, four-phase, use named defaults ( aVisit() ,  anOwner() ), and add real unit suites for the validator and  Pet . Against that:  CORRECTION_URL ,  BLANK , and the description constants are re-declared in both web suites instead of a shared vocabulary;  @AfterEach deleteTheOwner  is exactly the per-test teardown the principles forbid;  supports()  and raw  value="..." / \<td>  string matching assert structure. Docs are near-complete, but architecture-principles' claim that "non-future-visit-date checks live in controller methods" is now stale and unmoved.
+> - **design-fit · placement 2** — if (visitId != null) { dataBinder.setRequiredFields("date"); }
+> - **design-fit · boundaries 2** — return pet.findVisit(visitId) as the "visit" model attribute: request parameters bind straight into the stored Visit before validation
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description") and th:if !previous\['new'\] have no test that fails when removed
+> - **maintainability · surprise 1** — loadPetWithVisit either returns the stored visit or creates and attaches a new one, depending on a nullable visitId
+> - **maintainability · test-coupling 1** — containsString("value=\"" + FUTURE_DATE + "\"") and tableCell(...) match markup as text
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldRefuseAPastVisitsUnchangedDate repeats the date rule proven by VisitValidatorTests and theVisitCorrectionShouldRefuseADateOfTodayOrEarlierAndRedisplayTheForm
+> - **doc-fit · missing 1** — No document states that the correction form lists the pet's other visits and omits the one being corrected
+> - **doc-fit · contradiction 1** — "under the booking rules  \[REQ-VIS-003\] . The correction must carry a date" against "A booking submitted with no date is recorded without one"
+> - **doc-fit · noise 2** — The missing-date rule stands in the PRD prose, Done when, edge case 5, Open Questions, the VisitController row and the threat table
+> - **doc-writing · clear 1** — "The intake records both decisions verbatim." The intake is neither defined nor linked
+> - **doc-writing · concise 1** — "It gives no reason for either, and this record supplies none."
+> - **doc-writing · exact 1** — "Linear scan of the loaded visits, the simplest readable form"
+> - **doc-writing · right-level 1** — "The correction route's binder requires the date, and that route leaves  Owner  unbound" in the design's contract table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

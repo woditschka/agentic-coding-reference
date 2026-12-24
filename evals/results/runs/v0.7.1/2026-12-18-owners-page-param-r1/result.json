@@ -28,6 +28,51 @@
     "insertions": 73,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3152,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is `int page = Math.max(requestedPage, 1);` in `OwnerController.processFindForm`. The principles count clamping a request parameter as binding, so the web controller is the right place for it, and it adds no new layer. Tests are named in BDD style and use MockMvc, but they over-cover a one-line predicate. Zero, negative and the lastName 'Franklin' variant all fall in the same below-1 class, against the 'one-line predicate earns one test' rule. They also use Mockito `ArgumentCaptor` interaction assertions where the `currentPage` model outcome would do. 'Franklin' is a bare literal, and `SECOND_PAGE - 1` ties the test to the zero-based paging conversion. Renaming the parameter to `requestedPage` reads clearly. `prd.md` adds REQ-OWN-005 with acceptance criteria, and `system-design.md` traces it to `OwnerController`.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix, `int page = Math.max(requestedPage, 1);` in `OwnerController.processFindForm`, normalizes a request parameter, which the Web controller row explicitly calls binding. It sits in the right layer with a minimal diff. The tests have BDD names and use the web harness, but they add redundancy: zero, -3 and zero-with-lastName all fall in the same equivalence class. The exact boundary value 1 is never tested; the upper-side test uses `SECOND_PAGE`. Each test uses a Mockito `ArgumentCaptor` plus `verify` interaction assertion and duplicates the captor block. The test also keeps the bare literal \"Franklin\". Production code stays clean. The PRD adds REQ-OWN-005 with done-when bullets that match the tests, and the system-design `OwnerController` row is updated to list it, so no stale claim survives.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix `int page = Math.max(requestedPage, 1);` sits in `OwnerController.processFindForm`. The principles treat normalizing a parameter as binding, so the controller is the right place for it and needs only a small change. Test names follow `the{Subject}Should{Outcome}`, and the tests run at the web level through MockMvc. However, three tests use a Mockito `ArgumentCaptor`/`verify` to check `getPageNumber()`. That is an interaction assertion, while the policy prefers the observable outcome: the `currentPage` model attribute, which the second test already checks. The zero-page and negative-page cases also overlap, re-testing a one-line predicate. `\"Franklin\"` is a mystery literal, and the captor sequence is repeated instead of extracted. The PRD adds REQ-OWN-005 with done-when criteria, and the system-design traceability row is updated, so no stale claim survives.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-18T22:04:44+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,46 +97,161 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3152,
+    "cost_usd": 0.6245,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 4.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is `int page = Math.max(requestedPage, 1);` in `OwnerController.processFindForm`. The principles count clamping a request parameter as binding, so the web controller is the right place for it, and it adds no new layer. Tests are named in BDD style and use MockMvc, but they over-cover a one-line predicate. Zero, negative and the lastName 'Franklin' variant all fall in the same below-1 class, against the 'one-line predicate earns one test' rule. They also use Mockito `ArgumentCaptor` interaction assertions where the `currentPage` model outcome would do. 'Franklin' is a bare literal, and `SECOND_PAGE - 1` ties the test to the zero-based paging conversion. Renaming the parameter to `requestedPage` reads clearly. `prd.md` adds REQ-OWN-005 with acceptance criteria, and `system-design.md` traces it to `OwnerController`.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value of 0 is clamped to the first page",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageForAPageNumberOfZero"
+          },
+          {
+            "condition": "Negative page value is clamped to the first page",
+            "proven_by": "theOwnerSearchShouldMarkTheFirstPageCurrentForANegativePageNumber"
+          },
+          {
+            "condition": "Clamp also applies when a last name is searched",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or more passes through unchanged",
+            "proven_by": "theOwnerSearchShouldListTheRequestedPageForAPageNumberOfOneOrMore"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to the renamed argument requestedPage",
+            "proven_by": "theOwnerSearchShouldListTheRequestedPageForAPageNumberOfOneOrMore"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageNumberBelowOne repeats the PAGE_ZERO clamp check with only a last name added",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "when an empty search runs, then the first page of every owner is listed rather than an error page",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix, `int page = Math.max(requestedPage, 1);` in `OwnerController.processFindForm`, normalizes a request parameter, which the Web controller row explicitly calls binding. It sits in the right layer with a minimal diff. The tests have BDD names and use the web harness, but they add redundancy: zero, -3 and zero-with-lastName all fall in the same equivalence class. The exact boundary value 1 is never tested; the upper-side test uses `SECOND_PAGE`. Each test uses a Mockito `ArgumentCaptor` plus `verify` interaction assertion and duplicates the captor block. The test also keeps the bare literal \"Franklin\". Production code stays clean. The PRD adds REQ-OWN-005 with done-when bullets that match the tests, and the system-design `OwnerController` row is updated to list it, so no stale claim survives.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value of 0 is treated as page 1",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageForAPageNumberOfZero"
+          },
+          {
+            "condition": "Negative page value is treated as page 1",
+            "proven_by": "theOwnerSearchShouldMarkTheFirstPageCurrentForANegativePageNumber"
+          },
+          {
+            "condition": "Page value of 1 or more stays unchanged",
+            "proven_by": "theOwnerSearchShouldListTheRequestedPageForAPageNumberOfOneOrMore"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name",
+            "proven_by": "theOwnerSearchShouldListTheRequestedPageForAPageNumberOfOneOrMore"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageNumberBelowOne repeats the PAGE_ZERO check and page-index assertion of the page-zero test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "when an empty search runs, then the first page of every owner is listed rather than an error page",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix `int page = Math.max(requestedPage, 1);` sits in `OwnerController.processFindForm`. The principles treat normalizing a parameter as binding, so the controller is the right place for it and needs only a small change. Test names follow `the{Subject}Should{Outcome}`, and the tests run at the web level through MockMvc. However, three tests use a Mockito `ArgumentCaptor`/`verify` to check `getPageNumber()`. That is an interaction assertion, while the policy prefers the observable outcome: the `currentPage` model attribute, which the second test already checks. The zero-page and negative-page cases also overlap, re-testing a one-line predicate. `\"Franklin\"` is a mystery literal, and the captor sequence is repeated instead of extracted. The PRD adds REQ-OWN-005 with done-when criteria, and the system-design traceability row is updated, so no stale claim survives.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page 0 is raised to page 1 (empty search)",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageForAPageNumberOfZero"
+          },
+          {
+            "condition": "Negative page is raised to page 1 and marked current",
+            "proven_by": "theOwnerSearchShouldMarkTheFirstPageCurrentForANegativePageNumber"
+          },
+          {
+            "condition": "Page below 1 with a last name lists first page of matches",
+            "proven_by": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageNumberBelowOne"
+          },
+          {
+            "condition": "Page of 1 or more stays unchanged",
+            "proven_by": "theOwnerSearchShouldListTheRequestedPageForAPageNumberOfOneOrMore"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage",
+            "proven_by": "theOwnerSearchShouldListTheRequestedPageForAPageNumberOfOneOrMore"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldListTheFirstPageOfMatchesForAPageNumberBelowOne repeats the PAGE_ZERO clamp check with the same FIRST_PAGE_INDEX assertion",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "then the first page of every owner is listed rather than an error page",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"rather than an error page\" stands in both the paragraph and the first REQ-OWN-005 criterion",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-18-owners-page-param-r1",

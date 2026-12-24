@@ -68,28 +68,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±2) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1) | 2.5 (±0.25) | 2.5 (±0) | 2.5 (±0.5) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.74. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Normalization stays in the controller where system-design assigns binding, matching lives in derived repository queries ( findDistinctBySpecialtiesNameIgnoreCase ), and the uncached choice is reasoned in an ADR rather than copied from the neighbouring  @Cacheable  reads. Controller tests are behavior-named specifications covering blank, unmatched, encoded, and pagination-carry cases. Weaker spots:  ClinicServiceTests  new tests use bare literals ("radiology", "Leary", "Stevens", 2) with no constants or factory, plus the narration comment "// Douglas is seeded holding both surgery and dentistry"; the template repeats every page link twice through a  narrowed  ternary, and  pageOfSix()  returns one element. Documentation is broad and mostly current, but the PRD preamble now claims "six further questions stay open" after adding three and answering none — the prior count was ten.
+> - **design-fit · placement 1** — private static String specialtyNamedBy(String requestedSpecialty) in VetController decides that blank text names no specialty and strips spaces
+> - **design-fit · model 1** — @return the stripped specialty name, or null when the request names none
+> - **test-quality · proof 2** — theVetDirectoryPageLinksShouldCarryTheNamedSpecialty: one containsString for page=2 passes if any of the number, next or last links keeps the specialty
+> - **test-quality · gaps 2** — No test requests /vets with a blank specialty or one nobody holds; first and previous links on a narrowed later page are never rendered
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} is repeated in all five page links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=surgery"))
+> - **maintainability · test-weight 1** — theVetDirectoryShouldCountThePagesOfTheNarrowedList repeats the page count over a stubbed page; the repository test already proves it
+> - **doc-fit · stale 1** — Every individual requirement remains provisional, and six further questions stay open
+> - **doc-fit · noise 2** — The uncached/no-eviction explanation stands in the ADR, the Invariants paragraph, the VetRepository row, the threat table, open question 5 and the Javadoc
+> - **doc-writing · clear 1** — Narrowed 2026-09-06: narrowing the veterinarian directory to one specialty it already lists is in scope
+> - **doc-writing · concise 1** — The directory gains a capability with no visible affordance. A reader who does not know the capability exists cannot discover it from the page.
+> - **doc-writing · exact 1** — The clinic's directory is small, so the cost is slight.
+> - **doc-writing · right-level 1** — The machine-readable veterinarian route was listed here until 2026-09-06.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> VetController.specialtyNamedBy is request normalization the design doc assigns to the web layer, and matching stays in derived repository finders (findDistinctBySpecialtiesNameIgnoreCase), so no new business rule lands in the controller; the uncached choice is reasoned in its own ADR. Docs move thoroughly: NG-9 narrowed, REQ-VET-003 minted with REQ-VET-002 left withdrawn, contracts/threat/known-defect rows and open questions all updated. Tests are behavior-named and phase-structured, but ClinicServiceTests leans on bare seed literals ("Leary", "Stevens", "Douglas") and carries a narrating comment, and no JSON-surface test covers an unheld or blank specialty. pageOfSix() returns one vet with total 6 under a doc saying "five out of six" — a misleading fixture name; template links duplicate every href in two ternary forms.
+> - **design-fit · placement 1** — private static String specialtyNamedBy(String requestedSpecialty) in VetController decides that blank names none and strips spaces
+> - **design-fit · model 2** — @return the stripped specialty name, or null when the request names none; null then tested in findPaginated, findVets and the template
+> - **test-quality · proof 2** — theVetDirectoryPageLinksShouldCarryTheNamedSpecialty: containsString("/vets.html?page=2&amp;specialty=surgery") passes if only one of the numbered, next or last links carries it
+> - **test-quality · gaps 2** — No /vets test with blank or unmatched specialty; no test on a later page for first and previous links
+> - **test-quality · readable 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seed data that the test does not explain
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2\""))
+> - **maintainability · test-weight 1** — theVetDirectoryShouldCountThePagesOfTheNarrowedList repeats theNarrowedVetDirectoryShouldCountThePagesOfTheNarrowedList against a stubbed total
+> - **doc-fit · contradiction 2** — "No request-derived value becomes a key in it" versus @Cacheable("vets") Page\<Vet> findAll(Pageable pageable)
+> - **doc-fit · noise 2** — Uncached filtered reads and the unbounded cache are explained in the ADR, invariants paragraph, VetRepository row, threat table, open question 5 and Javadoc
+> - **doc-writing · clear 1** — "Narrowed 2026-09-06: narrowing the veterinarian directory to one specialty it already lists is in scope" uses narrow in two senses
+> - **doc-writing · concise 1** — "Two neighbouring repository methods now differ in caching. A reader who notices the asymmetry is answered here."
+> - **doc-writing · exact 1** — "The clinic's directory is small, so the cost is slight."
+> - **doc-writing · right-level 1** — "The machine-readable veterinarian route was listed here until 2026-09-06 ... and is no longer pending removal."
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.25 · doc-writing 3.25
 
-> Matching stays in derived repository queries (findDistinctBySpecialtiesNameIgnoreCase); the controller only binds, normalizes via specialtyNamedBy, and shapes the model — the placement system-design assigns the web layer, so no new controller rule appears. The uncached-filtered-read asymmetry is decided in an ADR and mirrored in the repository javadoc, the Contracts row, the threat table, and open question 5. Tests are behavior-named and reuse james()/helen(); page-link encoding is asserted directly. Weaknesses: ClinicServiceTests carries bare literals ("radiology", "Leary", expected 2 pages) and a narrating comment above the Douglas assertions, with two act/assert pairs in one test; no blank-specialty test for /vets; and vetList.html repeats the narrowed/unnarrowed ternary five times.
+> - **design-fit · placement 2** — private static String specialtyNamedBy(String requestedSpecialty) in VetController decides that blank names none and that surrounding spaces are disregarded
+> - **design-fit · model 1** — @return the stripped specialty name, or null when the request names none
+> - **test-quality · proof 2** — theVetDirectoryPageLinksShouldCarryTheNamedSpecialty: containsString("/vets.html?page=2&amp;specialty=surgery") passes if only one of the numbered, next and last links carries it
+> - **test-quality · gaps 2** — No test requests a later narrowed page, so first/previous links are unproven; blank and unmatched specialty on /vets are also untested
+> - **maintainability · one-place 2** — th:href="${narrowed} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" is repeated on all five page links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2\"")) matches raw markup, including the closing quote
+> - **maintainability · test-weight 1** — theVetDirectoryShouldCountThePagesOfTheNarrowedList repeats, against a stubbed page, the count rule proven in ClinicServiceTests
+> - **doc-fit · stale 1** — Every individual requirement remains provisional
+> - **doc-fit · contradiction 2** — "No request-derived value becomes a key in it" versus @Cacheable("vets") Page\<Vet> findAll(Pageable pageable), keyed by the request's page
+> - **doc-fit · noise 2** — The uncached-filter rule stands in the ADR, the invariants paragraph, the VetRepository row, the threat table, open question 5 and Javadoc
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation as a decided row.
+> - **doc-writing · concise 1** — Two neighbouring repository methods now differ in caching. A reader who notices the asymmetry is answered here.
+> - **doc-writing · exact 1** — The clinic's directory is small, so the cost is slight.
+> - **doc-writing · right-level 1** — The machine-readable veterinarian route was listed here until 2026-09-06.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

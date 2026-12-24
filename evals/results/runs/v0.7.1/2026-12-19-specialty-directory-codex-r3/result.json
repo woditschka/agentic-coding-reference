@@ -16,6 +16,51 @@
     "insertions": 361,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.369,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The controller stays thin. `SpecialtyController.showSpecialties` binds the request and passes the work to `SpecialtyDirectory.fromClinic`, a pure static mapper that unit tests can drive without a framework. Package-private placement in `vet/` fits the module layout. Minor debt: `holdersBySpecialty` uses nested for-loops where the principles prefer streams. `SpecialtyRepository` is added for a lookup value that is not an aggregate root. `SpecialtyDirectoryTests` use behavior names and are phase-structured, but keep mystery-ish locals (`surgeryId = 2`). `thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether` bundles many concerns. It relies on seeded data such as \"Helen Leary\", and its regex helper `holderCell` asserts inside itself. PRD, system-design contracts, the data-set row and the ubiquitous language are all updated consistently.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "SpecialtyController stays thin and delegates grouping to a pure static SpecialtyDirectory.fromClinic, so the rule is testable without the framework. Grouping by id with an immutable Group record fits the domain-service and mapper shape. Two deviations from the Java idioms: holdersBySpecialty uses nested for-loops instead of streams, and findAll() leaves specialty order unspecified. SpecialtyDirectoryTests use BDD names and whole-object assertions, but literals such as surgeryId = 2 and \"Linda\" sit inline. SpecialtyControllerTests packs several concerns into one test, depends on seed data (\"Helen Leary\"), parses HTML with a regex helper that asserts internally, and re-checks the grouping its collaborator owns. Docs are current: prd.md, system-design.md contracts and package tree, and ubiquitous-language.md.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The controller stays thin: `showSpecialties` binds the result of `SpecialtyDirectory.fromClinic(...)` and does nothing else. The grouping rule sits in a framework-free, package-private static class with an immutable `Group` record, and `SpecialtyRepository` follows the existing repository style. However, `holdersBySpecialty` uses nested for-loops where the project prefers Streams, and the name `fromClinic` borrows the mapper naming convention. The unit tests follow the BDD naming pattern and can run without the framework. The web test, though, sets up many inline locals, puts an assertion inside the `holderCell` regex helper, and asserts on the i18n literal \"none\". The docs move together: the PRD gains REQ-VET-003, and the contracts table, the package tree and the glossary entry are all updated.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-19T04:06:41+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -43,46 +88,303 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.369,
+    "cost_usd": 0.4524,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 3.75,
+      "test_quality": 3.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The controller stays thin. `SpecialtyController.showSpecialties` binds the request and passes the work to `SpecialtyDirectory.fromClinic`, a pure static mapper that unit tests can drive without a framework. Package-private placement in `vet/` fits the module layout. Minor debt: `holdersBySpecialty` uses nested for-loops where the principles prefer streams. `SpecialtyRepository` is added for a lookup value that is not an aggregate root. `SpecialtyDirectoryTests` use behavior names and are phase-structured, but keep mystery-ish locals (`surgeryId = 2`). `thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether` bundles many concerns. It relies on seeded data such as \"Helen Leary\", and its regex helper `holderCell` asserts inside itself. PRD, system-design contracts, the data-set row and the ubiquitous language are all updated consistently.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the directory page",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "Every stored specialty is listed on one page, without pagination",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "A veterinarian appears under every specialty they hold",
+            "proven_by": "theDirectoryShouldListEachHolderUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Holders are matched by specialty id, not by name",
+            "proven_by": "theDirectoryShouldKeepAnUnheldSpecialtyEvenWhenItsNameMatchesAnother"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theDirectoryShouldListEachHolderUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty list",
+            "proven_by": "theDirectoryShouldKeepAnUnheldSpecialtyEvenWhenItsNameMatchesAnother"
+          },
+          {
+            "condition": "A veterinarian without specialties is omitted",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "Template shows \"none\" when a specialty has no holders",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "Template hides \"none\" when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Group refuses a null specialty name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Stored names are HTML-escaped when rendered",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "Vet page and shared navigation do not link to the directory",
+            "proven_by": "theVetPageAndSharedNavigationShouldHaveNoLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "assertThat(holderCell(html, radiology)).contains(radiologist) passes if \"none\" also shows; Objects.requireNonNull(name) has no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "specialist.addSpecialty(aSpecialty()); the deciding id and name \"radiology\" are hidden in the helper",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "final class SpecialtyDirectory { private SpecialtyDirectory() is a static mapper returning List<Group>, not the directory its name promises",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var rowPattern = \"<th\\\\b[^>]*>\" + Pattern.quote(specialty) + \"</th>\\\\s*<td\\\\b[^>]*>(.*?)</td>\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"one page lists every specialty by its stored name\": the order of specialties and holders is neither stated nor recorded as open",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "SpecialtyController stays thin and delegates grouping to a pure static SpecialtyDirectory.fromClinic, so the rule is testable without the framework. Grouping by id with an immutable Group record fits the domain-service and mapper shape. Two deviations from the Java idioms: holdersBySpecialty uses nested for-loops instead of streams, and findAll() leaves specialty order unspecified. SpecialtyDirectoryTests use BDD names and whole-object assertions, but literals such as surgeryId = 2 and \"Linda\" sit inline. SpecialtyControllerTests packs several concerns into one test, depends on seed data (\"Helen Leary\"), parses HTML with a regex helper that asserts internally, and re-checks the grouping its collaborator owns. Docs are current: prd.md, system-design.md contracts and package tree, and ubiquitous-language.md.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "All stored specialties are read and shown by stored name, on one page",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "Holders are grouped under every specialty they hold",
+            "proven_by": "theDirectoryShouldListEachHolderUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Grouping uses specialty id, not name",
+            "proven_by": "theDirectoryShouldKeepAnUnheldSpecialtyEvenWhenItsNameMatchesAnother"
+          },
+          {
+            "condition": "Unheld specialty falls back to an empty holder list",
+            "proven_by": "theDirectoryShouldKeepAnUnheldSpecialtyEvenWhenItsNameMatchesAnother"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theDirectoryShouldListEachHolderUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet without specialties appears nowhere",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "Template shows \"none\" when a specialty has no holders",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "Template hides \"none\" when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty names are HTML-escaped",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "Group rejects a null specialty name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Navigation and vet page carry no link to the directory",
+            "proven_by": "theVetPageAndSharedNavigationShouldHaveNoLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "assertThat(holderCell(html, radiology)).contains(radiologist); would still pass if \"none\" were also shown beside holders",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "specialist.addSpecialty(aSpecialty()); the helper hides that this is radiology with id 1, the value deciding the match",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyDirectory.fromClinic(...) returns List<Group>; the class is a static mapper, not a directory, and no Clinic source exists",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var rowPattern = \"<th\\\\b[^>]*>\" + Pattern.quote(specialty) + \"</th>\\\\s*<td\\\\b[^>]*>(.*?)</td>\";",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "List<Specialty> findAll(); display order of specialties and holders is left undefined, and no document records it as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Shared read-mostly data | Request-private index by specialty identity, with a list of holders per specialty",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The controller stays thin: `showSpecialties` binds the result of `SpecialtyDirectory.fromClinic(...)` and does nothing else. The grouping rule sits in a framework-free, package-private static class with an immutable `Group` record, and `SpecialtyRepository` follows the existing repository style. However, `holdersBySpecialty` uses nested for-loops where the project prefers Streams, and the name `fromClinic` borrows the mapper naming convention. The unit tests follow the BDD naming pattern and can run without the framework. The web test, though, sets up many inline locals, puts an assertion inside the `holderCell` regex helper, and asserts on the i18n literal \"none\". The docs move together: the PRD gains REQ-VET-003, and the contracts table, the package tree and the glossary entry are all updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders the directory view",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "Every stored specialty is listed on one page, without pagination",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "Holders are grouped by specialty id, not by name",
+            "proven_by": "theDirectoryShouldKeepAnUnheldSpecialtyEvenWhenItsNameMatchesAnother"
+          },
+          {
+            "condition": "A vet appears under every specialty they hold",
+            "proven_by": "theDirectoryShouldListEachHolderUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theDirectoryShouldListEachHolderUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "An unheld specialty falls back to an empty holder list",
+            "proven_by": "theDirectoryShouldKeepAnUnheldSpecialtyEvenWhenItsNameMatchesAnother"
+          },
+          {
+            "condition": "A vet without specialties is omitted",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "Template shows \"none\" when a specialty has no holders",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "Template hides \"none\" when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty names are HTML-escaped",
+            "proven_by": "thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether"
+          },
+          {
+            "condition": "Group rejects a null specialty name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Navigation and vet page carry no link to the directory",
+            "proven_by": "theVetPageAndSharedNavigationShouldHaveNoLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "assertThat(holderCell(html, radiology)).contains(radiologist); still passes if \"none\" also renders for a held specialty",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "specialist.addSpecialty(aSpecialty()); the helper hides that this is radiology, and three inserted specialties exceeding a page size is unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "static List<Group> fromClinic(...) in SpecialtyDirectory: named as the directory, but it is a non-instantiable mapper returning a list of groups",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var rowPattern = \"<th\\\\b[^>]*>\" + Pattern.quote(specialty) + \"</th>\\\\s*<td\\\\b[^>]*>(.*?)</td>\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"one page lists every specialty by its stored name\": the order of specialties and holders is left open and not recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-19-specialty-directory-codex-r3",

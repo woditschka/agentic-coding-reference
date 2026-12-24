@@ -63,28 +63,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 3 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.25 (±0) | 2.5 (±0) | 2.75 (±0) | 2.5 (±0.5) | 3.5 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.55. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.43. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 1.25 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Naming and placement follow the catalog (SpecialtyController/SpecialtyRepository in the vet module), but buildDirectory() puts a real join-and-sort rule in the entry point, wiring a second repository (VetRepository) and cross-aggregate grouping into a controller — the checklist calls a new controller rule a fresh violation, and an Available domain service was the sanctioned seam. Tests are BDD-named, phase-structured, and use factories, but stub both repositories with @MockitoBean, assert on the model map rather than rendered output, and carry narration comments in setup; the untested template concatenates '${vet.firstName + ' ' + vet.lastName + ' '}' with a trailing-space hack and introduces #{specialties}/#{vets}/#{none} keys no visible file defines. Docs are thorough: PRD requirement, acceptance criteria, open questions, and updated contract rows.
+> - **design-fit · placement 3** — private Map\<Specialty, List\<Vet>> buildDirectory() in SpecialtyController: grouping, joining and sorting of holders sit in the web controller
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> directory = new LinkedHashMap\<>(); the specialty directory is a bare map keyed by a mutable entity
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> exposes save and delete for a read-only view used only inside its package
+> - **test-quality · proof 2** — extracting(vet -> vet.getFirstName() + " " + vet.getLastName()): the test builds the full name itself, so a wrong template name order passes
+> - **test-quality · gaps 2** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}", the "none" fallback and "ORDER BY s.name" have no test asserting them
+> - **maintainability · surprise 1** — holders are joined by specialty id, since the separately cached vet and specialty reads yield distinct instances
+> - **maintainability · test-coupling 2** — return (Map\<Specialty, List\<Vet>>) result.getModelAndView().getModel().get("specialties"); all four tests depend on the internal model shape
+> - **doc-fit · contradiction 2** — "the separately cached vet and specialty reads" against an uncached findSpecialties() in SpecialtyRepository
+> - **doc-fit · noise 2** — "stored-name order" and specialties held by no veterinarian recur in the SpecialtyRepository row, SpecialtyController row, buildDirectory Javadoc and repository Javadoc
+> - **doc-writing · clear 1** — The complete set comes from {@link SpecialtyRepository} — a specialty held by no vet is absent from the vet graph — and holders are joined by specialty id
+> - **doc-writing · concise 1** — this is a directory of specialties, not the full veterinarian roster
+> - **doc-writing · right-level 1** — Each holding veterinarian appears by full name, given-then-family, in last-name then first-name order; a specialty held by no veterinarian still appears
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 1.25 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.5
 
-> SpecialtyController.buildDirectory() puts the grouping/join/ordering rule in the web layer — a fresh violation of the Web controller row, when the sanctioned Domain service (or a repository query) would make it unit-testable without booting MVC. SpecialtyRepository extends JpaRepository, exposing save/delete on a read-only, explicitly out-of-scope surface. Tests are BDD-named, use factories and collection assertions, but stub both repositories with @MockitoBean rather than real or hand-written doubles, assert on the model map instead of rendered output, and carry bare id literals (createASpecialty(1, "dentistry")). specialtyList.html references #{specialties}, #{name}, #{vets}, #{none} with no message-bundle entries added and no test covering rendering. Docs are thorough: REQ-SPC-001, open questions, and contracts rows all current.
+> - **design-fit · placement 3** — private Map\<Specialty, List\<Vet>> buildDirectory() in SpecialtyController joins, groups and sorts vets by specialty
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> directory = new LinkedHashMap\<>(); the directory concept has no named type
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer> exposes save and delete for a read-only, package-local use
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListHoldingVetsByFullName: extracting(vet -> vet.getFirstName() + " " + vet.getLastName()) builds the name itself; reversed template order passes
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") is only mocked; the rendered names and 'none' fallback are never asserted
+> - **maintainability · test-coupling 2** — return (Map\<Specialty, List\<Vet>>) result.getModelAndView().getModel().get("specialties"); all four tests depend on the internal model shape
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitVetWithoutSpecialty largely repeats what containsExactly("Linda Douglas", "Helen Leary") and the empty surgery check catch
+> - **doc-fit · contradiction 2** — "since the separately cached vet and specialty reads yield distinct instances", yet findSpecialties() has no caching
+> - **doc-fit · noise 2** — "in stored-name order" with unheld specialties included stands in the repository row, controller row and buildDirectory Javadoc; PRD prose repeats its criteria
+> - **doc-writing · clear 1** — "The complete set comes from SpecialtyRepository — a specialty held by no vet is absent from the vet graph — and holders are joined by specialty id, since..."
+> - **doc-writing · concise 1** — "this is a directory of specialties, not the full veterinarian roster"; "in a stable order rather than an arbitrary one"
+> - **doc-writing · right-level 1** — SpecialtyController row: "Each holding veterinarian appears by full name, given-then-family, in last-name then first-name order" puts display detail in a design overview
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 1.25 · test-quality 2.5 · maintainability 2.75 · doc-fit 3 · doc-writing 2.25
 
-> SpecialtyController.buildDirectory() puts the inverse-index join and holder sorting inside a web controller, a fresh rule in the entry point that Application/Domain service (catalog, Available) covers — the anchor-3 'logic that belongs lower'. Tests are BDD-named (theSpecialtyDirectoryShouldShowSpecialtyWithNoVets) and use factories, but stub two internal repositories with @MockitoBean rather than real or hand-written doubles, carry Tier-3 literals (createASpecialty(1, "dentistry")), rely on a @BeforeEach mystery-guest fixture, narrate in comments, and assert only the model map — never the rendered page. That gap hides a real risk: specialtyList.html introduces #{specialties}, #{vets}, #{none} with no message-bundle change in the patch. Docs are thorough: REQ-SPC-001, done-when, edge case, two open questions, and contract rows for both new types.
+> - **design-fit · placement 3** — private Map\<Specialty, List\<Vet>> buildDirectory() in SpecialtyController groups vets by specialty, joins by id and sorts holders
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> directory = new LinkedHashMap\<>(); the directory concept is a bare map, read in the template as entry.key and entry.value
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends JpaRepository\<Specialty, Integer>; public with write methods, though only the package-private controller reads it
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListHoldingVetsByFullName: extracting(vet -> vet.getFirstName() + " " + vet.getLastName()) builds the name itself; the rendered name is never checked
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") is only mocked; the rendered specialty name and th:if="${entry.value.isEmpty()}" are also unasserted
+> - **maintainability · surprise 1** — Two parallel maps share the same mutable holder lists: directory.put(specialty, holders); holdersBySpecialtyId.put(specialty.getId(), holders)
+> - **maintainability · test-coupling 2** — return (Map\<Specialty, List\<Vet>>) result.getModelAndView().getModel().get("specialties"); every test depends on the internal model shape
+> - **doc-fit · noise 2** — "a specialty held by no veterinarian still appears" is repeated in the PRD criterion, SpecialtyRepository row, SpecialtyController row and buildDirectory Javadoc
+> - **doc-writing · clear 1** — "The complete set comes from {@link SpecialtyRepository} — a specialty held by no vet is absent from the vet graph — and holders are joined by specialty id, since..."
+> - **doc-writing · concise 1** — "this is a directory of specialties, not the full veterinarian roster" restates the clause before it
+> - **doc-writing · exact 2** — "since the separately cached vet and specialty reads yield distinct instances"; nothing in the patch caches specialty reads
+> - **doc-writing · right-level 1** — SpecialtyController row: "Each holding veterinarian appears by full name, given-then-family, in last-name then first-name order" puts display detail in a component overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Scope coverage
 

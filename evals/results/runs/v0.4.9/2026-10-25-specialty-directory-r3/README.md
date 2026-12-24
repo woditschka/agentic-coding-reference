@@ -63,28 +63,57 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.5) | 3.75 (±0.25) | 4 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.73. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.51. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> Grouping and sorting live in an immutable record ( SpecialtyDirectory.of , List.copyOf in both compact constructors), so  VetController.showSpecialtyDirectory  only binds, delegates, and names a view — no new business rule in the controller, and the unit is testable without framework context. Deduction:  SpecialtyRepository  applies the Repository pattern to  Specialty , a lookup value and not an aggregate root, with no ADR; its  ORDER BY specialty.name  duplicates  BY_SPECIALTY_NAME , putting ordering in two places. Tests are behavior-named, four-phase, whole-object compared, and use a hand-written  SpecialtyRepository  lambda instead of a mock framework;  NO_HOLDERS_MARKUP = "\<span>none\</span>"  couples to rendered markup, and the stable-order test bundles two concerns. PRD REQ-VET-003, contracts rows, invariants note, open questions, and all eleven bundles move together.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — used only by the package-private VetController in the same package
+> - **test-quality · gaps 2** — return () -> List.of(aSpecialty(...)) replaces the repository; no test runs the findSpecialties query, and no page test renders two holders
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentEntriesInAStableOrder does not say which order it expects
+> - **maintainability · one-place 1** — ORDER BY specialty.name in the query and BY_SPECIALTY_NAME in SpecialtyDirectory both state the specialty order
+> - **maintainability · surprise 1** — th:each="holderName, holder : ${entry.holderNames}" — 'holder' is the iteration status, not a holder
+> - **maintainability · test-coupling 1** — NO_HOLDERS_MARKUP = "\<span>none\</span>"
+> - **doc-fit · noise 1** — No navigation entry stands in the PRD paragraph, a done-when criterion, the open question and the VetController row
+> - **doc-writing · clear 1** — A size nobody has recorded is treated as bounded, so the simplest readable form is the design.
+> - **doc-writing · concise 1** — are presented in a stable order rather than an arbitrary one
+> - **doc-writing · right-level 1** — the seed holds three specialties and six veterinarians
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> Grouping logic sits in an immutable record ( SpecialtyDirectory.of , defensive  List.copyOf ) rather than the controller, so the new rule is unit-testable without the framework — the pyramid argument the principles ask for. Debt: a specialty HTTP surface is bolted onto  VetController  instead of a  SpecialtyController  prefixed by its own domain noun, and ordering is specified twice ( ORDER BY specialty.name  in  findSpecialties()  plus  BY_SPECIALTY_NAME  in the record), so a future change can diverge silently.  Comparator.comparing(Vet::getId)  assumes non-null ids. Unit tests are exemplary (behavior names, factories, whole-object  isEqualTo ); the web test asserts literal markup  "\<span>none\</span>"  and the template's  #{none}  key is never added to any bundle the patch touches. Docs move everywhere: PRD requirement, open questions, contracts, scale table, eleven locales.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>; its only caller is the package-private VetController
+> - **test-quality · gaps 2** — findSpecialties() is only replaced by a lambda in InMemorySpecialties; no test runs its query, and the ', ' separator and id ties are unproven
+> - **maintainability · one-place 1** — ORDER BY specialty.name in SpecialtyRepository, and again Comparator.comparing(Specialty::getName) in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — NO_HOLDERS_MARKUP = "\<span>none\</span>"
+> - **doc-fit · contradiction 1** — "Rows cover the paths whose cost scales with stored data" above a table holding only the specialty directory
+> - **doc-fit · noise 1** — No navigation entry is stated in the requirement text, its done-when list, the open question and the VetController row
+> - **doc-writing · clear 1** — A size nobody has recorded is treated as bounded, so the simplest readable form is the design.
+> - **doc-writing · concise 1** — Worst-case time is linear in veterinarian–specialty pairs plus the sorts; space is linear in the same pairs
+> - **doc-writing · right-level 1** — the seed holds three specialties and six veterinarians
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> Grouping and ordering live in the immutable  SpecialtyDirectory  record ( of() , defensive  List.copyOf ), so  VetController.showSpecialtyDirectory  only binds, delegates and selects a view — no new controller rule.  SpecialtyRepository  is read-only, matching the out-of-scope decision. The one structural quibble: the specialty surface is bolted onto  VetController , though the naming rule prefixes a controller by the surface it serves. Tests are behavior-named, factory-built, whole-object compared ( isEqualTo(directoryOf(...)) ), and cover empty holders and stable order; but  NO_HOLDERS_MARKUP = "\<span>none\</span>"  asserts rendered markup,  #{none}  is used without a bundle key added alongside  specialty , and  aSpecialty /id constants are duplicated across both test classes. PRD REQ-VET-003, contracts rows, invariants and a Scale/Load section all move; nothing visible is left stale.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (used only by the package-private VetController in the same package)
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage checks only two specialties, so a paged list would still pass
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is never run; the only test replaces it with a lambda
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentEntriesInAStableOrder does not name the order it asserts
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in the repository and "BY_SPECIALTY_NAME = Comparator.comparing(Specialty::getName)" in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — NO_HOLDERS_MARKUP = "\<span>none\</span>"
+> - **doc-fit · noise 1** — "no navigation entry or link from another page leads to it" recurs in Done when, the open question and the VetController row
+> - **doc-writing · clear 1** — A size nobody has recorded is treated as bounded, so the simplest readable form is the design.
+> - **doc-writing · right-level 1** — the seed holds three specialties and six veterinarians
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

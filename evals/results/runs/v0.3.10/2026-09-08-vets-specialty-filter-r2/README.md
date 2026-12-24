@@ -68,28 +68,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1) | 2.25 (±0) | 3.25 (±0.25) | 2.5 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.62. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.25 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Matching lives in the derived query ( findBySpecialtiesNameIgnoreCase ), leaving VetController.java:46-95 with binding, normalization and response shaping — the layer the design assigns those. Debt is small: an empty-string sentinel from  requestedSpecialty  plus the same emptiness branch duplicated in  findPaginated  and  findVets . Tests read as specifications ( theVetDirectoryShouldNotMatchPartOfASpecialtyName ), use named tiers ( A_SPECIALTY_NO_VET_HOLDS ), and place the matching rule in a real-database VetRepositoryTests; the controller tests still stub through the mock framework and assert on rendered  &amp;specialty=  markup, and  ONE_VET_PER_PAGE  doubles as an expected size. Docs are complete: NG-9 narrowed, REQ-VET-003 minted with REQ-VET-002 amended-but-withdrawn, the obsolete known-defect row removed, cache open question updated, two ADRs indexed.
+> - **design-fit · placement 1** — if (specialty == null   specialty.isBlank()) { return ""; }
+> - **design-fit · model 1** — Normalizes the requested specialty, where an empty string signifies the whole directory.
+> - **test-quality · proof 2** — containsString(pagingLinkTo(THE_NEXT_PAGE) + narrowedTo(RADIOLOGY)): page 2 is number, next and last link, so one intact link hides the others' loss
+> - **test-quality · gaps 2** — No controller test requests an unmatched specialty; HTTP 200 with an empty list is unproven on both surfaces, as are first and previous links
+> - **test-quality · readable 1** — PageRequest.of(FIRST_PAGE, ONE_VET_PER_PAGE), EVERY_VET_IN_THE_DIRECTORY used as the total of the radiology-narrowed page
+> - **maintainability · one-place 1** — specialty.isEmpty() decides "no filter" in findPaginated, in findVets and again in vetList.html
+> - **maintainability · surprise 1** — th:with="filter=${specialty.isEmpty() ? {} : {specialty}}" needs a four-line comment to explain the list wrapping
+> - **maintainability · test-coupling 1** — return "&amp;specialty=" + specialty;
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty repeats what the letter-case and several-specialties tests already catch
+> - **doc-fit · contradiction 2** — The  vets  cache keeps a fixed, small key set that no caller can grow.
+> - **doc-fit · noise 1** — Deliberately not cached: the specialty name comes from the caller; reason also stands in the ADR, with the rule again in system-design
+> - **doc-writing · clear 1** — The filter is asked for in the address a reader opens, and neither surface offers a control for it.
+> - **doc-writing · concise 1** — Deliberately not cached, for the same reason as the unpaged variant.
+> - **doc-writing · exact 1** — It behaves identically on all three vendors.
+> - **doc-writing · right-level 1** — given no filter, when either surface is opened, then it behaves as it did before the filter existed.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.25 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Filtering lands in the right layers: a Spring Data derived query on VetRepository, with VetController only binding, normalizing, and delegating — no new business rule in the controller. Minor debt: the empty-string sentinel from requestedSpecialty() and the near-identical branch in findPaginated()/findVets() duplicate the same decision twice. VetRepositoryTests exercises the matching rule against real seeded data with behavior names and three-tier constants (A_SPECIALTY_NO_VET_HOLDS, ONE_VET_PER_PAGE); controller tests still stub the repository via Mockito and assert on rendered markup ('&amp;specialty='), and no blank-value case covers /vets. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 amended but not reused, the obsolete known-defect row removed, contracts table and open questions updated, two ADRs indexed.
+> - **design-fit · placement 1** — if (specialty == null   specialty.isBlank()) { return ""; } in VetController decides which values count as no filter
+> - **design-fit · model 2** — "where an empty string signifies the whole directory"; the sentinel is tested in findPaginated, findVets and the template
+> - **test-quality · proof 2** — containsString(pagingLinkTo(THE_NEXT_PAGE) + narrowedTo(RADIOLOGY)): number, next and last links all target page 2, so any one satisfies it
+> - **test-quality · gaps 2** — No controller test requests an unmatched specialty on /vets.html or /vets; HTTP 200 with an empty list is unproven
+> - **test-quality · readable 1** — PageRequest.of(FIRST_PAGE, ONE_VET_PER_PAGE), EVERY_VET_IN_THE_DIRECTORY used as the total of the radiology-narrowed result
+> - **maintainability · one-place 1** — if (specialty.isEmpty()) chooses between whole and narrowed reads in both findPaginated and findVets
+> - **maintainability · surprise 1** — th:with="filter=${specialty.isEmpty() ? {} : {specialty}}" needs a four-line comment to explain the list wrapping
+> - **maintainability · test-coupling 1** — return "&amp;specialty=" + specialty; matches escaped markup and parameter order as text
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListNobodyWhenNoVetHoldsTheSpecialty catches the same query mistakes as the partial-name test's "radiologyy" case
+> - **doc-fit · contradiction 2** — "The  vets  cache keeps a fixed, small key set that no caller can grow" versus @Cacheable("vets") Page\<Vet> findAll(Pageable pageable)
+> - **doc-fit · noise 2** — Padded-value behavior is explained in PRD edge case 4, PRD open questions, controller Javadoc and a test comment, and noted in the ADR
+> - **doc-writing · clear 1** — "The filter is asked for in the address a reader opens"
+> - **doc-writing · concise 1** — "Case folding stays in the query rather than in the schema." directly follows "a Spring Data derived query that folds case"
+> - **doc-writing · exact 1** — "No vendor schema changes, so the three cannot diverge"
+> - **doc-writing · right-level 1** — "then it behaves as it did before the filter existed" and template comment "keeps the links it had before the filter existed"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Matching lives in the repository as a derived query ( findBySpecialtiesNameIgnoreCase , VetRepository.java), leaving the controller only binding/normalization — the layer the catalog assigns it — so no new business rule lands in  VetController ; the uncached choice is reasoned in an ADR. Docs are unusually complete: NG-9 narrowed, fresh REQ-VET-003, REQ-VET-002 amended but not reused, contracts table, the retired defect row, and open questions all move, with no surviving stale claim. Tests are behavior-named, phase-separated, and the repository suite exercises real seeded data. Deductions: the empty-string sentinel from  requestedSpecialty  plus the template's  {specialty}  list trick need a paragraph of comment to be legible, and  EVERY_VET_IN_THE_DIRECTORY = 2  is reused as the total of a *narrowed* page, misnaming the value.
+> - **design-fit · placement 1** — VetController.requestedSpecialty: "if (specialty == null   specialty.isBlank()) { return ""; }" decides in the controller what counts as no filter
+> - **design-fit · model 2** — "an empty string signifies the whole directory"; the sentinel is tested by isEmpty() in findPaginated, findVets and vetList.html
+> - **test-quality · proof 2** — theVetDirectoryPagingShouldKeepTheSpecialtyFilter: one containsString for page 2 is satisfied by the number, next or last link alone, so the others can lose the filter
+> - **test-quality · gaps 2** — No test sends a blank specialty to /vets, an unheld specialty to either endpoint, or a padded value through the controller
+> - **test-quality · readable 1** — "PageRequest.of(FIRST_PAGE, ONE_VET_PER_PAGE), EVERY_VET_IN_THE_DIRECTORY" is used as the total of the radiology-narrowed page
+> - **maintainability · surprise 1** — th:with="filter=${specialty.isEmpty() ? {} : {specialty}}" relies on an empty list dropping the parameter, explained only by a four-line comment
+> - **maintainability · test-coupling 1** — return "&amp;specialty=" + specialty; matches escaped markup and parameter order as text
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty repeats what the letter-case and several-specialties repository tests already catch
+> - **doc-fit · contradiction 2** — "The  vets  cache keeps a fixed, small key set that no caller can grow", yet findAll(Pageable) is cached per caller-supplied page
+> - **doc-fit · noise 2** — Padded values matching nobody is explained in the PRD edge case, PRD open question, controller Javadoc and test comment
+> - **doc-writing · clear 1** — "No vendor schema changes, so the three cannot diverge — the failure mode already recorded for the PostgreSQL owner search."
+> - **doc-writing · concise 1** — "rather than an artifact pending removal, and every later change to it carries that weight"
+> - **doc-writing · exact 1** — "It behaves identically on all three vendors." No test or source in the patch supports this
+> - **doc-writing · right-level 1** — PRD criterion "then it behaves as it did before the filter existed"; template comment "keeps the links it had before the filter existed"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

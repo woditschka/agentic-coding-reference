@@ -39,28 +39,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.31. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.31. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix is one line in the controller,  int currentPage = Math.max(1, page); , and  currentPage  is passed to both  findPaginatedForOwnersLastName  and  addPaginationModel . The principles call clamping a request parameter binding, so a web-layer fix fits. The new tests use the BDD naming style, and the parameterized name lists every row (zero, -1,  Integer.MIN_VALUE ). The fallback  Page.empty()  plus the  argThat  stub checks the requested page index through the listing itself, not through an interaction assertion. That stub setup is heavier than the assertions, though, and the  answer(...) / PageImpl  total arithmetic is hard to follow. Local values such as  firstPageIndex  are named, which is good. The PRD gains REQ-OWN-005 with a done-when line, and the system-design trace row is updated.
+> No defect found.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix  int currentPage = Math.max(1, page);  sits in  OwnerController.processFindForm , and the principles say normalizing a request parameter to its permitted range is binding, so it belongs there. It is used for both the repository query and  addPaginationModel , so nothing is duplicated. The parameterized test  theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger  names every row, uses named constants ( ZERO_PAGE ,  NEGATIVE_PAGE ) and has clear phases. It checks the page argument through what it produces: an  argThat  stub with a  Page.empty()  fallback. The stubs add Mockito  argThat  and  AdditionalAnswers.answer  setup, which is heavier than needed, and that setup is longer than the assertions. The old  processFindFormSuccess  was renamed and also changed to a page-two scenario. The docs add REQ-OWN-005 to prd.md and update the trace in the system-design.md  OwnerController  row.
+> No defect found.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix belongs in the controller.  int currentPage = Math.max(1, page);  clamps a request parameter to its permitted range, and the Web controller row of the principles calls that binding, not a business rule.  currentPage  then goes to both  findPaginatedForOwnersLastName  and  addPaginationModel . The tests use behavior names ( theOwnerListShouldShowPageOneForZeroMinusOneAndMinimumInteger ), and the name covers every table row. They have clear phases, named data, and assert the outcome through  listOwners  and  currentPage . The  argThat  and  answer(...)  stubbing is heavy, and the setup is longer than the assertions, which the principles treat as a warning sign. The changed test  processFindFormSuccess  was renamed, as the principles ask. The PRD adds REQ-OWN-005 with acceptance criteria, and the system-design traceability row is updated, so no visible doc claim goes stale.
+> No defect found.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

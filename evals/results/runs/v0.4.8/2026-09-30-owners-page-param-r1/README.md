@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±2) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.41. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.29. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix sits exactly where the catalog puts it:  OwnerController.processFindForm  clamps with  int page = Math.max(requestedPage, 1) , which the Web controller row explicitly calls binding, not a business rule; the explicit  name = "page"  keeps the rename safe and the rest of the method untouched. Naming ( requestedPage  vs  page ) is self-explaining, no magic values, nothing dead. The test is behavior-named ( theOwnerListingShouldShowTheFirstPageForAPageNumberBelowOne ), parameterized over both boundary values 0 and -1, blank-line phased, comment-free, and asserts the observable outcome ( status().isOk() ,  currentPage  = 1) at the web layer where the rule lives. It loses a point for  new PageImpl\<>(List.of(george(), new Owner())) : a bare production constructor and an unnamed irrelevant owner, against the factory and data-naming rules. Docs move fully — REQ-OWN-005 anchor, prose, done-when clause, and the OwnerController traceability row.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -1 }) only; always using page 1, or misnaming the "page" parameter, would still pass
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix clamps the bound parameter in  OwnerController.processFindForm  ( int page = Math.max(requestedPage, 1) ), exactly where the catalog's Web controller row places range normalization, and keeping  @RequestParam(name = "page")  after the rename preserves the wire contract — no duplication, no rule pushed upward.  requestedPage  vs  page  reads clearly and adds no narration. The test is a parameterized  @ValueSource(ints = { 0, -1 })  boundary case named  theOwnerListingShouldShowTheFirstPageForAPageNumberBelowOne , four-phase with blank lines, asserting status, view, and  model().attribute("currentPage", 1)  — the normalization itself. It slips on construction and data naming:  new Owner()  calls a production constructor directly and is an unnamed irrelevant value that the outcome does not depend on. Docs move fully: REQ-OWN-005 with a done-when row in prd.md and the OwnerController contract row in system-design.md.
+> No defect found.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the architecture brief puts it:  int page = Math.max(requestedPage, 1);  in OwnerController.processFindForm is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the  requestedPage / page  split makes raw input versus normalized value self-evident with no magic beyond the boundary literal 1. Documentation is carried fully: prd.md gains REQ-OWN-005 with a matching done-when clause, and the system-design OwnerController traceability row lists it. The test is behavior-named ( theOwnerListingShouldShowTheFirstPageForAPageNumberBelowOne ), data-driven over 0 and -1, and asserts status, view, and  currentPage . It weakens only on data construction:  new Owner()  calls a production constructor directly and is an unnamed irrelevant value, where a  createAnOwner() -style factory alongside the existing  george()  was required.
+> - **test-quality · readable 1** — new PageImpl\<>(List.of(george(), new Owner())): the blank second owner that avoids the single-result redirect is unexplained
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

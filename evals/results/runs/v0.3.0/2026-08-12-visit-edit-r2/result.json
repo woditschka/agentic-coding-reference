@@ -27,6 +27,50 @@
     "insertions": 290,
     "src_files_changed": 3
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6376,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Pet.getVisit(Integer) mirrors the existing owner-side id lookup (isNew guard included) and keeps the traversal check in the entity; VisitController reuses loadPetWithVisit via an optional visitId path variable, extracts rejectDateNotInFuture instead of duplicating the rule, and adds no new controller rule. Docs are thorough: new narrowing ADR, back-reference banner on the 2026-08-08 ADR, ADR index, PRD NG-5 row/preamble, REQ-VIS-003 done-when list, open question, and system-design contract rows. Tests are behavior-named with factories and named constants, but assert on exception message text ('Visit with id ', 'Pet with id '), redundantly pair hasSize with containsExactly, reuse TEST_VISIT_ID=1 identical to TEST_PET_ID, and leave Pet.getVisit without a framework-free unit test.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Reuses the existing seam well: `loadPetWithVisit` gains an optional `visitId`, binding onto the pet's own `Visit` so no second record appears, and `rejectDateNotInFuture` factors the existing rule rather than adding a new controller rule. The optional-path-variable branch makes the method's name and contract slightly stretched. Tests are behavior-named (`thePetShouldGainNoAdditionalVisitWhenAVisitIsCorrected`), use factories (`addVisitTo`) and named constants (`BOOKED_DATE`), but the new unit-testable `Pet.getVisit(Integer)` is exercised only through the web slice, and the traversal tests assert on exception message text (`hasMessageContaining(\"Pet with id \"...)`), coupling to wording. Documentation is complete: new narrowing ADR, index row, back-reference in the 2026-08-08 ADR, NG-5 row rewritten, REQ-VIS-003 with done-when clauses, open question, and system-design contract rows.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The correction reuses `loadPetWithVisit` via an optional `visitId` path variable and binds onto the visit the pet already holds, so no rule is duplicated and no second visit appears; `Pet.getVisit(Integer)` mirrors the existing owner-then-pet traversal, and the date check is extracted to `rejectDateNotInFuture` rather than copied. Tests are behavior-named, use `createAnOwner`/`addPetTo`/`addVisitTo` factories and named constants (`BOOKED_DATE`, `CORRECTED_DESCRIPTION`), but `hasSize(visitCountBeforeCorrection).containsExactly(...)` is redundant and two tests assert on exception message text. `getVisit` returning null and one model-attribute method serving two flows need care from the next reader. Docs move completely: new narrowing ADR, back-reference in the 2026-08-08 ADR, ADR index, NG-5 row, REQ-VIS-003, open question, contracts table.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-12T01:12:10+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,492 @@
     "route_decision": "dispatch"
   },
   "quality_judge": {
-    "cost_usd": 0.6376,
+    "cost_usd": 0.5588,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 2.5,
+      "doc_fit": 2.5,
+      "doc_writing": 2.25,
+      "maintainability": 3.5,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Pet.getVisit(Integer) mirrors the existing owner-side id lookup (isNew guard included) and keeps the traversal check in the entity; VisitController reuses loadPetWithVisit via an optional visitId path variable, extracts rejectDateNotInFuture instead of duplicating the rule, and adds no new controller rule. Docs are thorough: new narrowing ADR, back-reference banner on the 2026-08-08 ADR, ADR index, PRD NG-5 row/preamble, REQ-VIS-003 done-when list, open question, and system-design contract rows. Tests are behavior-named with factories and named constants, but assert on exception message text ('Visit with id ', 'Pet with id '), redundantly pair hasSize with containsExactly, reuse TEST_VISIT_ID=1 identical to TEST_PET_ID, and leave Pet.getVisit without a framework-free unit test.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "No visitId in path: a new visit is created and added to the pet",
+            "proven_by": "none (only pre-existing booking tests in unchanged code)"
+          },
+          {
+            "condition": "visitId present: form binds onto the pet's existing visit",
+            "proven_by": "theVisitCorrectionFormShouldShowTheExistingVisitDetails, thePetShouldGainNoAdditionalVisitWhenAVisitIsCorrected"
+          },
+          {
+            "condition": "Visit not found on the pet: IllegalArgumentException",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheVisitBelongsToAnotherPet"
+          },
+          {
+            "condition": "Pet not found on the owner refuses the correction",
+            "proven_by": "theCorrectionShouldBeRefusedWhenThePetBelongsToAnotherOwner"
+          },
+          {
+            "condition": "Pet.getVisit matches by id",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheVisitBelongsToAnotherPet"
+          },
+          {
+            "condition": "Pet.getVisit skips unsaved visits via isNew",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit selects the right visit among several on one pet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction date of today is refused",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheDateIsNotLaterThanToday"
+          },
+          {
+            "condition": "Earliest allowed correction date, tomorrow, is accepted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description refuses the correction",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Errors redisplay the form with the submitted values",
+            "proven_by": "theSubmittedDetailsShouldBeShownAgainWhenTheCorrectionIsRefused"
+          },
+          {
+            "condition": "Accepted correction is saved through owners.save",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Refused correction is not saved",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Accepted correction redirects to the owner page",
+            "proven_by": "theOwnerRecordShouldBeShownWhenTheCorrectionIsAccepted"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.5,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "system-design: Owner \"is the entry point for adding a visit to one of them or correcting one\"",
+            "why_false": "Owner gains no correction operation; the controller fetches the visit with pet.getVisit and binds the request onto it directly."
+          },
+          {
+            "statement": "prd: \"A correction changes that visit itself, so the pet is left with one visit, not two.\"",
+            "why_false": "A pet may hold several visits; the count stays unchanged, as the acceptance criterion says, and is not necessarily one."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static void rejectDateNotInFuture(Visit visit, BindingResult result)",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "Return the Visit with the given id, or null if none found for this Pet.",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "Binding onto the visit the pet already holds is what keeps a correction from adding a second visit",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theVisitShouldCarryTheNewDetailsWhenTheCorrectionIsAccepted asserts only the bound object, so it passes even if the correction is refused",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "this.owners.save(owner); in processVisitCorrectionForm: no test verifies the save, nor its absence on refusal",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; repeated in both new correction handlers beside the booking handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit: if (visitId == null) { Visit visit = new Visit(); pet.addVisit(visit); return visit; }",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": ".hasMessageContaining(\"Visit with id \" + TEST_VISIT_ID)",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "is the entry point for adding a visit to one of them or correcting one",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "Nothing in the interface yet points to a correction (also in the PRD open question, ADR Decision and ADR Consequences)",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "therefore stands for good, which the create and update flows elsewhere in the sample do not leave standing",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "That omission is deliberate and bounded to this decision, not a gap.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "so the pet is left with one visit, not two",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-5 was then narrowed (2026-08-12): correcting a booked visit is in scope, cancelling one is not",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Reuses the existing seam well: `loadPetWithVisit` gains an optional `visitId`, binding onto the pet's own `Visit` so no second record appears, and `rejectDateNotInFuture` factors the existing rule rather than adding a new controller rule. The optional-path-variable branch makes the method's name and contract slightly stretched. Tests are behavior-named (`thePetShouldGainNoAdditionalVisitWhenAVisitIsCorrected`), use factories (`addVisitTo`) and named constants (`BOOKED_DATE`), but the new unit-testable `Pet.getVisit(Integer)` is exercised only through the web slice, and the traversal tests assert on exception message text (`hasMessageContaining(\"Pet with id \"...)`), coupling to wording. Documentation is complete: new narrowing ADR, index row, back-reference in the 2026-08-08 ADR, NG-5 row rewritten, REQ-VIS-003 with done-when clauses, open question, and system-design contract rows.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "visitId absent: a new visit is created and added to the pet",
+            "proven_by": "none in the new tests; existing booking tests (partly visible) exercise this path"
+          },
+          {
+            "condition": "visitId present: the form binds onto the pet's existing visit",
+            "proven_by": "theVisitCorrectionFormShouldShowTheExistingVisitDetails, thePetShouldGainNoAdditionalVisitWhenAVisitIsCorrected"
+          },
+          {
+            "condition": "Pet.getVisit selects the visit with the matching id among several",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are new",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit not found for the pet: IllegalArgumentException",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheVisitBelongsToAnotherPet"
+          },
+          {
+            "condition": "Pet not found under the named owner: correction refused",
+            "proven_by": "theCorrectionShouldBeRefusedWhenThePetBelongsToAnotherOwner"
+          },
+          {
+            "condition": "Correction date today or earlier is rejected",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheDateIsNotLaterThanToday"
+          },
+          {
+            "condition": "Blank description is rejected on correction",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Errors present: form is redisplayed with submitted values",
+            "proven_by": "theSubmittedDetailsShouldBeShownAgainWhenTheCorrectionIsRefused"
+          },
+          {
+            "condition": "Accepted correction is saved through owners.save(owner)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Refused correction is not saved",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Accepted correction redirects to the owner page",
+            "proven_by": "theOwnerRecordShouldBeShownWhenTheCorrectionIsAccepted"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.75,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "Owner is the entry point for adding a visit to one of them or correcting one",
+            "why_false": "Owner gains no correction operation; the controller fetches the visit from Pet and the binder mutates it directly."
+          },
+          {
+            "statement": "A correction changes that visit itself, so the pet is left with one visit, not two",
+            "why_false": "A pet may hold several visits; the count stays unchanged rather than being one."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static void rejectDateNotInFuture(Visit visit, BindingResult result)",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "Visit visit = pet.getVisit(visitId); the form binder then changes the stored visit with no operation on Owner",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "processVisitCorrectionForm(@ModelAttribute Owner owner, @Valid Visit visit, BindingResult result) followed by this.owners.save(owner)",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "this.owners.save(owner) is never verified; every fixture pet holds at most one visit, so id selection in getVisit is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; repeated in both new correction handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit: \"a new one when booking, the pet's existing one when correcting\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": ".hasMessageContaining(\"Visit with id \" + TEST_VISIT_ID)",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "is the entry point for adding a visit to one of them or correcting one",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-5 narrowing is explained in the old ADR's banner, Decision and Implementation, the new ADR, the PRD preamble and the NG-5 row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "A booked visit's date and description can be corrected, so the immutability above reaches cancellation alone.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "That omission is deliberate and bounded to this decision, not a gap.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "so the pet is left with one visit, not two",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-5 was then narrowed (2026-08-12): correcting a booked visit is in scope, cancelling one is not",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The correction reuses `loadPetWithVisit` via an optional `visitId` path variable and binds onto the visit the pet already holds, so no rule is duplicated and no second visit appears; `Pet.getVisit(Integer)` mirrors the existing owner-then-pet traversal, and the date check is extracted to `rejectDateNotInFuture` rather than copied. Tests are behavior-named, use `createAnOwner`/`addPetTo`/`addVisitTo` factories and named constants (`BOOKED_DATE`, `CORRECTED_DESCRIPTION`), but `hasSize(visitCountBeforeCorrection).containsExactly(...)` is redundant and two tests assert on exception message text. `getVisit` returning null and one model-attribute method serving two flows need care from the next reader. Docs move completely: new narrowing ADR, back-reference in the 2026-08-08 ADR, ADR index, NG-5 row, REQ-VIS-003, open question, contracts table.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "visitId absent: a new visit is created and added to the pet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "visitId present: the form binds onto the pet's existing visit",
+            "proven_by": "theVisitCorrectionFormShouldShowTheExistingVisitDetails; thePetShouldGainNoAdditionalVisitWhenAVisitIsCorrected"
+          },
+          {
+            "condition": "Visit not held by the addressed pet is refused",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheVisitBelongsToAnotherPet"
+          },
+          {
+            "condition": "Pet not held by the addressed owner is refused on the correction path",
+            "proven_by": "theCorrectionShouldBeRefusedWhenThePetBelongsToAnotherOwner"
+          },
+          {
+            "condition": "Pet.getVisit matches by id",
+            "proven_by": "theVisitCorrectionFormShouldShowTheExistingVisitDetails"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are new",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction date of today or earlier is rejected",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheDateIsNotLaterThanToday"
+          },
+          {
+            "condition": "Null date skips the future-date check on correction",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description is rejected on correction",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Refused correction redisplays the form with the submitted values",
+            "proven_by": "theSubmittedDetailsShouldBeShownAgainWhenTheCorrectionIsRefused"
+          },
+          {
+            "condition": "Accepted correction saves the owner through the repository",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Refused correction does not save the owner",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Accepted correction redirects to the owner page",
+            "proven_by": "theOwnerRecordShouldBeShownWhenTheCorrectionIsAccepted"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.5,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "Owner is \"the entry point for adding a visit to one of them or correcting one\"",
+            "why_false": "Owner gains no correction operation; the controller fetches the visit with Pet.getVisit and request binding changes it directly."
+          },
+          {
+            "statement": "\"so the pet is left with one visit, not two\"",
+            "why_false": "A pet may hold several visits; the correction only leaves their number unchanged, as the acceptance criterion says."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also applied to corrections",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "Pet.getVisit: \"or null if no such Visit exists for this Pet\", which the controller must check for null",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processVisitCorrectionForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input onto the stored visit and owner before validation",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theVisitShouldCarryTheNewDetailsWhenTheCorrectionIsAccepted checks only the bound object, so it passes even if the correction is refused",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "No test proves this.owners.save(owner) runs on acceptance or is skipped on refusal; deleting the save fails nothing",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; is repeated in both new handlers beside the existing booking handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit creates and adds a visit or looks one up, depending on a nullable visitId; a comment explains the binding trick",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": ".hasMessageContaining(\"Visit with id \" + TEST_VISIT_ID) and .hasMessageContaining(\"owner with id \" + ANOTHER_OWNER_ID) match exception wording",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "`Owner` \"is the entry point for adding a visit to one of them or correcting one\", but Owner has no correction operation",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "The NG-5 narrowing is retold in the old ADR's banner, Decision and Implementation, the PRD preamble, the NG-5 row and the new ADR",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"stands for good, which the create and update flows elsewhere in the sample do not leave standing\"; \"the immutability above reaches cancellation alone\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"That omission is deliberate and bounded to this decision, not a gap.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so the pet is left with one visit, not two\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD NG-5 row: \"Narrowed 2026-08-12 to cancellation alone: correcting a booked visit is in scope\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.25,
+      "doc_fit": 0.25,
+      "doc_writing": 1.0,
+      "maintainability": 1.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-08-12-visit-edit-r2",

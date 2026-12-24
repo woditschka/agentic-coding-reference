@@ -63,28 +63,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.5 (±0) | 2.5 (±1.25) | 3.5 (±0.25) | 3.5 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.02. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.55. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.5
 
-> Layering is right: SpecialtyController only sequences two reads and delegates pairing to the immutable SpecialtyDirectory record, which imports no infrastructure and is unit-testable; SpecialtyRepository follows the existing read-only repository style. But specialtyList.html introduces #{specialties} and #{none} with no message-bundle hunk anywhere in the patch, against the eleven-language rule the design doc says a build test enforces. Tests: names are exemplary BDD and SpecialtyDirectoryTests uses real Vet/Specialty behind factories, yet SpecialtyControllerTests stubs both repositories with @MockitoBean where hand-written doubles would fit, asserts via specialties().get(0)/get(1) index access, and leans on bare literals ("none", "page=", "Helen"/"Leary"). Both test classes duplicate createSpecialty/createVetHolding and a nextId counter verbatim. Docs (ADR, PRD REQ-VET-003, contracts table, vocabulary, open questions) are fully current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; public interface SpecialtyRepository — the only production caller is the package-private SpecialtyController
+> - **design-fit · fit-for-purpose 1** — if (specialty.getId() == null) { return false; } — specialties only ever come from the store, so nothing uses this rule
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldTreatAnUnsavedSpecialtyAsHeldByNobody: Helen's specialty has an id, so the test passes with the null guard removed
+> - **test-quality · gaps 2** — SELECT specialty FROM Specialty specialty ORDER BY specialty.name — only mocked via given(this.specialties.findSpecialties()); no test runs the query
+> - **maintainability · surprise 1** — SpecialtyDirectory(List\<SpecialtyHolders> specialties) — specialties() returns pairings, and SpecialtyHolders also contains the specialty itself
+> - **maintainability · test-coupling 1** — content().string(not(containsString("page="))) and containsString("none") match rendered markup as text
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage repeats all three assertions of ShouldListEverySpecialtyByStoredName; omitted-veterinarian and unheld-specialty rules are proven again at web level
+> - **doc-fit · contradiction 1** — held by nobody rather than by everybody, so an unsaved instance cannot draw the whole roster under it
+> - **doc-fit · noise 1** — SpecialtyRepository ,  SpecialtyDirectory , and  SpecialtyController  carry  REQ-VET-003  — repeats the contract table rows directly below
+> - **doc-writing · clear 1** — Neither existing repository can answer that. — only VetRepository is named, so the second repository is unclear
+> - **doc-writing · concise 1** — is reached by that address alone, with no navigation entry or link pointing to it
+> - **doc-writing · exact 1** — the seeded data is a handful of rows; A clinic large enough to make the full read costly
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.75
 
-> Types land in the right layer: SpecialtyRepository is a plain read repository, SpecialtyDirectory holds the pairing as an immutable record with defensive copyList.copyOf, and SpecialtyController only binds, delegates and selects a view — no rule in the controller, and an ADR records the two-read choice. Tests are behavior-named, phase-separated, factory-built and fluent. Weaknesses: SpecialtyDirectoryTests uses index access (directory.specialties().get(0)) against the collection-assertion rule; createSpecialty/createVetHolding are duplicated verbatim in both test classes instead of shared vocabulary; not(containsString("page=")) is a thin proxy for unpaged. specialtyList.html adds #{specialties}/#{none} keys with no message-bundle entries in the patch, risking the bundle-parity guarantee. Docs are thorough and current: PRD REQ-VET-003, contracts table, package line, vocabulary, ADR index.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; public interface SpecialtyRepository: the only visible callers are in the vet package
+> - **design-fit · fit-for-purpose 1** — if (specialty.getId() == null) { return false; } guards unsaved specialties, which the repository never supplies
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldTreatAnUnsavedSpecialtyAsHeldByNobody: Helen holds a stored specialty, so the test passes with the null guard removed
+> - **test-quality · gaps 2** — ORDER BY specialty.name in findSpecialties() has no test; the controller tests mock SpecialtyRepository
+> - **maintainability · test-coupling 1** — content().string(not(containsString("page="))) and containsString("none") match text across the whole page
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage repeats the three name assertions of theSpecialtyDirectoryShouldListEverySpecialtyByStoredName
+> - **doc-fit · missing 1** — "still listed, with no veterinarians under it" does not state that the page shows the word "none"
+> - **doc-fit · contradiction 1** — "The change is confined to the repository and the projection's factory", yet SpecialtyController passes both reads to the factory
+> - **doc-fit · noise 1** — "SpecialtyDirectory is a value object" stands in the ADR, the invariants paragraph and the contracts table
+> - **doc-writing · concise 1** — "The specialty directory spans three contracts" paragraph lists what the table's REQ-VET-003 rows already show
+> - **doc-writing · exact 1** — "so an unsaved instance cannot draw the whole roster under it" claims a risk the code does not have
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.5 · doc-writing 2.5
 
-> Placement is idiomatic:  SpecialtyRepository  follows the repository pattern, the pairing rule sits in the  SpecialtyDirectory  record rather than in  SpecialtyController.showSpecialtyDirectory , and constructor injection plus a package-private controller respect explicit dependencies and minimal surface. Deduction:  specialtyList.html  introduces  #{specialties} ,  #{name} ,  #{none}  yet no message bundle is touched, which sits badly against REQ-LANG-002's build-time key-parity test; the controller test's  containsString("none")  would still pass on a  ??none??  fallback. Tests are behavior-named, factory-built, phase-separated, and add a framework-free unit class, but  createVetHolding("Helen", "Leary", radiology)  leaves bare literals, and  @MockitoBean  repositories are taken without the stated conscious-exception reasoning. Docs (PRD REQ-VET-003, contracts table, vocabulary, ADR) are complete and current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; public interface SpecialtyRepository: only the package-private SpecialtyController in the same package uses them
+> - **design-fit · fit-for-purpose 1** — if (specialty.getId() == null) { return false; } guards unsaved specialties, which the only caller never supplies
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldTreatAnUnsavedSpecialtyAsHeldByNobody: Helen's specialty has a non-null id, so the test passes with the null guard removed
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name"): the repository is only mocked; completeness and name order are unproven
+> - **maintainability · surprise 1** — th:each="holders : ${specialtyDirectory.specialties}": specialties() returns SpecialtyHolders pairs, and each "holders" is a specialty with its vets
+> - **maintainability · test-coupling 1** — content().string(containsString("none")) and not(containsString("page=")) match whole-page text
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage repeats all three assertions of ShouldListEverySpecialtyByStoredName; omitted-vet and unheld-specialty rules are proven again at MVC level
+> - **doc-fit · missing 1** — "A specialty no veterinarian holds is still listed, with no veterinarians under it." The visible "none" label the template renders is not stated
+> - **doc-fit · contradiction 1** — "Both tables are read in full on every request." versus "reuses the cached veterinarian read"
+> - **doc-fit · noise 1** — "SpecialtyDirectory is a value object" stands in the ADR consequences, the design invariants paragraph and the contracts table
+> - **doc-writing · clear 1** — "The same information also reads the other way round"; "A second page turns that round"
+> - **doc-writing · concise 1** — "Specialty gains no collection, so the serialized veterinarian route is unaffected" repeats "Option 3 leaves Specialty untouched" and the option 1 argument
+> - **doc-writing · exact 2** — "so an unsaved instance cannot draw the whole roster under it"; "The change is confined to the repository and the projection's factory"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

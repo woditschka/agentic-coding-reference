@@ -64,28 +64,45 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 3 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±0) | 2.75 (±1.25) | 3 (±0.25) | 4 (±0) | 5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.37. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.44. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4 · doc-writing 5
 
-> The package-private SpecialtyRepository and the static SpecialtyDirectoryMapper.fromVets live in the right package, and the controller only delegates to them. Two things weaken the fit. The mapper returns a raw Map\<Integer, List\<Vet>> keyed by id, and the template joins it to a separate specialty list through vetsBySpecialty[specialty.id], which couples the two quietly. The mapper also uses nested for-loops, although the principles prefer streams. The tests use behavior names and a hand-written repository lambda, which is good. But the pure mapper has no unit test, so the pyramid rule is missed. namesUnder parses HTML with regex and \</tr> splitting, which is fragile. "Linda"/"Douglas" are mystery values, and the shared findAll stub was widened for every test. PRD and system-design are updated consistently.
+> - **design-fit · model 2** — static Map\<Integer, List\<Vet>> fromVets(Collection\<Vet> vets) — bare mutable map; unheld specialties become a null lookup in the template
+> - **test-quality · gaps 1** — findAllByOrderByNameAsc() is replaced by a lambda, and names are checked with containsExactlyInAnyOrderElementsOf, so ordering is unproven
+> - **maintainability · test-coupling 2** — Pattern.compile("\<th scope=\"row\">(?\<name>\[^\<\]+)\</th>"); page.split("\</tr>"); Pattern.compile("\<li\[^>\]*>(?\<name>\[^\<\]+)\</li>")
+> - **doc-fit · missing 1** — "one page lists every specialty by its stored name" — the alphabetical order chosen in findAllByOrderByNameAsc is stated nowhere, nor recorded as open
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 3 · test-quality 2.75 · maintainability 3 · doc-fit 4 · doc-writing 5
 
-> The route sits in VetController with a package-private SpecialtyRepository, and the controller only delegates, so the layering is sound. But SpecialtyDirectoryMapper.fromVets is not mapping a foreign format: it holds the grouping logic. It uses nested for-loops instead of streams and returns a mutable HashMap keyed by raw ids, which the template looks up with vetsBySpecialty[specialty.id]. The grouping is never unit-tested, and all coverage goes through MockMvc. The test names follow the BDD style and the SpecialtyRepository double is a hand-written lambda. However, the tests check rows by scraping HTML with regexes, specialtyNamed derives ids from SPECIALTY_NAMES.indexOf, which is hidden coupling, and 'Linda'/'Douglas' are unexplained literals. The PRD, the package tree, the contracts table and the scale table are all updated consistently.
+> - **design-fit · model 2** — static Map\<Integer, List\<Vet>> fromVets(Collection\<Vet> vets) — directory entry is a bare id-keyed map the template joins via vetsBySpecialty\[specialty.id\]
+> - **test-quality · gaps 2** — return () -> SPECIALTY_NAMES.stream()... replaces findAllByOrderByNameAsc; no test runs the query, and containsExactlyInAnyOrderElementsOf ignores the order
+> - **test-quality · readable 1** — given(this.vets.findAll()).willReturn(List.of(james(), helen(), multiSpecialtyVet())) sits in setup() below the tests whose expectations depend on it
+> - **maintainability · test-coupling 2** — Pattern.compile("\<th scope=\"row\">(?\<name>\[^\<\]+)\</th>"), page.split("\</tr>") and Pattern.compile("\<li\[^>\]*>(?\<name>\[^\<\]+)\</li>")
+> - **doc-fit · missing 1** — findAllByOrderByNameAsc sorts specialties by name; neither the requirement nor the design states this order or records it as an open question
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 3 · test-quality 2.75 · maintainability 2.75 · doc-fit 4 · doc-writing 4
 
-> The change uses the right seams: a hand-written SpecialtyRepository, a package-private mapper and a thin controller method. But SpecialtyDirectoryMapper.fromVets is grouping logic written as nested imperative for-loops, against the Streams idiom, and it returns a raw Map\<Integer, List\<Vet>> keyed by id that the template looks up with vetsBySpecialty[specialty.id]. The mapper has no unit test of its own and is only exercised through MockMvc, which goes against the pyramid rule. The tests use BDD names and a lambda double instead of a mock. However, they parse HTML with regex, and namesUnder splits on \</tr> and filters with contains(specialty), which is fragile. The names "Linda" and "Douglas" are unexplained literals, and specialtyNamed derives ids from indexOf. The PRD, the contracts table and the package structure were all updated, and no stale claims remain.
+> - **design-fit · model 2** — static Map\<Integer, List\<Vet>> fromVets(Collection\<Vet> vets); template joins with ${vetsBySpecialty\[specialty.id\]}, null for an unheld specialty
+> - **test-quality · gaps 2** — findAllByOrderByNameAsc() is replaced by a lambda stub, and containsExactlyInAnyOrderElementsOf ignores order; neither the query nor the name ordering is proven
+> - **test-quality · readable 1** — assertThat(namesUnder(page, RADIOLOGY)).containsExactlyInAnyOrder(radiologyHolder, sharedHolder); who holds what sits in distant helpers and setup()
+> - **maintainability · surprise 1** — SpecialtyDirectoryMapper.fromVets(...) does not say it returns vets grouped by specialty id, with unheld specialties missing
+> - **maintainability · test-coupling 2** — Pattern.compile("\<th scope=\"row\">(?\<name>\[^\<\]+)\</th>"); page.split("\</tr>"); Pattern.compile("\<li\[^>\]*>(?\<name>\[^\<\]+)\</li>")
+> - **doc-fit · missing 1** — findAllByOrderByNameAsc() decides alphabetical order; REQ-VET-003 and the SpecialtyRepository row state no order, and no open question records it
+> - **doc-writing · exact 1** — Specialty directory   unrecorded, treated as bounded   unrecorded
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Scope coverage
 

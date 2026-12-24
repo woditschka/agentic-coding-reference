@@ -63,28 +63,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.25) | 2.5 (±0) | 3 (±1.25) | 3.25 (±1) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.63. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.55. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.5
 
-> The change reuses the existing  @ModelAttribute("visit")  seam so the bound visit is the recorded instance, updating in place, and  Pet.getVisit  keeps visit lookup inside the aggregate root path — right layers, no duplication. Two dings: the shared future-date rule stays in  VisitController.rejectDateNotInTheFuture  rather than adopting the in-force Form validator pattern now that two surfaces need it, and the new flash message "Your visit has been updated" is hard-coded English, which the patch's own system-design.md hunk says REQ-LANG-002 forbids. Tests are behavior-named with tiered constants and factories, but  new Pet() / new Visit()  are direct constructor calls, and comments like "// Identity, not equality..." narrate. Documentation is thorough: ADR, index, PRD non-goal narrowing, requirement, open questions, contracts table.
+> - **design-fit · placement 2** — private void rejectDateNotInTheFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — Pet.getVisit: "or null if no such Visit exists for this Pet"; controller branches on recordedVisit == null
+> - **design-fit · boundaries 2** — "so the bound visit is the recorded one": processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input into stored entities before validation
+> - **test-quality · proof 2** — VISIT_ID_OF_ANOTHER_PET = 99, but no other pet or visit 99 exists; a lookup across all pets would still pass
+> - **test-quality · gaps 2** — Both refusal tests check only view and field errors; none proves a refused correction is not saved. The flash message is also unproven
+> - **maintainability · surprise 2** — loadPetWithVisit either creates and attaches a new visit or returns the recorded one; the in-place update is understood only through comments
+> - **maintainability · test-weight 1** — aVisitThatIsNotYetRecordedShouldNotBeFoundByAnyId catches no defect beyond noVisitShouldBeFoundForAnIdThePetDoesNotHave
+> - **doc-fit · stale 1** — "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope"   Accepted, left without a narrowing note; the next row corrects it
+> - **doc-fit · contradiction 1** — ADR: "whether it is intended is an open question" against PRD: "Answered 2026-08-15: yes."
+> - **doc-fit · noise 2** — The narrowing to cancellation is explained in the ADR, the Non-Goals note, the NG-5 row and the Visit corrections paragraph
+> - **doc-writing · clear 1** — "A withdrawal would read consent into silence."
+> - **doc-writing · concise 1** — "Return the Visit with the given id, or null if none found for this Pet." repeated by the @return line
+> - **doc-writing · right-level 1** — NG-5 row: "Correcting a booked visit is in scope from 2026-08-15"; edge case 2: "no link to the correction form in this round"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.5 · maintainability 3 · doc-fit 3.25 · doc-writing 3.5
 
-> VisitController reuses the existing @ModelAttribute seam so the bound visit is the recorded one (processUpdateVisitForm), avoiding a second record; Pet.getVisit mirrors the aggregate-walk lookup with the isNew guard, and rejectDateNotInTheFuture reuses the existing rule rather than adding one. Tests are behavior-named and factory-built (createAnOwnerWithABookedVisit, createABookedVisit), but PetTests calls new Pet()/new Visit() directly against the factory-method principle, and narrating comments ('// Identity, not equality...', '// Owner.addPet accepts unsaved pets only...') restate the code. verify(owners).save(owner) asserts through a mock framework where the principles prefer a real seam. The hard-coded 'Your visit has been updated' adds untranslated user-facing text. Documentation is complete: ADR, README index, PRD NG-5 narrowing, REQ-VISITEDIT-001, open questions, and system-design contract rows.
+> - **design-fit · placement 1** — private void rejectDateNotInTheFuture(Visit visit, BindingResult result) in VisitController now decides the date rule for correction too
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null; the caller must check the null sentinel
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input into the loaded owner and recorded visit, then saves
+> - **test-quality · proof 2** — aVisitThatIsNotYetRecordedShouldNotBeFoundByAnyId passes without the isNew check; VISIT_ID_OF_ANOTHER_PET = 99 belongs to no pet
+> - **test-quality · gaps 2** — No test proves a refused correction is not saved, a missing date's outcome, or the flash message "Your visit has been updated"
+> - **maintainability · surprise 2** — loadPetWithVisit adds a new visit or returns the recorded one by nullable visitId; "so the bound visit is the recorded one" needs a comment
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted
+> - **doc-fit · missing 1** — "Is a correction reached through a mismatched owner or pet refused, as booking is? Unstated", though the code refuses it
+> - **doc-fit · contradiction 1** — ADR: "whether it is intended is an open question"; PRD: "Answered 2026-08-15: yes."
+> - **doc-fit · noise 1** — "A visit whose date has already passed cannot be saved unchanged" stands in the ADR, edge case 1 and the open questions
+> - **doc-writing · clear 1** — Correction is forward correction, the same shape the owner and pet records already have.
+> - **doc-writing · concise 1** — A withdrawal would read consent into silence.
+> - **doc-writing · right-level 1** — NG-5 row: "in scope from 2026-08-15 ... Narrowed by owner decision" puts change history in the requirements
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.5 · maintainability 4 · doc-fit 3.5 · doc-writing 3.5
 
-> Editing reuses the existing seam:  loadPetWithVisit  takes an optional  visitId  and resolves it through the aggregate ( Pet.getVisit ), so no second visit is added and cross-pet ids cannot resolve; the view name is hoisted to a constant and the date rule extracted to  rejectDateNotInTheFuture  rather than copy-pasted. The rule still sits in the controller, and the flash literal "Your visit has been updated" is hard-coded user-facing text against REQ-LANG-002 — both mirror existing code. Tests are behavior-named, phase-separated, factory-built, with no mystery literals, and  PetTests  adds genuine unit coverage; but four narration comments (VisitControllerTests "// Identity, not equality", "// Owner.addPet accepts unsaved pets only") violate the no-prose rule, and  VISIT_ID_OF_ANOTHER_PET  names a setup that does not exist. Docs are thorough: ADR, README index, narrowed NG-5, REQ-VISITEDIT-001, contract rows, open questions.
+> - **design-fit · placement 1** — private void rejectDateNotInTheFuture(Visit visit, BindingResult result) in VisitController, now applied to corrections as well
+> - **design-fit · model 1** — Return the Visit with the given id, or null if none found for this Pet.
+> - **design-fit · boundaries 2** — so the bound visit is the recorded one and the correction updates it in place
+> - **test-quality · proof 2** — aVisitThatIsNotYetRecordedShouldNotBeFoundByAnyId: getVisit(RECORDED_VISIT_ID) is null even without the !visit.isNew() check
+> - **test-quality · gaps 2** — theVisitCorrectionShouldBeRefusedWhenTheDescriptionIsBlank checks view and field error; no refusal test proves owners.save is not called
+> - **maintainability · surprise 1** — loadPetWithVisit: "A visitId in the path selects the recorded visit to correct; without one the form backs a newly booked visit."
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted
+> - **doc-fit · contradiction 1** — ADR: "whether it is intended is an open question"; PRD: "Answered 2026-08-15: yes."
+> - **doc-fit · noise 1** — "A visit whose date has already passed cannot be saved unchanged" stands in the ADR, the edge case and the answered question
+> - **doc-writing · clear 1** — Correction is forward correction, the same shape the owner and pet records already have.
+> - **doc-writing · concise 1** — A withdrawal would read consent into silence.
+> - **doc-writing · right-level 1** — Correcting a booked visit is in scope from 2026-08-15 ( REQ-VISITEDIT-001 ); withdrawing one is not. Narrowed by owner decision
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

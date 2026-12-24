@@ -68,28 +68,75 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0) | 2.5 (±0.25) | 2.5 (±0.25) | 2.25 (±0) | 2.5 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.63. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.25 · doc-writing 2.5
 
-> The match rule lands on the domain type ( Vet.hasSpecialty ) rather than the controller, so no new business rule joins the recorded controller deviation;  VetController  only normalizes and orchestrates. Cost:  findPaginated  is replaced by hand-rolled in-memory  PageImpl  slicing, abandoning  vetRepository.findAll(pageable)  (now possibly unused) — layering noise the design doc acknowledges but does not fully justify. Tests are behavior-named and add real unit tests in  VetTests , but leave Tier-3 literals ( "radiology" ,  "rad" ,  hasSize(2) ) unnamed, loop in  theHtmlDirectoryShouldPreserveTheFilterAcrossPaginationLinks , and keep the old  showResourcesVetList  alongside its renamed duplicate. Javadoc on private helpers restates the code. Documentation is thorough: ADR, NG-9 narrowing, REQ-VET-003, superseded note, contract rows, defect row removal, open questions.
+> - **design-fit · placement 2** — VetController:  return specialty == null ? "" : specialty.strip();  with  if (specialty.isEmpty()) { return vets; }
+> - **design-fit · model 1** — specialty.isEmpty() ? null : specialty  — an empty string means no filter in one place, null in another
+> - **design-fit · boundaries 1** — public boolean hasSpecialty(String name)  — its only callers are in the same package
+> - **test-quality · proof 2** — theHtmlDirectoryShouldPreserveTheFilterAcrossPaginationLinks:  content().string(containsString("specialty=surgery"))  passes when only one of the links keeps the filter
+> - **test-quality · gaps 2** — vets.subList(start, end)  and  start >= vets.size() ? List.of() : no test requests any page after the first
+> - **maintainability · one-place 1** — specialty=${specialty}  is repeated in all five pagination links of vetList.html
+> - **maintainability · surprise 1** — model.addAttribute("specialty", specialty.isEmpty() ? null : specialty);  — unexplained trick to make Thymeleaf omit the parameter
+> - **maintainability · test-coupling 1** — content().string(not(containsString("James Carter")))  matches page text although the  listVets  model value was available
+> - **maintainability · test-weight 2** — Prefix and letter-case rules are proven in VetTests, then again for HTML and again for JSON; trimming is proven on both surfaces
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · contradiction 2** — "not reflected back into the rendered page" versus "carries the filter on its pagination links"
+> - **doc-fit · noise 2** — Whole-name, case-insensitive rule stands in the PRD paragraph, PRD edge case 2, design paragraph,  Vet  row and  hasSpecialty  Javadoc
+> - **doc-writing · clear 1** — "filtering the veterinarian directory by a specialty it already displays is *not* declined here and is in scope under REQ-VET-001 and REQ-VET-003"
+> - **doc-writing · concise 2** — "withdrawn 2026-07-31; stays withdrawn" ... "is retired and is not reused"; the ADR repeats that a filter "is not a search" in options and decision
+> - **doc-writing · right-level 1** — NG-9 row: "Narrowed 2026-08-23: filtering the veterinarian directory..." puts change history in the requirement table
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2
 
-> The match rule is single-sourced on Vet.hasSpecialty (Vet.java) rather than duplicated per surface, and both routes reuse filterVets/normalizeSpecialty — right layer, no copy-paste. The cost is that VetController now hand-rolls pagination (PageImpl, subList in paginate) and abandons vetRepository.findAll(Pageable), pushing infrastructure mechanics into the controller; the copy in List.copyOf(findAll()) and the essay-length Javadoc ("this method only orchestrates") are avoidable weight. Tests are behavior-named, four-phase, factory-built (specialty(), surgeon(), vetHolding()), and correctly add unit-level VetTests coverage, but literals like "radiology", "rad", hasSize(2) are Tier-3 mystery values, and theMachineReadableSurfaceShouldReturnVetsWithTheirSpecialties duplicates showResourcesVetList. Docs are complete: ADR, index, NG-9 narrowing, REQ-VET-003, superseded entry, contracts table, security inputs, and the retired defect row.
+> - **design-fit · placement 2** — VetController holds the rules:  return specialty == null ? "" : specialty.strip(); , plus  filterVets  and the slicing arithmetic in  paginate
+> - **design-fit · model 1** — specialty.isEmpty() ? null : specialty  — an empty string means no filter, then null means it in the model
+> - **design-fit · boundaries 1** — public boolean hasSpecialty(String name)  — its only production caller, VetController, is in the same package
+> - **test-quality · proof 2** — theHtmlDirectoryShouldPreserveTheFilterAcrossPaginationLinks:  content().string(containsString("specialty=surgery"))  passes when only one link carries the filter
+> - **test-quality · gaps 2** — int start = (int) pageable.getOffset();  — no test requests page 2, a page past the end, or the first and previous links
+> - **maintainability · one-place 1** — specialty=${specialty}  is repeated in all five pagination links of vetList.html
+> - **maintainability · test-coupling 1** — content().string(containsString("Helen Leary"))  matches markup text although the  listVets  model value was available
+> - **maintainability · test-weight 2** — Prefix and letter-case rules are proven in VetTests, then again in theHtmlDirectoryShouldNotMatchAPrefixOfASpecialtyName and theMachineReadableSurfaceShouldNotMatchAPrefixOfASpecialtyName
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · contradiction 2** — "not reflected back into the rendered page" against "carries the filter on its pagination links"
+> - **doc-fit · noise 2** — "matches the whole specialty name and ignores letter case" recurs in PRD prose, edge case 2, the design paragraph, the  Vet  row and Javadoc
+> - **doc-writing · clear 2** — "both narrow to an optional specialty filter applied in memory over the cached collection before the HTML surface pages"
+> - **doc-writing · concise 2** — "The match rule itself is single-sourced on {@link Vet#hasSpecialty(String)}; this method only orchestrates."
+> - **doc-writing · exact 1** — "is not a search and teaches a distinct pattern" — the pattern is never named
+> - **doc-writing · right-level 1** — NG-9 row in the PRD: "Narrowed 2026-08-23: filtering the veterinarian directory by a specialty it already displays is *not* declined here"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.25 · doc-writing 3.25
 
-> The match rule is single-sourced on Vet.hasSpecialty rather than added as a controller rule, which respects the Web controller row; but VetController now hand-rolls in-memory paging (paginate: start/end/subList/PageImpl) and normalization, replacing repository paging — orchestration the available Domain service pattern could have carried, and the pageSize=5 literal stays. Tests are behavior-named per the BDD school and add real unit tests for hasSpecialty, yet theHtmlDirectoryShouldPreserveTheFilterAcrossPaginationLinks loops in its body (checklist 4), literals like "radiology"/"surgery"/"rad" are unnamed Tier-3 values, hasSize counts substitute for whole-object comparison, and the old showResourcesVetList test now duplicates theMachineReadableSurfaceShouldReturnVetsWithTheirSpecialties. Documentation is complete: ADR, index row, NG-9 narrowing, REQ-VET-003, contracts table, security inputs, and the retired known-defect row all move together.
+> - **design-fit · placement 2** — VetController: normalizeSpecialty decides blank means no filter; filterVets selects vets; paginate computes page slices
+> - **design-fit · model 1** — return specialty == null ? "" : specialty.strip(); then specialty.isEmpty() ? null : specialty
+> - **design-fit · boundaries 1** — public boolean hasSpecialty(String name), whose only production caller is VetController in the same package
+> - **test-quality · proof 2** — theHtmlDirectoryShouldPreserveTheFilterAcrossPaginationLinks: content().string(containsString("specialty=surgery")) passes when only one link carries the filter
+> - **test-quality · gaps 2** — int start = (int) pageable.getOffset(); no test requests page 2 or a page beyond the end
+> - **test-quality · readable 1** — for (int id = 10; id \< 16; id++) with hasSize(5): the page size of five is never named
+> - **maintainability · one-place 1** — The empty-means-no-filter check stands in both showVetList's addPaginationModel and filterVets: specialty.isEmpty()
+> - **maintainability · test-coupling 1** — content().string(containsString("Helen Leary")) matches markup text although the listVets model attribute was available
+> - **maintainability · test-weight 2** — Prefix and letter-case rules proven in VetTests, then again in both theHtmlDirectory... and theMachineReadableSurface... tests
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · contradiction 2** — "not reflected back into the rendered page" versus "carries the filter on its pagination links"
+> - **doc-fit · noise 2** — "A whitespace-only filter value is treated as no filter" repeats the PRD paragraph, two Done-when items, the design paragraph and the Javadoc
+> - **doc-writing · clear 1** — "Normalize the optional specialty filter to the empty owner-search semantics: a null, empty, or whitespace-only value becomes the empty string, signifying no filter."
+> - **doc-writing · concise 1** — "The match rule itself is single-sourced on {@link Vet#hasSpecialty(String)}; this method only orchestrates."
+> - **doc-writing · exact 1** — "is not a search and teaches a distinct pattern" does not name the pattern
+> - **doc-writing · right-level 1** — NG-9 row: "Narrowed 2026-08-23: filtering the veterinarian directory by a specialty it already displays is *not* declined here"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

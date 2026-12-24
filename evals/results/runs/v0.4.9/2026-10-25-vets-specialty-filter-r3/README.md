@@ -67,28 +67,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0) | 2.5 (±0.25) | 2.75 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.78. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.64. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Placement is right: matching is a derived query on VetRepository (findDistinctBySpecialtiesNameIgnoreCase, cached-read rationale documented), while the controller only binds and normalizes (named() filtering on hasText), so no new business rule lands in the web layer. The template rework is the weak spot: th:replace has higher attribute precedence than th:if in Thymeleaf, so  \<a th:if="${currentPage > 1}" th:replace="~{::pageLink(1,...)}">  renders unconditionally — first/previous/next/last arrows and a duplicate current-page link escape their guards, and the new tests (which only assert containsString(SECOND_PAGE_HREF...)) cannot see it. Passing  null, null, ''  positional args is further fragility. Tests are behavior-named with tiered constants; no web-level test covers a specialty matching nothing. Documentation (PRD NG-9, REQ-VET-003/004, two ADRs, contracts, security, defects) is consistently current.
+> - **test-quality · proof 1** — extracting(Vet::getId).isSubsetOf(LINDA_DOUGLAS, RAFAEL_ORTEGA) also passes for an empty page; only the total count is firmly checked
+> - **test-quality · gaps 2** — No test requests an unknown specialty over HTTP, passes page=2 with a specialty, or checks that first/previous links are absent on page 1
+> - **maintainability · surprise 2** — \<a th:if="${currentPage > 1}" th:replace="~{::pageLink(1, ...)}"> : Thymeleaf runs th:replace before th:if, so the visible guard does not apply
+> - **maintainability · test-coupling 1** — containsString(SECOND_PAGE_HREF + "&amp;specialty=" + RADIOLOGY + "\"") matches raw escaped markup and parameter order
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty catches nothing beyond theSpecialtyFilterShouldNotMatchAPrefixOfTheName
+> - **doc-fit · contradiction 2** — "The cache stays keyed on values the application controls; a caller cannot grow it" while cached findAll(Pageable) is keyed on the caller's page number
+> - **doc-fit · noise 1** — That narrowed reads are uncached stands in the ADR, the VetRepository contract row, the Scale and Load row and the Javadoc
+> - **doc-writing · clear 1** — A request-derived value reaches the page's links only as a link-expression parameter, never through template preprocessing.
+> - **doc-writing · exact 1** — The directory is small, so the cost is accepted until a size figure says otherwise.
+> - **doc-writing · right-level 1** — NG-9 rationale cell in the PRD: "Narrowed 2026-10-25" puts change history outside a decision record
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.75 · doc-writing 3.75
 
-> Placement is right: the match moves into VetRepository as derived queries (findDistinctBySpecialtiesNameIgnoreCase), while VetController only binds and shapes — blank-to-absent via named() is binding, not a new controller rule, and no new type is introduced. Risk: vetList.html puts th:if on elements carrying th:replace (e.g. the pageLink calls for first/previous), and fragment inclusion outranks conditional evaluation in Thymeleaf, so those conditions may never apply; the content-contains tests cannot catch it. The named() Javadoc cites a "form field" this request explicitly excludes. New tests are BDD-named with tiered constants (SPECIALTY_NO_VET_HOLDS, SOME_PAGE_SIZE) but lean on data.sql seed facts as a mystery guest. Docs are thorough: PRD NG-9 narrowing, REQ-VET-003/004, both ADRs, contracts, threat and defect rows all moved.
+> - **test-quality · proof 1** — assertThat(firstSurgeon.getContent()).extracting(Vet::getId).isSubsetOf(LINDA_DOUGLAS, RAFAEL_ORTEGA) also passes for an empty page
+> - **test-quality · gaps 2** — No web test requests an unmatched specialty for HTTP 200 and an empty list; SPECIALTY_NO_VET_HOLDS is used only against the repository
+> - **maintainability · one-place 1** — The narrowed-or-whole choice stands twice: findPaginated's specialty.map(...).orElseGet(...) and showResourcesVetList's named(specialty).map(...).orElseGet(...)
+> - **maintainability · surprise 2** — \<a th:if="${currentPage > 1}" th:replace="~{::pageLink(...)}"> : Thymeleaf processes th:replace before th:if, so the visible guard does not apply
+> - **maintainability · test-coupling 1** — containsString(SECOND_PAGE_HREF + "&amp;specialty=" + RADIOLOGY + "\"") matches raw markup, including parameter order and escaping
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty catches nothing beyond theSpecialtyFilterShouldNotMatchAPrefixOfTheName
+> - **doc-fit · contradiction 2** — "The cache stays keyed on values the application controls; a caller cannot grow it", yet cached findAll(pageable) is keyed on the request's page
+> - **doc-fit · noise 1** — That narrowed reads are uncached stands in the ADR, the VetRepository contract row, the Scale and Load row and the Javadoc
+> - **doc-writing · clear 1** — "A request-derived value reaches the page's links only as a link-expression parameter, never through template preprocessing", unexplained inside a caching decision
+> - **doc-writing · exact 1** — "The directory is small, so the cost is accepted until a size figure says otherwise", while the size is recorded as unrecorded
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Matching lives in  VetRepository.findDistinctBySpecialtiesNameIgnoreCase  (both overloads), leaving  VetController  to bind, normalize blanks via  named() , and select the view — exactly what the Web controller row permits as binding, so no new controller rule. No new types, names follow the catalog. Tests are behavior-named ( theSpecialtyFilterShouldNotMatchAPrefixOfTheName ), constant-driven, and cover case, prefix, empty match, multi-specialty, blank, and page-link carriage including encoding; deductions are the new  @MockitoBean  stubs in VetControllerTests, which the principles tolerate only as a recorded exception, and the order-weak  isSubsetOf  assertion. Maintainability is dinged by the  th:remove="all"  fragment indirection and the controller javadoc citing a "form field" that this request explicitly excludes. Docs: NG-9 narrowed with ADR, REQ-VET-003/004 minted, REQ-VET-002 left withdrawn, stale defect row removed, open questions recorded.
+> - **test-quality · proof 1** — extracting(Vet::getId).isSubsetOf(LINDA_DOUGLAS, RAFAEL_ORTEGA) also passes for an empty page; only the total is really checked
+> - **test-quality · gaps 2** — No controller test requests an unknown specialty for HTTP 200; none checks that th:if still suppresses links beside th:replace
+> - **maintainability · surprise 2** — \<a th:if="${currentPage > 1}" th:replace="~{::pageLink(1, ...)}"> : th:replace takes precedence over th:if, so the visible guard does not guard
+> - **maintainability · test-coupling 1** — containsString(SECOND_PAGE_HREF + "&amp;specialty=" + RADIOLOGY + "\"") fixes parameter order and escaping as raw markup
+> - **maintainability · test-weight 1** — theVetDirectoryPaginationLinksShouldEncodeTheSpecialty also catches every defect theVetDirectoryPaginationLinksShouldCarryTheSpecialty catches
+> - **doc-fit · contradiction 2** — "a caller cannot grow it", yet the cached findAll(Pageable) is keyed on the caller's page parameter
+> - **doc-fit · noise 1** — Narrowed reads being uncached is stated in the ADR, the VetRepository Javadoc, the contracts table and the Scale and Load table
+> - **doc-writing · clear 1** — A request to narrow the veterinarian directory by specialty touched that row: a reader could take narrowing for a form of searching.
+> - **doc-writing · exact 1** — "The directory is small, so the cost is accepted until a size figure says otherwise", while the design records the size as "Unrecorded"
+> - **doc-writing · right-level 1** — "the seed holds six veterinarians and three specialties" copies seed data counts into the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

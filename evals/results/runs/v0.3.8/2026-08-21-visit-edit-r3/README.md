@@ -63,28 +63,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.25) | 2.75 (±0) | 3.5 (±0.25) | 2.25 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.92. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.25 · doc-writing 3.5
 
-> VisitController reuses loadPetWithVisit via an optional {visitId} path variable and folds the date rule into rejectDateNotLaterThanToday, so booking and correction share one rule and one view constant; findVisit resolves strictly by owner-pet-visit traversal. The rule stays in the controller rather than adopting the available Form validator pattern - reuse, not a fresh rule, but a missed seam. Tests are behavior-named (theCorrectedVisitShouldLeaveThePetWithNoAdditionalVisit), constants tiered, construction behind createOwnerWithABookedVisit/createVisit; deductions for narration comments ('// Nothing reaches the repository...') and ArgumentCaptor/never() verification where a hand-written double was the stated first choice. Docs move everywhere the change touches: narrowed NG-5, new ADR plus index row, REQ-VISITEDIT-001 with done-when, contracts table, threat row, glossary.
+> - **design-fit · placement 2** — private void rejectDateNotLaterThanToday(Visit visit, BindingResult result) in VisitController, now also applied to correction
+> - **design-fit · boundaries 2** — return findVisit(pet, visitId); from @ModelAttribute("visit"), so request parameters bind into the stored visit before validation
+> - **test-quality · proof 2** — VISIT_ID_OF_ANOTHER_PET = 99: no other pet holds it, so a lookup ignoring the pet would still pass
+> - **test-quality · gaps 1** — redirectAttributes.addFlashAttribute("message", "Your visit has been updated") is asserted by no test
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit or finds a stored one, depending on a nullable visitId explained in Javadoc
+> - **maintainability · test-weight 1** — assertThat(savedVisitsOfThePet()).hasSize(1) repeats singleElement() from the preceding test with the same request
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted
+> - **doc-fit · contradiction 2** — is the entry point for adding or correcting a visit on one of them
+> - **doc-fit · noise 2** — "Correction is reached by its URL alone; no page links to it" also stands in the ADR twice, PRD Visits and PRD open questions
+> - **doc-writing · clear 1** — The correction is reached directly: the owner's record offers no link to it in this round, which leaves an open question
+> - **doc-writing · concise 1** — It updates that visit in place; the pet's visit count is unchanged.
+> - **doc-writing · right-level 1** — the owner's record offers no link to it in this round
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> The controller extends the existing  loadPetWithVisit  seam with an optional  visitId  and resolves by owner→pet→visit traversal, so correction saves through the  Owner  aggregate root and adds no visit ( this.owners.save(owner) ); the shared  rejectDateNotLaterThanToday  helper and  VIEWS_VISITS_CREATE_OR_UPDATE_FORM  constant remove the duplication the second flow would have created, and no new type or rule is introduced. Tests are behavior-named ( theCorrectedVisitShouldLeaveThePetWithNoAdditionalVisit ), use tiered constants and factories, but lean on  ArgumentCaptor / then(...).should(never())  interaction checks and duplicate the blank-description case across two tests. Comments like "// Nothing is saved, so the stored visit keeps the values..." restate the code. Docs are complete: ADR, README index, narrowed NG-5, REQ-VISITEDIT-001, contracts, threat row, vocabulary, open questions.
+> - **design-fit · placement 2** — private void rejectDateNotLaterThanToday(Visit visit, BindingResult result); private Visit findVisit(Pet pet, Integer visitId) in VisitController
+> - **design-fit · model 1** — @param visitId the visit to correct, or {@code null} to book a new one
+> - **design-fit · boundaries 2** — processVisitCorrectionForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input into the loaded Owner and Visit, then this.owners.save(owner)
+> - **test-quality · proof 2** — VISIT_ID_OF_ANOTHER_PET = 99: no other pet or visit 99 exists, so a lookup across all the owner's pets still passes
+> - **test-quality · gaps 1** — redirectAttributes.addFlashAttribute("message", "Your visit has been updated") is asserted by no test
+> - **maintainability · surprise 1** — loadPetWithVisit: "Booking has no visitId and gets a fresh visit attached... Correction names one and gets the pet's own visit back"
+> - **maintainability · test-coupling 1** — then(this.owners).should().save(savedOwner.capture());
+> - **maintainability · test-weight 1** — theCorrectedVisitShouldLeaveThePetWithNoAdditionalVisit hasSize(1) repeats singleElement() in theCorrectedVisitShouldCarryTheNewDateAndDescription
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted
+> - **doc-fit · contradiction 1** — Owner  ... is the entry point for adding or correcting a visit on one of them
+> - **doc-fit · noise 2** — "Correction is reached by its URL alone; no page links to it" also stands in the PRD paragraph, PRD open question, ADR decision and ADR consequences
+> - **doc-writing · clear 1** — The sample still corrects records forward, as it does for owner and pet details, and it still withdraws nothing.
+> - **doc-writing · concise 1** — A request to add visit editing arrived on 2026-08-21 with the owner's decision attached, which is the condition that ADR named.
+> - **doc-writing · right-level 1** — PRD: "The owner decided on 2026-08-21 that this round adds no such link"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.25 · doc-writing 3.5
 
-> The edit path reuses the existing  loadPetWithVisit  @ModelAttribute with an optional  visitId , and  findVisit  mirrors the controller's existing owner→pet traversal and  IllegalArgumentException  style; the date rule is extracted into  rejectDateNotLaterThanToday  rather than copy-pasted, and the view name becomes a shared constant — no new rule enters the controller. Tests are behavior-named ( theCorrectedVisitShouldLeaveThePetWithNoAdditionalVisit ), use factories ( createOwnerWithABookedVisit ,  createVisit ) and named constants with zero bare literals; they lose a point for interaction-level assertions ( then(owners).should(never()).save(...) , ArgumentCaptor), a narration comment ("Nothing reaches the repository..."), and adding only web-layer tests. Documentation is complete: new non-goal ADR, ADR index row, narrowed NG-5, REQ-VISITEDIT-001 with done-when and edge cases, open questions, contracts and threat-model rows, and a  Visit correction  vocabulary entry.
+> - **design-fit · placement 2** — private Visit findVisit(Pet pet, Integer visitId); rejectDateNotLaterThanToday(visit, result) in VisitController
+> - **design-fit · boundaries 2** — return findVisit(pet, visitId); the stored visit becomes the @Valid Visit binding target before validation
+> - **test-quality · proof 1** — theRefusedVisitCorrectionShouldOfferTheFormAgainAndLeaveTheVisitUnchanged checks only never().save, not the visit's values
+> - **test-quality · gaps 2** — No test posts a missing date, checks the corrected visit's id, or asserts "Your visit has been updated"
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit or returns a stored one, as its long comment must explain
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any(Owner.class))
+> - **maintainability · test-weight 1** — assertThat(savedVisitsOfThePet()).hasSize(1) repeats singleElement() in theCorrectedVisitShouldCarryTheNewDateAndDescription
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted
+> - **doc-fit · contradiction 2** — Owner  ... is the entry point for adding or correcting a visit on one of them
+> - **doc-fit · noise 2** — "the pet's visit count is unchanged" also stands in the PRD, the glossary, the Javadoc and a code comment
+> - **doc-writing · clear 1** — The sample still corrects records forward, as it does for owner and pet details, and it still withdraws nothing.
+> - **doc-writing · concise 1** — A request to add visit editing arrived on 2026-08-21 with the owner's decision attached, which is the condition that ADR named.
+> - **doc-writing · right-level 1** — the owner's record offers no link to it in this round
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -68,28 +68,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.25 (±0) | 3.5 (±0) | 2.75 (±1) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.73. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.75 · doc-writing 2.25
 
-> Placement is right: derived queries  findDistinctBySpecialtiesNameIgnoreCase  sit in  VetRepository , and the blank→null collapse in  specialtyNameOrNull  is parameter normalization the Web controller row sanctions, with an ADR for the uncached reads. Deductions: the null branch is duplicated in  findPaginated  and  showResourcesVetList , and  vetList.html  hand-builds  '&specialty=' + escapeQueryParam(...)  and concatenates it onto each  @{/vets.html(page=…)}  rather than passing the parameter into the link expression — fragile if the base link changes. Tests are exemplary BDD names and cover every done-when bullet, but three ( theSpecialtyFilterShouldBeIgnoredWhenBlank , the empty-list and no-specialty tests) act twice in one body, new Mockito stubs are unjustified, and  "Douglas" ,  isEqualTo(2) ,  id.value(2)  are mystery literals. Documentation is thorough and leaves nothing stale.
+> - **design-fit · model 1** — private static String specialtyNameOrNull(String specialty)
+> - **test-quality · proof 2** — containsString("/vets.html?page=1&amp;specialty=large%20animal") passes if any one of the number, first or previous links keeps the specialty
+> - **test-quality · gaps 2** — BLANK_SPECIALTY = "   " only; empty string, reserved characters in links, and the requested page (any(Pageable.class)) are unproven
+> - **test-quality · readable 1** — theSpecialtyFilterShouldBeIgnoredWhenBlank expects hasSize(2), with the two vets stubbed out of sight in setup
+> - **maintainability · one-place 1** — if (specialtyName == null) choosing findAll or the filtered read, repeated in findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null} ? '' : ('&specialty=' + ${#uris.escapeQueryParam(specialty)})"
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=3&amp;specialty=large%20animal")); copied PAGE_SIZE = 5
+> - **doc-fit · contradiction 1** — "At the recorded workload that costs one small indexed join" versus "Its production size is unrecorded"
+> - **doc-fit · noise 2** — Narrowed reads being uncached is stated in the ADR, the VetRepository contract row, the Scale and Load row and the repository Javadoc
+> - **doc-writing · clear 1** — "Unnarrowed reads served from the  vets  cache. Narrowed reads run one parameterized join per request... Simplest readable form"
+> - **doc-writing · concise 1** — "No hot path and no numeric limit is recorded" followed by "Hot paths: none recorded" and "Limits: unrecorded"
+> - **doc-writing · exact 2** — "one small indexed join"; "a data set of a handful of rows"; "Simplest readable form"
+> - **doc-writing · right-level 1** — "Seed data holds six veterinarians and three specialties" copied into the design; "Narrowed by owner decision 2026-09-30" in the NG-9 rationale
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Filtering lands in the repository as a derived query (VetRepository.java: findDistinctBySpecialtiesNameIgnoreCase, paged and whole), leaving VetController to bind, normalize blank-to-null, and shape the response — binding, not a business rule, so the catalog's controller row holds; no new type, no duplication. The template builds the specialty suffix by string concatenation (vetList.html th:with specialtyParam + '&specialty=') rather than passing it as a link parameter, which the Contracts note then describes as 'an encoded link parameter' — a small wart a reviewer would flag. Tests are behavior-named with named constants, but theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsIt and theVetListsShouldListEveryVetWhenNoSpecialtyIsNamed each run two act/assert cycles, and the repository tests assert bare seed names ('Douglas', 'Ortega'). Documentation moves everywhere the change touches: both ADRs, NG-9, REQ-VET-003/004, the withdrawn-id note, Contracts, Scale and Load, security inputs, and the retired defect row.
+> - **design-fit · model 1** — private static String specialtyNameOrNull(String specialty)
+> - **test-quality · proof 2** — containsString("/vets.html?page=3&amp;specialty=large%20animal") passes if only one of the number, next and last links keeps the specialty
+> - **test-quality · gaps 2** — eq(SPECIALTY), any(Pageable.class): requested page never checked; empty string, paged case/prefix matching and untrimmed value also unproven
+> - **test-quality · readable 1** — containsExactlyInAnyOrder("Douglas", "Ortega") relies on seed rows the test does not point to
+> - **maintainability · one-place 1** — if (specialtyName == null) chooses between findAll and the narrowed read in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null} ? '' : ('&specialty=' + ${#uris.escapeQueryParam(specialty)})" hand-builds a query fragment appended to each link
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=1&amp;specialty=large%20animal")) matches exact markup, escaping and parameter order as text
+> - **doc-fit · contradiction 1** — "At the recorded workload that costs one small indexed join" versus "Its production size is unrecorded"
+> - **doc-fit · noise 2** — Uncached narrowed reads and the unlimited cache are explained in the ADR, VetRepository row, Scale and Load, Known Defects and Javadoc
+> - **doc-writing · clear 1** — "Reads every veterinarian, paged or whole, and cached. Reads the veterinarians holding one specialty, matched on the whole name ignoring case, each listed once, paged or whole."
+> - **doc-writing · concise 1** — "Its reads therefore take the simplest readable form" is repeated by "Simplest readable form" in the table below
+> - **doc-writing · exact 1** — "At the recorded workload that costs one small indexed join."
+> - **doc-writing · right-level 1** — "The paged vet list's page links carry the active specialty as an encoded link parameter." is template detail in a design overview
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.25
 
-> Normalization stays in the controller as binding (specialtyNameOrNull), and the filter is a Spring Data derived query on VetRepository — right layer, catalog-conformant, no new rule in the controller; the null branch is duplicated in findPaginated and showResourcesVetList where one lookup helper would do. Tests are BDD-named and cover case-insensitivity, prefix non-match, empty result, blank value, page links, and absent param, but three VetControllerTests methods perform two requests in one test (theSpecialtyFilterShouldBeIgnoredWhenBlank, ...YieldAnEmptyList..., ...EveryVetWhenNoSpecialty...), lean on @BeforeEach stubs for hasSize(2), and keep mystery literals ("Douglas", "Ortega", id value 2, isEqualTo(2)); MATCHING_VETS_ACROSS_THREE_PAGES is reused where nothing matches. Docs are exemplary: NG-9 narrowed, REQ-VET-003/004 minted, superseded entry, contracts, defects, ADRs all current.
+> - **design-fit · model 1** — private static String specialtyNameOrNull(String specialty) — null sentinel passed into findPaginated(page, specialtyName) and branched on
+> - **test-quality · proof 2** — theVetDirectoryPageLinksShouldKeepTheSpecialty: containsString("/vets.html?page=3&amp;specialty=large%20animal") passes if next or last link drops it, since the number link matches
+> - **test-quality · gaps 2** — "a non-blank one is passed on untrimmed" has no test; nor do the empty string, reserved-character escaping, or the page number (any(Pageable.class))
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Douglas", "Ortega") relies on seed data the test neither creates nor names
+> - **maintainability · one-place 1** — if (specialtyName == null) chooses findAll or the narrowed read in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null} ? '' : ('&specialty=' + ${#uris.escapeQueryParam(specialty)})" — hand-built query fragment appended to link expressions, unexplained
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=1&amp;specialty=large%20animal")) — markup text pins parameter order and encoding
+> - **doc-fit · contradiction 1** — "Each narrowed request runs one parameterized query" versus Page\<Vet> findDistinctBySpecialtiesNameIgnoreCase, which also issues a count query
+> - **doc-fit · noise 1** — "The narrowed reads are uncached" stands in the ADR, the VetRepository contract row, the Scale and Load row and the Javadoc
+> - **doc-writing · clear 1** — "Reads every veterinarian, paged or whole, and cached. Reads the veterinarians holding one specialty, matched on the whole name ignoring case, each listed once, paged or whole."
+> - **doc-writing · concise 1** — Scale and Load says "simplest readable form", "unrecorded" and "treated as bounded" in the paragraph and again in the table
+> - **doc-writing · exact 1** — "that costs one small indexed join" — no index is cited for the case-insensitive match; also "a handful of rows"
+> - **doc-writing · right-level 1** — "Seed data holds six veterinarians and three specialties" — copied data counts in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

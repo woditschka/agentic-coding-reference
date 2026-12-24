@@ -28,6 +28,50 @@
     "insertions": 685,
     "src_files_changed": 10
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5087,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-6",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Placement is strong: the date rule moves to `Visit.isDateAcceptableOn(today)`, `Owner.correctVisit` updates through the aggregate root, and a detached binding target protects the stored visit. Some debt remains: the not-found check and message are duplicated in `loadPetWithVisit` and `correctVisit`, and `emptyCorrectionOf` plus the GET handler's `model.put(\"visit\", ...)` override is subtle, needing explanatory comments. Tests are behavior-named, use real persistence, registered cleanup and named defaults, and cover boundaries. However, `VisitCorrectionTest` boots the full context for eleven tests, repeats arrange blocks, and overlaps between stored-visit cases. Docs are thorough: ADR, index, PRD and system design all move. The principles' claim that a handler 'compares a date with the current day' is left partly stale, since the visit rule moved to `Visit`.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The date rule moves from the controller to `Visit.isDateAcceptableOn(today)`, and edits enter through the root via `Owner.correctVisit`, fitting the catalog. Debt remains: the visit lookup and its not-found message are duplicated in `loadPetWithVisit` and `Owner.correctVisit`. `emptyCorrectionOf` needs a long comment to justify `setId`/`setDate(null)`, and `initCorrectionForm` overwrites the loader's model attribute. Tests are behavior-named, use a real database, named defaults and registered cleanup, with date boundaries unit-tested. However, `theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave` makes two assertions over its table, and the framework-level suite is heavy, repeating setup across eleven tests. Documentation is thorough: a new non-goal ADR, amended predecessor and index, narrowed NG-5, REQ-VIS-003 with criteria, open questions, and updated system-design contracts and threats.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The date rule moves from the controller to Visit.isDateAcceptableOn(today), and Owner.correctVisit updates through the aggregate root, with no new repository or service. Both match the architecture brief. Tests are behavior-named, use real persistence, named defaults and registered cleanup, and split unit rules from integration. Minor flaws: bare 'Pet with id ' literals, a new test in the Mockito-backed VisitControllerTests, and repeated blank/invalid-date setups. Maintainability suffers from the loader's dual role: emptyCorrectionOf sets an id and nulls the date, needing long comments, initCorrectionForm then overwrites that model entry, and the not-found check is duplicated in loadPetWithVisit and correctVisit. The ADR, index, PRD and system-design move together, but system-design still says cross-entity rules live in controllers, and the original PRD NG-5 confirmation sentence survives beside its narrowing.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-24T16:23:18+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -53,45 +97,470 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.5087,
+    "cost_usd": 1.0557,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 3.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.75,
+      "maintainability": 2.25,
+      "test_quality": 3.75
     },
     "model": "claude-opus-5-6",
-    "rubric": "rubric-v1.md",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Placement is strong: the date rule moves to `Visit.isDateAcceptableOn(today)`, `Owner.correctVisit` updates through the aggregate root, and a detached binding target protects the stored visit. Some debt remains: the not-found check and message are duplicated in `loadPetWithVisit` and `correctVisit`, and `emptyCorrectionOf` plus the GET handler's `model.put(\"visit\", ...)` override is subtle, needing explanatory comments. Tests are behavior-named, use real persistence, registered cleanup and named defaults, and cover boundaries. However, `VisitCorrectionTest` boots the full context for eleven tests, repeats arrange blocks, and overlaps between stored-visit cases. Docs are thorough: ADR, index, PRD and system design all move. The principles' claim that a handler 'compares a date with the current day' is left partly stale, since the visit rule moved to `Visit`.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Visit binder accepts only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No visitId: loader adds a new visit to the pet",
+            "proven_by": "none (existing booking tests may cover it; not visible in the patch)"
+          },
+          {
+            "condition": "Loader refuses a visitId the pet does not have",
+            "proven_by": "theFormShouldBeRefusedForTheVisitOfAnotherPet"
+          },
+          {
+            "condition": "Pet not belonging to the owner is refused on both routes",
+            "proven_by": "theVisitShouldBeRefusedForAPetTheOwnerDoesNotHave"
+          },
+          {
+            "condition": "Correction's default date is cleared, so an omitted date stores none",
+            "proven_by": "theVisitShouldCarryNoDateWhenTheCorrectionOmitsIt"
+          },
+          {
+            "condition": "Correction carries the visit id, so the heading is not 'new'",
+            "proven_by": "theRefusedFormShouldNotBeHeadedAsANewVisit"
+          },
+          {
+            "condition": "GET edit shows the stored date and description",
+            "proven_by": "theFormShouldShowTheCurrentDateAndDescriptionOfAPastVisit"
+          },
+          {
+            "condition": "Pet is not bound from the request on GET edit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner is not bound from the request on POST edit",
+            "proven_by": "theOwnerShouldStayUnchangedWhenTheCorrectionCarriesOwnerFields"
+          },
+          {
+            "condition": "Date must be after today; a missing date is accepted",
+            "proven_by": "theVisitShouldRefuseOnlyADateOfTodayOrEarlier"
+          },
+          {
+            "condition": "Correction POST rejects an unacceptable date as a date field error",
+            "proven_by": "theVisitShouldStayUnchangedWhenTheCorrectionKeepsAPastDate"
+          },
+          {
+            "condition": "Blank description redisplays the form and stores nothing",
+            "proven_by": "theVisitShouldStayUnchangedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Malformed date redisplays the form and stores nothing",
+            "proven_by": "theVisitShouldStayUnchangedWhenTheDateIsNotADate"
+          },
+          {
+            "condition": "Valid correction updates in place and redirects to the owner",
+            "proven_by": "theCorrectedVisitShouldBeStoredAndTheOwnerShown; thePetShouldKeepItsOtherVisitsAndGainNone"
+          },
+          {
+            "condition": "Owner.correctVisit refuses an unknown pet or visit",
+            "proven_by": "theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "system-design.md: business rules a domain-centric design would place inside the model live instead in the controllers and validation machinery",
+            "why_false": "The visit-date rule now sits on Visit; the sentence added to the same paragraph says so."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public void correctVisit(...), public Optional<Visit> getVisit(int id), public boolean isDateAcceptableOn(...): every caller is in the owner package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\") and @ModelAttribute(name = \"pet\", binding = false): no test fails without them",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "pet.setType(this.types.findPetTypes().getFirst()); relies on unnamed seeded pet types",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Visit with id \" + visitId + \" not found for pet with id \" + petId: check and message in both VisitController and Owner.correctVisit",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit returns a new visit or emptyCorrectionOf(visitId), with cleared date and borrowed id; GET then \"Replaces the loader's empty correction\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": ".containsPattern(\"<h2>\\\\s*Visit\\\\s*</h2>\") and .contains(\"value=\\\"\" + PAST_DATE + \"\\\"\") match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectedVisitShouldBeStoredAndTheOwnerShown: stored values are proven again by thePetShouldKeepItsOtherVisitsAndGainNone",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "business rules that a domain-centric design would place inside the model live instead in the controllers",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD states the missing link in the prose (\"carries no link to it\"), a Done-when bullet, and an open question",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The constructor's default date is cleared, or a correction submitted without a date would store tomorrow. It carries the visit's id",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "A correction binds to a request-scoped `Visit`, so a refused one leaves the stored visit untouched",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 3.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The date rule moves from the controller to `Visit.isDateAcceptableOn(today)`, and edits enter through the root via `Owner.correctVisit`, fitting the catalog. Debt remains: the visit lookup and its not-found message are duplicated in `loadPetWithVisit` and `Owner.correctVisit`. `emptyCorrectionOf` needs a long comment to justify `setId`/`setDate(null)`, and `initCorrectionForm` overwrites the loader's model attribute. Tests are behavior-named, use a real database, named defaults and registered cleanup, with date boundaries unit-tested. However, `theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave` makes two assertions over its table, and the framework-level suite is heavy, repeating setup across eleven tests. Documentation is thorough: a new non-goal ADR, amended predecessor and index, narrowed NG-5, REQ-VIS-003 with criteria, open questions, and updated system-design contracts and threats.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Loader books a new visit only when no visitId is in the path",
+            "proven_by": "thePetShouldKeepItsOtherVisitsAndGainNone"
+          },
+          {
+            "condition": "Loader refuses a visitId the pet does not hold",
+            "proven_by": "theFormShouldBeRefusedForTheVisitOfAnotherPet"
+          },
+          {
+            "condition": "Pet not belonging to the owner is refused on both POST routes",
+            "proven_by": "theVisitShouldBeRefusedForAPetTheOwnerDoesNotHave"
+          },
+          {
+            "condition": "Edit GET replaces the empty correction with the stored visit",
+            "proven_by": "theFormShouldShowTheCurrentDateAndDescriptionOfAPastVisit"
+          },
+          {
+            "condition": "Correction clears the constructor's default date",
+            "proven_by": "theVisitShouldCarryNoDateWhenTheCorrectionOmitsIt"
+          },
+          {
+            "condition": "Correction carries the visit id so the heading is not 'New Visit'",
+            "proven_by": "theRefusedFormShouldNotBeHeadedAsANewVisit"
+          },
+          {
+            "condition": "Visit date must be after today; a null date is accepted",
+            "proven_by": "theVisitShouldRefuseOnlyADateOfTodayOrEarlier"
+          },
+          {
+            "condition": "Correction POST refuses an unacceptable date and stores nothing",
+            "proven_by": "theVisitShouldStayUnchangedWhenTheCorrectionKeepsAPastDate"
+          },
+          {
+            "condition": "Correction POST refuses a blank description and stores nothing",
+            "proven_by": "theVisitShouldStayUnchangedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Correction POST refuses an unparseable date",
+            "proven_by": "theVisitShouldStayUnchangedWhenTheDateIsNotADate"
+          },
+          {
+            "condition": "Valid correction updates the visit and redirects to the owner",
+            "proven_by": "theCorrectedVisitShouldBeStoredAndTheOwnerShown"
+          },
+          {
+            "condition": "Owner.correctVisit refuses an unknown pet or visit",
+            "proven_by": "theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave"
+          },
+          {
+            "condition": "Owner is not bound from the correction request",
+            "proven_by": "theOwnerShouldStayUnchangedWhenTheCorrectionCarriesOwnerFields"
+          },
+          {
+            "condition": "Visit binder allows only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet is not bound from the edit GET request",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.75,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Business rules that a domain-centric design would place inside the model live instead in the controllers and in the framework's validation machinery.",
+            "why_false": "The visit-date rule now sits on Visit.isDateAcceptableOn, as the sentence added to the same paragraph says."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "emptyCorrectionOf: `correction.setId(visitId); correction.setDate(null);` \u2014 a hollow Visit entity stands in for a correction",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "`public void correctVisit(...)`, `public Optional<Visit> getVisit(int id)`: public, with callers only inside the owner package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "`dataBinder.setAllowedFields(\"date\", \"description\")` has no test that fails when it is removed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "`pet.setType(this.types.findPetTypes().getFirst())` relies on seeded pet types the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Visit with id \" + visitId + \" not found for pet with id \" stands in both Owner.correctVisit and VisitController.loadPetWithVisit",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Replaces the loader's empty correction\"; \"It carries the visit's id so that a redisplayed form is not headed as a new visit\"; date cleared against constructor default",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "`.contains(\"value=\\\"\" + PAST_DATE + \"\\\"\", ...)` and `.containsPattern(\"<h2>\\\\s*Visit\\\\s*</h2>\")` match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldKeepItsOtherVisitsAndGainNone asserts the same stored date and description as theCorrectedVisitShouldBeStoredAndTheOwnerShown",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"business rules that a domain-centric design would place inside the model live instead in the controllers and in the framework's validation machinery\"",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD states the absent link three times: \"carries no link to it\", \"offers no link for correcting a visit\", \"reachable by address alone\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The constructor's default date is cleared, or a correction submitted without a date would store tomorrow. It carries the visit's id\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A correction binds to a request-scoped `Visit`, so a refused one leaves the stored visit untouched\" in the component table",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 3.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The date rule moves from the controller to Visit.isDateAcceptableOn(today), and Owner.correctVisit updates through the aggregate root, with no new repository or service. Both match the architecture brief. Tests are behavior-named, use real persistence, named defaults and registered cleanup, and split unit rules from integration. Minor flaws: bare 'Pet with id ' literals, a new test in the Mockito-backed VisitControllerTests, and repeated blank/invalid-date setups. Maintainability suffers from the loader's dual role: emptyCorrectionOf sets an id and nulls the date, needing long comments, initCorrectionForm then overwrites that model entry, and the not-found check is duplicated in loadPetWithVisit and correctVisit. The ADR, index, PRD and system-design move together, but system-design still says cross-entity rules live in controllers, and the original PRD NG-5 confirmation sentence survives beside its narrowing.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Visit date must be after today; today and earlier are refused",
+            "proven_by": "theVisitShouldRefuseOnlyADateOfTodayOrEarlier"
+          },
+          {
+            "condition": "Visit without a date is accepted",
+            "proven_by": "theVisitShouldRefuseOnlyADateOfTodayOrEarlier; theVisitShouldCarryNoDateWhenTheCorrectionOmitsIt"
+          },
+          {
+            "condition": "Correction POST rejects an unacceptable date and redisplays the form",
+            "proven_by": "theVisitShouldStayUnchangedWhenTheCorrectionKeepsAPastDate"
+          },
+          {
+            "condition": "Correction POST rejects a blank description and stores nothing",
+            "proven_by": "theVisitShouldStayUnchangedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Correction POST rejects an unparseable date",
+            "proven_by": "theVisitShouldStayUnchangedWhenTheDateIsNotADate"
+          },
+          {
+            "condition": "Edit GET shows stored date and description",
+            "proven_by": "theFormShouldShowTheCurrentDateAndDescriptionOfAPastVisit"
+          },
+          {
+            "condition": "Successful correction stores values and redirects to the owner",
+            "proven_by": "theCorrectedVisitShouldBeStoredAndTheOwnerShown"
+          },
+          {
+            "condition": "Correction adds no visit and leaves other visits unchanged",
+            "proven_by": "thePetShouldKeepItsOtherVisitsAndGainNone"
+          },
+          {
+            "condition": "Loader refuses a visit the pet does not have",
+            "proven_by": "theFormShouldBeRefusedForTheVisitOfAnotherPet"
+          },
+          {
+            "condition": "Owner.correctVisit refuses an unknown pet or visit",
+            "proven_by": "theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave"
+          },
+          {
+            "condition": "Pet not belonging to the owner is refused on both routes",
+            "proven_by": "theVisitShouldBeRefusedForAPetTheOwnerDoesNotHave"
+          },
+          {
+            "condition": "Default date is cleared on the binding target",
+            "proven_by": "theVisitShouldCarryNoDateWhenTheCorrectionOmitsIt"
+          },
+          {
+            "condition": "Binding target carries the visit id, so heading is not new",
+            "proven_by": "theRefusedFormShouldNotBeHeadedAsANewVisit"
+          },
+          {
+            "condition": "Owner is not bound from correction POST input",
+            "proven_by": "theOwnerShouldStayUnchangedWhenTheCorrectionCarriesOwnerFields"
+          },
+          {
+            "condition": "Pet is not bound from edit GET input",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit binder allows only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner detail page offers no edit link",
+            "proven_by": "theOwnersRecordShouldOfferNoLinkForCorrectingAVisit"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "business rules that a domain-centric design would place inside the model live instead in the controllers and in the framework's validation machinery",
+            "why_false": "The visit-date rule now sits on Visit; the sentence appended to the same paragraph says so."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public Optional<Visit> getVisit(int id); public void correctVisit(...); public boolean isDateAcceptableOn(...): all called only inside the owner package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"): no test fails if this restriction is removed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "pet.setType(this.types.findPetTypes().getFirst()); relies on seeded pet types the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Visit with id \" + visitId + \" not found for pet with id \" + petId: same check and message in VisitController and Owner.correctVisit",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit branches on null visitId, returns an empty Visit with id set and date cleared, which the GET handler then replaces",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": ".contains(\"value=\\\"\" + PAST_DATE + \"\\\"\", ...) and .containsPattern(\"<h2>\\\\s*Visit\\\\s*</h2>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldKeepItsOtherVisitsAndGainNone already asserts the stored values that theCorrectedVisitShouldBeStoredAndTheOwnerShown checks",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "business rules that a domain-centric design would place inside the model live instead in the controllers",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the owner's record carries no link to it\", repeated in a Done-when bullet and again in Open Questions",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The constructor's default date is cleared, or a correction submitted without a date would store tomorrow. It carries the visit's id",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "A correction binds to a request-scoped `Visit`, so a refused one leaves the stored visit untouched",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 3.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.75,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-24-visit-edit-r3",

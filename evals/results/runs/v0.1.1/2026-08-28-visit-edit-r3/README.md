@@ -63,28 +63,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±1) | 3 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2 (±0) | 2.75 (±0) | 2.5 (±0) | 2 (±0.25) | 3.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.81. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.50. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 2 · test-quality 2.75 · maintainability 2.5 · doc-fit 2 · doc-writing 3.5
 
-> The route reuses  loadPetWithVisit  cleanly, but  processEditVisitForm  copy-pastes the non-future-date rejection ( result.rejectValue("date", "typeMismatch.visitDate") ) into a second controller method — the checklist calls a new rule in a web controller a fresh violation, and the duplicate now has two edit sites.  Pet.getVisit  carries a redundant  isNew()  guard and a  compId  temp. The new glossary entry lists "Edit" under Avoid while the patch names methods  initEditVisitForm / processEditVisitForm . Tests are behavior-named and factory-built, but  SOME_DESCRIPTION  and  CORRECTED_DESCRIPTION  hold the same literal with conflicting tiers,  correctedDate  re-derives  SOME_FUTURE_DATE  inline, and the new  IllegalArgumentException  path is untested. Documentation (ADR, PRD, system-design, vocabulary, open questions) is otherwise thorough.
+> - **design-fit · placement 2** — processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · model 2** — Visit visit = pet.getVisit(visitId); if (visit == null) — null sentinel, and the visit is changed past the Owner root
+> - **design-fit · boundaries 2** — processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input onto the loaded entities before validation
+> - **test-quality · gaps 2** — "Visit with id " + visitId + " not found for pet" is untested; no test uses two visits or checks that refusal saves nothing
+> - **test-quality · readable 1** — SOME_DESCRIPTION = "Corrected description" duplicates CORRECTED_DESCRIPTION under a second name
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") — the future-date rule from booking is copied into processEditVisitForm
+> - **maintainability · surprise 2** — loadPetWithVisit: "When a visitId path variable is present the method locates and returns that existing Visit... when absent it creates and adds"
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted
+> - **doc-fit · missing 1** — Edge cases state refusal for a pet of another owner, but not for a visit that does not belong to the pet
+> - **doc-fit · contradiction 2** — the pet and visit workflows branch on it to choose between insert and update — code: if (visitId != null)
+> - **doc-fit · noise 2** — Correction in, cancellation out is explained in the preamble, the NG-5 row, the ADR Decision, the ADR Consequences and the glossary
+> - **doc-writing · clear 1** — Correction: A booked Visit whose date or description has been changed... A Correction acts on exactly one existing Visit
+> - **doc-writing · concise 1** — Correcting a booked visit's date and description is in scope as REQ-VIS-003; only cancellation stays out.
+> - **doc-writing · right-level 1** — NG-5 was then narrowed (2026-08-27): correcting a booked visit's date and description became in scope
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 2 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.25 · doc-writing 3.5
 
-> Routing reuses the existing controller and adds  Pet.getVisit(Integer)  on the aggregate root, which fits; but  processEditVisitForm  copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) instead of extracting it, and the catalog states a rule added to a controller is a fresh violation, so the duplication now exists twice.  loadPetWithVisit  gains a branch and a dual contract.  getVisit  carries a redundant  isNew()  guard and a  compId  temp. Tests are behavior-named and phase-separated, but  SOME_DESCRIPTION  is byte-identical to  CORRECTED_DESCRIPTION ,  SOME_FUTURE_DATE  is shadowed by a local  correctedDate  duplicate, and assertions pick fields apart. Documentation is thorough: narrowing ADR, README row, NG-5 rewrite, REQ-VIS-003 done-when clauses, contract table, state section, vocabulary, open questions.
+> - **design-fit · placement 2** — if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate"); } in processEditVisitForm
+> - **design-fit · model 2** — bind the form onto the existing visit so it is updated in place (no Owner operation corrects the visit; getVisit returns null when none is found)
+> - **design-fit · boundaries 2** — processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, BindingResult result) ... this.owners.save(owner)
+> - **test-quality · gaps 2** — "Visit with id " + visitId + " not found for pet" has no test; the fixture holds one visit, so id selection is unproven
+> - **test-quality · readable 1** — SOME_DESCRIPTION = "Corrected description" duplicates the value of CORRECTED_DESCRIPTION under another name
+> - **maintainability · one-place 2** — !visit.getDate().isAfter(LocalDate.now()) with "typeMismatch.visitDate" is added in processEditVisitForm beside the existing booking check
+> - **maintainability · surprise 2** — loadPetWithVisit: "When a visitId path variable is present the method locates and returns that existing Visit ... when absent it creates and adds a fresh Visit"
+> - **doc-fit · missing 1** — Edge case 1 covers only "Booking a visit for a pet that does not belong to the named owner"; refusing an unknown visit is unstated
+> - **doc-fit · contradiction 2** — "the pet and visit workflows branch on it to choose between insert and update" versus code: if (visitId != null)
+> - **doc-fit · noise 2** — Correction in scope, cancellation out: stated in the Non-Goals preamble, NG-5 row, ADR Decision, ADR Consequences and the glossary
+> - **doc-writing · clear 1** — "Correction: A booked Visit whose date or description has been changed" then "A Correction acts on exactly one existing Visit"
+> - **doc-writing · concise 1** — "Correcting a booked visit's date and description is in scope as REQ-VIS-003; only cancellation stays out." in a row already titled Cancelling
+> - **doc-writing · right-level 1** — "the owner's record carries no link to it in this slice" puts delivery history in a requirement
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 2 · test-quality 2.75 · maintainability 2.5 · doc-fit 2 · doc-writing 2.5
 
-> Reusing loadPetWithVisit via an optional visitId path variable is a good seam, and Pet.getVisit keeps the lookup inside the aggregate. But processEditVisitForm copy-pastes the non-future-date rejection into the controller — a fresh business rule in a Web controller, which the catalog says the existing deviation does not cover — instead of extracting the shared check. The new 'Correction' vocabulary entry says 'Avoid: Edit' while the added methods are initEditVisitForm/processEditVisitForm. getVisit's !visit.isNew() guard and compId temp are dead weight. Tests are behavior-named, phase-separated, and use createAVisit, but SOME_DESCRIPTION duplicates CORRECTED_DESCRIPTION's exact value, and correctedDate re-derives SOME_FUTURE_DATE. Documentation is thorough: ADR, README index, NG-5 narrowing, REQ-VIS-003, contracts table, state section, open questions.
+> - **design-fit · placement 2** — processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · model 2** — Visit visit = pet.getVisit(visitId); if (visit == null) — null sentinel, and the correction bypasses the Owner root
+> - **design-fit · boundaries 2** — processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, BindingResult result)
+> - **test-quality · gaps 2** — "Visit with id " + visitId + " not found for pet" is untested; the fixture holds one visit, so id selection is unproven
+> - **test-quality · readable 1** — SOME_DESCRIPTION = "Corrected description" duplicates CORRECTED_DESCRIPTION, though it is used for a refused correction
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") and its date condition are copied from the booking handler into processEditVisitForm
+> - **maintainability · surprise 2** — loadPetWithVisit: "When a visitId path variable is present the method locates and returns that existing Visit... when absent it creates and adds"
+> - **doc-fit · stale 1** — README row "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted" stands without noting the narrowing
+> - **doc-fit · missing 1** — PRD edge cases state refusal for a pet of another owner, but not for a visit that does not belong to the pet
+> - **doc-fit · contradiction 2** — "the pet and visit workflows branch on it to choose between insert and update", but the code tests visitId != null
+> - **doc-fit · noise 2** — Correction in, cancellation out is explained in the ADR, the Non-Goals preamble, the NG-5 row and the glossary
+> - **doc-writing · clear 2** — "it is only corrected forward", "forward-only correction", "forward correction of a booked visit": the term is never defined
+> - **doc-writing · concise 1** — "Correcting a booked visit's date and description is in scope as REQ-VIS-003; only cancellation stays out" repeats the row's own title
+> - **doc-writing · right-level 1** — PRD: "NG-5 was then narrowed (2026-08-27)" and "carries no link to it in this slice" put change history in a requirement
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
 
 ## Named-defect probes
 

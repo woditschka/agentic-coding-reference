@@ -68,28 +68,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0) | 2.5 (±0) | 2.75 (±0.5) | 2.5 (±0.25) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.73. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.70. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2
 
-> Fits the catalog: narrowing lands as a derived  findBySpecialtiesNameIgnoreCase  on  VetRepository , the controller only binds and delegates, and the uncached-key-space decision is reasoned in its own ADR. The one deviation is  namedSpecialty()  — a blank-is-absent rule living in  VetController , private and unreachable without booting the web layer, which the *Web controller* row and the pyramid both push lower. Tests are behavior-named, constant-driven ( HELD_SPECIALTY ,  ANY_PAGE ), and  VetRepositoryTests  correctly proves case-folding and whole-name matching against real SQL that a stub cannot show; they still assert on raw HTML fragments ( containsString("/vets.html?page=2&amp;specialty=radiology") ) and add fresh Mockito stubs.  vetList.html  repeats the narrowed/unnarrowed ternary across five hrefs. Docs are complete: NG-9 narrowed, REQ-VET-003/004 minted, the stale defect row and superseded note both retired.
+> - **design-fit · placement 1** — private String namedSpecialty(String specialty) in VetController decides which values count as naming a specialty
+> - **design-fit · model 2** — A {@code null} return must reach the unnarrowed {@code findAll}, never the narrowed query
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=radiology") is satisfied by any one of the number, next or last links
+> - **test-quality · gaps 2** — String stripped = specialty.strip(); no test sends a padded name, and narrowed stubs accept any(Pageable.class)
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five hrefs
+> - **maintainability · surprise 1** — Each href picks between two link expressions rather than passing the specialty as a possibly-null parameter
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's pageSize
+> - **maintainability · test-weight 1** — theVetDirectoryPaginationShouldEncodeASpecialtyWithSpecialCharacters also catches what theVetDirectoryPaginationShouldKeepTheNamedSpecialty catches
+> - **doc-fit · contradiction 2** — The vets cache key space stays bounded by values the application constructs, not by values a caller sends.
+> - **doc-fit · noise 2** — Uncached-query reason stands in the ADR, the VetRepository contract row, survey question 5 and the repository Javadoc
+> - **doc-writing · clear 2** — Choosing the specialty is asked for in the request; neither form gains a control on the page for picking one.
+> - **doc-writing · concise 1** — This records why the narrowed query does not depend on its answer, not an answer to it.
+> - **doc-writing · exact 1** — At the clinic's scale — a seeded handful of veterinarians — that is not a concern.
+> - **doc-writing · right-level 2** — Thymeleaf renders a null link-expression parameter as an empty-valued one rather than omitting it, so each  href  selects between
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.25 · doc-writing 2.25
 
-> Narrowing lands in  VetRepository  as derived  findBySpecialtiesNameIgnoreCase  queries, keeping SQL out of the controller and folding case in the query rather than the collation;  namedSpecialty  centralizes blank handling, mirroring the existing empty-owner-search convention, though it is one more rule sitting in a controller and the null-branch is duplicated across  findPaginated  and  findVets . Tests are behavior-named, phase-separated, mystery-free ( HELD_SPECIALTY ,  ENOUGH_VETS_FOR_TWO_PAGES ), reuse  helen() / james() , and  VetRepositoryTests  covers what the stubbed web slice cannot; but PRD edge case 2 (surrounding spaces) is documented and untested, and href assertions like  page=2&amp;specialty=radiology  pin Thymeleaf parameter ordering. Docs move everywhere the change touches: NG-9 narrowing, REQ-VET-003/004, the superseded REQ-VET-002 note, the retired defect row, cache open question, XSS threat row, and two indexed ADRs.
+> - **design-fit · placement 1** — private String namedSpecialty(String specialty) in VetController decides that blank means no specialty and strips spaces
+> - **design-fit · model 2** — A {@code null} return must reach the unnarrowed {@code findAll}, never the narrowed query
+> - **test-quality · proof 2** — theVetDirectoryPaginationShouldKeepTheNamedSpecialty: containsString("/vets.html?page=2&amp;specialty=radiology") passes if any one of the number, next or last links is right
+> - **test-quality · gaps 2** — String stripped = specialty.strip(); no test names a padded specialty; any(Pageable.class) leaves the narrowed page unproven
+> - **maintainability · one-place 2** — th:href="${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)}" repeated in five links; null check repeated in findPaginated and findVets
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=2&amp;specialty=radiology") matches markup text and parameter order; PAGE_SIZE = 5 copies the production constant
+> - **doc-fit · stale 1** — VetRepository row: REQ-VET-001, REQ-VET-004, although findAll() now also serves REQ-VET-003
+> - **doc-fit · contradiction 2** — The vets cache key space stays bounded by values the application constructs, not by values a caller sends.
+> - **doc-fit · noise 2** — Uncached-narrowing rationale stands in the ADR, the VetRepository row, open question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 1** — The endpoint exists but no consumer did, in this repository or any named client.
+> - **doc-writing · concise 1** — This records why the narrowed query does not depend on its answer, not an answer to it.
+> - **doc-writing · exact 1** — At the clinic's scale — a seeded handful of veterinarians — that is not a concern.
+> - **doc-writing · right-level 2** — Thymeleaf renders a null link-expression parameter as an empty-valued one rather than omitting it, so each  href  selects between a narrowed link expression
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.25
 
-> Filtering lands at the right seam: derived queries  findBySpecialtiesNameIgnoreCase  on VetRepository, the controller only binding and delegating, with the cache omission argued in an ADR. Two nits:  namedSpecialty  puts blank-normalization semantics into the controller, which the catalog's Web controller row discourages for new rules, and vetList.html repeats the same narrowed/unnarrowed ternary across five links, inviting copy-paste drift. Tests are behavior-named ( theVetDirectoryShouldNotMatchPartOfASpecialtyName ), phase-separated, use named constants and existing  helen() / james()  factories, and split case/prefix semantics into a real-database VetRepositoryTests; the controller tests still lean on Mockito stubs and brittle rendered-HTML  containsString  href assertions. Documentation is exemplary: NG-9 narrowed, REQ-VET-003/004 minted, superseded note, defect row removed, threat-model and cache rows updated.
+> - **design-fit · placement 1** — return stripped.isEmpty() ? null : stripped; — the blank-means-unfiltered rule sits in VetController
+> - **design-fit · model 2** — A {@code null} return must reach the unnarrowed {@code findAll}, never the narrowed query
+> - **test-quality · proof 2** — theVetDirectoryPaginationShouldKeepTheNamedSpecialty: containsString("/vets.html?page=2&amp;specialty=radiology") is satisfied by any one of numbered, next or last link
+> - **test-quality · gaps 2** — String stripped = specialty.strip(); no test names a padded specialty, and any(Pageable.class) leaves the narrowed page number unproven
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in all five pagination links
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=2\"") matches raw markup; PAGE_SIZE = 5 copies the controller's constant
+> - **doc-fit · contradiction 2** — The vets cache key space stays bounded by values the application constructs, not by values a caller sends.
+> - **doc-fit · noise 2** — Uncached-query explanation stands in the ADR, the VetRepository Javadoc, the system-design component table and open question 5
+> - **doc-writing · clear 1** — Choosing the specialty is asked for in the request; neither form gains a control on the page for picking one.
+> - **doc-writing · concise 1** — This records why the narrowed query does not depend on its answer, not an answer to it.
+> - **doc-writing · exact 1** — At the clinic's scale — a seeded handful of veterinarians — that is not a concern.
+> - **doc-writing · right-level 2** — Thymeleaf renders a null link-expression parameter as an empty-valued one rather than omitting it, so each  href  selects between
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

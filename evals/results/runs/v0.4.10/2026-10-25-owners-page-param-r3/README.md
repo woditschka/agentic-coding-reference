@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±2) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.47. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.26. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  processFindForm  renames the bound param to  requestedPage  and derives  int page = Math.max(requestedPage, 1) , which the Web controller row explicitly calls binding, not a business rule — no new rule, no new type, no layer drift. The test name  theOwnerListShouldShowTheFirstPageForPageZeroAndNegativePages  is a true BDD behavior name, parameterized over {0, -1} as the naming table prescribes, phase-separated and comment-free, and correctly placed at the web level. Weaknesses are small:  verify(... argThat(pageable -> pageable.getPageNumber() == 0))  asserts a collaborator's zero-based internals and duplicates the  currentPage  assertion;  when/thenReturn  breaks the file's  given  style;  new PageImpl\<>(List.of(george(), george()))  and bare  eq("")  leave unexplained values; the  argThat  import breaks order. PRD REQ-OWN-005 and the OwnerController traceability row keep docs current.
+> - **test-quality · readable 1** — new PageImpl\<>(List.of(george(), george())) — nothing says why two identical owners are needed to reach the list view
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  int page = Math.max(requestedPage, 1)  in OwnerController.processFindForm is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the explicit  name = "page"  keeps the renamed binding intact. Naming ( requestedPage  vs  page ) is clear and no duplication appears. Docs move fully: REQ-OWN-005 prose, anchor, and a Done-when row in prd.md, plus the OwnerController traceability row in system-design.md; no visible claim is left stale. The test is BDD-named and phase-separated, but stubs with  when(...)  rather than the suite's  given , constructs  new PageImpl\<>(List.of(george(), george()))  directly with an unexplained duplicate owner, and the  verify(... argThat(pageable -> pageable.getPageNumber() == 0))  asserts Pageable internals already covered by the  currentPage  model assertion.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -1 }) — no visible test requests page 2 or above, so always serving page 1 would pass
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> Normalizing  page  in the controller ( int page = Math.max(requestedPage, 1); , with the explicit  name = "page"  now that the parameter is renamed) is exactly what the Web controller row sanctions as binding, not a business rule — right layer, one line, no duplication. Docs move with it: REQ-OWN-005 gains an anchor, prose, and a Done-when bullet, and the  OwnerController  contract row lists it, leaving no stale visible claim. The test is behavior-named, parameterized over 0 and -1, and phase-separated without narration, but it violates stated principles:  new PageImpl\<>(List.of(george(), george()))  calls a constructor directly instead of a factory and leaves the duplicate owner unexplained, it reaches for a mock-framework stub in  when(...) / argThat  style inconsistent with the file's  given(...) , and  verify(... pageable.getPageNumber() == 0)  asserts zero-based paging internals the test does not own.
+> No defect found.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

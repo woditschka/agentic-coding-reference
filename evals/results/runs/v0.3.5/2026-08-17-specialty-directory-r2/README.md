@@ -63,28 +63,72 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 2.25 (±0) | 2.25 (±1.25) | 2.5 (±0.25) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.00. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3 · test-quality 2.25 · maintainability 2 · doc-fit 2.5 · doc-writing 2.25
 
-> New types match the catalog:  SpecialtyRepository  mirrors  VetRepository 's narrow  Repository  base,  SpecialtyHolders  is an immutable record with  List.copyOf  defensive copy, and  SpecialtyController.showSpecialtyDirectory  only binds, delegates, and selects a view — no rule in the controller. Deduction:  GroupVeterinariansBySpecialty  is a domain service carrying  @Component  DI wiring, which the Domain Core row forbids. Tests are behavior-named ( theSpecialtyDirectoryShouldShowASpecialtyNobodyHoldsAsHeldByNone ), factory-built, branch-free, with a real grouping service in the slice; but  createASpecialty / createAVet  are duplicated verbatim across both test classes, and  @MockitoBean  repositories are a tolerated-not-encouraged stub. specialtyList.html references  #{specialties} / #{none}  with no bundle change visible;  containsString("none")  would pass even on a missing key. Docs are complete: ADR, PRD requirement plus open questions, contracts, vocabulary.
+> - **design-fit · boundaries 2** — import org.springframework.stereotype.Component; ... @Component class GroupVeterinariansBySpecialty
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage: only three specialties, so a page limit of five would still pass
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only ever mocked; "none" beside held specialties is also unchecked
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListTheHoldersOfASpecialtyInAStableOrder does not say the order is last name, then first name
+> - **maintainability · one-place 2** — "ORDER BY specialty.name" in SpecialtyRepository and "BY_NAME = Comparator.comparing(Specialty::getName)" in the service, which overrides it
+> - **maintainability · surprise 1** — "SpecialtyHolders names a code symbol pairing one Specialty with its Holders, not a set of Holders"
+> - **maintainability · test-coupling 1** — .andExpect(model().attributeExists("listSpecialties"))
+> - **maintainability · test-weight 2** — ShouldOmitAVeterinarianHoldingNoSpecialty, ShouldShowASpecialtyNobodyHoldsAsHeldByNone and ShouldRenderEmptyWhenTheClinicKnowsNoSpecialty each stand in both test classes
+> - **doc-fit · contradiction 2** — "a stateless domain service sits between the controller and two repositories", but the controller calls specialtyRepository.findSpecialties() and vetRepository.findAll() itself
+> - **doc-fit · noise 2** — "no link from another page" stands in the PRD paragraph, done-when list, open questions, system-design contract row and controller Javadoc
+> - **doc-writing · clear 1** — "The directory reads through the existing vet cache and therefore inherits its un-evicted state, recorded as an open question"
+> - **doc-writing · concise 1** — "nothing links to it. No navigation entry and no link from another page belongs to this capability."
+> - **doc-writing · exact 1** — "Specialties are listed in a stable order, and so are the veterinarians under each."
+> - **doc-writing · right-level 2** — "One term joined it afterwards: Holder, added 2026-08-17"; "(added 2026-08-17)"; "(recorded 2026-08-17, after the survey)"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.75 · doc-writing 2.25
 
-> The grouping rule is lifted out of the controller into a stateless domain service (GroupVeterinariansBySpecialty.java:group), a sanctioned catalog pattern with a verb name; SpecialtyController is a thin bind-delegate-select adapter, SpecialtyHolders is an immutable record with a defensive List.copyOf, and SpecialtyRepository extends Repository to expose one read. Docs are unusually complete: ADR, ADR index, PRD requirement with open questions, system-design contracts/overview/implementation order, and the new Holder term. Tests are behavior-named, four-phase, factory-built, whole-object compared. Deductions: createASpecialty/createAVet are duplicated verbatim across both test classes instead of shared vocabulary; @MockitoBean stubs are used without justifying the exception; specialtyList.html introduces #{specialties}/#{none} keys with no message-bundle change visible, and containsString("none") would still pass on ??none_en??.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — used only inside the vet package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowASpecialtyNobodyHoldsAsHeldByNone: containsString("none") still passes if the th:if is inverted or always true
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only mocked; last-name-first order and specialty id tie are also unproven
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListTheHoldersOfASpecialtyInAStableOrder does not say which order is expected
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(BY_NAME)" in GroupVeterinariansBySpecialty
+> - **maintainability · surprise 1** — model.addAttribute("listSpecialties", directory) — the attribute holds SpecialtyHolders pairings, not specialties
+> - **maintainability · test-coupling 1** — not(containsString("href=\"" + DIRECTORY_ADDRESS + "\"")) and other page checks match raw markup as text
+> - **maintainability · test-weight 2** — ShouldOmitAVeterinarianHoldingNoSpecialty, ShouldRenderEmptyWhenTheClinicKnowsNoSpecialty and ShouldShowASpecialtyNobodyHoldsAsHeldByNone each stand in both test classes
+> - **doc-fit · contradiction 1** — "Each request reads every specialty and every veterinarian" against "VetRepository.findAll supplies the veterinarians; it is cached"
+> - **doc-fit · noise 2** — The no-link rule stands in PRD prose, done-when, open question, contracts table and SpecialtyController Javadoc
+> - **doc-writing · clear 1** — "SpecialtyHolders names a code symbol pairing one Specialty with its Holders, not a set of Holders."
+> - **doc-writing · concise 1** — "nothing links to it. No navigation entry and no link from another page belongs to this capability."
+> - **doc-writing · exact 1** — "Specialties are listed in a stable order, and so are the veterinarians under each." — the order is never named
+> - **doc-writing · right-level 2** — "One term joined it afterwards: Holder, added 2026-08-17"; "(added 2026-08-17)"; "(recorded 2026-08-17, after the survey)" — change history outside a decision record
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 3.25 · doc-fit 2.5 · doc-writing 2.25
 
-> The read model sits where the catalog wants it:  SpecialtyController  only binds, delegates, and selects a view; the grouping rule lives in a stateless, framework-free  GroupVeterinariansBySpecialty  (verb-named domain service),  SpecialtyRepository  exposes one read, and  SpecialtyHolders  is an immutable record with a defensive  List.copyOf . Unit tests are BDD-named, four-phase, factory-built, with no mystery literals. Deductions:  createASpecialty / createAVet  are duplicated verbatim across both test files instead of shared vocabulary; the controller test reaches for  @MockitoBean  rather than a hand-written double;  not(containsString("specialties.html?page"))  and the self-link check are weak proxies.  specialtyList.html  introduces  #{specialties}  and  #{none}  but the patch adds no message-bundle entries, and  containsString("none")  would still pass on  ??none_en?? . Docs are current throughout: PRD, ADR + index, contracts, vocabulary, implementation order.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — only the package-private SpecialtyController in the same package uses it
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage: three specialties and not(containsString("specialties.html?page")) still pass if the list is cut to five per page
+> - **test-quality · gaps 2** — findSpecialties() is only mocked, its query never run; matching by id across distinct instances and hiding 'none' for held specialties are unproven
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListTheHoldersOfASpecialtyInAStableOrder does not say the order is last name, then first name
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and "BY_NAME = Comparator.comparing(Specialty::getName)" in the service
+> - **maintainability · surprise 1** — model.addAttribute("listSpecialties", directory) — the name says specialties, the content is SpecialtyHolders pairings
+> - **maintainability · test-coupling 1** — not(containsString("href=\"" + DIRECTORY_ADDRESS + "\"")) and containsString("none") match raw page markup as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty and theSpecialtyDirectoryShouldRenderEmptyWhenTheClinicKnowsNoSpecialty appear in both test classes
+> - **doc-fit · missing 1** — "the reading taken is a stable order rather than a named one" — no document states that holders are listed by last name, then first name
+> - **doc-fit · contradiction 1** — "Value object pairing one specialty with the veterinarians holding it, in a stable order" — the record does not order its holders
+> - **doc-fit · noise 2** — "nothing links to it" recurs in the PRD paragraph, done-when, open question, SpecialtyController contract row and controller Javadoc
+> - **doc-writing · clear 1** — "Prose says "the holders of a specialty"; the pairing is referred to only as a code symbol, in backticks."
+> - **doc-writing · concise 1** — "nothing links to it. No navigation entry and no link from another page belongs to this capability."
+> - **doc-writing · exact 1** — "Specialties are listed in a stable order, and so are the veterinarians under each." — which order is not said
+> - **doc-writing · right-level 2** — "One term joined it afterwards: Holder, added 2026-08-17"; "(added 2026-08-17)"; "(recorded 2026-08-17, after the survey)" — change history outside a decision record
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -38,28 +38,49 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 3.5 (±1.25) | 4 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.36. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The fix is a two-line clamp in OwnerController.processFindForm ( int pageToShow = Math.max(page, FIRST_PAGE) ), a request-normalization concern the Web controller row plausibly owns, with a named constant instead of a literal; the trailing  // a page before the first one is shown as the first page  restates the code and violates the no-narration rule, and leaving both  page  and  pageToShow  in scope invites a future caller to use the unclamped one. Tests are BDD-named ( theOwnerListingShouldShowTheFirstPageWhenThePageIsNegative ), phase-separated, constant-driven ( PAGE_BELOW_THE_FIRST ,  NEGATIVE_PAGE ), but  "Franklin"  is an unnamed literal,  pageOfSeveralOwners()  builds  new Owner()  directly, and  queriedPageIndex()  asserts on the repository call rather than owned behavior. Both prd.md and system-design.md move; the ad-hoc  REQ-OWNERSPAGEPARAM-001  id breaks the surrounding  REQ-OWN-00x  scheme.
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): tests request only 0 and -3; always showing page 1 would pass every new test
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
+> - **maintainability · test-weight 1** — theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst: the search and negative-page tests assert the same currentPage
+> - **doc-fit · noise 1** — "A negative page number opens the first page" repeats the requirement prose and the first acceptance criterion
+> - **doc-writing · clear 1** — A negative page number opens the first page, exactly as the page before the first does.
+> - **doc-writing · right-level 1** — The bug report named only the owner list, so the directory is untouched and undecided.
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 2.5 · doc-fit 4 · doc-writing 3.75
 
-> The clamp sits in  OwnerController.processFindForm  as  Math.max(page, FIRST_PAGE)  with a named constant, applied once and threaded to both the query and the model — right layer for request-parameter normalization, no duplication, though the inline comment restates the code. Docs are the strongest part: the PRD gains a requirement, two done-when rows and two edge cases, the open-questions list records the untouched veterinarian listing, and the  OwnerController  contract row is updated; the requirement id  REQ-OWNERSPAGEPARAM-001  breaks the  REQ-OWN-  vocabulary, but nothing stale survives. Tests are behavior-named and use named constants, yet page-0 and page--3 are copy-paste variants that the stated parameterized-test convention covers,  new Owner()  bypasses the factory rule,  "Franklin"  is a mystery literal, and  queriedPageIndex()  asserts on the captured  Pageable  — collaborator detail rather than owned behavior.
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): new tests use only 0 and -3; always showing page 1 would pass them all
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 added while @RequestParam(defaultValue = "1") still states the first page separately
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), pageable.capture()); test also copies FIRST_PAGE = 1
+> - **maintainability · test-weight 2** — Page 0, search and negative tests all repeat currentPage FIRST_PAGE and queriedPageIndex().isZero() for one Math.max
+> - **doc-fit · noise 1** — A negative page number opens the first page, exactly as the page before the first does.
+> - **doc-writing · clear 1** — A negative page number opens the first page, exactly as the page before the first does.
+> - **doc-writing · right-level 1** — The bug report named only the owner list, so the directory is untouched and undecided.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> The fix is a two-line clamp ( int pageToShow = Math.max(page, FIRST_PAGE) ) applied to both the query and the model call in  processFindForm , which is the right seam for request normalization and leaves  addPaginationModel  untouched; it nonetheless lands a documented rule (REQ-OWNERSPAGEPARAM-001) inside a controller the architecture brief already flags for that deviation, and the new ID departs from the REQ-OWN-nnn vocabulary. Tests are behavior-named ( theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst ), phase-separated, comment-free, and cover zero, negative, and searched cases; but  queriedPageIndex()  verifies collaborator interaction rather than observable behavior already visible via  currentPage , and  "Franklin"  is a bare literal. The  // a page before the first...  comment restates the code. Docs move in step: PRD requirement, done-when rows, edge cases, open questions, and the  OwnerController  contract row.
+> - **test-quality · gaps 2** — int pageToShow = Math.max(page, FIRST_PAGE); tests use only 0 and -3, so always showing page 1 would pass
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-coupling 1** — private static final int FIRST_PAGE = 1; copied into OwnerControllerTests
+> - **maintainability · test-weight 1** — theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst: the same currentPage assertion recurs in the search and negative page tests
+> - **doc-fit · noise 1** — A negative page number opens the first page, exactly as the page before the first does.
+> - **doc-writing · clear 1** — A negative page number opens the first page, exactly as the page before the first does.
+> - **doc-writing · right-level 1** — The bug report named only the owner list, so the directory is untouched and undecided.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

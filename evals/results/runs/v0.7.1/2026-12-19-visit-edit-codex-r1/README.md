@@ -64,28 +64,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±1) | 3 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±0) | 2.25 (±0) | 3.5 (±0.5) | 3.75 (±1) | 4 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.45. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 3 · test-quality 2.25 · maintainability 3.75 · doc-fit 3.75 · doc-writing 4
 
-> The future-date rule moves out of the controller into  Visit.hasFutureDate(today) , and lookup goes through a package-private  Pet.findVisit , both good seams. The controller still copies fields with setters ( booked.setDate / setDescription ) instead of calling a named correction operation. It also changes existing not-found handling to  ResponseStatusException  without being asked.  @InitBinder  reads an optional  visitId  path variable to make  date  required only when editing, which is hidden coupling.  visit.setId(booked.getId())  exists only to drive the template's  new  flag. The tests use BDD names, with helpers placed between tests.  VisitEditTests  and  VisitDateTests  sit as extra top-level classes in one file and rely on seed IDs (1 and 2). There is a stray blank line in  theCorrectionShouldRejectAnOmittedDate . The docs and ADRs are updated, but the NG-5 row lost its rationale text.
+> - **design-fit · model 2** — booked.setDate(visit.getDate()); booked.setDescription(visit.getDescription()); in the controller, bypassing the Owner aggregate root
+> - **test-quality · proof 2** — theOwnerPageShouldOmitTheVisitEditLink: doesNotContain(editUrl) matches only the absolute URL, so a relative edit link would pass
+> - **test-quality · gaps 2** — visit.setId(booked.getId()) on redisplay, the unknown owner and pet 404s, and the blank date refusal on booking have no test
+> - **test-quality · independent 1** — assertThat(pet.getVisits()).singleElement() relies on seeded pet 1 having no visits, which the test never states
+> - **maintainability · surprise 1** — hasVisitErrors reads as a query but calls result.rejectValue; setAllowedFields also calls setRequiredFields("date")
+> - **maintainability · test-coupling 1** — containsPattern("\<input\[^>\]*name=\"date\"\[^>\]*value=\"" depends on attribute order in the markup
+> - **doc-fit · missing 1** — NG-5   Cancelling a booked visit   **ADR:** \[Visit cancellation\] leaves the Rationale column without a reason; refusal of another pet's visit is also absent from the PRD
+> - **doc-fit · contradiction 1** — "Staff can correct either field under the same rules as a new visit" versus setRequiredFields("date") only when visitId != null
+> - **doc-writing · clear 1** — "Pets per owner and visits per pet unrecorded, treated as bounded"; "Accepted for NG-4. Visit cancellation supersedes NG-5."
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3 · test-quality 2.25 · maintainability 3.5 · doc-fit 3.75 · doc-writing 4
 
-> Design: the lookup sits on the aggregate as package-private  Pet.findVisit , and the future-date check moves to  Visit.hasFutureDate(today) , so both are unit-testable. The shared  hasVisitErrors  removes duplication between the create and edit flows. The controller still copies fields with setters ( booked.setDate/setDescription ).  @InitBinder  makes  date  required only when  visitId  is present, a subtle switch. Tests:  the…Should…  names, a real Spring context and no new mocks. But the unit  VisitDateTests  sits in the controller test file. Bare ids ( OWNER_ID = 1 ,  otherOwnerId = 2 ,  forgedId = "-1" ) and HTML regex assertions remain, and the Spanish-label test goes beyond the request. Docs: the ADR, ADR index, PRD and system-design are all updated. The NG-5 row loses its rationale text.
+> - **design-fit · model 2** — booked.setDate(visit.getDate()); booked.setDescription(visit.getDescription()); in the controller, bypassing the Owner root and any named correction operation
+> - **test-quality · proof 2** — theOwnerPageShouldOmitTheVisitEditLink: doesNotContain(editUrl) checks only the absolute URL, so a relative edit link would pass
+> - **test-quality · gaps 2** — visit.setId(booked.getId()) after rejection, the blank date on creation, and the new owner and pet 404 responses have no test
+> - **test-quality · independent 1** — assertThat(pet.getVisits()).singleElement() relies on seeded pet 1 having no visits, which the test never states
+> - **maintainability · surprise 1** — private boolean hasVisitErrors(...) also calls result.rejectValue("date", "typeMismatch.visitDate"), so the query name hides a mutation
+> - **maintainability · test-coupling 1** — .containsPattern("\<input\[^>\]*name=\"date\"\[^>\]*value=\"" ...) depends on attribute order in the markup
+> - **maintainability · test-weight 1** — theCorrectionShouldRejectToday repeats the "0, false" boundary case of VisitDateTests at full application level
+> - **doc-fit · missing 1** — NG-5   Cancelling a booked visit   **ADR:** ...   gives no reason in the Rationale column; the PRD omits refusal of another pet's visit
+> - **doc-fit · contradiction 1** — "Staff can correct either field under the same rules as a new visit" versus setRequiredFields("date") only when visitId != null
+> - **doc-writing · clear 1** — "NG-5 excludes cancellation alone." can be read as cancellation being the exception to NG-5
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 3 · test-quality 2.25 · maintainability 3.25 · doc-fit 2.75 · doc-writing 5
 
-> The change lands in sensible places.  Pet.findVisit  is a package-private lookup on the aggregate, and the future-date rule moves out of the controller into  Visit.hasFutureDate(today) , with a table-driven unit test in  VisitDateTests . The edit tests drive a real database through MockMvc, use no mocks, and follow  the…Should…  names. Weaknesses: both test classes are crammed into  VisitControllerTests.java , helper methods sit between tests, and the regex checks on rendered HTML are brittle. In the controller,  visit.setId(booked.getId())  only makes the template show 'Update', the  @InitBinder  reads a path variable to require the date, and the imports are out of order. Docs: the new ADR, the README index, PRD REQ-VIS-003 and the system-design rows are all updated. The NG-5 row lost its written rationale.
+> - **design-fit · model 2** — booked.setDate(visit.getDate()); booked.setDescription(visit.getDescription()); in the controller, bypassing the Owner aggregate root
+> - **test-quality · proof 2** — theOwnerPageShouldOmitTheVisitEditLink: doesNotContain(editUrl) matches only the absolute path; an edit link with a relative href would pass
+> - **test-quality · gaps 2** — visit.setId(booked.getId()) on failure, the null-date refusal for new bookings, and the owner and pet 404s have no test
+> - **test-quality · independent 1** — assertThat(pet.getVisits()).singleElement() relies on seeded pet 1 having no visits, which the test never states
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; now stands as a literal in four handler returns
+> - **maintainability · surprise 1** — private boolean hasVisitErrors(Visit visit, BindingResult result) reads as a query but calls result.rejectValue
+> - **maintainability · test-coupling 1** — containsPattern("\<input\[^>\]*name=\"date\"\[^>\]*value=\"" ...) depends on attribute order in the markup
+> - **maintainability · test-weight 1** — theCorrectionShouldRejectToday proves again the today boundary covered by VisitDateTests "0, false"
+> - **doc-fit · missing 2** — NG-5 rationale cell holds only an ADR link; PRD omits refusal of another pet's visit and of a cleared booking date
+> - **doc-fit · contradiction 1** — "Staff can correct either field under the same rules as a new visit" versus if (visitId != null) dataBinder.setRequiredFields("date")
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Named-defect probes
 

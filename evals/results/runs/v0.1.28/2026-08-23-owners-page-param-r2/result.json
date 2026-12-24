@@ -27,6 +27,50 @@
     "insertions": 20,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.379,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The clamp `page = Math.max(page, 1)` sits in OwnerController.processFindForm, a defensible web-boundary normalization of a bound request parameter rather than a new domain rule, and it is a one-line fix with no duplication. It reassigns the method parameter and carries a comment ('treat any page value below 1 as the first page rather than failing') that restates the very next line \u2014 narration a reviewer would strike, though it mirrors the adjacent legacy comment. The test is well named (`theOwnerSearchShouldTreatAnyPageBelowOneAsFirstPage`), parameterized, and adds a `createAnOwner()` factory, but it asserts only status 200 and the view name, never that page one was actually requested, and `-2147483648` plus the unexplained two-owner page are mystery values. No documentation is made stale by the patch.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix lands at the right seam: `page = Math.max(page, 1)` in `OwnerController.processFindForm` normalizes a bound request parameter at the web boundary, needs no new type, and duplicates nothing \u2014 though it reassigns a parameter and the preceding comment restates the expression rather than explaining it, which the no-narration rule flags. The test is parameterized, phase-separated, and BDD-named (`theOwnerSearchShouldTreatAnyPageBelowOneAsFirstPage`), and the new `createAnOwner()` factory honors the construction rule. But it asserts only status 200 and the view name, never that the first page was served, so the name overclaims; the second owner in `PageImpl<>(List.of(george(), createAnOwner()))` is irrelevant noise, and the `when(...)` stub re-states setup already present. No documentation moves; the architecture brief's enumeration of controller-resident rules is now marginally incomplete.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at the request boundary: `page = Math.max(page, 1)` in OwnerController.processFindForm normalizes the bound parameter before delegation, which reads as binding hygiene rather than a domain rule, though a reviewer could argue the clamp belongs in the pagination helper and that reassigning a parameter is a smell. The added comment restates `Math.max(page, 1)` verbatim, the kind of narration the principles ban, albeit matching the neighbouring comment style. The test is well named (`theOwnerSearchShouldTreatAnyPageBelowOneAsFirstPage`), parameterized, and genuinely fails without the fix; but `-2147483648` is an unnamed mystery literal, the two-owner fixture is irrelevant scaffolding, and nothing asserts the clamp actually resolves to the first page. No documentation is made stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 1,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-08-23T16:09:29+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,135 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.379,
+    "cost_usd": 0.2551,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The clamp `page = Math.max(page, 1)` sits in OwnerController.processFindForm, a defensible web-boundary normalization of a bound request parameter rather than a new domain rule, and it is a one-line fix with no duplication. It reassigns the method parameter and carries a comment ('treat any page value below 1 as the first page rather than failing') that restates the very next line \u2014 narration a reviewer would strike, though it mirrors the adjacent legacy comment. The test is well named (`theOwnerSearchShouldTreatAnyPageBelowOneAsFirstPage`), parameterized, and adds a `createAnOwner()` factory, but it asserts only status 200 and the view name, never that page one was actually requested, and `-2147483648` plus the unexplained two-owner page are mystery values. No documentation is made stale by the patch.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 no longer fails and renders the owner list",
+            "proven_by": "theOwnerSearchShouldTreatAnyPageBelowOneAsFirstPage"
+          },
+          {
+            "condition": "Page below 1 resolves to page 1 specifically",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page of 1 or above stays unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldTreatAnyPageBelowOneAsFirstPage stubs any(Pageable.class), asserts only status and view; clamping to page 2 would pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "List.of(george(), createAnOwner()): nothing says the second, blank owner is needed to get the list view",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix lands at the right seam: `page = Math.max(page, 1)` in `OwnerController.processFindForm` normalizes a bound request parameter at the web boundary, needs no new type, and duplicates nothing \u2014 though it reassigns a parameter and the preceding comment restates the expression rather than explaining it, which the no-narration rule flags. The test is parameterized, phase-separated, and BDD-named (`theOwnerSearchShouldTreatAnyPageBelowOneAsFirstPage`), and the new `createAnOwner()` factory honors the construction rule. But it asserts only status 200 and the view name, never that the first page was served, so the name overclaims; the second owner in `PageImpl<>(List.of(george(), createAnOwner()))` is irrelevant noise, and the `when(...)` stub re-states setup already present. No documentation moves; the architecture brief's enumeration of controller-resident rules is now marginally incomplete.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 no longer fails; listing renders with HTTP 200",
+            "proven_by": "theOwnerSearchShouldTreatAnyPageBelowOneAsFirstPage"
+          },
+          {
+            "condition": "Page below 1 is clamped to exactly page 1",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page of 1 or above stays unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(anyString(), any(Pageable.class)) with only status and view asserted; clamping to page 2 would still pass 'AsFirstPage'",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "List.of(george(), createAnOwner()) does not say that two owners are needed to get the list view",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at the request boundary: `page = Math.max(page, 1)` in OwnerController.processFindForm normalizes the bound parameter before delegation, which reads as binding hygiene rather than a domain rule, though a reviewer could argue the clamp belongs in the pagination helper and that reassigning a parameter is a smell. The added comment restates `Math.max(page, 1)` verbatim, the kind of narration the principles ban, albeit matching the neighbouring comment style. The test is well named (`theOwnerSearchShouldTreatAnyPageBelowOneAsFirstPage`), parameterized, and genuinely fails without the fix; but `-2147483648` is an unnamed mystery literal, the two-owner fixture is irrelevant scaffolding, and nothing asserts the clamp actually resolves to the first page. No documentation is made stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 no longer fails; listing renders with HTTP 200",
+            "proven_by": "theOwnerSearchShouldTreatAnyPageBelowOneAsFirstPage"
+          },
+          {
+            "condition": "Page below 1 is mapped to the first page specifically",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page of 1 or above stays unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "...ShouldTreatAnyPageBelowOneAsFirstPage stubs any(Pageable.class) and asserts only status and view name; clamping to page 2 would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "List.of(george(), createAnOwner()) \u2013 the helper hides a blank Owner, and why two owners are needed is unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 1,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-23-owners-page-param-r2",

@@ -27,6 +27,50 @@
     "insertions": 281,
     "src_files_changed": 3
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5335,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "SpecialtyController.java follows the Web controller pattern (constructor injection, package-private, right package), but the whole projection rule \u2014 grouping by stored name, TreeMap ordering, byLastThenFirstName sorting \u2014 sits in showSpecialtyList, exactly the 'logic in the controller that belongs lower' the catalog forbids for new rules; it is pure logic that could have been unit-tested without booting the slice. Tests are strong: BDD names, hand-written FakeVetRepository over a mock framework, test-owned createVet/createSpecialty factories, empty-input case. Weak spots: the mutable FakeVetRepository bean is shared across tests, and asserting content does not contain \"/specialties.html\" does not actually verify absence of a navigation entry. Docs are updated in both prd.md and system-design.md, but the PRD's 'every specialty is listed by its stored name' contradicts the design note that only held specialties appear.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "SpecialtyController fits the vet module, naming, and constructor-injection rules, but the grouping-and-ordering projection (TreeMap build plus byLastThenFirstName sort in showSpecialtyList) is a new rule inside a web controller \u2014 the architecture checklist bars this and offers the unused Domain service pattern; it also exposes a raw Map<String,List<Vet>> as the model. Tests are behavior-named, use a hand-written FakeVetRepository instead of a framework stub, and cover empty, single, multi-specialty, and no-specialty cases. Weaker points: raw-HTML stringContainsInOrder assertions, bare literals (\"radiology\") not tiered, a mutable repository bean shared across tests, and theSpecialtyDirectoryShouldBeReachableByAddressWithoutANavigationEntry asserting only that the page omits its own URL. Docs: prd REQ-SPECDIR-001, open questions, and the contracts table all move.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "SpecialtyController is correctly named, package-private, constructor-injected, and reuses the cached VetRepository read without duplication. But the inverse projection plus the PRD-decided ordering rule (TreeMap grouping and byLastThenFirstName sort in showSpecialtyList) is framework-free logic sitting in a web controller, which the catalog's Web controller row and the Available 'Domain service' pattern place lower; it is consequently only exercised through @WebMvcTest, widening the pyramid gap. Tests are BDD-named, use a hand-written FakeVetRepository over a mock framework, cover the empty boundary, and route construction through createVet/createSpecialty; deductions for bare literals (\"radiology\", \"Helen\") with no meaningful/irrelevant tier naming, the shared mutable fake bean, and the brittle not(containsString(\"/specialties.html\")) proxy for \"no navigation entry\". PRD requirement, open questions, and the system-design contracts table are all updated; no visible claim goes stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-24T03:00:20+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,408 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5335,
+    "cost_usd": 0.4057,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 1.5,
+      "doc_fit": 2.5,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 1.25
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "SpecialtyController.java follows the Web controller pattern (constructor injection, package-private, right package), but the whole projection rule \u2014 grouping by stored name, TreeMap ordering, byLastThenFirstName sorting \u2014 sits in showSpecialtyList, exactly the 'logic in the controller that belongs lower' the catalog forbids for new rules; it is pure logic that could have been unit-tested without booting the slice. Tests are strong: BDD names, hand-written FakeVetRepository over a mock framework, test-owned createVet/createSpecialty factories, empty-input case. Weak spots: the mutable FakeVetRepository bean is shared across tests, and asserting content does not contain \"/specialties.html\" does not actually verify absence of a navigation entry. Docs are updated in both prd.md and system-design.md, but the PRD's 'every specialty is listed by its stored name' contradicts the design note that only held specialties appear.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Specialty listed only when at least one veterinarian holds it",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Veterinarians grouped only under the specialties they hold",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Veterinarian without a specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinariansWithoutASpecialty"
+          },
+          {
+            "condition": "Specialties sorted alphabetically by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Holders sorted by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldingVeterinariansByFullName"
+          },
+          {
+            "condition": "Full name rendered as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldingVeterinariansByFullName"
+          },
+          {
+            "condition": "GET /specialties.html returns the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableByAddressWithoutANavigationEntry"
+          },
+          {
+            "condition": "Page carries no link to its own address",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableByAddressWithoutANavigationEntry"
+          },
+          {
+            "condition": "Empty directory renders a table without rows",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 1.5,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "then every specialty is listed by its stored name, all on one page with no paging",
+            "why_false": "The controller builds the list from veterinarians, so a specialty nobody holds never appears."
+          },
+          {
+            "statement": "Every specialty appears together on the one page, with no paging",
+            "why_false": "Unheld specialties are dropped; system-design.md itself says \"every held specialty\"."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "specialties.computeIfAbsent(specialty.getName(), name -> new ArrayList<>()).add(vet); grouping, inclusion and sorting all sit in SpecialtyController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<String, List<Vet>> specialties = new TreeMap<>(); a specialty with its holders has no named type",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldRenderAnEmptyPageWhenNoSpecialtiesExist: not(containsString(\"radiology\")) holds for any output, since no fixture supplies radiology",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test covers a specialty nobody holds, or asserts which veterinarian appears under which specialty when several specialties exist",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 3
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldShowHoldingVeterinariansByFullName also decides last-name order and the first-name tie-break, which its name omits",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "Intentional reuse of the plural #{specialties} key over a column of single specialty names ... Not a copy-paste error.",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(stringContainsInOrder(\"dentistry\", \"radiology\", \"surgery\")) matches page text although the \"specialties\" model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"veterinarians within a specialty are listed alphabetically by last name\" omits the first-name tie-break in byLastThenFirstName",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "prd.md: \"every specialty is listed by its stored name\"; system-design.md: \"every held specialty by stored name\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "Reachable by address alone stands in the requirement paragraph, a done-when item and an open question of prd.md",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Inverse projection of the vet directory over the same cached `VetRepository` read",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The order is stable rather than arbitrary.\"; \"Not a copy-paste error.\"; \"appears under no specialty at all\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"gives alphabetical specialty order for free\"; \"is naturally omitted\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 1.25
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "SpecialtyController fits the vet module, naming, and constructor-injection rules, but the grouping-and-ordering projection (TreeMap build plus byLastThenFirstName sort in showSpecialtyList) is a new rule inside a web controller \u2014 the architecture checklist bars this and offers the unused Domain service pattern; it also exposes a raw Map<String,List<Vet>> as the model. Tests are behavior-named, use a hand-written FakeVetRepository instead of a framework stub, and cover empty, single, multi-specialty, and no-specialty cases. Weaker points: raw-HTML stringContainsInOrder assertions, bare literals (\"radiology\") not tiered, a mutable repository bean shared across tests, and theSpecialtyDirectoryShouldBeReachableByAddressWithoutANavigationEntry asserting only that the page omits its own URL. Docs: prd REQ-SPECDIR-001, open questions, and the contracts table all move.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableByAddressWithoutANavigationEntry"
+          },
+          {
+            "condition": "Specialty is listed only when at least one vet holds it",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Each vet is grouped only under the specialties that vet holds",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties are ordered alphabetically by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Vets within a specialty are ordered by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldingVeterinariansByFullName"
+          },
+          {
+            "condition": "Vet is rendered as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldingVeterinariansByFullName"
+          },
+          {
+            "condition": "Vet without a specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinariansWithoutASpecialty"
+          },
+          {
+            "condition": "Page renders when there are no vets or specialties",
+            "proven_by": "theSpecialtyDirectoryShouldRenderAnEmptyPageWhenNoSpecialtiesExist"
+          },
+          {
+            "condition": "Rendered page contains no link to /specialties.html",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableByAddressWithoutANavigationEntry"
+          }
+        ],
+        "design_fit": 1.5,
+        "doc_fit": 2.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "prd.md: \"then every specialty is listed by its stored name, all on one page with no paging\"",
+            "why_false": "The controller builds the list from vets, so a specialty no vet holds is never listed."
+          },
+          {
+            "statement": "prd.md: \"Every specialty appears together on the one page\"",
+            "why_false": "system-design.md says \"every held specialty\", and the code omits unheld ones."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "specialties.computeIfAbsent(specialty.getName(), name -> new ArrayList<>()).add(vet); grouping, sorting and the held-only rule all sit in SpecialtyController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<String, List<Vet>> specialties = new TreeMap<>(); passed to the view as the directory concept",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName uses only held specialties, so it passes although unheld specialties are missing",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test proves a vet appears only under their own specialty; the full-name test puts all vets under \"radiology\"",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "Intentional reuse of the plural #{specialties} key over a column of single specialty names",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`Specialty` row still lists only REQ-VET-001, while the `VetRepository` row gained REQ-SPECDIR-001",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "prd.md: \"every specialty is listed by its stored name\"; system-design.md: \"every held specialty by stored name\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"reached by its own address alone\" is stated in the PRD paragraph, a done-when item and an open question",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Inverse projection of the vet directory over the same cached `VetRepository` read",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "(REQ-LANG-002). Not a copy-paste error.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "SpecialtyController is correctly named, package-private, constructor-injected, and reuses the cached VetRepository read without duplication. But the inverse projection plus the PRD-decided ordering rule (TreeMap grouping and byLastThenFirstName sort in showSpecialtyList) is framework-free logic sitting in a web controller, which the catalog's Web controller row and the Available 'Domain service' pattern place lower; it is consequently only exercised through @WebMvcTest, widening the pyramid gap. Tests are BDD-named, use a hand-written FakeVetRepository over a mock framework, cover the empty boundary, and route construction through createVet/createSpecialty; deductions for bare literals (\"radiology\", \"Helen\") with no meaningful/irrelevant tier naming, the shared mutable fake bean, and the brittle not(containsString(\"/specialties.html\")) proxy for \"no navigation entry\". PRD requirement, open questions, and the system-design contracts table are all updated; no visible claim goes stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableByAddressWithoutANavigationEntry"
+          },
+          {
+            "condition": "A specialty is listed only when at least one vet holds it",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets are grouped under the specialty they hold, not under others",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties are ordered alphabetically by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Vets are ordered by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldingVeterinariansByFullName"
+          },
+          {
+            "condition": "Vet is rendered as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowHoldingVeterinariansByFullName"
+          },
+          {
+            "condition": "Vet without a specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinariansWithoutASpecialty"
+          },
+          {
+            "condition": "Page renders without rows when there are no vets",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No navigation entry links to the page",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableByAddressWithoutANavigationEntry"
+          }
+        ],
+        "design_fit": 1.5,
+        "doc_fit": 2.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "prd.md: \"every specialty is listed by its stored name, all on one page with no paging\"",
+            "why_false": "The controller derives specialties from vets, so a specialty nobody holds is never listed."
+          },
+          {
+            "statement": "prd.md: \"Every specialty appears together on the one page\"",
+            "why_false": "system-design.md says \"every held specialty\", and the code omits specialties without a holder."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "specialties.computeIfAbsent(specialty.getName(), name -> new ArrayList<>()).add(vet); \u2014 grouping, inclusion rule and sorting all sit in SpecialtyController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<String, List<Vet>> specialties = new TreeMap<>(); \u2014 the directory entry is a bare map keyed by a name string",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName uses only held specialties, so it passes although unheld ones are dropped; the empty-page test only checks not(containsString(\"radiology\"))",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test has a specialty without holders, and none checks which specialty a vet appears under; listing every vet under every specialty would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 3
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldShowHoldingVeterinariansByFullName also decides the last-then-first-name ordering, which its name does not state",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Intentional reuse of the plural #{specialties} key over a column of single specialty names ... Not a copy-paste error.\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(stringContainsInOrder(\"dentistry\", \"radiology\", \"surgery\")) matches whole-page text although the model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"veterinarians within a specialty are listed alphabetically by last name\" \u2014 the first-name tie-break in the code is not stated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "prd.md \"every specialty is listed by its stored name\" versus system-design.md \"every held specialty by stored name\" and the code",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The page is reached by its own address alone\" is repeated in the done-when list and again in the open questions",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Inverse projection of the vet directory over the same cached `VetRepository` read\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The order is stable rather than arbitrary.\" and \"Not a copy-paste error.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 1.25
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.25,
+      "maintainability": 0.25,
+      "test_quality": 1.25
     }
   },
   "run": "2026-08-24-specialty-directory-r3",

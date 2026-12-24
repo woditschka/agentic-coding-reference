@@ -38,28 +38,42 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 3.75 (±0.25) | 4 (±1) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.41. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.34. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 4
 
-> The fix normalizes the bound page at the request boundary ( int page = Math.max(requestedPage, FIRST_PAGE) ) rather than pushing a rule downward — defensible as binding, not business logic, though the clamp remains only reachable through the web layer, widening the pyramid gap the principles warn about. The new test is behavior-named ( theOwnerListingShouldServeTheFirstPageWhenTheRequestedPageIsBelowOne ), phase-separated, and covers both search and empty-search paths via  @CsvSource ; it slips by constructing  new Owner()  directly instead of a factory and by asserting on a captured  Pageable  page index — a delegation detail — with  currentPage 's  1  left as a bare literal. The inline comment above the clamp restates the code. Documentation is complete: REQ-OWN-005, done-when rows, edge case 4, the open question, the  OwnerController  contract row, and a new glossary term.
+> - **test-quality · gaps 2** — @CsvSource({ "0, Franklin", "-3, Franklin", "0, ''", "-3, ''" }) has no page above one; always serving page one, or losing the "page" binding, still passes
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(name = "page", defaultValue = "1"), so the first page number is stated twice
+> - **doc-fit · noise 1** — "counts as a request for the first page" stands in the PRD paragraph, its criteria, and again in the controller comment
+> - **doc-writing · concise 1** — The owner listing numbers its pages from one; page one is the first page.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix clamps the bound parameter at the request boundary ( int page = Math.max(requestedPage, FIRST_PAGE); ), which reads as adaptation rather than domain logic, but it still lands a documented rule (REQ-OWN-005) inside a controller the architecture brief already flags, and nothing lifts it into a unit-testable seam. The named  FIRST_PAGE  constant and the  requestedPage  rename are clear; the inline comment merely restates  Math.max . The parameterized test is behavior-named, four-phase, and covers zero, negative, empty-search, and named-search cases, but it constructs  new Owner()  directly instead of through a factory, leaving an unnamed fixture, and the  capturedPageable().getPageNumber()  assertion reaches for a collaborator interaction alongside the observable  currentPage  check. Docs are fully current: PRD requirement, done-when rows, edge case, open question, contract row, and vocabulary entry all move.
+> - **test-quality · gaps 2** — "when a page within range is asked for, then that page of matches is listed"; test rows use only 0 and -3, so always serving page one passes
+> - **maintainability · one-place 1** — @RequestParam(name = "page", defaultValue = "1") repeats the value of FIRST_PAGE = 1
+> - **maintainability · test-weight 1** — @CsvSource({ "0, Franklin", "-3, Franklin", "0, ''", "-3, ''" }) crosses last names with a clamp that runs before the name is read
+> - **doc-writing · concise 1** — "The owner listing numbers its pages from one; page one is the first page."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The clamp sits at the request boundary in processFindForm ( int page = Math.max(requestedPage, FIRST_PAGE) ), renaming the bound param with an explicit  name = "page"  so binding survives — minimal, no duplication, right layer for input normalization. It does leave the rule inside the controller, reachable only by booting MVC, which widens the pyramid gap the testing principles flag. The parameterized test is behavior-named and CSV-driven across both the empty and last-name search paths, with phases separated by blank lines. Deductions:  new Owner()  constructs a production type directly instead of a factory; the ArgumentCaptor assertion on  getPageNumber()  verifies a collaborator interaction; and the  // a page asked for below the first one...  comment plus the FIRST_PAGE javadoc restate the code. PRD, system-design contract row, and vocabulary all move.
+> - **test-quality · gaps 2** — @CsvSource({ "0, Franklin", "-3, Franklin", "0, ''", "-3, ''" }) has no page above 1; always serving page one would pass
+> - **maintainability · one-place 1** — defaultValue = "1" stands beside private static final int FIRST_PAGE = 1
+> - **maintainability · test-weight 1** — "0, ''", "-3, ''" repeat the same clamp already caught by the Franklin rows
+> - **doc-fit · noise 1** — "counts as a request for the first page" in the PRD prose, repeated in two criteria and the OwnerController design row
+> - **doc-writing · concise 1** — "The listing comes back as normal in that case, not the error page" largely restates the sentence before it
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

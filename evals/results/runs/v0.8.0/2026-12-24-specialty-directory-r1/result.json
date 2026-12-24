@@ -28,6 +28,50 @@
     "insertions": 589,
     "src_files_changed": 8
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4312,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-6",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The holder rule lives in an immutable record, SpecialtyDirectory.vetsHolding, with defensive copies; SpecialtyController only gathers and delegates, and types stay package-private in the vet package. Tests use hand-written in-memory repositories, shared VetTestData defaults, behavior names and a framework-free unit suite. Minor deviations: bare literals (\"radiology\", \"Helen\", \"<h2>Fachgebiete</h2>\"), regex HTML scraping in rowsOf, and overlapping unheld-specialty cases across controller, unit and repository suites. theTemplatesShouldNotLinkToTheSpecialtyDirectory scans source files rather than a seam. Maintainability is good, though the @RegisterReflection hint on the controller and the template calling vetsHolding couple view and domain by name. Docs update the PRD, contracts, package tree, glossary, cache question and open questions consistently; no stale claim is visible.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The holder rule sits in an immutable record, `SpecialtyDirectory.vetsHolding`, with defensive copies; `SpecialtyController` only gathers and delegates, and types stay package-private in `vet`. Tests are behavior-named, use hand-written in-memory repositories and shared `VetTestData` defaults, and unit-test the rule without Spring. Weaknesses: `SpecialtyControllerTest` parses HTML with regexes, mixes in a template-walking link check and a native-hint test, and repeats the unheld-specialty case; `\"Helen\"`, `\"radiology\"` and the German markup are bare literals; `theVetHoldingNoSpecialtyShouldNotAppear` overlaps the unit suite. `@RegisterReflection` on the controller and the redundant `List.copyOf(findAll())` add slight friction, though comments explain the why. PRD, system design contracts, package tree, cache question and glossary are all updated, with open questions on ordering, empty specialties and entry point recorded.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The holding rule sits in an immutable record, SpecialtyDirectory.vetsHolding, with defensive copies; SpecialtyController only gathers and delegates, and SpecialtyRepository is package-private and read-only. Unit tests cover the rule without Spring; web tests use hand-written in-memory repositories, shared named defaults and outcome-style names. Deductions: rowsOf parses HTML with regexes, German wording is a bare literal, theSpecialtyNobodyHoldsShouldStayListedWithNoHolder partly repeats the web test, two tests use separate assertThat calls, and theTemplatesShouldNotLinkToTheSpecialtyDirectory scans source files from a controller suite. Maintainability: comments mostly explain why, but the @RegisterReflection hint on the controller and a redundant List.copyOf add slight friction. PRD, system design and glossary all move together, including REQ-VET-003, contracts, cache staleness and open questions; no visible claim is left stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-24T12:23:09+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -53,45 +97,345 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4312,
+    "cost_usd": 0.8668,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 3.75,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 4.0
     },
     "model": "claude-opus-5-6",
-    "rubric": "rubric-v1.md",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The holder rule lives in an immutable record, SpecialtyDirectory.vetsHolding, with defensive copies; SpecialtyController only gathers and delegates, and types stay package-private in the vet package. Tests use hand-written in-memory repositories, shared VetTestData defaults, behavior names and a framework-free unit suite. Minor deviations: bare literals (\"radiology\", \"Helen\", \"<h2>Fachgebiete</h2>\"), regex HTML scraping in rowsOf, and overlapping unheld-specialty cases across controller, unit and repository suites. theTemplatesShouldNotLinkToTheSpecialtyDirectory scans source files rather than a seam. Maintainability is good, though the @RegisterReflection hint on the controller and the template calling vetsHolding couple view and domain by name. Docs update the PRD, contracts, package tree, glossary, cache question and open questions consistently; no stale claim is visible.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Vet holds a specialty when persisted ids match",
+            "proven_by": "theHoldersShouldBeExactlyTheVetsHoldingThatSpecialty"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theVetWithSeveralSpecialtiesShouldBeAHolderOfEachOfThem"
+          },
+          {
+            "condition": "Vet without specialty appears nowhere on the page",
+            "proven_by": "theVetHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "Specialty nobody holds stays listed with no vet",
+            "proven_by": "theSpecialtyNobodyHoldsShouldBeListedByItsNameWithNoVet"
+          },
+          {
+            "condition": "Repository returns every stored specialty, held or not",
+            "proven_by": "theSpecialtiesShouldIncludeOneThatNoVetHolds"
+          },
+          {
+            "condition": "Holder shown as first name, then last name",
+            "proven_by": "theSpecialtyRowShouldShowItsHolderByFirstNameThenLastName"
+          },
+          {
+            "condition": "Template renders every holder when a specialty has several",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties on one page without paging controls",
+            "proven_by": "theSpecialtiesBeyondOneVetListPageShouldAllBeOnThePageWithoutPagingControls"
+          },
+          {
+            "condition": "Controller reads vets unpaged",
+            "proven_by": "theSpecialtyRowShouldShowItsHolderByFirstNameThenLastName (paged fake throws)"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "theTemplatesShouldNotLinkToTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Page heading and vets column follow the reader's language",
+            "proven_by": "thePageWordingShouldFollowTheReadersLanguage"
+          },
+          {
+            "condition": "Directory methods are registered for native-image reflection",
+            "proven_by": "theDirectoryShouldBeReadableByTheTemplateInANativeImage"
+          },
+          {
+            "condition": "Directory copies its source lists defensively",
+            "proven_by": "theDirectoryShouldKeepItsContentsWhenTheSourceListsChange"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "PetClinicRuntimeHints \u2014 GraalVM native-image reflection and resource hints",
+            "why_false": "A reflection hint now also sits on SpecialtyController through @RegisterReflection, so this class is no longer the only home of such hints."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "<div th:each=\"vet : ${directory.vetsHolding(specialty)}\" \u2014 every page test stores at most one vet; rendering several holders is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(page).contains(\"<h2>Fachgebiete</h2>\", \"<th>Tier\u00e4rzte</th>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyNobodyHoldsShouldStayListedWithNoHolder and theSpecialtyNobodyHoldsShouldBeListedByItsNameWithNoVet prove the same rule at two levels",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "PetClinicRuntimeHints \u2014 GraalVM native-image reflection and resource hints",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"results are not cached\"; \"specialties from the database\"; \"The specialty directory reads specialties uncached\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "// The two can come from separate reads, so only the persisted id matches them",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The holder rule sits in an immutable record, `SpecialtyDirectory.vetsHolding`, with defensive copies; `SpecialtyController` only gathers and delegates, and types stay package-private in `vet`. Tests are behavior-named, use hand-written in-memory repositories and shared `VetTestData` defaults, and unit-test the rule without Spring. Weaknesses: `SpecialtyControllerTest` parses HTML with regexes, mixes in a template-walking link check and a native-hint test, and repeats the unheld-specialty case; `\"Helen\"`, `\"radiology\"` and the German markup are bare literals; `theVetHoldingNoSpecialtyShouldNotAppear` overlaps the unit suite. `@RegisterReflection` on the controller and the redundant `List.copyOf(findAll())` add slight friction, though comments explain the why. PRD, system design contracts, package tree, cache question and glossary are all updated, with open questions on ordering, empty specialties and entry point recorded.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "theSpecialtyRowShouldShowItsHolderByFirstNameThenLastName"
+          },
+          {
+            "condition": "vetsHolding keeps only vets holding the given specialty",
+            "proven_by": "theHoldersShouldBeExactlyTheVetsHoldingThatSpecialty"
+          },
+          {
+            "condition": "Specialties match by persisted id, not by instance",
+            "proven_by": "theHoldersShouldBeExactlyTheVetsHoldingThatSpecialty"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theVetWithSeveralSpecialtiesShouldBeAHolderOfEachOfThem"
+          },
+          {
+            "condition": "Vet without a specialty does not appear on the page",
+            "proven_by": "theVetHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "Unheld specialty stays listed with no vet",
+            "proven_by": "theSpecialtyNobodyHoldsShouldBeListedByItsNameWithNoVet"
+          },
+          {
+            "condition": "Repository returns every stored specialty, unheld ones included",
+            "proven_by": "theSpecialtiesShouldIncludeOneThatNoVetHolds"
+          },
+          {
+            "condition": "Template renders the holder as first name, then last name",
+            "proven_by": "theSpecialtyRowShouldShowItsHolderByFirstNameThenLastName"
+          },
+          {
+            "condition": "All specialties render on one page without paging controls",
+            "proven_by": "theSpecialtiesBeyondOneVetListPageShouldAllBeOnThePageWithoutPagingControls"
+          },
+          {
+            "condition": "Controller reads vets unpaged",
+            "proven_by": "theSpecialtyRowShouldShowItsHolderByFirstNameThenLastName (paged fake throws)"
+          },
+          {
+            "condition": "SpecialtyDirectory copies its source lists defensively",
+            "proven_by": "theDirectoryShouldKeepItsContentsWhenTheSourceListsChange"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "theTemplatesShouldNotLinkToTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Page heading and vet column header are localized",
+            "proven_by": "thePageWordingShouldFollowTheReadersLanguage"
+          },
+          {
+            "condition": "Reflection hint registered for SpecialtyDirectory methods",
+            "proven_by": "theDirectoryShouldBeReadableByTheTemplateInANativeImage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "PetClinicRuntimeHints \u2014 GraalVM native-image reflection and resource hints",
+            "why_false": "It is no longer the only home of reflection hints: SpecialtyController now registers one through @RegisterReflection."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "assertThat(page).contains(\"<h2>Fachgebiete</h2>\", \"<th>Tier\u00e4rzte</th>\"); TABLE_ROW = Pattern.compile(\"<tr>(.*?)</tr>\", Pattern.DOTALL)",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyNobodyHoldsShouldStayListedWithNoHolder and theSpecialtyNobodyHoldsShouldBeListedByItsNameWithNoVet prove the same rule at two levels",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "PetClinicRuntimeHints         \u2014 GraalVM native-image reflection and resource hints",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A specialty that no veterinarian holds is still listed\" recurs in the PRD open question and the SpecialtyDirectory contract row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "// The two can come from separate reads, so only the persisted id matches them",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The holding rule sits in an immutable record, SpecialtyDirectory.vetsHolding, with defensive copies; SpecialtyController only gathers and delegates, and SpecialtyRepository is package-private and read-only. Unit tests cover the rule without Spring; web tests use hand-written in-memory repositories, shared named defaults and outcome-style names. Deductions: rowsOf parses HTML with regexes, German wording is a bare literal, theSpecialtyNobodyHoldsShouldStayListedWithNoHolder partly repeats the web test, two tests use separate assertThat calls, and theTemplatesShouldNotLinkToTheSpecialtyDirectory scans source files from a controller suite. Maintainability: comments mostly explain why, but the @RegisterReflection hint on the controller and a redundant List.copyOf add slight friction. PRD, system design and glossary all move together, including REQ-VET-003, contracts, cache staleness and open questions; no visible claim is left stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory page",
+            "proven_by": "theSpecialtyNobodyHoldsShouldBeListedByItsNameWithNoVet"
+          },
+          {
+            "condition": "Vet is a holder when a held specialty's id matches",
+            "proven_by": "theHoldersShouldBeExactlyTheVetsHoldingThatSpecialty"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theVetWithSeveralSpecialtiesShouldBeAHolderOfEachOfThem"
+          },
+          {
+            "condition": "Vet holding no specialty appears under none",
+            "proven_by": "theVetHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "Specialty nobody holds is still listed, with no vet",
+            "proven_by": "theSpecialtyNobodyHoldsShouldBeListedByItsNameWithNoVet"
+          },
+          {
+            "condition": "Holder rendered as first name, then last name",
+            "proven_by": "theSpecialtyRowShouldShowItsHolderByFirstNameThenLastName"
+          },
+          {
+            "condition": "All specialties on one page, without paging controls",
+            "proven_by": "theSpecialtiesBeyondOneVetListPageShouldAllBeOnThePageWithoutPagingControls"
+          },
+          {
+            "condition": "Vets are read unpaged",
+            "proven_by": "theSpecialtyRowShouldShowItsHolderByFirstNameThenLastName (paged fake throws)"
+          },
+          {
+            "condition": "Repository returns specialties that no vet holds",
+            "proven_by": "theSpecialtiesShouldIncludeOneThatNoVetHolds"
+          },
+          {
+            "condition": "Directory defensively copies both source lists",
+            "proven_by": "theDirectoryShouldKeepItsContentsWhenTheSourceListsChange"
+          },
+          {
+            "condition": "No template links to the directory page",
+            "proven_by": "theTemplatesShouldNotLinkToTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Headings follow the selected language",
+            "proven_by": "thePageWordingShouldFollowTheReadersLanguage"
+          },
+          {
+            "condition": "Reflection hint registered for directory methods",
+            "proven_by": "theDirectoryShouldBeReadableByTheTemplateInANativeImage"
+          },
+          {
+            "condition": "Layout receives menu key 'specialties'",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "assertThat(rowsOf(page)).hasSize(SPECIALTY_COUNT); all 25 specialties share one name, so only the count is checked",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "@RegisterReflection(classes = SpecialtyDirectory.class, ...) on the controller, explained only by a comment, while PetClinicRuntimeHints is the documented home of hints",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(page).contains(\"<h2>Fachgebiete</h2>\", \"<th>Tier\u00e4rzte</th>\"); rows parsed with Pattern.compile(\"<tr>(.*?)</tr>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyNobodyHoldsShouldStayListedWithNoHolder and theSpecialtyNobodyHoldsShouldBeListedByItsNameWithNoVet prove the same rule at two levels",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A specialty that no veterinarian holds is still listed\" stands in the PRD edge case, the PRD open question and the SpecialtyDirectory contract row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The two can come from separate reads, so only the persisted id matches them\" leaves \"The two\" without a named referent",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"listing of every Specialty the clinic knows ... Relationships: The Specialty directory lists every Specialty\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 1.0
     }
   },
   "run": "2026-12-24-specialty-directory-r1",

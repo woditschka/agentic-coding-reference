@@ -27,6 +27,51 @@
     "insertions": 546,
     "src_files_changed": 7
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.9843,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is idiomatic: `SpecialtyDirectory` is an immutable record read model that keeps grouping/sorting out of `SpecialtyController`, whose mapping only binds nothing, delegates to `SpecialtyDirectory.of(...)` and selects `vets/specialtyList` \u2014 no new controller rule; `SpecialtyRepository` follows the read-only repository pattern, and all three types stay package-private. Unit tests read as specifications: behavior names, blank-line phases, counter-based factories (`createASpecialty`, `createAVeterinarian`), whole-object equality, no mock framework, hand-written doubles in `Repositories`. Weaker spots: `theSpecialtyDirectoryShouldCarryStandardNavigation` asserts layout links the test doesn't own; `PetClinicIntegrationTests.theSpecialtyDirectoryShouldListSeededHolderUnderSeededSpecialty` couples to a whitespace regex over markup and runs phases unseparated. Docs move everywhere the change touches: prd REQ-VET-003, vocabulary entries, contracts table, package line, Scale and Load.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is idiomatic: `SpecialtyController` only binds nothing, delegates, and names a view, while grouping and ordering sit in the immutable `SpecialtyDirectory` record (List.copyOf in both canonical constructors), with a read-only `SpecialtyRepository` behind the repository pattern and package-private visibility throughout. `SpecialtyDirectoryTests` reads as specification: factory methods, `SOME_`/role-named constants, blank-line phases, whole-object equality against a constructed `SpecialtyDirectory`, plus empty/multi-hold/tie boundaries; controller doubles are hand-written `@TestConfiguration` beans, not framework stubs. Deductions: assertions bind to markup (`\"<td>\" + text + \"</td>\"`, the `containsPattern(\"<td>radiology</td>\\\\s*<td>...\")` regex in PetClinicIntegrationTests), the new integration test has no phase separation and uses local `seededSpecialty` rather than constants, and `theSpecialtyDirectoryShouldCarryStandardNavigation` asserts layout links this page does not own. Docs move everywhere the change touches: PRD REQ-VET-003, contracts rows, package structure, vocabulary, open questions.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Grouping and ordering live in the immutable `SpecialtyDirectory` record (SpecialtyDirectory.java:31-63), leaving `SpecialtyController.showSpecialtyDirectory` to bind nothing and select a view \u2014 catalog-conformant, constructor-injected, package-private. Minor drift: `SpecialtyRepository` is a Repository for a lookup value, not an aggregate root. `SpecialtyDirectoryTests` reads as specification: BDD names, factories, generated ids, whole-record equality, no phase comments. Knocks: `createASpecialty`/`createAVeterinarian` are duplicated in SpecialtyControllerTests.java:104-119 instead of shared vocabulary; `theSpecialtyDirectoryShouldCarryStandardNavigation` asserts the layout fragment's links, behavior it doesn't own; the new PetClinicIntegrationTests case (lines 66-74) glues all phases together behind a whitespace-sensitive regex. `SPECIALTY_ORDER.thenComparing(Specialty::getId)` NPEs on an unsaved specialty. Docs move everywhere visible: REQ-VET-003 with done-when and edge cases, contracts table, package structure, scale row, two vocabulary entries, two open questions.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-29T16:53:22+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,46 +96,403 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.9843,
+    "cost_usd": 0.5321,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 3.75,
+      "doc_writing": 2.25,
+      "maintainability": 2.75,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is idiomatic: `SpecialtyDirectory` is an immutable record read model that keeps grouping/sorting out of `SpecialtyController`, whose mapping only binds nothing, delegates to `SpecialtyDirectory.of(...)` and selects `vets/specialtyList` \u2014 no new controller rule; `SpecialtyRepository` follows the read-only repository pattern, and all three types stay package-private. Unit tests read as specifications: behavior names, blank-line phases, counter-based factories (`createASpecialty`, `createAVeterinarian`), whole-object equality, no mock framework, hand-written doubles in `Repositories`. Weaker spots: `theSpecialtyDirectoryShouldCarryStandardNavigation` asserts layout links the test doesn't own; `PetClinicIntegrationTests.theSpecialtyDirectoryShouldListSeededHolderUnderSeededSpecialty` couples to a whitespace regex over markup and runs phases unseparated. Docs move everywhere the change touches: prd REQ-VET-003, vocabulary entries, contracts table, package line, Scale and Load.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Specialties sorted by name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersByName"
+          },
+          {
+            "condition": "Equal specialty names ordered by persisted id",
+            "proven_by": "theSpecialtyDirectoryShouldBreakNameTiesByPersistedId"
+          },
+          {
+            "condition": "Holders sorted by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersByName"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty list and stays listed",
+            "proven_by": "theSpecialtyDirectoryShouldListSpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "Veterinarian without specialty appears nowhere",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Veterinarian appears under each specialty held",
+            "proven_by": "theSpecialtyDirectoryShouldListVeterinarianUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Holders paired with specialties by id, not by instance",
+            "proven_by": "theSpecialtyDirectoryShouldPairHoldersWithSpecialtiesByPersistedId"
+          },
+          {
+            "condition": "Record constructors copy their lists defensively",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET /specialties.html renders the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByNameOnOnePage"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Template nests holders under their own specialty",
+            "proven_by": "theSpecialtyDirectoryShouldListSeededHolderUnderSeededSpecialty"
+          },
+          {
+            "condition": "All specialties on one page, however many exist",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No navigation entry or link leads to the page",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "holders grouped in memory by specialty identity, then sorted",
+            "why_false": "holdersBySpecialtyId sorts the veterinarians first and then groups them; nothing is sorted after grouping."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByNameOnOnePage: not(containsString(PAGINATION_PARAMETER)) with only two specialties; a page size of five would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "\"no navigation entry or link from another page leads to it\" has no test; the defensive List.copyOf calls are unproven too",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "containsPattern(\"<td>\" + seededSpecialty + \"</td>\\\\s*<td>\\\\s*<ul[^>]*>...\"); renderedCell, renderedListItem and href constants also match raw markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListSeededHolderUnderSeededSpecialty proves specialty and full-name rendering again, already covered in SpecialtyControllerTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"holders grouped in memory by specialty identity, then sorted\", while the code sorts vets before grouping",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"last-name, then first-name order\" stands in the PRD edge case, the design contracts row and the Entry Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Both sets loaded whole, veterinarians through the vet cache; holders grouped in memory by specialty identity, then sorted. Simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"**Hot paths:** none recorded.\" \"**Limits:** none recorded.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Shared read-mostly; the application has no write path for either set\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Design overview carries \"six veterinarians and three specialties\", the grouping algorithm, and \"so the persistence-entity exception does not cover it\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is idiomatic: `SpecialtyController` only binds nothing, delegates, and names a view, while grouping and ordering sit in the immutable `SpecialtyDirectory` record (List.copyOf in both canonical constructors), with a read-only `SpecialtyRepository` behind the repository pattern and package-private visibility throughout. `SpecialtyDirectoryTests` reads as specification: factory methods, `SOME_`/role-named constants, blank-line phases, whole-object equality against a constructed `SpecialtyDirectory`, plus empty/multi-hold/tie boundaries; controller doubles are hand-written `@TestConfiguration` beans, not framework stubs. Deductions: assertions bind to markup (`\"<td>\" + text + \"</td>\"`, the `containsPattern(\"<td>radiology</td>\\\\s*<td>...\")` regex in PetClinicIntegrationTests), the new integration test has no phase separation and uses local `seededSpecialty` rather than constants, and `theSpecialtyDirectoryShouldCarryStandardNavigation` asserts layout links this page does not own. Docs move everywhere the change touches: PRD REQ-VET-003, contracts rows, package structure, vocabulary, open questions.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByNameOnOnePage"
+          },
+          {
+            "condition": "Specialties sorted by name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersByName"
+          },
+          {
+            "condition": "Specialty name ties broken by persisted id",
+            "proven_by": "theSpecialtyDirectoryShouldBreakNameTiesByPersistedId"
+          },
+          {
+            "condition": "Holders sorted by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersByName"
+          },
+          {
+            "condition": "Holders grouped by specialty id, not by instance",
+            "proven_by": "theSpecialtyDirectoryShouldPairHoldersWithSpecialtiesByPersistedId"
+          },
+          {
+            "condition": "Veterinarian with several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListVeterinarianUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Veterinarian without specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Unheld specialty falls back to an empty holder list",
+            "proven_by": "theSpecialtyDirectoryShouldListSpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "Template renders first name, space, last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Repository returns stored specialties matched to stored veterinarians",
+            "proven_by": "theSpecialtyDirectoryShouldListSeededHolderUnderSeededSpecialty"
+          },
+          {
+            "condition": "All specialties on one page, however many exist",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No navigation entry or link leads to the page",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "holders grouped in memory by specialty identity, then sorted",
+            "why_false": "holdersBySpecialtyId sorts the veterinarians with HOLDER_ORDER first and groups them afterwards."
+          },
+          {
+            "statement": "CacheConfiguration row: Implements REQ-VET-001",
+            "why_false": "The specialty directory also reads veterinarians through the vet cache; the VetRepository row gained REQ-VET-003, this row did not."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "ListEverySpecialtyByNameOnOnePage: not(containsString(PAGINATION_PARAMETER)) with only two specialties; a page-size limit would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldCarryStandardNavigation checks existing links only; no test asserts that no link to /specialties.html exists",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "containsPattern(\"<td>\" + seededSpecialty + \"</td>\\\\s*<td>\\\\s*<ul[^>]*>...\"); also renderedCell, renderedListItem and href strings",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName and the integration test both prove \"Helen Leary\" rendered in a list item",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "`CacheConfiguration` | Enables caching and declares the vet cache through the JCache API | ... | REQ-VET-001",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "holders grouped in memory by specialty identity, then sorted",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"It pairs veterinarians with specialties by persisted identity\" recurs in the Scale and Load row and the code comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Relationships: Read by Veterinarian; the Specialty directory reads the same records by Specialty.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Simplest readable form",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "the seed data holds six veterinarians and three specialties; grouped in memory by specialty identity; so the persistence-entity exception does not cover it",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Grouping and ordering live in the immutable `SpecialtyDirectory` record (SpecialtyDirectory.java:31-63), leaving `SpecialtyController.showSpecialtyDirectory` to bind nothing and select a view \u2014 catalog-conformant, constructor-injected, package-private. Minor drift: `SpecialtyRepository` is a Repository for a lookup value, not an aggregate root. `SpecialtyDirectoryTests` reads as specification: BDD names, factories, generated ids, whole-record equality, no phase comments. Knocks: `createASpecialty`/`createAVeterinarian` are duplicated in SpecialtyControllerTests.java:104-119 instead of shared vocabulary; `theSpecialtyDirectoryShouldCarryStandardNavigation` asserts the layout fragment's links, behavior it doesn't own; the new PetClinicIntegrationTests case (lines 66-74) glues all phases together behind a whitespace-sensitive regex. `SPECIALTY_ORDER.thenComparing(Specialty::getId)` NPEs on an unsaved specialty. Docs move everywhere visible: REQ-VET-003 with done-when and edge cases, contracts table, package structure, scale row, two vocabulary entries, two open questions.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByNameOnOnePage"
+          },
+          {
+            "condition": "Specialties sorted by name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersByName"
+          },
+          {
+            "condition": "Equal specialty names ordered by persisted id",
+            "proven_by": "theSpecialtyDirectoryShouldBreakNameTiesByPersistedId"
+          },
+          {
+            "condition": "Holders sorted by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersByName"
+          },
+          {
+            "condition": "Holders matched to specialties by id, not by instance",
+            "proven_by": "theSpecialtyDirectoryShouldPairHoldersWithSpecialtiesByPersistedId"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty list",
+            "proven_by": "theSpecialtyDirectoryShouldListSpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "Veterinarian holding no specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Veterinarian holding several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListVeterinarianUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Template renders first name, space, last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Template renders each holder in its own specialty's row",
+            "proven_by": "theSpecialtyDirectoryShouldListSeededHolderUnderSeededSpecialty"
+          },
+          {
+            "condition": "All specialties on one page, however many exist",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No navigation entry or link leads to the page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Directory and entry lists are defensively copied",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 2.25,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "ListEverySpecialtyByNameOnOnePage: not(containsString(PAGINATION_PARAMETER)) with only two specialties; a page limit above two would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test proves \"no navigation entry or link from another page leads to it\"; List.copyOf copies are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "containsPattern(\"<td>\" + seededSpecialty + \"</td>\\\\s*<td>\\\\s*<ul[^>]*>...\"); also renderedCell, renderedListItem and href strings match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName repeats the \"Helen Leary\" rendering check in PetClinicIntegrationTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Pairing by identity stands in the invariants paragraph, the Scale and Load row, and the comment \"Keyed by id, not by instance\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Relationships: Read by Veterinarian; the Specialty directory reads the same records by Specialty.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Staff can also read the directory the other way round.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Simplest readable form",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "the seed data holds six veterinarians and three specialties; \"so the persistence-entity exception does not cover it\"; \"`Specialty` defines no equality of its own\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.5,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-09-29-specialty-directory-r1",

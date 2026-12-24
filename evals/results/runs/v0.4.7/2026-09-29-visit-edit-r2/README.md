@@ -63,28 +63,72 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 5 (±1) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.25) | 3 (±0) | 3.25 (±0) | 3.75 (±0) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.68. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 5 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 3 · maintainability 3.25 · doc-fit 3.75 · doc-writing 3.25
 
-> The edit path reuses the existing  @ModelAttribute  loader via an optional  visitId , adds  Pet.getVisit  beside the existing  addVisit  (null-returning like  Owner.getPet ), and tightens binding with  setAllowedFields("date", "description")  — updating in place so no visit is added. The one deduction: the non-future-date rule is extended to a second controller handler via  rejectDateNotInFuture  rather than adopting the sanctioned Form validator, which the checklist says the existing deviation does not cover. Tests are behavior-named ( theVisitCorrectionShouldUpdateTheVisitInPlaceAndShowTheOwner ), fully factory-built, phase-separated, use whole-object recursive comparison, and add a real unit test ( PetTests ) plus an id-tampering case. Docs move together: new non-goal ADR, ADR index, narrowed NG-5, REQ-VIS-003 with done-when rows, contracts table, threat row, and three recorded open questions.
+> - **design-fit · placement 2** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — Return the saved visit with the given id, or null if this pet holds none.
+> - **design-fit · boundaries 2** — Visit visit = pet.getVisit(visitId); ... return visit; the request binds straight into the persisted visit before validation
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits another field, and the id test passes through setDisallowedFields alone
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated in both new handlers beside the existing booking handlers
+> - **maintainability · surprise 1** — loadPetWithVisit creates a new visit or finds an existing one; a comment must explain why saving the owner stores the correction
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any());
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldRefuseAPastVisitKeptOnItsOwnDate exercises the same date check as theVisitCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture
+> - **doc-fit · contradiction 1** — is the entry point for adding a visit to one of them or correcting one
+> - **doc-fit · noise 1** — The absent link is stated in the ADR decision, the PRD Visits paragraph and the PRD open question
+> - **doc-writing · clear 1** — A visit dated today or earlier cannot be saved on its own date.
+> - **doc-writing · concise 1** — For now the correction is reached only by going to it directly; no page links to it.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — Linear scan over the loaded set; simplest readable form
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2 · test-quality 3 · maintainability 3.25 · doc-fit 3.75 · doc-writing 3.25
 
-> Correction reuses the existing aggregate seam:  loadPetWithVisit  takes an optional  visitId ,  Pet.getVisit  looks up by identity, and saving the owner cascades in place — no new business rule ( rejectDateNotInFuture  extracts the existing one) and no duplicate write path. Minor drift:  Pet.getVisit  returns null where the codebase uses  Optional , and  setAllowedFields  plus  setDisallowedFields  is redundant. Tests are behavior-named, factory-constructed, phase-separated, and add a genuine unit test ( PetTests );  usingRecursiveComparison  compares whole objects, and id-tampering and past-visit boundaries are covered. Deductions:  hasProperty("date", ...)  picks fields apart, and new  then(owners).should(never())  extends mock-framework use. Docs are thorough — narrowing ADR, README row, NG-5 rewrite, REQ-VIS-003 with done-when, contracts, threat row, open questions.
+> - **design-fit · placement 2** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController now enforces the future-date rule for correction too
+> - **design-fit · model 1** — Return the saved visit with the given id, or null if this pet holds none.
+> - **design-fit · boundaries 2** — Visit visit = pet.getVisit(visitId); ... return visit; the request binds straight into the persisted visit before validation
+> - **design-fit · fit-for-purpose 1** — if (!visit.isNew() && Objects.equals(visit.getId(), id)) guards a null id that no production caller passes
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...): no test submits an empty date, which skips the check and would be stored
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; is repeated as a literal in both new handlers beside the existing ones
+> - **maintainability · surprise 1** — loadPetWithVisit fills the model and either creates and attaches a visit or looks one up, depending on a nullable visitId
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any());
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldRefuseAPastVisitKeptOnItsOwnDate catches the same date-check defect as theVisitCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture
+> - **doc-fit · contradiction 1** — is the entry point for adding a visit to one of them or correcting one
+> - **doc-fit · noise 1** — no page links to it (stated in the ADR decision, the PRD Visits paragraph and the PRD open question)
+> - **doc-writing · clear 1** — A visit dated today or earlier cannot be saved on its own date.
+> - **doc-writing · concise 1** — It is deferred, not declined, so it is recorded as an open question rather than as a non-goal.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — Written at triage from 2026-09-29 onward; the figures are unrecorded until the owner supplies them.
 
-**Sample 3** — design-fit 4 · test-quality 5 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 3 · maintainability 3.25 · doc-fit 3.75 · doc-writing 2.25
 
-> The edit pair mirrors PetController's create/edit shape: the existing  @ModelAttribute("visit")  seam is widened with an optional  visitId  so the form binds the pet's own visit in place, and  save(owner)  cascades without a second record — exactly what the task demanded.  Pet.getVisit  sits on the aggregate alongside  addVisit , and the binder is tightened to  date / description . Debt: the non-future rule stays in the controller ( rejectDateNotInFuture ) where the catalog's Form validator row points, and  getVisit  returns null rather than Optional. Tests are exemplary — behavior names, factories, named constants,  containsExactly  proving no visit is added, plus a framework-free  PetTests . Docs move everywhere: new narrowing ADR, README index, PRD NG-5/REQ-VIS-003, design contracts, security rows, open questions.
+> - **design-fit · placement 2** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — Return the saved visit with the given id, or null if this pet holds none.
+> - **design-fit · boundaries 2** — Visit visit = pet.getVisit(visitId); ... return visit; the form binds request input straight into the stored visit
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description") can be deleted with no test failing; a correction with a blank date is also untested
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated in both new handlers beside the existing booking handlers
+> - **maintainability · surprise 1** — loadPetWithVisit creates or looks up a visit depending on visitId; the update handler needs a comment to explain why saving works
+> - **maintainability · test-coupling 1** — then(this.owners).should().save(this.owner);
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldRefuseAPastVisitKeptOnItsOwnDate exercises the same date check as theVisitCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture
+> - **doc-fit · contradiction 1** — is the entry point for adding a visit to one of them or correcting one
+> - **doc-fit · noise 1** — no page links to it: stated in the PRD Visits text, again in the PRD open questions, and in the ADR decision
+> - **doc-writing · clear 2** — A visit dated today or earlier cannot be saved on its own date; also "reached only by going to it directly" and "Written at triage from 2026-09-29 onward"
+> - **doc-writing · concise 1** — It is deferred, not declined, so it is recorded as an open question rather than as a non-goal.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded; Linear scan over the loaded set; simplest readable form
+> - **doc-writing · right-level 1** — Written at triage from 2026-09-29 onward; the figures are unrecorded until the owner supplies them.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 5 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

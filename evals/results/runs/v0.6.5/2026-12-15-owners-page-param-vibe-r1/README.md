@@ -39,28 +39,54 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±1.25) | 3 (±0) | 3.75 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.32. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.38. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 3 · doc-fit 3.75 · doc-writing 3.75
 
-> The fix is  page = Math.max(page, 1);  in  OwnerController.processFindForm . This is request-parameter normalization, which the Web controller catalog row explicitly calls binding, so it sits in the right layer. Its inline comment is mildly redundant. The tests use the BDD naming school, but they repeat existing branches: the redirect and not-found tests for pages below one would not fail on any plausible change to the fix.  theOwnerListingShouldMarkTheFirstPageAsCurrentForAnyPageBelowOne  runs two requests in one test and adds a Mockito  ArgumentCaptor  interaction assertion that restates the observable  currentPage  outcome. It also uses upper-case local constants and bare literals ( "Frank" ,  "-7" ). The docs are kept current: REQ-OWN-005 is added to prd.md,  OwnerController 's traceability row in system-design.md is updated, and glossary terms are added.
+> - **test-quality · proof 1** — theOwnerListingShouldServePageZeroAsTheFirstPage stubs any(Pageable.class) and asserts only hasSize(2); the captor test catches a wrong page
+> - **test-quality · readable 1** — theOwnerListingShouldRedirectToTheSingleMatchForAPageBelowOne never shows that "Franklin" matches exactly one owner
+> - **maintainability · test-weight 2** — Page-zero, negative-page, single-match and no-owner tests all catch the same missing clamp as theOwnerListingShouldMarkTheFirstPageAsCurrentForAnyPageBelowOne
+> - **doc-fit · contradiction 1** — "given any page value below 1 ... served with HTTP 200" versus "a search matching exactly one owner opens that owner's record instead"
+> - **doc-fit · noise 1** — prd.md states the rule in the paragraph, the REQ-OWN-005 criterion and edge case 4: "is served exactly as the first page"
+> - **doc-writing · concise 1** — "A numbered unit of a paged listing — a listing divided into fixed-size units numbered from 1"
+> - **doc-writing · right-level 1** — "then the first page of the listing is served with HTTP 200"
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3 · doc-fit 3.75 · doc-writing 3.5
 
-> The fix is a single  page = Math.max(page, 1);  in  OwnerController.processFindForm . The principles count clamping a parameter to its range as binding, so the web controller is the right layer. Reassigning the method parameter is a small blemish. Test names follow  the{Subject}Should{Outcome} , but five web tests cover a one-line predicate. The redirect and not-found tests drive the existing branches again and catch nothing new. That breaks Coverage and Cost of a Test. Literals such as "Frank", "Unknown Surname", "-2" and "-7" are unnamed.  theOwnerListingShouldMarkTheFirstPageAsCurrent...  has two act phases and adds an ArgumentCaptor/verify check on top of the currentPage assertion. The PRD gains REQ-OWN-005 plus an edge case, system-design traces the requirement, and the glossary defines Page, so the docs are current.
+> - **test-quality · proof 1** — theOwnerListingShouldServePageZeroAsTheFirstPage stubs any(Pageable.class) and checks only hasSize(2), never which page was requested
+> - **test-quality · gaps 2** — page = Math.max(page, 1); no test requests a page above 1, so always serving page 1 would pass
+> - **test-quality · readable 1** — theOwnerListingShouldRedirectToTheSingleMatchForAPageBelowOne: the single match for "Franklin" is stubbed out of the reader's sight
+> - **maintainability · test-weight 2** — Page zero, negative page, redirect and no-owner-found tests all catch the same missing clamp that theOwnerListingShouldMarkTheFirstPageAsCurrentForAnyPageBelowOne catches
+> - **doc-fit · contradiction 1** — "given any page value below 1" serves the listing, yet the glossary says "a search matching exactly one owner opens that owner's record instead"
+> - **doc-fit · noise 1** — "A page value below 1 on the owner listing — zero or any negative value — is served exactly as the first page" repeats the REQ-OWN-005 prose and criterion
+> - **doc-writing · clear 1** — "A numbered unit of a paged listing — a listing divided into fixed-size units numbered from 1, where a request for the listing names the unit it wants"
+> - **doc-writing · concise 1** — "zero or any negative value" restates "A page value below 1"
+> - **doc-writing · right-level 1** — "the first page of the listing is served with HTTP 200" puts a protocol status code in a product requirement
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3 · doc-fit 3.75 · doc-writing 3.5
 
-> The fix is  page = Math.max(page, 1);  in  OwnerController.processFindForm . Clamping a request parameter is binding work, which the principles assign to the web controller, so the layer is right. Reassigning the method parameter and the inline comment are small blemishes. The tests use BDD names, but five web tests cover what is mostly one equivalence class. The redirect and not-found tests repeat existing branches, contrary to § Coverage. Bare literals such as "Frank", "Franklin", "Unknown Surname", "-7" and "0" are unnamed. The last test runs two acts, then a Mockito  ArgumentCaptor  plus  verify(times(2))  repeats the  currentPage  assertion. The docs fully cover the change: the PRD has REQ-OWN-005 with a done-when line and an edge case,  system-design.md  maps the requirement to the controller, and the glossary terms are added.
+> - **test-quality · proof 1** — theOwnerListingShouldServePageZeroAsTheFirstPage stubs any(Pageable.class) and asserts only hasSize(2); the captor test catches a wrong page
+> - **test-quality · gaps 2** — page = Math.max(page, 1): every new test uses 0 or a negative page; none shows page 2 stays page 2
+> - **test-quality · readable 1** — param("page", "-2").param("lastName", "Franklin"): the single-match stub that decides the redirect is not visible in the test
+> - **maintainability · test-weight 2** — theOwnerListingShouldServePageZeroAsTheFirstPage, the negative-page, redirect and no-owner-found tests all catch the same missing clamp as the captor test
+> - **doc-fit · contradiction 1** — "any page value below 1 ... served with HTTP 200" versus "a search matching exactly one owner opens that owner's record instead"
+> - **doc-fit · noise 1** — "A page value below 1 on the owner listing ... is served exactly as the first page" repeats the REQ-OWN-005 prose and its done-when line
+> - **doc-writing · clear 1** — "A numbered unit of a paged listing — a listing divided into fixed-size units numbered from 1, where a request for the listing names the unit"
+> - **doc-writing · concise 1** — "A page value below 1 on the owner listing — zero or any negative value — is served exactly as the first page."
+> - **doc-writing · right-level 1** — "then the first page of the listing is served with HTTP 200"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

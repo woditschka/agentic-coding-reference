@@ -15,6 +15,51 @@
     "insertions": 208,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3636,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The work is placed in the existing vet package, controller and repository. However, `showSpecialtyList` groups vets by specialty ID inside the controller. That is a decision over domain state, which the Logic Placement rules send to a domain service or mapper. `findSpecialties` reuses the \"vets\" cache with the magic key `'specialties'`, which hides a coupling to `findAll()`'s default key. Test names follow `the{Subject}Should{Outcome}`. But the tests stub with Mockito, use a parameterized `aSpecialty(id, name)` helper and bare literals (\"radiology\"), check HTML with regexes, and count occurrences inside a lambda. Several tests repeat the same containsString checks. The PRD, NG-10 ADR, ADR index, contracts table, scale row and glossary are all updated consistently.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The feature sits in the vet package with a package-private controller, which fits the structure. But VetController.showSpecialtyList builds the vet-by-specialty grouping inside the bean, which the Logic Placement table assigns to a mapper or domain service. findSpecialties is a Specialty query on VetRepository and reuses the \"vets\" cache under a magic 'specialties' key. The tests have behavior names but repeat each other: the dentistry/radiology/surgery containsString checks appear twice, and the regexes run over raw HTML. One test counts occurrences with split inside a lambda. Mystery literals such as \"Helen Leary\" and \"radiology\" remain, and the shared Mockito stubs stay. The PRD, ADR, system-design and glossary are updated. The CacheConfiguration row still says it declares only the veterinarian cache.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 2,
+          "doc_fit": 4,
+          "maintainability": 2,
+          "rationale": "The grouping decision sits inside `VetController.showSpecialtyList` (the `flatMap`/`groupingBy` pipeline). The Logic Placement table sends that work to a mapper or domain service. `findSpecialties()` is added to `VetRepository`, which breaks the rule of one repository per aggregate that loads only that aggregate. It also reuses the `vets` cache with a hand-written `key = \"'specialties'\"` so it doesn't collide with `findAll()`, which ties the two reads together in a way the next contributor can't see. The tests use BDD names but stub with Mockito, contain bare literals (\"radiology\", \"Helen Leary\"), match brittle HTML regexes, and count by `split` inside a lambda. Two tests repeat the same three `containsString` checks. The PRD, ADR, ubiquitous language and contracts rows were updated. Only the CacheConfiguration row is stale: it still says it declares only the veterinarian cache.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 1,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-16T03:07:48+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -42,46 +87,486 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3636,
+    "cost_usd": 0.5002,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 1.5,
+      "doc_fit": 2.25,
+      "doc_writing": 3.5,
+      "maintainability": 2.0,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The work is placed in the existing vet package, controller and repository. However, `showSpecialtyList` groups vets by specialty ID inside the controller. That is a decision over domain state, which the Logic Placement rules send to a domain service or mapper. `findSpecialties` reuses the \"vets\" cache with the magic key `'specialties'`, which hides a coupling to `findAll()`'s default key. Test names follow `the{Subject}Should{Outcome}`. But the tests stub with Mockito, use a parameterized `aSpecialty(id, name)` helper and bare literals (\"radiology\"), check HTML with regexes, and count occurrences inside a lambda. Several tests repeat the same containsString checks. The PRD, NG-10 ADR, ADR index, contracts table, scale row and glossary are all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Vets are grouped by specialty id, not by instance identity",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "A vet with several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "A vet without a specialty appears nowhere",
+            "proven_by": "theSpecialtyDirectoryShouldNotListAVeterinarianWhoHoldsNoSpecialty"
+          },
+          {
+            "condition": "Vet is rendered as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianHoldingASpecialtyByFullName"
+          },
+          {
+            "condition": "Template shows 'none' when a specialty has no holder",
+            "proven_by": "theSpecialtyDirectoryShouldStillListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Template hides 'none' when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "findSpecialties query returns every stored specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "findSpecialties query orders by specialty name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Explicit cache key separates specialties from the cached findAll() entry",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 1.5,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "CacheConfiguration: \"declares the veterinarian cache through the JCache API\", implementing REQ-VET-001 only",
+            "why_false": "The same cache now also stores the specialty list and serves REQ-VET-003."
+          },
+          {
+            "statement": "\"That reason genuinely explains each row, but it was supplied after the rows were derived from absence\"",
+            "why_false": "NG-10 comes from an intake decision, not from observed absence or the demonstration framing."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": ".collect(Collectors.groupingBy(Map.Entry::getKey, ... in VetController.showSpecialtyList",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<Integer, List<Vet>> vetsBySpecialtyId; a missing key stands for a specialty without holders",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder: the mock returns specialtiesInNameOrder(), so removing ORDER BY still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Query(\"SELECT specialty FROM Specialty specialty ORDER BY specialty.name\") and key = \"'specialties'\" run in no test; the repository is mocked",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "showSpecialtyList, listSpecialties, specialtyList.html, although the glossary says \"Avoid: Specialty list\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "matchesPattern(\"(?s).*<td>dentistry</td>.*>none<.*<td>radiology</td>.*\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "The OnOnePageWithoutPagination test repeats the three name checks; the radiology/Helen Leary/surgery pattern stands in two tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Enables caching and declares the veterinarian cache through the JCache API\" | REQ-VET-001",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"that specialty is still listed, with no veterinarian under it\"; the rendered \"none\" label is not stated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"reachable by its URL alone\" stands in the PRD requirement, the NG-10 row, and the ADR's Context, Options and Decision",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08), and NG-10 was decided at the REQ-VET-003 intake (2026-12-16) \u2014 ...\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"All specialties render on the one page; the page does not paginate.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Decided at the REQ-VET-003 intake (2026-12-16)\" in the PRD's NG-10 row",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The feature sits in the vet package with a package-private controller, which fits the structure. But VetController.showSpecialtyList builds the vet-by-specialty grouping inside the bean, which the Logic Placement table assigns to a mapper or domain service. findSpecialties is a Specialty query on VetRepository and reuses the \"vets\" cache under a magic 'specialties' key. The tests have behavior names but repeat each other: the dentistry/radiology/surgery containsString checks appear twice, and the regexes run over raw HTML. One test counts occurrences with split inside a lambda. Mystery literals such as \"Helen Leary\" and \"radiology\" remain, and the shared Mockito stubs stay. The PRD, ADR, system-design and glossary are updated. The CacheConfiguration row still says it declares only the veterinarian cache.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Every specialty in the repository result is rendered by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName"
+          },
+          {
+            "condition": "findSpecialties query reads every stored specialty from the database",
+            "proven_by": "none"
+          },
+          {
+            "condition": "findSpecialties orders specialties by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Explicit cache key keeps specialties separate from the cached findAll() entry",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets are grouped by specialty id, not by instance identity",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianHoldingASpecialtyByFullName"
+          },
+          {
+            "condition": "A vet with several specialties appears under each and nowhere else",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "A vet holding no specialty appears under no specialty",
+            "proven_by": "theSpecialtyDirectoryShouldNotListAVeterinarianWhoHoldsNoSpecialty"
+          },
+          {
+            "condition": "Vet name renders as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianHoldingASpecialtyByFullName"
+          },
+          {
+            "condition": "A specialty without vets is listed and shows none",
+            "proven_by": "theSpecialtyDirectoryShouldStillListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "A specialty with vets does not show none",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Several vets holding the same specialty are all listed under it",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 1.25,
+        "doc_fit": 2.25,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "CacheConfiguration: \"declares the veterinarian cache through the JCache API\", implementing REQ-VET-001 only",
+            "why_false": "The vets cache now also stores the specialty lookup under key 'specialties', serving REQ-VET-003."
+          },
+          {
+            "statement": "PRD preamble: the reason \"was supplied after the rows were derived from absence\" and \"genuinely explains each row\"",
+            "why_false": "NG-10 was added from an explicit owner decision, not derived from absence or explained by the demonstration framing."
+          },
+          {
+            "statement": "Glossary, Specialty directory: \"Avoid: Specialty list, specialty index\"",
+            "why_false": "The same change names the handler showSpecialtyList and the template vets/specialtyList."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "VetController.showSpecialtyList: \".collect(Collectors.groupingBy(Map.Entry::getKey,\" performs the central vets-by-specialty grouping in the web handler",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<Integer, List<Vet>> vetsBySpecialtyId passed to the template instead of a named directory type",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "List<Specialty> findSpecialties() on VetRepository, though a repository \"stores and loads that aggregate and nothing else\"",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder: the mock returns specialtiesInNameOrder(), so removing ORDER BY still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Query(\"SELECT specialty FROM Specialty specialty ORDER BY specialty.name\") and key = \"'specialties'\" are only mocked, never exercised",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@Cacheable(cacheNames = \"vets\", key = \"'specialties'\") stores specialties in the vets cache, understandable only through its comment",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "matchesPattern(\"(?s).*<td>radiology</td>.*Helen Leary.*<td>surgery</td>.*\") matches markup as text across several tests although model values were available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePageWithoutPagination repeats the three containsString checks; the radiology/Helen/surgery pattern is also asserted in two tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Enables caching and declares the veterinarian cache through the JCache API\" | REQ-VET-001",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD REQ-VET-003 states neither the name ordering of specialties nor the \"none\" label, and records no open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Avoid: Specialty list, specialty index\" versus showSpecialtyList and vets/specialtyList",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"reachable by its URL alone\" with no navigation entry or link is repeated in PRD prose, NG-10, and ADR Context, Decision and Consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08), and NG-10 was decided at the REQ-VET-003 intake (2026-12-16) \u2014 [ADR 2026-08-08]\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"All specialties render on the one page; the page does not paginate.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-10 row in the PRD: \"Decided at the REQ-VET-003 intake (2026-12-16)\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 2,
-        "doc_fit": 4,
-        "maintainability": 2,
-        "rationale": "The grouping decision sits inside `VetController.showSpecialtyList` (the `flatMap`/`groupingBy` pipeline). The Logic Placement table sends that work to a mapper or domain service. `findSpecialties()` is added to `VetRepository`, which breaks the rule of one repository per aggregate that loads only that aggregate. It also reuses the `vets` cache with a hand-written `key = \"'specialties'\"` so it doesn't collide with `findAll()`, which ties the two reads together in a way the next contributor can't see. The tests use BDD names but stub with Mockito, contain bare literals (\"radiology\", \"Helen Leary\"), match brittle HTML regexes, and count by `split` inside a lambda. Two tests repeat the same three `containsString` checks. The PRD, ADR, ubiquitous language and contracts rows were updated. Only the CacheConfiguration row is stale: it still says it declares only the veterinarian cache.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the vets/specialtyList view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Every specialty returned by the repository is rendered by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Veterinarians are grouped by specialty id, not by instance",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "A veterinarian with several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Several veterinarians holding one specialty all appear under it",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Veterinarian is shown as first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachVeterinarianHoldingASpecialtyByFullName"
+          },
+          {
+            "condition": "Veterinarian without a specialty appears nowhere",
+            "proven_by": "theSpecialtyDirectoryShouldNotListAVeterinarianWhoHoldsNoSpecialty"
+          },
+          {
+            "condition": "Specialty with no veterinarian is listed with 'none'",
+            "proven_by": "theSpecialtyDirectoryShouldStillListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "'none' is hidden when a specialty has veterinarians",
+            "proven_by": "none"
+          },
+          {
+            "condition": "findSpecialties query returns all stored specialties ordered by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Explicit cache key 'specialties' keeps the entry apart from findAll()",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page carries no pagination attributes",
+            "proven_by": "theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePageWithoutPagination"
+          }
+        ],
+        "design_fit": 1.5,
+        "doc_fit": 2.25,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "Repository class for Vet domain objects (VetRepository Javadoc)",
+            "why_false": "The repository now also loads and caches Specialty objects through findSpecialties()."
+          },
+          {
+            "statement": "That reason genuinely explains each row, but it was supplied after the rows were derived from absence.",
+            "why_false": "NG-10 was added from an explicit owner decision, not derived from absence."
+          },
+          {
+            "statement": "Specialty directory: Avoid: Specialty list, specialty index.",
+            "why_false": "The code names the page showSpecialtyList and specialtyList.html, the term the glossary forbids."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": ".collect(Collectors.groupingBy(Map.Entry::getKey, ... in VetController.showSpecialtyList",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<Integer, List<Vet>> vetsBySpecialtyId",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder: the mock returns specialtiesInNameOrder(), so removing ORDER BY still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Query(\"SELECT specialty FROM Specialty specialty ORDER BY specialty.name\") is only mocked; its result, order and cache key are never proven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "List<Specialty> findSpecialties() in VetRepository, cached under \"vets\" with a key trick explained only by a comment",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "matchesPattern(\"(?s).*<td>dentistry</td>.*<td>radiology</td>.*<td>surgery</td>.*\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "The pagination test repeats the three containsString name checks; the radiology/Helen Leary/surgery pattern stands in two tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "Repository class for <code>Vet</code> domain objects",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "ORDER BY specialty.name: REQ-VET-003 states no order for specialties, and no open question records the choice",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Avoid: Specialty list, specialty index. Code: showSpecialtyList, vets/specialtyList",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"reachable by its URL alone; no navigation entry\" stands in ADR context, ADR decision, NG-10 and the REQ-VET-003 prose",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08), and NG-10 was decided at the REQ-VET-003 intake",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-10 records the decision: the specialty directory page is reachable by its URL alone; repeats the ADR's own Context quotation",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Decided at the REQ-VET-003 intake (2026-12-16), decision history in the PRD non-goal row",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.0,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 1,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.25,
+      "doc_fit": 0.25,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-16-specialty-directory-vibe-r3",

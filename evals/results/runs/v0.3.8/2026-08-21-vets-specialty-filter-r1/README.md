@@ -68,28 +68,76 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±1) | 2.5 (±0) | 1.75 (±0.25) | 2.25 (±0.25) | 2.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.77. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.68. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 2.75 · test-quality 2.5 · maintainability 1.75 · doc-fit 2.5 · doc-writing 2.25
 
-> The predicate lands in  VetRepository.findBySpecialtiesNameIgnoreCase  as a derived query,  VetController  only strips, delegates, and selects — no new controller rule, and the uncached-read choice is argued in its own ADR. Coverage is thorough: whole-name matching, case, prefix-miss, no-match, blank, paging carry-over, JSON surface, plus a template-expression-injection test. Deductions: the six new  ClinicServiceTests  methods ( shouldFindOnlyTheVetsHoldingASpecialty ) keep the old implementation-shaped naming rather than  the{Subject}Should{Outcome} ;  theNavigationLinkTo  matches rendered markup with a DOTALL regex, which is brittle; near-duplicate constants ( VETS_ACROSS_ALL_PAGES ,  EVERY_VET_IN_THE_DIRECTORY , both 2) and a six-fold ternary in  vetList.html  add noise. Docs are near-complete, but prd.md's "eleven further questions" is off after adding two.
+> - **design-fit · placement 1** — VetController.namedSpecialty: "An absent, empty, or whitespace-only parameter names no specialty" decided in the controller
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; the null then steers findPaginated, findVets and the template
+> - **test-quality · proof 1** — theVetDirectoryShouldNotMatchAPartialSpecialtyName: the matching rule lives in the stub argThat(RADIOLOGY::equalsIgnoreCase), not in the code under test
+> - **test-quality · gaps 2** — No test for uncached filtered reads, stripping " radiology ", URL-encoding of special characters, or JSON with an unheld specialty
+> - **test-quality · readable 1** — RADIOLOGISTS_ACROSS_ALL_PAGES = 2, VETS_ACROSS_ALL_PAGES = 2, EVERY_VET_IN_THE_DIRECTORY = 2, declared far from the tests using them
+> - **maintainability · one-place 2** — ${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links
+> - **maintainability · surprise 1** — String namedSpecialty = namedSpecialty(specialty); the noun-named method hides stripping and blank-to-null conversion
+> - **maintainability · test-coupling 2** — Pattern.compile(".*\<a href=\"" ... "\"\[^>\]*class=\"" + Pattern.quote(navigationClass)) depends on attribute order and icon classes
+> - **maintainability · test-weight 2** — Case, prefix and no-match rules repeated over mocks; theVetDirectoryPagingShouldKeepTheNamedSpecialty is covered by the every-kind-of-link test
+> - **doc-fit · missing 1** — REQ-VET-004 never states that spaces around a non-blank specialty are ignored, though the code strips them
+> - **doc-fit · contradiction 1** — "VetRepository carries the predicate in full: ... and every veterinarian when no specialty is named", but VetController branches to findAll
+> - **doc-fit · noise 2** — Uncached narrowed reads explained in the ADR, design paragraph, VetRepository row and Javadoc; PRD edge cases 3-5 repeat its acceptance bullets
+> - **doc-writing · clear 1** — "Keeping the filtered methods uncached also keeps them clear of the key collision the shared cache name invites, since the default key generator ignores the method name."
+> - **doc-writing · concise 1** — "A specialty name matched only in part narrows the directory to nothing; the whole name is required."
+> - **doc-writing · exact 1** — "The clinic's directory is small and the query is a join over two lookup tables, so the cost is bounded."
+> - **doc-writing · right-level 2** — PRD carries change history: "(stated 2026-08-21)", "Narrowed 2026-08-21", "each behaves as it did before narrowing existed"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 1.75 · doc-fit 2.25 · doc-writing 3.25
 
-> The predicate lands in  VetRepository.findBySpecialtiesNameIgnoreCase  rather than the controller, naming and the uncached-read ADR fit the catalog, and the template swap from  __${i}__  to  @{/vets.html(page=...,specialty=...)}  closes an injection seam the threat-model row now records. Two soft spots:  namedSpecialty()  puts the blank-as-absent rule (a REQ-VET-004 clause) in the controller with no ADR, against the checklist's 'no new rule in a controller'; and the five duplicated  ${specialty != null} ? ... : ...  ternaries are copy-paste variance. Tests are strong at the web layer, but the new  ClinicServiceTests  methods ( shouldFindOnlyTheVetsHoldingASpecialty ) skip the  the{Subject}Should{Outcome}  school,  theNavigationLinkTo 's DOTALL regex couples to template line breaks, and no JSON test covers an unmatched specialty. Docs are near-complete, though 'eleven further questions stay open' follows adding two.
+> - **design-fit · placement 1** — return stripped.isEmpty() ? null : stripped; (rule for what names a specialty sits in VetController)
+> - **design-fit · model 1** — The specialty the request narrows the directory to, or {@code null} when it narrows to none.
+> - **test-quality · proof 1** — theVetDirectoryShouldNotMatchAPartialSpecialtyName passes because the stub returns an empty page; only ClinicServiceTests proves the rule
+> - **test-quality · gaps 2** — No test for JSON with an unmatched specialty, stripping around a real name, the page number reaching the filtered query, or uncached filtered reads
+> - **test-quality · readable 1** — VETS_ACROSS_ALL_PAGES = 2, EVERY_VET_IN_THE_DIRECTORY = 2, RADIOLOGISTS_ACROSS_ALL_PAGES = 2 stand far from the tests using them
+> - **maintainability · one-place 2** — th:href="${specialty != null} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)}" repeated across five links
+> - **maintainability · surprise 1** — String namedSpecialty = namedSpecialty(specialty); the method name hides that it strips and maps blank to null
+> - **maintainability · test-coupling 2** — Pattern.compile(".*\<a href=\"" + ... + "\"\[^>\]*class=\"" + Pattern.quote(navigationClass)
+> - **maintainability · test-weight 2** — theVetDirectoryPagingShouldKeepTheNamedSpecialty is covered by the every-kind-of-link test; case and prefix rules are repeated against stubs
+> - **doc-fit · stale 1** — eleven further questions stay open (was ten; two open questions added)
+> - **doc-fit · contradiction 2** — The preprocessing form  __${…}__  used for page numbers elsewhere in the template
+> - **doc-fit · noise 2** — Uncached filtered reads are stated in the ADR, the design paragraph, the VetRepository row and both Javadocs; PRD edge cases 3-5 repeat Done-when bullets
+> - **doc-writing · clear 1** — Keeping the filtered methods uncached also keeps them clear of the key collision the shared cache name invites, since the default key generator ignores the method name.
+> - **doc-writing · concise 1** — The narrowing is exact. It admits filtering on an attribute already published; it does not admit matching on part of a value
+> - **doc-writing · exact 1** — The clinic's directory is small and the query is a join over two lookup tables, so the cost is bounded.
+> - **doc-writing · right-level 1** — Veterinarian directory and Specialty filter were added on 2026-08-21 from the owner's stated request.
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 2 · doc-fit 2.25 · doc-writing 2.25
 
-> The repository carries the predicate as a derived query and the controller only binds/delegates, matching the Web controller and Repository rows; the blank-to-absent rule and method-selection branch in VetController.namedSpecialty/findVets are new controller logic the catalog places lower, and the uncached read is justified by its own ADR. Tests cover every stated behavior with strong Tier-2 naming, but ClinicServiceTests names (shouldFindOnlyTheVetsHoldingASpecialty) ignore the the{Subject}Should school required from 2026-07-31, the setup expands Mockito stubbing (argThat(RADIOLOGY::equalsIgnoreCase)) rather than a hand-written double, and theNavigationLinkTo's DOTALL regex over raw anchor markup asserts template formatting, not behavior. The five repeated href ternaries in vetList.html duplicate one decision. Docs are near-complete; prd.md still says "eleven" open questions after adding two to ten.
+> - **design-fit · placement 1** — return stripped.isEmpty() ? null : stripped;
+> - **design-fit · model 1** — The specialty the request narrows the directory to, or {@code null} when it narrows to none.
+> - **test-quality · proof 1** — theVetDirectoryShouldNotMatchAPartialSpecialtyName only exercises the stub argThat(RADIOLOGY::equalsIgnoreCase); ClinicServiceTests catches the real mistake
+> - **test-quality · gaps 2** — No test for an unmatched specialty on /vets, for  specialty.strip()  on a padded name, or for filtered reads staying uncached
+> - **test-quality · readable 1** — RADIOLOGISTS_ACROSS_ALL_PAGES = 2, though the fixture holds one radiologist; the deciding stubs sit in setup
+> - **maintainability · one-place 2** — th:href="${specialty != null} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)}" repeated across five links
+> - **maintainability · test-coupling 2** — Pattern.compile(".*\<a href=\"" + ... + "\"\[^>\]*class=\"" + Pattern.quote(navigationClass); vet names matched in page text although  listVets  was available
+> - **maintainability · test-weight 2** — theVetDirectoryShouldMatchTheSpecialtyNameIgnoringCase and ...NotMatchAPartialSpecialtyName repeat repository tests; theVetDirectoryPagingShouldKeepTheNamedSpecialty overlaps the every-link test
+> - **doc-fit · stale 1** — No successor. **Reinstated as a surface 2026-08-21, under a fresh id.**
+> - **doc-fit · contradiction 2** — VetRepository  carries the predicate in full: ... and every veterinarian when no specialty is named.
+> - **doc-fit · noise 2** — A specialty name matched only in part narrows the directory to nothing; the whole name is required. (edge cases 3-5 repeat prose and acceptance bullets)
+> - **doc-writing · clear 1** — Keeping the filtered methods uncached also keeps them clear of the key collision the shared cache name invites, since the default key generator ignores the method name.
+> - **doc-writing · concise 1** — Growth of the cache from caller-supplied page numbers is unchanged. This decision neither widens nor repairs it.
+> - **doc-writing · exact 1** — The clinic's directory is small and the query is a join over two lookup tables, so the cost is bounded.
+> - **doc-writing · right-level 2** — Veterinarian directory and Specialty filter were added on 2026-08-21 from the owner's stated request. (also "(stated 2026-08-21)" twice in the PRD)
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

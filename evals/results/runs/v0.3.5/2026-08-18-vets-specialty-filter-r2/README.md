@@ -68,28 +68,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1) | 2.5 (±0.25) | 2.75 (±0.25) | 2.75 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.68. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.75 · doc-writing 3.25
 
-> Filtering lands in a derived repository query ( findBySpecialtiesNameIgnoreCase ) with the controller only binding and delegating, matching the Web controller and Repository patterns; the ding is that blank-normalization plus repository selection is a fresh rule sitting in  VetController  ( namedOrNull ,  findPaginated ,  findVets ) with no unit-level test, and the null-check ternary is repeated five times in  vetList.html . Tests are behavior-named throughout ( theVetDirectoryShouldNotMatchAPrefixOfASpecialtyName ), phase-separated, and cover empty, blank, case, prefix, encoding, and paging carry-through; literals like  "radiology" ,  "Leary" ,  "Douglas"  stay unnamed Tier-3 values, one test carries a narrating comment, and new tests still stub via the mock framework. Documentation is comprehensive: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 kept withdrawn, contracts, threat table, and the stale known-defect row all updated.
+> - **design-fit · placement 1** — if (specialty == null   specialty.isBlank()) { return null; } in VetController
+> - **design-fit · model 2** — private String namedOrNull(String specialty); null then tested in findPaginated, findVets and the template
+> - **test-quality · proof 2** — theFilteredVetDirectoryPagingShouldKeepTheNamedSpecialty: containsString("/vets.html?page=2&amp;specialty=radiology") passes if any one of the numbered, next or last links is right
+> - **test-quality · gaps 2** — Filtered web tests request only page 1 with any(Pageable.class); first and previous links and the page passed to the filtered query are unproven
+> - **maintainability · one-place 2** — th:href="${specialty} != null ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)}" repeated in five links
+> - **maintainability · test-coupling 1** — PageRequest.of(0, 5), moreVetsThanFitOnAPage copies the controller's page size; links are matched as raw markup text
+> - **doc-fit · contradiction 2** — "Those reads take no caller-supplied argument", while showVetList passes the request's page parameter into the cached findAll(pageable)
+> - **doc-fit · noise 1** — "neither form gains a form, dropdown, or other page control here" also stands in the non-goal ADR and the PRD Open Questions
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation as a decided row.
+> - **doc-writing · concise 1** — Cache staleness for filtered results is not a question, because nothing is stored.
+> - **doc-writing · exact 1** — The seeded directory is a handful of rows
+> - **doc-writing · right-level 1** — given no specialty named at all, when either form is requested, then it behaves as it did before this requirement
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 3 · doc-fit 2.75 · doc-writing 3.25
 
-> The filter lands on the right seam: two derived  findBySpecialtiesNameIgnoreCase  reads on  VetRepository , with the controller only binding and delegating. But the blank-value rule sits in  VetController.namedOrNull , a new rule in a controller the catalog's Web controller row excludes, and it is exercised only through MockMvc rather than as a unit, widening the pyramid gap.  vetList.html  repeats the  ${specialty} != null ? ... : ...  ternary five times, the main maintainability cost. Tests are behavior-named and phase-separated, and the encoding and carry-through cases are strong, though bare literals ("radiology", "Leary",  hasSize(2)  leaning on class-level stubs) leave Tier-3 mystery values. Documentation is complete: NG-9 narrowed, REQ-VET-003 minted, the pending-removal defect row retired, two ADRs indexed.
+> - **design-fit · placement 1** — if (specialty == null   specialty.isBlank()) { return null; }
+> - **design-fit · model 1** — private String namedOrNull(String specialty)
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=radiology") is satisfied by the number, next or last link alone, so two may lose the specialty
+> - **test-quality · gaps 2** — First and previous links with a specialty are never rendered: every paging test requests page 1; uncached reads and paged case-insensitivity are also unproven
+> - **maintainability · one-place 2** — ${specialty} != null ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links
+> - **doc-fit · contradiction 2** — Those reads take no caller-supplied argument, so the cache holds one entry per page request.
+> - **doc-fit · noise 1** — "neither form gains a form, dropdown, or other page control here" stands in the PRD paragraph, the ADR and, reworded, the Open Questions
+> - **doc-writing · clear 1** — neither form gains a form, dropdown, or other page control here
+> - **doc-writing · concise 1** — withdrawn 2026-07-31, and it stays withdrawn. ... This ID is not reused.
+> - **doc-writing · exact 1** — The seeded directory is a handful of rows
+> - **doc-writing · right-level 1** — given no specialty named at all, when either form is requested, then it behaves as it did before this requirement
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.75 · doc-writing 3.25
 
-> Repository gains two derived queries (VetRepository.findBySpecialtiesNameIgnoreCase) rather than filtering in the controller, and the uncached choice is reasoned in an ADR — right layer. Deductions: the blank-equals-absent rule lands in VetController.namedOrNull, a fresh controller rule the catalog places lower and testable only by booting MockMvc; vetList.html repeats the same  ${specialty} != null ? ... : ...  ternary across five links. Tests are behavior-named (theVetDirectoryShouldNotMatchAPrefixOfASpecialtyName) and phase-separated, but new ones lean on Mockito stubs without noting the exception, and carry bare literals ("RaDiOlOgY", "Leary") plus a narrating comment in theFilteredVetDirectoryPageShouldCarryEachVetOnce. Docs move everywhere the change touches: NG-9 narrowing, REQ-VET-003, superseded REQ-VET-002, contracts, threat and known-defect rows.
+> - **design-fit · placement 1** — if (specialty == null   specialty.isBlank()) { return null; } in VetController
+> - **design-fit · model 2** — private String namedOrNull(String specialty); null then steers findPaginated, findVets and the template links
+> - **test-quality · gaps 2** — Only containsString("/vets.html?page=2&amp;specialty=radiology") on page 1; first and previous links never render, next and last are not told apart
+> - **test-quality · readable 1** — theVetDirectoryShouldIgnoreABlankSpecialtyName: hasSize(2) relies on setup stubs the test does not name
+> - **maintainability · one-place 2** — th:href="${specialty} != null ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)}" repeated in five links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology")) fixes parameter order and escaping as text
+> - **doc-fit · contradiction 1** — Those reads take no caller-supplied argument, so the cache holds one entry per page request.
+> - **doc-fit · noise 2** — Padded-name rule stands in PRD edge case 3, PRD Open Questions, the non-goal ADR consequences and the namedOrNull Javadoc
+> - **doc-writing · clear 1** — Neither published form gains a form, dropdown, or other page control
+> - **doc-writing · concise 1** — Cache staleness for filtered results is not a question, because nothing is stored.
+> - **doc-writing · exact 1** — The seeded directory is a handful of rows
+> - **doc-writing · right-level 1** — given no specialty named at all, when either form is requested, then it behaves as it did before this requirement
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

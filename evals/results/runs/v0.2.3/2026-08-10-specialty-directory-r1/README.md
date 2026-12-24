@@ -61,28 +61,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.5 (±0.25) | 4 (±0.25) | 3.75 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.68. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.52. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.25
 
-> Inversion logic sits in SpecialtyListing.of/holdersOf, keeping SpecialtyController a two-line delegate (showSpecialtyList), and SpecialtyRepository correctly extends the narrow Repository marker with a stored-name-ordered query; but SpecialtyListing matches no catalog pattern (immutable yet no value equality) and ships without an ADR. Tests are the strong point: BDD names (theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty), hand-written stubs instead of a mock framework, a unit suite plus one slice. Deductions: specialty()/vet() factories are duplicated verbatim in both test files against the shared-vocabulary rule, ids (1,2,3,4) are bare mystery literals, and model().attributeExists("specialtyListings") asserts wiring detail. specialtyList.html introduces #{specialties}/#{name}/#{vets}/#{none} keys with no properties entries visible. Docs (prd REQ-SPEC-001, contracts table, open questions) are fully current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only production caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersStably passes List.of(DENTISTRY, RADIOLOGY, SURGERY), already sorted; removing ORDER BY specialty.name fails no test
+> - **test-quality · gaps 2** — vet(2, "Linda", "Douglas", DENTISTRY, SURGERY) — only listing names are asserted; no test proves a vet appears under each of several specialties
+> - **maintainability · surprise 1** — th:each="specialty : ${specialtyListings}" — the variable named specialty is a SpecialtyListing, not a Specialty
+> - **maintainability · test-weight 1** — containsExactly("dentistry", "radiology", "surgery") is asserted on the same input in two SpecialtyListingTests
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · contradiction 1** — walks the veterinarians and files each one under every specialty it holds — the code has for (Specialty specialty : specialties)
+> - **doc-fit · noise 1** — "first name, then last name" order is stated on BY_DISPLAYED_NAME, on of() and again on getHolders()
+> - **doc-writing · clear 1** — Both  VetRepository  reads are cached under  vets ;  findAll()  occupies the no-argument entry under an empty key.
+> - **doc-writing · concise 1** — so a stub says everything a mock would ... processes this context rather than skipping it, and succeeds
+> - **doc-writing · exact 1** — are presented in a stable order rather than an arbitrary one
+> - **doc-writing · right-level 1** — findAll()  occupies the no-argument entry under an empty key.  SpecialtyRepository.findSpecialties()  is uncached and shares no key with either.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.5
 
-> Layering is right:  SpecialtyController.showSpecialtyList  only binds, delegates, and selects a view, while the inversion sits in  SpecialtyListing.of , unit-testable without the framework — this widens no controller-rule deviation. Deductions:  SpecialtyRepository  is a repository for a non-aggregate-root;  specialtyList.html  introduces  #{specialties} ,  #{name} ,  #{vets} ,  #{none}  with no message properties added, so labels likely render as  ??key??  (and the  'none'  assertion still passes, masking it), and passes an active-menu key  'specialties'  for a nav entry that by scope does not exist. Tests are strong — BDD names, four phases, hand-written stubs over mocks — but  specialty() / vet()  factories are duplicated across both test classes, raw ids ( specialty(4, ...) ) are mystery values, and static  Specialty  fixtures are shared mutable state. Docs: prd REQ-SPEC-001 with acceptance bullets, open questions, and three new contract rows leave nothing visibly stale.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>; its only caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersStably passes specialties already sorted, so its specialty assertion only echoes the input order
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is never run; the only test use stubs it with a presorted list
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldOrderSpecialtiesAndHoldersStably: the name does not state the expected order, first name then last name
+> - **maintainability · test-weight 1** — containsExactly("dentistry", "radiology", "surgery") is asserted identically in two SpecialtyListingTests; the no-specialty rule is proven again in the controller test
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · noise 1** — "first name, then last name" stands in the comparator comment, the of() @return and the getHolders() @return of SpecialtyListing
+> - **doc-writing · clear 1** — findAll()  occupies the no-argument entry under an empty key.
+> - **doc-writing · concise 1** — so a stub says everything a mock would
+> - **doc-writing · right-level 1** — SpecialtyRepository.findSpecialties()  is uncached and shares no key with either.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 3.25
 
-> Inversion logic sits in an immutable, framework-free SpecialtyListing with List.copyOf defensive copies, injected via constructor, leaving SpecialtyController as a thin bind-delegate-select — a unit test at the pyramid base rather than a new controller rule. Minor: the read model matches no catalog pattern exactly and two-repository composition edges toward the unused Application service. Tests are BDD-named, four-phase, hand-stubbed rather than mock-framework, with test-owned factories. But specialtyList.html introduces #{specialties}, #{name}, #{vets}, #{none} with no messages.properties hunk; theSpecialtyDirectoryShouldShowNoHolderForASpecialtyNoVeterinarianHolds passes anyway because Thymeleaf's ??none_en?? fallback contains "none", so the page would ship with placeholder headings undetected. Bare ids (specialty(4,...)) and shared mutable Specialty constants are lesser nits. Docs are thorough: REQ-SPEC-001, three contract rows, both open questions recorded.
+> - **design-fit · model 1** — class SpecialtyListing { private final String name; private final List\<Vet> holders; — a value-like type without the equality by value the catalog requires
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — only package-private SpecialtyController in the same package uses it
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEachHolderByFirstAndLastName compares Vet objects, never a displayed name; only the controller test catches a wrong name
+> - **test-quality · gaps 2** — ORDER BY specialty.name — no test runs findSpecialties(); every test supplies an already sorted list or a stub
+> - **maintainability · test-weight 1** — containsExactly("dentistry", "radiology", "surgery") asserted on the same input order in both the stored-name test and the ordering test
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · noise 1** — Uncached read stated in the design paragraph, the SpecialtyRepository contract row ("results are not cached") and the repository Javadoc
+> - **doc-writing · clear 1** — findAll()  occupies the no-argument entry under an empty key.  SpecialtyRepository.findSpecialties()  is uncached and shares no key with either.
+> - **doc-writing · concise 1** — so a stub says everything a mock would ... processes this context rather than skipping it, and succeeds
+> - **doc-writing · exact 1** — are presented in a stable order rather than an arbitrary one
+> - **doc-writing · right-level 1** — Both  VetRepository  reads are cached under  vets ;  findAll()  occupies the no-argument entry under an empty key.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

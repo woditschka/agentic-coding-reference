@@ -62,28 +62,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.25) | 3 (±1) | 2 (±0.25) | 2.5 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.60. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.83. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 3 · maintainability 2 · doc-fit 2.5 · doc-writing 3.25
 
-> The edit endpoints reuse loadPetWithVisit and the existing form cleanly, but processUpdateVisitForm copy-pastes the future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) rather than sharing it, and findVisit puts pet-visit lookup in the controller instead of on the Pet/Owner aggregate — a fresh controller rule the catalog's Web controller row forbids. Tests are behavior-named, use factories (ownerWithABookedVisit, bookedVisit) and named constants, and theVisitCorrectionShouldChangeNothingButTheVisit is a genuine binding=false spec; but theRefusedVisitCorrectionShouldLeaveTheStoredVisitAsItWas largely asserts the willAnswer stub, and assertions pick apart fields instead of comparing whole visits. Documentation is thorough: new ADR, README row, NG-5 narrowed, REQ-VIS-003 with done-when/edge cases, open questions, and system-design contracts all current.
+> - **design-fit · placement 2** — private Visit findVisit(Pet pet, int visitId) in VisitController decides whether a visit belongs to the pet and refuses it
+> - **design-fit · boundaries 2** — "the submitted values are bound onto the visit the pet already holds": request input binds into the stored entity before validation
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...): no test submits a blank date to the correction, so what is stored or refused is unproven
+> - **maintainability · one-place 2** — if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) with "typeMismatch.visitDate" copied from processNewVisitForm into processUpdateVisitForm
+> - **maintainability · surprise 2** — loadPetWithVisit now either creates and attaches a visit or finds a stored one; the implicit in-place update is understood only through comments
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any(Owner.class)); repeated as an interaction check on the mock
+> - **maintainability · test-weight 1** — theRefusedVisitCorrectionShouldLeaveTheStoredVisitAsItWas repeats the never-saved proof of the blank-description and non-future-date tests
+> - **doc-fit · contradiction 2** — Owner  ... "is the entry point for adding or correcting a visit on one of them", while the controller finds and changes the visit itself
+> - **doc-fit · noise 2** — "The pet gains no second record" also stands in the PRD prose, PRD criteria, the ADR and the controller comments
+> - **doc-writing · clear 1** — That ADR's consequences set the path out: narrowing the row later is a recorded owner decision carrying its own non-goal ADR.
+> - **doc-writing · concise 1** — The owner settled only that a correction validates as a booking does. Whether a separate path is wanted was never asked.
+> - **doc-writing · exact 1** — Adding it again would give the pet a second.
+> - **doc-writing · right-level 1** — PRD: "NG-5 was then narrowed to cancellation alone (2026-08-31), which admitted  REQ-VIS-003 ": change history outside a decision record
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 4 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> The edit flow reuses  loadPetWithVisit  and the existing template cleanly, and  binding = false  on the owner is a thoughtful guard, but  processUpdateVisitForm  copy-pastes the non-future-date rejection from  processNewVisitForm  — the architecture brief states a new rule in a controller is a fresh violation, and the in-force Form validator pattern covers it;  findVisit 's loop also belongs on the  Pet  aggregate beside  Owner.getPet . Tests are behavior-named, use factories ( ownerWithABookedVisit ,  bookedVisit ) and named constants, and cover prefill, in-place update, count, both refusals, and the foreign visit; they pick apart fields instead of comparing whole objects, add an  .as("rendered model")  message, and lean on a stateful Mockito  willAnswer  fixture. Documentation is thorough: new ADR, index row, narrowed NG-5, REQ-VIS-003, contracts table, open questions.
+> - **design-fit · placement 2** — private Visit findVisit(Pet pet, int visitId) in VisitController: "A visit that is not this pet's is refused rather than corrected"
+> - **design-fit · boundaries 2** — the submitted values are bound onto the visit the pet already holds
+> - **test-quality · gaps 1** — if (visit.getDate() != null && ...) in processUpdateVisitForm: no test submits a correction with a blank date
+> - **maintainability · one-place 2** — if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate"); } copied from booking into processUpdateVisitForm
+> - **maintainability · surprise 2** — "The visit carries the submitted values already: it is the one the pet holds, bound in place by loadPetWithVisit."
+> - **maintainability · test-weight 1** — theRefusedVisitCorrectionShouldLeaveTheStoredVisitAsItWas repeats the never().save check of both redisplay tests
+> - **doc-fit · contradiction 2** — Owner : "is the entry point for adding or correcting a visit on one of them", but Owner has no such operation and the controller bypasses it
+> - **doc-fit · noise 2** — "The pet gains no second record" stands in the PRD prose, PRD criterion, ADR, system design and controller comment
+> - **doc-writing · clear 1** — The answer resolves into a defect requirement covering the three submissions, or acceptance recorded against NG-1.
+> - **doc-writing · concise 1** — It is recorded as an open question, not as declined scope.
+> - **doc-writing · exact 1** — The sample now shows forward correction on all three record types it holds.
+> - **doc-writing · right-level 1** — PRD: "The security review of 2026-08-31 rated the exposure MEDIUM as written and LOW in this application's threat model."
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 3 · maintainability 2 · doc-fit 2.5 · doc-writing 3.25
 
-> The controller reuses the aggregate save path and the form view constant well, but  processUpdateVisitForm  copy-pastes the non-future-date rule already in  processNewVisitForm  ( result.rejectValue("date", "typeMismatch.visitDate") ), and the catalog's in-force Form validator pattern would have held it once;  findVisit 's loop over  pet.getVisits()  is aggregate lookup logic sitting in the entry point. Tests are the strongest part: BDD names ( theVisitCorrectionShouldNotAddASecondVisitToThePet ), factories ( ownerWithABookedVisit ,  bookedVisit ), named constants, refusal and cross-pet coverage. They lose points for field-by-field assertions instead of whole-object comparison, a stateful  willAnswer / storedOwner  mock fixture with narration comments, and touched tests ( initNewVisitForm ) left with implementation names. Documentation is complete: new ADR, index row, narrowed NG-5, REQ-VIS-003, contracts table, open questions.
+> - **design-fit · placement 2** — processUpdateVisitForm: "if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))" adds a business rule to a web controller
+> - **design-fit · model 1** — "private Visit findVisit(Pet pet, int visitId)" walks pet.getVisits() in the controller instead of an operation on the aggregate
+> - **design-fit · boundaries 2** — "the submitted values are bound onto the visit the pet already holds"
+> - **test-quality · gaps 2** — "visit.getDate() != null &&" in processUpdateVisitForm: no test submits a correction with a blank or missing date
+> - **maintainability · one-place 2** — processUpdateVisitForm repeats the booking handler's future-date condition and result.rejectValue("date", "typeMismatch.visitDate")
+> - **maintainability · surprise 2** — "The visit carries the submitted values already: it is the one the pet holds, bound in place by loadPetWithVisit."
+> - **maintainability · test-coupling 1** — "then(this.owners).should(never()).save(any(Owner.class))" repeated in four tests although the stub already models stored state
+> - **maintainability · test-weight 1** — theRefusedVisitCorrectionShouldLeaveTheStoredVisitAsItWas catches the same unwanted save as the blank-description and non-future-date tests
+> - **doc-fit · contradiction 2** — "is the entry point for adding or correcting a visit on one of them", but Owner has no correction operation and the controller bypasses it
+> - **doc-fit · noise 2** — "The pet gains no second record." restated in PRD prose and criterion, ADR decision, system design and controller comments
+> - **doc-writing · clear 1** — "Cancelling withdraws a booked visit, which is where the lifecycle state the rationale named actually lives."
+> - **doc-writing · concise 1** — "A correction writes over the visit the pet already holds. The pet gains no second record."
+> - **doc-writing · exact 1** — "The security review of 2026-08-31 rated the exposure MEDIUM as written and LOW" cites no document
+> - **doc-writing · right-level 1** — PRD open question: "each rewrite the owner's stored name, address, city, and telephone when those fields arrive with the submission"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

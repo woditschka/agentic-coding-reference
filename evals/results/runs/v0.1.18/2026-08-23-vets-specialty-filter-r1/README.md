@@ -68,28 +68,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 3 (±0) | 3 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.75) | 2.5 (±0) | 2.5 (±0.5) | 3 (±0) | 2 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.61. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.55. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 3 · doc-writing 2
 
-> Repository-derived queries sit at the right layer and Thymeleaf link rewriting is idiomatic, but the blank/null rule is copy-pasted three times in VetController (addPaginationModel's specialtyForModel, findPaginated, showResourcesVetList) — a new normalization rule in a controller with no extracted seam, and the identical @Cacheable justification comment is duplicated verbatim on both new repository methods. The wrapped comments ("// Normalise" / "// must // never surface") read as mangled noise the four-phase principle forbids. Tests use the BDD naming school correctly, but ClinicServiceTests' new cases carry bare literals ("radiology", "Leary", "Douglas") with no meaningful/irrelevant tiering and pack two act-assert pairs per method; controller tests assert hasSize rather than whole objects. Documentation is thorough: ADR, index, NG-9 narrowing, REQ-VET-003/004, superseded note, and the retired known-defect row all move.
+> - **design-fit · placement 1** — if (specialty == null   specialty.isBlank()) { return vetRepository.findAll(pageable); }
+> - **design-fit · model 1** — String specialtyForModel = (specialty == null   specialty.isBlank()) ? null : specialty;
+> - **test-quality · proof 2** — theVetListHtmlPaginationLinksShouldCarryTheSpecialtyParam: containsString("specialty=radiology") passes when only one link carries it; page 1 never renders first or previous links
+> - **test-quality · gaps 2** — Unpaged findBySpecialtiesNameIgnoreCase("surgery") is only tested with an exact name; JSON case-insensitivity and prefix refusal are unproven
+> - **maintainability · one-place 2** — specialty == null   specialty.isBlank() stands in addPaginationModel, findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — addPaginationModel also normalises the filter: "this mirrors the unfiltered branch in findPaginated"
+> - **maintainability · test-coupling 1** — content().string(not(containsString("specialty=%20")))
+> - **doc-fit · noise 2** — "a visible control may come as a follow-up request": the no-control rule stands in ADR Decision, ADR Consequences, PRD prose and PRD edge case 3
+> - **doc-writing · clear 2** — On both surfaces the specialty is matched in full and without regard to letter case — a value matching only the start ... matches nothing; a specialty no veterinarian holds
+> - **doc-writing · concise 1** — Adding a visible page control for the filter later is a follow-up request, scoped on its own.
+> - **doc-writing · exact 2** — specialty data is static seed data so per-key growth is bounded
+> - **doc-writing · right-level 1** — The machine-readable veterinarian list, once an unused implementation artifact, is a supported surface again as of 2026-08-23
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 3 · test-quality 2.5 · maintainability 2.75 · doc-fit 3 · doc-writing 2
 
-> The derived query  findBySpecialtiesNameIgnoreCase  is the right seam, but the blank-normalisation rule is triplicated in the controller ( findPaginated ,  showResourcesVetList ,  addPaginationModel 's  specialtyForModel ) — a new rule added to a web controller, which the catalog calls a fresh violation, and copy-paste variance rather than one normalising point. The mangled wrapped comment above  specialtyForModel  and the duplicated cache-key rationale are reviewer-flag noise. Tests are well-named and cover case, prefix, empty, blank and pagination boundaries, but  theVetRepositoryShouldMatchSpecialtyCaseInsensitively  and  ...NotAPrefix  each run two act/assert cycles, literals like "radiology", "Leary", "Stevens" are unnamed Tier-3 values, and the blank-leak test narrates what the code says. Documentation is thorough: ADR, index, PRD non-goal, requirements, superseded note, and the retired defect row all move.
+> - **design-fit · placement 2** — if (specialty == null   specialty.isBlank()) { return vetRepository.findAll(pageable); } in VetController
+> - **test-quality · proof 2** — theVetListHtmlPaginationLinksShouldCarryTheSpecialtyParam: containsString("specialty=radiology") passes when only one of the links carries it
+> - **test-quality · gaps 2** — Unpaged findBySpecialtiesNameIgnoreCase("surgery") is tested only with exact case; JSON case-insensitivity and prefix refusal are unproven
+> - **maintainability · one-place 2** — specialty == null   specialty.isBlank() is repeated in addPaginationModel, findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 1** — content().string(not(containsString("specialty=%20"))) matches rendered markup as text
+> - **doc-fit · noise 2** — "a visible control may come as a follow-up request": no-control rule stands in PRD prose, PRD edge case 3, ADR Decision and ADR Consequences
+> - **doc-writing · clear 1** — "On both surfaces the specialty is matched in full and without regard to letter case — a value matching only the start..." packs four rules into one sentence
+> - **doc-writing · concise 1** — NG-9 row: "Free-text search for a pet, a visit, or a veterinarian" then "free-text veterinarian search stays out"
+> - **doc-writing · exact 2** — "specialty data is static seed data so per-key growth is bounded"
+> - **doc-writing · right-level 2** — PRD: "once an unused implementation artifact, is a supported surface again as of 2026-08-23"; "exactly as it was before the filter existed"; "in this round"
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 3 · doc-writing 2
 
-> Filtering lands in the repository as a derived query and the controller only binds and delegates, with the template switched to proper  @{/vets.html(page=...,specialty=...)}  URL building — right seams. The blank-check is copy-pasted three times (findPaginated, addPaginationModel, showResourcesVetList), and the  @Cacheable("vets")  comment claiming "per-key growth is bounded" is wrong: the key is the caller-supplied specialty string, so arbitrary query values grow the cache. The controller comment is line-broken mid-word ("// Normalise"). Tests are behavior-named and cover case, prefix, empty, blank and pagination, but ClinicServiceTests packs two arrange-act-assert cycles per test, uses bare literals ("radiology", "Leary", 6, hasSize(2)) with no factories or derived expectations, and the leak test carries a comment restating the code. Documentation is thorough: ADR, index, NG-9 narrowing, REQ-VET-003/004, Superseded note, contracts table, and the now-false defect row removed.
+> - **design-fit · placement 1** — if (specialty == null   specialty.isBlank()) { return vetRepository.findAll(pageable); }
+> - **design-fit · model 1** — String specialtyForModel = (specialty == null   specialty.isBlank()) ? null : specialty;
+> - **test-quality · proof 2** — theVetListHtmlPaginationLinksShouldCarryTheSpecialtyParam: containsString("specialty=radiology") passes when only one of the rendered links carries the parameter
+> - **test-quality · gaps 2** — findBySpecialtiesNameIgnoreCase(eq("radiology"), any(Pageable.class)): filtered page number unproven; first/previous links and unpaged case-insensitive matching also untested
+> - **maintainability · one-place 2** — specialty == null   specialty.isBlank() stands in addPaginationModel, findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — addPaginationModel also normalises the request value: "this mirrors the unfiltered branch in findPaginated"
+> - **maintainability · test-coupling 1** — content().string(containsString("specialty=radiology")) matches rendered markup as text
+> - **maintainability · test-weight 1** — theVetListJsonShouldReturnEmptyListWhenNoVetHoldsTheSpecialty exercises the same mocked branch as theVetListJsonShouldReturnOnlyVetsMatchingTheRequestedSpecialty
+> - **doc-fit · noise 2** — "a visible control may come as a follow-up request": no-control rule stands in PRD body, PRD edge case 3, ADR Decision and ADR Consequences
+> - **doc-writing · clear 1** — "On both surfaces the specialty is matched in full and without regard to letter case — a value matching only the start..." packs four rules into one sentence
+> - **doc-writing · concise 1** — "A request has now arrived to filter the veterinarian directory by specialty. That request forces a boundary decision"
+> - **doc-writing · exact 2** — "specialty data is static seed data so per-key growth is bounded"
+> - **doc-writing · right-level 2** — PRD: "once an unused implementation artifact, is a supported surface again as of 2026-08-23"; "in this round"; "exactly as it was before the filter existed"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Scope coverage
 

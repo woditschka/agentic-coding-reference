@@ -28,6 +28,50 @@
     "insertions": 81,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3364,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-6",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "`page = Math.max(page, 1)` at the top of `processFindForm` is minimal request-parameter normalization, which the Web controller row explicitly places in the controller; every downstream use inherits it. Tests are behavior-named, use AssertJ-free MockMvc idioms, and the `argThat` page-index stub proves the argument sent. Weaknesses: new Mockito stubs rather than a hand-written double, bare CsvSource literals (`Davis`, `-1`) beside named constants, `SOME_LAST_NAME` used where the search value matters to the stub, and one-match/no-match tests that largely re-prove the same clamp. Reassigning the parameter and five constants, including string `FIRST_PAGE` parsed back via `Integer.parseInt`, add slight roughness. Docs add REQ-OWN-005 with acceptance bullets, update the `OwnerController` contract row, and record adjacent open questions; no stale claim is visible.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "`page = Math.max(page, 1)` in `processFindForm` is a one-line normalization in the controller, which the Web controller row explicitly sanctions as binding; it covers search, navigation and view model at once. Tests are behavior-named, parameterized, and match page index 0 via `argThat`, so an unclamped page would fail. Weaknesses: new Mockito stubs where the policy prefers real or hand-written doubles, `SOME_LAST_NAME` deciding the stub match, bare literals in `@CsvSource`, and one-match/no-match tests that largely re-prove the same clamp. Reassigning the parameter is slightly rough, and five string/int page constants plus a null-guarded matcher add test surface. Docs are thorough: REQ-OWN-005 prose, acceptance bullets, edge case, the `OwnerController` contract row, and open questions; no visible stale claim survives.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "`page = Math.max(page, 1)` at the top of `processFindForm` is parameter normalization, which the Web controller row assigns to binding; one line covers the query, `currentPage` and navigation. Reassigning the parameter is a minor blemish. Tests are behavior-named, blank-line phased and parameterized; `givenOnlyAFirstPage` stubs only page index 0, so the outcome proves the argument sent. Weaknesses: new Mockito stubs with `argThat`, `SOME_LAST_NAME` used although the stub matches on it, `Davis` repeated as a literal in `@CsvSource`, and one-match and no-match tests that largely re-prove the same clamp. The four tests and several constants are heavy for a one-line fix. Docs are current: REQ-OWN-005 has prose, acceptance bullets and an edge case, the `OwnerController` contract row is updated, and the provisional-status sentence is corrected.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-24T13:31:23+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,161 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3364,
+    "cost_usd": 0.5734,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 5.0
     },
     "model": "claude-opus-5-6",
-    "rubric": "rubric-v1.md",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "`page = Math.max(page, 1)` at the top of `processFindForm` is minimal request-parameter normalization, which the Web controller row explicitly places in the controller; every downstream use inherits it. Tests are behavior-named, use AssertJ-free MockMvc idioms, and the `argThat` page-index stub proves the argument sent. Weaknesses: new Mockito stubs rather than a hand-written double, bare CsvSource literals (`Davis`, `-1`) beside named constants, `SOME_LAST_NAME` used where the search value matters to the stub, and one-match/no-match tests that largely re-prove the same clamp. Reassigning the parameter and five constants, including string `FIRST_PAGE` parsed back via `Integer.parseInt`, add slight roughness. Docs add REQ-OWN-005 with acceptance bullets, update the `OwnerController` contract row, and record adjacent open questions; no stale claim is visible.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 becomes page 1 for the query, empty search",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 becomes page 1 for the query, last-name search",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 is shown as current page 1 with first-page navigation",
+            "proven_by": "theOwnerListShouldNavigateFromAPageBelowOneAsFromTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with one match redirects to that owner",
+            "proven_by": "theSearchWithOneMatchShouldOpenThatOwnerForAPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 with no match reports not found",
+            "proven_by": "theSearchWithNoMatchShouldReportNoOwnerFoundForAPageBelowOne"
+          },
+          {
+            "condition": "Page above 1 stays unchanged by the clamp",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"0, Davis\", \"-1, Davis\"; theSearchWithOneMatchShouldOpenThatOwnerForAPageBelowOne; theSearchWithNoMatchShouldReportNoOwnerFoundForAPageBelowOne: all catch only the same missing clamp",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "`page = Math.max(page, 1)` in `processFindForm` is a one-line normalization in the controller, which the Web controller row explicitly sanctions as binding; it covers search, navigation and view model at once. Tests are behavior-named, parameterized, and match page index 0 via `argThat`, so an unclamped page would fail. Weaknesses: new Mockito stubs where the policy prefers real or hand-written doubles, `SOME_LAST_NAME` deciding the stub match, bare literals in `@CsvSource`, and one-match/no-match tests that largely re-prove the same clamp. Reassigning the parameter is slightly rough, and five string/int page constants plus a null-guarded matcher add test surface. Docs are thorough: REQ-OWN-005 prose, acceptance bullets, edge case, the `OwnerController` contract row, and open questions; no visible stale claim survives.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1, empty search",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 is raised to 1, last-name search with several matches",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Raised page reaches the model as current page and drives navigation",
+            "proven_by": "theOwnerListShouldNavigateFromAPageBelowOneAsFromTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with one match redirects to that owner",
+            "proven_by": "theSearchWithOneMatchShouldOpenThatOwnerForAPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 with no match reports notFound",
+            "proven_by": "theSearchWithNoMatchShouldReportNoOwnerFoundForAPageBelowOne"
+          },
+          {
+            "condition": "Page of 2 or more passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "page = Math.max(page, 1); every new test requests page 0, -1 or 1, so always using page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theSearchWithOneMatchShouldOpenThatOwnerForAPageBelowOne and theSearchWithNoMatchShouldReportNoOwnerFoundForAPageBelowOne catch the same missing clamp as the parameterized test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "`page = Math.max(page, 1)` at the top of `processFindForm` is parameter normalization, which the Web controller row assigns to binding; one line covers the query, `currentPage` and navigation. Reassigning the parameter is a minor blemish. Tests are behavior-named, blank-line phased and parameterized; `givenOnlyAFirstPage` stubs only page index 0, so the outcome proves the argument sent. Weaknesses: new Mockito stubs with `argThat`, `SOME_LAST_NAME` used although the stub matches on it, `Davis` repeated as a literal in `@CsvSource`, and one-match and no-match tests that largely re-prove the same clamp. The four tests and several constants are heavy for a one-line fix. Docs are current: REQ-OWN-005 has prose, acceptance bullets and an edge case, the `OwnerController` contract row is updated, and the provisional-status sentence is corrected.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 for the owner query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 yields current page 1 and first-page navigation",
+            "proven_by": "theOwnerListShouldNavigateFromAPageBelowOneAsFromTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with one match redirects to that owner",
+            "proven_by": "theSearchWithOneMatchShouldOpenThatOwnerForAPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 with no match reports not found",
+            "proven_by": "theSearchWithNoMatchShouldReportNoOwnerFoundForAPageBelowOne"
+          },
+          {
+            "condition": "Page above 1 passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theSearchWithOneMatchShouldOpenThatOwnerForAPageBelowOne and theSearchWithNoMatchShouldReportNoOwnerFoundForAPageBelowOne catch the same missing clamp as the parameterized test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "A page number below 1 on a search matching one owner or none has the same outcome as that search on its first page.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 1.0,
+      "test_quality": 2.0
     }
   },
   "run": "2026-12-24-owners-page-param-r2",

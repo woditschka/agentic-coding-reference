@@ -68,28 +68,53 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0.25) | 2.75 (±1.25) | 3.75 (±0.25) | 3.75 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.58. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 4
 
-> The filter logic sits in the right layers. VetRepository gains derived queries  findDistinctBySpecialtiesNameIgnoreCase  (list and paged), and a new ADR explains why they are uncached. VetController only normalizes the parameter ( specialty.filter(Predicate.not(String::isBlank)) ), which counts as binding. The template moves every page link into one  pageLink  fragment, but hiding it in  th:block th:if="false"  is an unusual trick. New tests use BDD names and named constants (SURGERY_IN_CAPITALS, OPENING_PART_OF_SURGERY) and cover whole-name, case, empty, blank, distinct and pagination behavior. Two weaknesses: new Mockito  eq / any  stubs and one parameterized test that checks both surfaces. Documentation is thorough: the NG-9 ADR, REQ-VET-004 with REQ-VET-002 kept withdrawn, the removed known-defect row, updated security inputs and outputs, and new open questions.
+> - **test-quality · proof 2** — theSpecialtyFilterShouldListAVetWithSeveralSpecialtiesOnce: only one of Douglas's specialties matches 'surgery', so the test passes without Distinct
+> - **test-quality · gaps 2** — No test asserts that  th:if="${currentPage > 1}"  still suppresses links, nor HTTP 200 with an empty list, nor the page passed to the filtered query
+> - **maintainability · surprise 2** — \<a th:if="${currentPage > 1}" th:replace=...> : th:replace runs before th:if, so the guard is ignored; fragment also hides in a  th:if="false"  block
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=" + SECOND_PAGE + "&amp;specialty=" + RADIOLOGY + "\"")
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty adds little over  assertThat(byOpeningPart).isEmpty()
+> - **doc-fit · contradiction 1** — "the cost is one join query per request" against a filtered  Page\<Vet>  read that also needs a total count
+> - **doc-fit · noise 1** — Uncached filtered reads are stated in the ADR, the  VetRepository  design row and the Javadoc: "Not cached: the name is caller text"
+> - **doc-writing · clear 1** — "The forms are the paged page and the machine-readable list, which  REQ-VET-004  reinstates as supported."
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 2.75 · doc-fit 4 · doc-writing 3.5
 
-> Design fit: the filter uses derived  VetRepository  queries ( findDistinctBySpecialtiesNameIgnoreCase ), which suits the declarative-repository style. Filtered reads are left uncached, and an ADR explains why. The controller only normalizes blank values ( activeSpecialty ), which the Web controller row counts as binding. Tests: new tests follow the BDD naming school and use named constants, a parameterized blank test, and derived expectations ( SURGEONS_LAST_NAMES.size() / ONE_VET_PER_PAGE ). However,  theSpecialtyFilterShouldBeIgnoredWhenBlank  and  ...MatchTheWholeNameIgnoringCase  each test two concerns, and they rely on Mockito stubs. Maintainability: the  th:block th:if="false"  fragment trick and the  Optional  parameters are slightly obscure. Docs: the PRD, the NG-9 ADR, the Superseded list, system-design contracts and security posture, and the known-defect row are all updated together.
+> - **test-quality · proof 2** — theSpecialtyFilterShouldBeIgnoredWhenBlank: an unstubbed paged query returns null, so Optional.map falls back to findAll and the HTML assertion passes without blank handling
+> - **test-quality · gaps 2** — \<a th:if="${currentPage > 1}" th:replace=...>: no test checks that links are hidden on boundary pages; HTTP 200 for an unknown specialty is also untested
+> - **maintainability · surprise 2** — \<a th:if="${currentPage != i}" th:replace="~{::pageLink(${i}, ${i}, null, null)}">\</a>: th:replace takes precedence, so the visible guard has no effect
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=" + SECOND_PAGE + "&amp;specialty=" + RADIOLOGY + "\"") depends on parameter order and escaping
+> - **doc-fit · noise 1** — "Not cached: the name is caller text and would otherwise become an unbounded cache key" repeats the ADR; the uncached rule also stands in system-design.md
+> - **doc-writing · clear 1** — "The forms are the paged page and the machine-readable list, which  REQ-VET-004  reinstates as supported."
+> - **doc-writing · concise 1** — "The owner's decision permits filtering the veterinarian directory by an attribute it already shows" repeats the Context quote and option 3
+> - **doc-writing · exact 1** — "The directory is small, so the cost is one join query per request."
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The filtering sits in the right layer. VetRepository gains the derived queries findDistinctBySpecialtiesNameIgnoreCase for a list and a page, and they are deliberately uncached, with an ADR giving the reason. The controller only normalizes the parameter in activeSpecialty (blank means none), which the Web controller row treats as binding. Tests use BDD names such as theVetDirectoryPageLinksShouldCarryTheSpecialtyAcrossPages and named constants, and the page count is derived (SURGEONS_LAST_NAMES.size() / ONE_VET_PER_PAGE). Weak points: new tests still use Mockito stubs and build Vets directly instead of through factories, and the blank test and the whole-name test each check two concerns. The th:block th:if="false" fragment trick is clever but a little opaque. Docs are fully updated: the NG-9 ADR, REQ-VET-003/004, the superseded REQ-VET-002 note, the contracts table, the security inputs, and the removed defect row.
+> - **test-quality · proof 1** — theSpecialtyFilterShouldListAVetWithSeveralSpecialtiesOnce: only one of Douglas's specialties matches "surgery", so it passes with Distinct removed
+> - **test-quality · gaps 2** — \<a th:if="${currentPage > 1}" th:replace="~{::pageLink(${currentPage - 1}, ...)}">: no test checks links stay hidden; th:replace overrides th:if
+> - **maintainability · surprise 1** — \<th:block th:if="false"> wraps a never-rendered fragment definition, called with positional nulls: pageLink(${i}, ${i}, null, null)
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=" + SECOND_PAGE + "&amp;specialty=" + RADIOLOGY + "\"")
+> - **doc-fit · contradiction 1** — "the cost is one join query per request", while the filtered page read returns Page\<Vet> and can add a count query
+> - **doc-fit · noise 1** — Blank-means-no-filter stands in the PRD, the ADR decision and consequences, the VetController row and the activeSpecialty comment
+> - **doc-writing · clear 1** — "free-text veterinarian search would repeat the owner search pattern the row declines, which is the row's reason"
+> - **doc-writing · concise 1** — "A name that is no specialty at all behaves like a specialty no veterinarian holds: an empty list, not an error."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

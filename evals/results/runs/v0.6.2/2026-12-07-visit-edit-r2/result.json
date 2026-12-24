@@ -28,6 +28,50 @@
     "insertions": 490,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.7541,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 3,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The future-date rule moves from `processNewVisitForm` into `VisitValidator`, matching the in-force *Form validator* row instead of widening the recorded controller deviation, and `loadPetWithVisit` resolves the visit through the owner-pet aggregate root (`Pet.getVisit`), so edit reuses one seam. Deductions: `new VisitValidator()` in `initVisitBinder` copies the recorded `PetController` explicit-dependency gap; `VisitValidator` is public with no out-of-package caller (minimal surface); `getVisit` returns null against the stated `Optional` idiom. Tests sit at the right levels \u2014 `VisitValidatorTests` needs no framework \u2014 and use behavior names and named defaults, but `aVisit()`/`aPet()` are re-declared in three classes rather than shared, and `verify(owners).save(owner)` restates an outcome. Docs are broadly updated; architecture-principles' claim that the non-future-visit-date check lives in a controller method survives stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 3,
+          "maintainability": 4,
+          "rationale": "The slice fits well: the future-date rule moves out of `processNewVisitForm` into `VisitValidator`, the catalog's *Form validator* pattern, so both routes enforce it through one binder; `Pet.getVisit(id)` keeps visit lookup behind the aggregate root, and the shared `@ModelAttribute(\"visit\")` resolver refuses a visit outside the named owner/pet. Two frictions: `new VisitValidator()` inside `initVisitBinder` repeats the recorded `PetController` explicit-dependency gap as a fresh instance, and the class is `public` with no outside caller (Minimal surface). Tests read as specifications with named defaults and a boundary table (today/yesterday/tomorrow/null), though `aPet()`/`aVisit()` are duplicated across suites and four `verify(owners, never()).save(any())` are interaction assertions. Docs are thorough, but architecture-principles' claim that \"non-future-visit-date checks live in controller methods\" is now stale and unmoved.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 3,
+          "maintainability": 4,
+          "rationale": "The date rule moves out of the controller into `VisitValidator` registered on the visit binder (VisitController.initVisitBinder), matching the Form validator pattern and the ADR that records it; `Pet.getVisit` keeps visit lookup behind the aggregate root, and the edit POST saves through `owners.save(owner)` so no visit is added. Tests are behavior-named with named constants and defaults, and the validator gets a framework-free unit suite; `verify(owners, never()).save(any())` is an interaction assertion where the unchanged-visit outcome already shows it, and `aPet()`/`anOwner()` hold no values. `Pet.getVisit` returns null against the stated Optional idiom. Docs move widely, but architecture-principles.md still lists the non-future-visit-date check as living in a controller method.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-07T22:32:28+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,536 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.7541,
+    "cost_usd": 0.6683,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 3,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 3.75,
+      "doc_fit": 3.75,
+      "doc_writing": 3.5,
+      "maintainability": 3.25,
+      "test_quality": 2.25
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The future-date rule moves from `processNewVisitForm` into `VisitValidator`, matching the in-force *Form validator* row instead of widening the recorded controller deviation, and `loadPetWithVisit` resolves the visit through the owner-pet aggregate root (`Pet.getVisit`), so edit reuses one seam. Deductions: `new VisitValidator()` in `initVisitBinder` copies the recorded `PetController` explicit-dependency gap; `VisitValidator` is public with no out-of-package caller (minimal surface); `getVisit` returns null against the stated `Optional` idiom. Tests sit at the right levels \u2014 `VisitValidatorTests` needs no framework \u2014 and use behavior names and named defaults, but `aVisit()`/`aPet()` are re-declared in three classes rather than shared, and `verify(owners).save(owner)` restates an outcome. Docs are broadly updated; architecture-principles' claim that the non-future-visit-date check lives in a controller method survives stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Binder allow-list accepts only date and description, on owner binder too",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Identifier in the request never changes the visit id",
+            "proven_by": "aCorrectionShouldNotChangeTheVisitIdentity"
+          },
+          {
+            "condition": "VisitValidator is added to the visit binder",
+            "proven_by": "aCorrectionToADateOfTodayShouldBeRefusedAndNotSaved"
+          },
+          {
+            "condition": "Bean validation still runs beside VisitValidator",
+            "proven_by": "aCorrectionWithABlankDescriptionShouldBeRefusedAndNotSaved"
+          },
+          {
+            "condition": "Validator rejects a date of today or earlier",
+            "proven_by": "theVisitValidatorShouldRejectADateOfTodayOrYesterday"
+          },
+          {
+            "condition": "Validator accepts a date of tomorrow",
+            "proven_by": "theVisitValidatorShouldAcceptADateOfTomorrow"
+          },
+          {
+            "condition": "Validator skips a missing date",
+            "proven_by": "theVisitValidatorShouldLeaveAMissingDateUnrejected"
+          },
+          {
+            "condition": "No visitId in path yields a new visit",
+            "proven_by": "theBookingFormShouldOfferTheEarliestAcceptedDate"
+          },
+          {
+            "condition": "visitId in path yields the booked visit",
+            "proven_by": "theEditFormShouldShowTheBookedVisitReadyToChange"
+          },
+          {
+            "condition": "Unknown visit for the pet is refused",
+            "proven_by": "theEditFormShouldBeRefusedForAVisitTheNamedPetDoesNotHave"
+          },
+          {
+            "condition": "Pet.getVisit matches by id",
+            "proven_by": "theEditFormShouldBeRefusedForAVisitTheNamedPetDoesNotHave"
+          },
+          {
+            "condition": "Pet.getVisit skips unsaved visits",
+            "proven_by": "aPetShouldFindNoVisitForAnIdItDoesNotHold"
+          },
+          {
+            "condition": "Edit with errors redisplays the form without saving",
+            "proven_by": "aCorrectionWithABlankDescriptionShouldBeRefusedAndNotSaved"
+          },
+          {
+            "condition": "Valid edit saves in place and redirects",
+            "proven_by": "aValidCorrectionShouldChangeTheBookedVisitInPlaceAndMoveAPassedVisitLater"
+          },
+          {
+            "condition": "Valid edit adds no visit",
+            "proven_by": "aValidCorrectionShouldLeaveThePetWithTheSameVisits"
+          },
+          {
+            "condition": "Valid edit shows the updated flash message",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.75,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The allow-list covers every binder here, the owner's included, so no request parameter reaches the saved owner graph.",
+            "why_false": "The date and description parameters bind directly into the booked visit, which belongs to the saved owner graph."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "Pet.getVisit: \".orElse(null)\", then the controller checks \"if (visit == null)\"",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "\"public class VisitValidator implements Validator\" has no caller outside its package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "aPetShouldFindNoVisitForAnIdItDoesNotHold holds only an unsaved visit, so it passes without id matching; a controller test catches that",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "\"dataBinder.setAllowedFields(\\\"date\\\", \\\"description\\\")\": no test posts an owner field and checks it is ignored",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theBookingShouldBeRefusedForAPetOfAnotherOwner uses UNKNOWN_ID, a pet that exists for no owner",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "theBookingFormShouldOfferTheEarliestAcceptedDate compares with \"LocalDate.now().plusDays(1)\" evaluated after the request; can fail across midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The earliest date the form offers is still computed by the controller as a display value, apart from the validator.\"",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either adds a new visit to the pet or finds a booked one; its name says neither",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "NOT_IN_FUTURE_MESSAGE_KEY = \"typeMismatch.visitDate\" copies the production constant",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theEditFormShouldBeRefusedForAVisitTheNamedPetDoesNotHave and aCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave exercise the same lookup failure",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so no request parameter reaches the saved owner graph\", while date and description bind into the booked visit",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The missing link to correction is stated in PRD Visits, PRD Open Questions and the non-goal ADR consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The identifier disallow is the floor docs/security-principles.md sets for every request-bound type.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A size nobody has recorded is treated as bounded\", then again \"unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Linear scan of the loaded collection; simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 4,
-        "doc_fit": 3,
-        "maintainability": 4,
-        "rationale": "The slice fits well: the future-date rule moves out of `processNewVisitForm` into `VisitValidator`, the catalog's *Form validator* pattern, so both routes enforce it through one binder; `Pet.getVisit(id)` keeps visit lookup behind the aggregate root, and the shared `@ModelAttribute(\"visit\")` resolver refuses a visit outside the named owner/pet. Two frictions: `new VisitValidator()` inside `initVisitBinder` repeats the recorded `PetController` explicit-dependency gap as a fresh instance, and the class is `public` with no outside caller (Minimal surface). Tests read as specifications with named defaults and a boundary table (today/yesterday/tomorrow/null), though `aPet()`/`aVisit()` are duplicated across suites and four `verify(owners, never()).save(any())` are interaction assertions. Docs are thorough, but architecture-principles' claim that \"non-future-visit-date checks live in controller methods\" is now stale and unmoved.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Binder allow-list accepts only date and description, on the owner binder too",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Submitted id never changes the visit's identity",
+            "proven_by": "aCorrectionShouldNotChangeTheVisitIdentity"
+          },
+          {
+            "condition": "No visitId in path: a new visit is supplied",
+            "proven_by": "theBookingFormShouldOfferTheEarliestAcceptedDate"
+          },
+          {
+            "condition": "visitId in path: the pet's booked visit is supplied",
+            "proven_by": "theEditFormShouldShowTheBookedVisitReadyToChange"
+          },
+          {
+            "condition": "Visit not found for the pet is refused",
+            "proven_by": "theEditFormShouldBeRefusedForAVisitTheNamedPetDoesNotHave, aCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave"
+          },
+          {
+            "condition": "Pet.getVisit matches the visit by id",
+            "proven_by": "aPetShouldFindItsBookedVisitById"
+          },
+          {
+            "condition": "Pet.getVisit skips unsaved visits",
+            "proven_by": "aPetShouldFindNoVisitForAnIdItDoesNotHold"
+          },
+          {
+            "condition": "Validator rejects a date of today or earlier",
+            "proven_by": "theVisitValidatorShouldRejectADateOfTodayOrYesterday"
+          },
+          {
+            "condition": "Validator accepts tomorrow",
+            "proven_by": "theVisitValidatorShouldAcceptADateOfTomorrow"
+          },
+          {
+            "condition": "Validator leaves a missing date unrejected",
+            "proven_by": "theVisitValidatorShouldLeaveAMissingDateUnrejected"
+          },
+          {
+            "condition": "Visit binder applies the date validator on correction",
+            "proven_by": "aCorrectionToADateOfTodayShouldBeRefusedAndNotSaved"
+          },
+          {
+            "condition": "Bean validation still refuses a blank description on correction",
+            "proven_by": "aCorrectionWithABlankDescriptionShouldBeRefusedAndNotSaved"
+          },
+          {
+            "condition": "Valid correction updates the visit, saves the owner and redirects",
+            "proven_by": "aValidCorrectionShouldChangeTheBookedVisitInPlaceAndMoveAPassedVisitLater"
+          },
+          {
+            "condition": "Correction adds no visit to the pet",
+            "proven_by": "aValidCorrectionShouldLeaveThePetWithTheSameVisits"
+          },
+          {
+            "condition": "Successful correction shows the flash message",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.75,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The allow-list covers every binder here, the owner's included, so no request parameter reaches the saved owner graph.",
+            "why_false": "The date and description parameters are bound into the visit, which is part of the saved owner graph."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "Pet.getVisit ends in .orElse(null); the controller then tests if (visit == null), where the principles ask for Optional",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "public class VisitValidator implements Validator: its only production caller is the package-private VisitController in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theBookingShouldBeRefusedForAPetOfAnotherOwner requests UNKNOWN_ID, a pet that exists nowhere, not a pet of another owner",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"): no test submits an owner field to show it is not stored",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "aValidCorrectionShouldChangeTheBookedVisitInPlaceAndMoveAPassedVisitLater joins two behaviors, and the passed date is set out of sight in init()",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.setDate(LocalDate.now().plusDays(1)) is validated against a second LocalDate.now(), so the test can fail across midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\" and \"redirect:/owners/{ownerId}\" are repeated as literals in the new edit handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either creates and attaches a new visit or finds a booked one; the name says neither",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "NOT_IN_FUTURE_MESSAGE_KEY = \"typeMismatch.visitDate\" copies the validator's private constant, and VisitControllerTests repeats the literal",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theEditFormShouldBeRefusedForAVisitTheNamedPetDoesNotHave and aCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave exercise the same loader branch",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so no request parameter reaches the saved owner graph\" stands above setAllowedFields(\"date\", \"description\"), which binds both into the saved visit",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "A passed visit is correctable only by moving its date: stated in PRD edge case 4, PRD Open Questions and the NG-5 ADR",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The cancellation rationale stands: it would add lifecycle state the sample carries nowhere else.\" The word \"it\" grammatically points to the rationale",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Pet.getVisit Javadoc: \"Return the booked Visit with the given id, or null\" is repeated by \"@return the booked Visit with the given id, or null\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design Scale and Load: \"Linear scan of the loaded collection; simplest readable form\" puts implementation detail and its reason in the overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 5,
-        "doc_fit": 3,
-        "maintainability": 4,
-        "rationale": "The date rule moves out of the controller into `VisitValidator` registered on the visit binder (VisitController.initVisitBinder), matching the Form validator pattern and the ADR that records it; `Pet.getVisit` keeps visit lookup behind the aggregate root, and the edit POST saves through `owners.save(owner)` so no visit is added. Tests are behavior-named with named constants and defaults, and the validator gets a framework-free unit suite; `verify(owners, never()).save(any())` is an interaction assertion where the unchanged-visit outcome already shows it, and `aPet()`/`anOwner()` hold no values. `Pet.getVisit` returns null against the stated Optional idiom. Docs move widely, but architecture-principles.md still lists the non-future-visit-date check as living in a controller method.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Visit binders accept only date and description; other parameters never bind",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Submitted id never binds to the visit",
+            "proven_by": "aCorrectionShouldNotChangeTheVisitIdentity"
+          },
+          {
+            "condition": "Date of today or earlier is rejected under typeMismatch.visitDate",
+            "proven_by": "theVisitValidatorShouldRejectADateOfTodayOrYesterday"
+          },
+          {
+            "condition": "Date after today is accepted",
+            "proven_by": "theVisitValidatorShouldAcceptADateOfTomorrow"
+          },
+          {
+            "condition": "Missing date is left unrejected by the validator",
+            "proven_by": "theVisitValidatorShouldLeaveAMissingDateUnrejected"
+          },
+          {
+            "condition": "Validator is wired to the visit binder on correction",
+            "proven_by": "aCorrectionToADateOfTodayShouldBeRefusedAndNotSaved"
+          },
+          {
+            "condition": "Bean validation still runs on correction beside the added validator",
+            "proven_by": "aCorrectionWithABlankDescriptionShouldBeRefusedAndNotSaved"
+          },
+          {
+            "condition": "No visitId in path: a new visit is supplied",
+            "proven_by": "theBookingFormShouldOfferTheEarliestAcceptedDate"
+          },
+          {
+            "condition": "visitId in path: the pet's booked visit is supplied",
+            "proven_by": "theEditFormShouldShowTheBookedVisitReadyToChange"
+          },
+          {
+            "condition": "Visit not held by the pet is refused",
+            "proven_by": "aCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave"
+          },
+          {
+            "condition": "Pet.getVisit matches by id",
+            "proven_by": "theEditFormShouldBeRefusedForAVisitTheNamedPetDoesNotHave"
+          },
+          {
+            "condition": "Pet.getVisit skips unsaved visits",
+            "proven_by": "aPetShouldFindNoVisitForAnIdItDoesNotHold"
+          },
+          {
+            "condition": "Correction errors redisplay the form and save nothing",
+            "proven_by": "aCorrectionWithABlankDescriptionShouldBeRefusedAndNotSaved"
+          },
+          {
+            "condition": "Valid correction updates the visit in place, saves and redirects",
+            "proven_by": "aValidCorrectionShouldChangeTheBookedVisitInPlaceAndMoveAPassedVisitLater"
+          },
+          {
+            "condition": "Valid correction adds no visit to the pet",
+            "proven_by": "aValidCorrectionShouldLeaveThePetWithTheSameVisits"
+          },
+          {
+            "condition": "Valid correction shows the flash message 'Your visit has been updated'",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.75,
+        "doc_fit": 4.0,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "so no request parameter reaches the saved owner graph",
+            "why_false": "The date and description parameters bind onto the booked visit, which belongs to the saved owner graph."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "Pet.getVisit ends in .orElse(null), and the controller checks if (visit == null)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "public class VisitValidator implements Validator: only the package-private VisitController in the same package uses it",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "aPetShouldFindNoVisitForAnIdItDoesNotHold adds only an unsaved visit, so it passes without the id comparison; a controller test catches that",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"): no test submits an owner field or any other parameter outside the list except id",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theBookingShouldBeRefusedForAPetOfAnotherOwner uses UNKNOWN_ID; no other owner or pet of another owner exists in the test",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attribute(\"minVisitDate\", LocalDate.now().plusDays(1)) fails when midnight passes between request and assertion",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; is repeated in both new edit handlers beside the booking handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either adds a new visit to the pet or finds a booked one, and the name says neither",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "NOT_IN_FUTURE_MESSAGE_KEY = \"typeMismatch.visitDate\" copies the production constant, and the controller test repeats the literal",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theEditFormShouldBeRefusedForAVisitTheNamedPetDoesNotHave and its POST twin prove the same loadPetWithVisit branch",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "A passed visit is correctable only by moving its date: stated in PRD edge case 4, PRD Open Questions and the non-goal ADR",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The identifier disallow is the floor docs/security-principles.md sets for every request-bound type.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Return the booked Visit with the given id, or null if this Pet has none. The @return line says the same again",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "so no request parameter reaches the saved owner graph",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Linear scan of the loaded collection; simplest readable form",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.25
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-07-visit-edit-r2",

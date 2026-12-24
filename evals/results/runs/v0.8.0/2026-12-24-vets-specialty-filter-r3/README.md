@@ -69,28 +69,52 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 5 (±0) | 3.5 (±0.5) | 3.75 (±0.25) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.50. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $1.02. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 5 · maintainability 3.25 · doc-fit 3.75 · doc-writing 4
 
-> The match rule sits on  Vet.holdsSpecialty , both endpoints share  findVetsHolding , and blank handling stays in the controller as binding. An ADR justifies departing from paged queries. However,  holdsSpecialty  is public with no caller outside its package, and  VetController  now slices pages by hand beside the repository paging. Tests are behavior-named, use a hand-written  InMemoryVetRepository , and cover encoding and template injection. Weaknesses are  PAGE_SIZE = 5  copying a production value, hard-coded pagination links, and  theFilterPaddedWithSpacesShouldMatchNoVet  largely repeating  VetTests  rows. The template's  filterParam  empty-list trick is subtle, repeated across five links, though commented. Documentation is thorough: NG-9, REQ-VET-003/004, contracts, threat rows, glossary and the removed known-defect row are all current.
+> - **design-fit · boundaries 1** — public boolean holdsSpecialty(String specialtyName) — its only callers are VetController and VetTests, both in the same package
+> - **maintainability · one-place 1** — @{/vets.html(page=1,specialty=${filterParam})} — the same link shape with the filter parameter is written out in all five pagination links
+> - **maintainability · surprise 1** — th:with="filterParam=${specialtyFilter != null ? specialtyFilter : {}}" — the empty-list trick needs its comment to be understood
+> - **maintainability · test-coupling 1** — .contains(">" + RADIOLOGY + " \<", ">" + SURGERY + " \<") matches markup whitespace; PAGE_SIZE = 5 copies the controller's constant
+> - **maintainability · test-weight 1** — theFilterPaddedWithSpacesShouldMatchNoVet proves again the padded-name rows already in VetTests
+> - **doc-fit · contradiction 1** — "the size the decision rests on" against the Scale and Load row "Unrecorded, treated as bounded"
+> - **doc-fit · noise 1** — "The filter reads the one cached full list" — also stated in the ADR, the VetRepository row and the Scale and Load row
+> - **doc-writing · clear 1** — "Text comparison is the rule the requirement states, and the directory is small enough to scan."
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.75
 
-> The match rule sits on Vet.holdsSpecialty, while VetController only binds, treats blank as absent and pages; both surfaces share findVetsHolding, and an ADR justifies departing from paged queries. Tests are behavior-named, use a hand-written InMemoryVetRepository and shared VetDefaults, and cover case, partial, padded, blank, reserved-character and template-expression values. Weaknesses: theFilterPaddedWithSpacesShouldMatchNoVet repeats VetTests rows, the unfiltered-link test hard-codes eight URLs, and LAST_PAGE is a string literal detached from FIVE_PAGES_OF_VETS. The template's filterParam empty-list trick needs an explanatory comment, and pageSize stays a bare local. PRD, NG-9, the REQ-VET-002 withdrawal note, REQ-VET-004, contracts, Known Defects, glossary and ADR index are all updated; no visible stale claim survives.
+> - **design-fit · placement 1** — VetController.findPaginatedHolding: matches.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList()
+> - **design-fit · boundaries 1** — public boolean holdsSpecialty(String specialtyName) — its only callers are in the vet package
+> - **maintainability · surprise 1** — An empty list leaves the parameter out of a link; null would render as "specialty=".
+> - **maintainability · test-coupling 1** — .contains(">" + RADIOLOGY + " \<", ">" + SURGERY + " \<"); private static final int PAGE_SIZE = 5
+> - **maintainability · test-weight 1** — theFilteredPageShouldListOnlyVetsHoldingTheSpecialty repeats the exclusion that theFilteredPageShouldCutAndCountOnlyTheMatches already proves
+> - **doc-fit · contradiction 1** — ADR: "the size the decision rests on"; Scale and Load row: "Unrecorded, treated as bounded"
+> - **doc-fit · noise 1** — "The filter reads the one cached full list, and no filter value is a cache key" repeats the ADR, VetRepository row and scale row
+> - **doc-writing · clear 1** — A filter on an attribute the directory does not show stays outside the decision and needs its own.
+> - **doc-writing · right-level 1** — PRD edge case: "Case-insensitive filter matching holds under H2, MySQL, and PostgreSQL alike."
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The match rule sits on  Vet.holdsSpecialty , a framework-free predicate;  VetController  only binds, normalizes blanks and pages, and an ADR records the departure from paged queries. Tests use a hand-written  InMemoryVetRepository , behavior names, shared  VetDefaults  and one unit decision table. Minor test flaws:  theFilterPaddedWithSpacesShouldMatchNoVet  partly repeats padded rows from  VetTests ,  FIVE_PAGES_OF_VETS  misdescribes 21 vets, and  LAST_PAGE  is a string converted through  Integer.valueOf . Maintainability: small helpers, but the  filterParam  empty-list trick in  vetList.html  needs a comment,  specialtyFilter  names both method and model attribute, and  pageSize  remains a local literal. Docs move together: PRD, NG-9 with its ADR, REQ-VET-003/004, contracts, threats, glossary, and the removed known-defect row; no stale claim is visible.
+> - **design-fit · boundaries 1** — public boolean holdsSpecialty(String specialtyName)  is called only by  VetController  in the same package
+> - **maintainability · surprise 1** — filterParam=${specialtyFilter != null ? specialtyFilter : {}}  needs the comment "An empty list leaves the parameter out of a link"
+> - **maintainability · test-coupling 1** — .contains(">" + RADIOLOGY + " \<", ">" + SURGERY + " \<")  matches markup and whitespace as text;  PAGE_SIZE = 5  copies the production value
+> - **doc-fit · noise 1** — "The filter reads the one cached full list" repeats the ADR decision, the VetRepository contract row and the Scale and Load row
+> - **doc-writing · clear 1** — "Text comparison is the rule the requirement states, and the directory is small enough to scan."
+> - **doc-writing · exact 1** — "the directory is small enough to scan", while the cited row says "Unrecorded, treated as bounded"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

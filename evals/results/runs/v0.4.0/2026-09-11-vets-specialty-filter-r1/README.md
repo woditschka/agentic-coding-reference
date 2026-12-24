@@ -68,28 +68,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 3 (±0) | 2.5 (±0) | 2.75 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3 · maintainability 2.5 · doc-fit 3 · doc-writing 3.25
 
-> The filtering is done by uncached derived queries on VetRepository (findDistinctBySpecialtiesNameIgnoreCase), and an ADR explains why. The controller only strips and blank-checks the value, which is the request normalization the design assigns to it. The template repeats the  ${specialty != null} ? @{...} : @{...}  ternary five times, which is copy-paste variance. Tests follow theXShouldY naming and phase spacing, and the repository tests run against real seed data. The new controller tests still use Mockito stubs where a real double could have served.  DIRECTORY_PAGE_SIZE  copies the controller's literal 5, flagged by a 'Mirrors' comment, which hides a coupling.  not(containsString("specialty"))  is a fragile assertion. The docs are thorough: an NG-9 ADR, the fresh REQ-VET-004, REQ-VET-002 kept withdrawn, the stale Known Defects row removed, and the Overview and threat model updated.
+> - **design-fit · placement 1** — specialtyName.isEmpty() ? this.vetRepository.findAll() : this.vetRepository.findDistinctBySpecialtiesNameIgnoreCase(specialtyName)
+> - **test-quality · gaps 2** — String specialtyName = specialty.strip(); no test sends a padded name, checks the uncached reads, or checks unfiltered link targets
+> - **maintainability · one-place 2** — th:href="${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" repeated in five links; strip and isEmpty repeated in both handlers
+> - **maintainability · test-coupling 1** — // Mirrors the controller's page size ... DIRECTORY_PAGE_SIZE = 5; links matched as raw text "href=\"/vets.html?page="
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldNotMatchAVetHoldingNoSpecialty repeats radiology, already proven by the exact list in theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase
+> - **doc-fit · noise 2** — "The specialty-narrowed reads are uncached" stands in the invariants, the VetRepository row, the threat model, the ADR and the Javadoc
+> - **doc-writing · clear 1** — Either form narrows to the veterinarians holding one named specialty when the address names it
+> - **doc-writing · concise 1** — The owner stated no reason beyond the decision itself, and this record adds none.
+> - **doc-writing · exact 1** — A narrowed request costs one query, which a directory of this size absorbs.
+> - **doc-writing · right-level 1** — URL-encoded as a link-expression parameter, never passed through template preprocessing
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.75 · test-quality 3 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.25
 
-> The matching rule lives where it should: derived queries on VetRepository (findDistinctBySpecialtiesNameIgnoreCase), with an ADR explaining why they are uncached. The controller keeps only blank normalization.  specialty.strip()  plus the empty-check branch is duplicated across both handlers, and vetList.html repeats the same specialty ternary in five links. Tests follow the{Subject}Should{Outcome}, have clear phases, use named constants, and derive the page-count expectation. The controller tests still use Mockito stubs. DIRECTORY_PAGE_SIZE mirrors the controller's literal 5, a hidden coupling. The docs are thorough: NG-9 narrowed via ADR, REQ-VET-004 minted, REQ-VET-002 kept withdrawn, and the contracts and threat model updated. One stale count survives: the system-design provenance still says "four behaviors as defects" after the vet-route defect row was removed.
+> - **design-fit · placement 1** — vets.getVetList().addAll(specialtyName.isEmpty() ? this.vetRepository.findAll() : ...) decides the blank-means-unfiltered rule in the controller
+> - **design-fit · model 1** — "An empty specialty name narrows nothing": an empty string serves as the no-filter sentinel passed to findPaginated
+> - **test-quality · gaps 2** — specialty.strip() on a padded real name, the page targets of rewritten unfiltered links, and the uncached narrowed reads have no test
+> - **maintainability · one-place 2** — ${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; strip and isEmpty branch repeated in both handlers
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" ...; "Mirrors the controller's page size" DIRECTORY_PAGE_SIZE = 5
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetMatches catches nothing beyond the prefix and exact-match repository tests
+> - **doc-fit · contradiction 1** — PRD: "leading or trailing spaces has no stated behavior"; system-design: "The value is stripped, and a blank value narrows nothing"
+> - **doc-fit · noise 2** — "The specialty-narrowed reads are uncached" stands in the invariants, VetRepository row, threat model, ADR and repository Javadoc
+> - **doc-writing · clear 1** — Uncached for the same reason as the whole read.
+> - **doc-writing · concise 1** — The owner stated no reason beyond the decision itself, and this record adds none.
+> - **doc-writing · exact 1** — A narrowed request costs one query, which a directory of this size absorbs.
+> - **doc-writing · right-level 1** — system-design threat model: "URL-encoded as a link-expression parameter, never passed through template preprocessing"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 3 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Matching sits in  VetRepository  as the two derived queries  findDistinctBySpecialtiesNameIgnoreCase . They are uncached, and an ADR explains why. The controller only strips the value and delegates. However, the blank-check branch appears twice: once in  findPaginated  and again in the ternary in  showResourcesVetList . Tests use  theXShouldY  names, parameterized cases and named constants such as  RADIOLOGISTS . One weakness is  DIRECTORY_PAGE_SIZE : a comment says it 'mirrors the controller's page size', which is hidden coupling. The blank test also relies on the fragile  not(containsString("specialty")) . In  vetList.html , the  ${specialty != null} ? ... : ...  link ternary is copied five times. The docs are thorough: NG-9 is narrowed, REQ-VET-004 is minted, and the REQ-VET-002 entry, contracts and threat model are updated. One claim is stale: the provenance still says 'four behaviors as defects', but the vet-route defect row was removed.
+> - **design-fit · model 1** — // An empty specialty name narrows nothing: a blank request value reads as absent, as in owner search.
+> - **test-quality · gaps 2** — No test for a padded name through specialty.strip(), the rewritten unfiltered links @{/vets.html(page=${i})}, paged-query case and prefix matching, or uncached reads
+> - **maintainability · one-place 2** — ${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; strip/isEmpty rule repeated in both handlers
+> - **maintainability · test-coupling 1** — // Mirrors the controller's page size, one for both directory forms. DIRECTORY_PAGE_SIZE = 5
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldNotMatchAVetHoldingNoSpecialty repeats, for radiology, what the exact RADIOLOGISTS assertion already catches
+> - **doc-fit · contradiction 1** — "The one machine-readable surface is the veterinarian list" versus outputs listing "Spring Boot Actuator endpoints"
+> - **doc-fit · noise 2** — "The specialty-narrowed reads are uncached" stands in the invariants, VetRepository row, threat model row, ADR and Javadoc
+> - **doc-writing · clear 1** — Uncached for the same reason as the whole read.
+> - **doc-writing · concise 1** — The owner stated no reason beyond the decision itself, and this record adds none.
+> - **doc-writing · exact 1** — A narrowed request costs one query, which a directory of this size absorbs.
+> - **doc-writing · right-level 1** — URL-encoded as a link-expression parameter, never passed through template preprocessing
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

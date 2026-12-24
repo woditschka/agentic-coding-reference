@@ -64,28 +64,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 3 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±0.25) | 2.75 (±0.25) | 2.5 (±0.25) | 2.5 (±1.25) | 2.5 (±0.75) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 3 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.25
 
-> Design fits the codebase: a new  SpecialtyRepository  lives in the  vet  package, and  SpecialtyGrouping  is a package-private static pure class (the domain-service shape), which keeps  showSpecialtyDirectory  thin. The patch also orders holders by last name, which the task never asked for. The tests follow BDD naming, but  VetControllerTests  repeats the grouping case table (holders by specialty, several specialties, no-specialty vet), which the principles forbid. New tests use  @MockitoBean  stubs. They carry mystery literals ( "\<form" ,  "page=" ,  "?page=2" ), a redundant  contains  +  containsOnlyOnce , and a helper placed between tests. Test helpers  aSpecialty / aVet  are duplicated across classes, and the template joins names with trailing-space spans. The docs (PRD, contracts table, glossary, open question) are all updated.
+> - **design-fit · model 2** — static Map\<Integer, List\<Vet>> holdersBySpecialtyId(List\<Specialty> specialties, Collection\<Vet> vets)
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldOfferNoControlThatChangesData: empty lists, only assertThat(html).doesNotContain("\<form"); an edit link or button per row would pass
+> - **test-quality · gaps 2** — No test renders two holders in one cell, checks a holder's row, or covers computeIfPresent dropping an unlisted specialty
+> - **maintainability · surprise 1** — holdersById.computeIfPresent(specialty.getId(), (id, holders) -> { holders.add(vet); return holders; }) mutates in a lambda and silently drops unknown ids
+> - **maintainability · test-coupling 1** — assertThat(html).doesNotContain("page="); model().attributeDoesNotExist("currentPage", "totalPages", "totalItems")
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredName and ...ShouldRenderEverySpecialtyByStoredName; no-specialty and several-specialties rules proven again in VetControllerTests
+> - **doc-fit · missing 1** — Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName): holder order is stated in neither the requirement nor the design
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under no specialty" stands in the PRD prose, its Done-when list and the glossary
+> - **doc-writing · clear 1** — Static pure grouping of veterinarians under their specialties for the specialty directory view; stateless, no injected dependency — a change of representation that leaves the controller bean
+> - **doc-writing · concise 1** — A veterinarian holding no specialty appears under no specialty; the page lists specialties, not the full veterinarian roster.
+> - **doc-writing · exact 1** — BaseEntity defines no equals/hashCode, so any other key matches nothing
+> - **doc-writing · right-level 1** — a change of representation that leaves the controller bean per  architecture-principles.md  § Logic Placement; "which the vet-side read cannot answer"
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.5
 
-> Placement fits the vet feature package. The new SpecialtyRepository and the static, package-private SpecialtyGrouping keep the controller thin; showSpecialtyDirectory only delegates. The design still has a weak point: separate  specialties  and  holdersBySpecialtyId  model attributes that the template joins by id. Tests follow the BDD naming school and use named constants. However, VetControllerTests repeats the SpecialtyGrouping case table, including several-specialties, omit-unspecialized and grouping cases, which the principles name as a finding. It also duplicates itself: ListEverySpecialtyByStoredName overlaps RenderEverySpecialtyByStoredName, and there are two pagination tests. It also leaves mystery literals ("\<form", "page=", "vets/specialtyDirectory"), a redundant contains before containsOnlyOnce, and a helper method placed between tests. PRD, system-design contracts, the capacity row and the ubiquitous language are all updated consistently.
+> - **design-fit · model 2** — static Map\<Integer, List\<Vet>> holdersBySpecialtyId(List\<Specialty> specialties, Collection\<Vet> vets)
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>
+> - **test-quality · proof 2** — RenderEachHolderByFullNameFirstThenLastUnderTheirSpecialty only asserts containsOnlyOnce(fullName); a holder rendered in the wrong specialty's row still passes
+> - **test-quality · gaps 1** — holdersById.computeIfPresent(specialty.getId(), ...): no test covers a vet's specialty absent from the list, nor the separator between several holders
+> - **maintainability · surprise 1** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}" uses a trailing space as the only separator between holders
+> - **maintainability · test-coupling 1** — assertThat(html).doesNotContain("page="); assertThat(html).doesNotContain("\<form")
+> - **maintainability · test-weight 2** — ShouldListEverySpecialtyByStoredName and ShouldRenderEverySpecialtyByStoredName; no-specialty and several-specialties rules proven in SpecialtyGroupingTests and again in VetControllerTests
+> - **doc-fit · missing 1** — Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName): holder order is stated in no document nor recorded as an open question
+> - **doc-fit · contradiction 1** — "so any other key matches nothing", although a specialty name key would match
+> - **doc-fit · noise 2** — "A veterinarian holding no specialty appears under no specialty" in the PRD paragraph, its criteria and the glossary; the PRD paragraph is restated by its criteria
+> - **doc-writing · clear 1** — "Static pure grouping of veterinarians under their specialties for the specialty directory view; stateless, no injected dependency — a change of representation that leaves the controller bean"
+> - **doc-writing · concise 1** — "Static pure grouping ... stateless, no injected dependency"
+> - **doc-writing · right-level 2** — "a change of representation that leaves the controller bean per architecture-principles.md"; "which the vet-side read cannot answer"; "Seeded at 3 specialties and 6 veterinarians"
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.5
 
-> The design fits the project. A new SpecialtyRepository sits in the vet package, the controller stays thin, and grouping moves to a static pure SpecialtyGrouping that matches § Logic Placement. A loose Map\<Integer, List\<Vet>> view model is passed where a record would read better. The SpecialtyGroupingTests unit suite is well named, but VetControllerTests repeats its case table (several specialties, a vet without specialties), against § Cost of a Test. Some controller tests duplicate each other: ListEverySpecialtyByStoredName vs RenderEverySpecialtyByStoredName, and two pagination tests. Bare literals "\<form", "page=" and "?page=2" remain, contains() is redundant before containsOnlyOnce(), and the renderSpecialtyDirectory helper sits between tests. The PRD, system-design contracts and data table, ubiquitous language, and open question are all updated consistently.
+> - **design-fit · model 2** — static Map\<Integer, List\<Vet>> holdersBySpecialtyId(List\<Specialty> specialties, Collection\<Vet> vets)
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldOfferNoControlThatChangesData renders empty lists and asserts only doesNotContain("\<form"); ...UnderTheirSpecialty asserts only containsOnlyOnce(fullName)
+> - **test-quality · gaps 1** — th:text="${vet.firstName + ' ' + vet.lastName + ' '}": no test renders two holders under one specialty
+> - **maintainability · test-coupling 1** — model().attribute("holdersBySpecialtyId", Map.of(RADIOLOGY_ID, List.of(helen)))
+> - **maintainability · test-weight 2** — VetControllerTests repeats the several-specialties, no-specialty and grouping rules of SpecialtyGroupingTests, and checks stored names and pagination twice each
+> - **doc-fit · missing 2** — Comparator.comparing(Vet::getLastName).thenComparing(Vet::getFirstName): holder order appears in no document and is not recorded as an open question
+> - **doc-fit · noise 2** — "The page is reachable by its address alone" stands in the PRD paragraph, a done-when item, the open question and the navigation test Javadoc
+> - **doc-writing · clear 1** — "stateless, no injected dependency — a change of representation that leaves the controller bean per  architecture-principles.md  § Logic Placement"
+> - **doc-writing · exact 1** — "so any other key matches nothing"
+> - **doc-writing · right-level 2** — "a change of representation that leaves the controller bean per..."; "which the vet-side read cannot answer"; "Seeded at 3 specialties and 6 veterinarians"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Scope coverage
 

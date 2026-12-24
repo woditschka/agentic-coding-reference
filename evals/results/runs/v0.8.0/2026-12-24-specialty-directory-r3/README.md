@@ -64,28 +64,50 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3.5 (±0.5) | 4 (±0) | 3.75 (±0.25) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.52. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.88. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.75
 
-> SpecialtyController only fetches and delegates; grouping and name composition sit in the immutable, package-private SpecialtyDirectory record with defensive copies, and SpecialtyRepository follows the existing repository style. Unit tests are behavior-named, framework-free, and compare whole objects; hand-written in-memory repositories replace mocks. Weaknesses: SpecialtyRepositoryTest must undo its default with  unheld.setId(null) , theDirectoryShouldListEachSpecialtyWithItsHolders largely overlaps sibling tests, and thePageShouldListEverySpecialtyAtOnce uses  contains(names)  with a computed naming scheme. The Map.entry flatMap/groupingBy pipeline is dense, and the layout argument 'specialties' matches no visible menu entry without explanation. The PRD, contracts table, package tree, cache open question, and glossary are all updated, with ordering and empty-holder questions recorded; no stale claim is visible.
+> - **test-quality · gaps 1** — @RegisterReflectionForBinding(SpecialtyDirectory.class) has no test that fails when the hint is removed
+> - **test-quality · readable 1** — unheld.setId(null); undoes the id that aSpecialtyNamed assigned, without explanation
+> - **test-quality · independent 1** — specialties.stored = List.of(radiology); mutates a singleton bean shared by all page tests and never reset
+> - **maintainability · test-weight 1** — theVeterinarianShouldBeShownByFirstThenLastName; name order is already asserted by theDirectoryShouldListEachSpecialtyWithItsHolders and again by the page test
+> - **doc-fit · missing 1** — PetClinicRuntimeHints — GraalVM native-image reflection and resource hints; the new hint on SpecialtyController is recorded nowhere
+> - **doc-fit · noise 1** — "package-private, uncached"; "specialties from one uncached query"; "joins those cached veterinarians with an uncached specialty read"
+> - **doc-writing · exact 1** — grouped in memory in the simplest readable form
+> - **doc-writing · right-level 1** — Spring Data repository reading every stored specialty, held or not; package-private, uncached
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.75 · maintainability 4 · doc-fit 4 · doc-writing 4
 
-> Grouping and name composition live in the immutable  SpecialtyDirectory  record with defensive copies;  SpecialtyController  only delegates, and  SpecialtyRepository  stays package-private, matching the catalog. Unit tests are behavior-named, use named defaults, derived expectations and hand-written in-memory repositories rather than Mockito. Minor test flaws:  theDirectoryShouldListEachSpecialtyWithItsHolders  overlaps the several-specialties and name-order tests,  aSpecialtyNamed  needs  setId(null)  undone in  SpecialtyRepositoryTest , and  SpecialtyDirectoryVisibilityTest  scans template source text. Maintainability is strong, though the template passes a 'specialties' menu key matching no navigation entry without explanation, and the  Map.entry  grouping pipeline is slightly dense. PRD, system design (contracts, package tree, cache question) and glossary are all updated, with ordering and empty-state questions recorded; no stale claim is visible.
+> - **test-quality · gaps 1** — @RegisterReflectionForBinding(SpecialtyDirectory.class) has no test that fails when the hint is removed
+> - **test-quality · independent 1** — specialties.stored = List.of(radiology); mutates singleton repository beans shared by all page tests, with no reset
+> - **maintainability · test-weight 1** — theVeterinarianShouldBeShownByFirstThenLastName: name order is already caught by theDirectoryShouldListEachSpecialtyWithItsHolders and again by the page test
+> - **doc-fit · noise 1** — "package-private, uncached"; "specialties from one uncached query"; "with an uncached specialty read": same fact in three places of system-design.md
+> - **doc-writing · exact 1** — "grouped in memory in the simplest readable form"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3.25 · maintainability 4 · doc-fit 3.75 · doc-writing 4
 
-> Grouping and name composition sit in the immutable, framework-free  SpecialtyDirectory  record;  SpecialtyController  only delegates, and  SpecialtyRepository  stays package-private. Tests are behavior-named, use hand-written in-memory repositories, shared named defaults and derived expectations, and cover identity matching, unheld and multiply held specialties. Minor flaws:  unheld.setId(null)  undoes a default in  SpecialtyRepositoryTest , several unit tests overlap (the vet without a specialty and the unheld specialty assert the same result), and  InMemoryVetRepository  needs a throwing stub. Maintainability is slightly reduced by the reflection-hint comment,  Map.entry  plumbing, and the 'specialties' menu key passed to the layout without a matching entry. PRD, system design, glossary, cache caveat and open ordering questions are all updated consistently; no visible stale claim survives.
+> - **test-quality · proof 1** — thePageShouldShowEachSpecialtyWithItsVeterinarians stores a single specialty and vet, so 'each with its' pairing on the page is not exercised
+> - **test-quality · gaps 1** — @RegisterReflectionForBinding(SpecialtyDirectory.class) has no test that fails when the hint is removed
+> - **test-quality · readable 1** — unheld.setId(null); undoes the id set by aSpecialtyNamed without explanation
+> - **test-quality · independent 1** — specialties.stored = List.of(radiology); mutates a shared singleton bean that is never reset between tests
+> - **maintainability · test-weight 1** — theVeterinarianShouldBeShownByFirstThenLastName; name order is already caught by theDirectoryShouldListEachSpecialtyWithItsHolders and the page test
+> - **doc-fit · stale 1** — PetClinicRuntimeHints — GraalVM native-image reflection and resource hints
+> - **doc-fit · noise 1** — "package-private, uncached"; "specialties from one uncached query"; "an uncached specialty read"
+> - **doc-writing · exact 1** — grouped in memory in the simplest readable form
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

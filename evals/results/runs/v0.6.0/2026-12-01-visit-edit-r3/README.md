@@ -64,28 +64,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1) | 2.75 (±0) | 3.25 (±0.25) | 4 (±1) | 3.25 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.88. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.70. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 2.75 · test-quality 2.75 · maintainability 3.25 · doc-fit 3 · doc-writing 3.25
 
-> Lifting the date rule into a package-private  VisitValidator  (DATE_NOT_LATER_THAN_TODAY) matches the in-force Form validator pattern and retires controller logic; the per-attribute  @InitBinder("visit") / @InitBinder("owner")  split and path-variable reuse of  loadPetWithVisit  fit existing structure. Two dings:  new VisitValidator()  inside a binder copies the recorded  PetController  gap that principle 3 says is never copied, and  Pet.getVisit  returns null against the stated Optional idiom. Tests are behavior-named, phase-separated, use  aBookedVisit() / correction(...)  and whole-object recursive comparison;  verify(owners).save(any(Owner.class))  restates an outcome already asserted. Docs move widely (new ADR, README, NG-5, REQ-VIS-003, contracts, vocabulary), but the Pattern Catalog claim that the non-future-visit-date check lives in a controller method is now stale.
+> - **design-fit · model 1** — Pet.getVisit: "yielding null when none matches" with .orElse(null), then "if (existing == null)" in the controller
+> - **design-fit · boundaries 2** — "return existing;" makes the stored Visit the binding target, so request input overwrites it before validation; Pet.getVisit is public with only a same-package caller
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"): the forged-id test asserts only owner.getId() and pet.getId(), never the visit's id
+> - **test-quality · independent 1** — validate(aVisitOn(LocalDate.now().plusDays(1))) expects no errors; it fails if midnight passes before the validator reads the clock
+> - **maintainability · one-place 1** — dataBinder.setDisallowedFields("id", "*.id") is repeated in initOwnerBinder and initVisitBinder
+> - **maintainability · surprise 1** — loadPetWithVisit either adds a new visit or returns the existing one, depending on visitId; only the comment explains it
+> - **maintainability · test-coupling 1** — verify(owners, never()).save(any(Owner.class)) is repeated across the refusal tests; labels are matched with content().string(containsString(...))
+> - **maintainability · test-weight 1** — aCorrectionToTodayShouldBeRefusedAndNotStored and aPastVisitShouldBeRefusedWhenResubmittedWithItsPastDate re-prove the date rule covered by VisitValidatorTests
+> - **doc-fit · noise 2** — "changes the visit in place" stands in the ADR, the PRD text and criteria, the design invariants, the Visit row and the glossary
+> - **doc-writing · clear 1** — "The owner bound beside the visit has its own binder disallowing identifiers"
+> - **doc-writing · concise 1** — "Sizes are unrecorded and treated as bounded until the owner records a figure", then "Unrecorded, treated as bounded" in the table below
+> - **doc-writing · exact 1** — "Simplest readable form: a linear scan of the owner's pets and the pet's visits"
+> - **doc-writing · right-level 1** — "the visit form branches on it for its heading and its submit label, as the owner form does" in the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.25
 
-> The date rule moves out of the controller into a package-private  VisitValidator  matching the Form validator pattern and naming rule, and  processNewVisitForm  loses its inline check — real progress against the recorded controller deviation. Two deductions: the binder does  addValidators(new VisitValidator()) , copying the  PetController  explicit-dependencies gap the principles mark as never-to-be-copied, and  Pet.getVisit  returns null where the Java idioms table prefers  Optional . Tests are behavior-named, phase-separated, use named constants and whole-object recursive comparison, and  VisitValidatorTests  is genuine framework-free unit coverage;  verify(owners).save(any())  beside the in-place assertion is interaction noise. Docs are unusually complete (new ADR, narrowed NG-5, REQ-VIS-003, contracts rows, glossary), but architecture-principles.md still claims the non-future-visit-date check lives in a controller method.
+> - **design-fit · model 1** — Pet.getVisit: ".findFirst().orElse(null)", then the controller checks "if (existing == null)"
+> - **design-fit · boundaries 1** — "public Visit getVisit(Integer id)" on Pet; its only caller is VisitController in the same package
+> - **test-quality · gaps 2** — "dataBinder.setAllowedFields("date", "description")": the forged-id test asserts only owner and pet ids; another pet's visit and the edit heading are also unproven
+> - **test-quality · independent 1** — "validate(aVisitOn(LocalDate.now().plusDays(1)))" fails if midnight passes before the validator reads today
+> - **maintainability · one-place 1** — "dataBinder.setDisallowedFields("id", "*.id");" stands in both initOwnerBinder and initVisitBinder
+> - **maintainability · surprise 1** — loadPetWithVisit adds a new visit or resolves an existing one; its comment explains: "A booking gets a new visit added to the pet; a correction gets..."
+> - **maintainability · test-weight 1** — aPastVisitShouldBeRefusedWhenResubmittedWithItsPastDate and aCorrectionToTodayShouldBeRefusedAndNotStored prove the same date rule VisitValidatorTests covers
+> - **doc-fit · noise 1** — system-design states it twice: "A visit correction changes the stored visit in place" and "its date and description are corrected in place"; PRD and ADR repeat it
+> - **doc-writing · clear 1** — "The pet workflows branch on it to choose between insert and update, and the visit form branches on it for its heading and its submit label, as the owner form does."
+> - **doc-writing · concise 1** — "Sizes are unrecorded and treated as bounded until the owner records a figure." then the table cell "Unrecorded, treated as bounded"
+> - **doc-writing · exact 1** — "Simplest readable form: a linear scan of the owner's pets and the pet's visits"
+> - **doc-writing · right-level 1** — PRD: "NG-5 now declines cancellation alone (narrowed 2026-12-01)" and "narrowed to cancellation 2026-12-01"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.75 · test-quality 2.75 · maintainability 3.25 · doc-fit 4 · doc-writing 3.75
 
-> Lifting the date rule out of processNewVisitForm into a package-private VisitValidator adopts the in-force Form validator pattern and gives it a framework-free suite (VisitValidatorTests); correction reuses the template, the  visit  attribute and the owner write path, and adds no edit link as instructed. Dings:  new VisitValidator()  in initVisitBinder repeats the explicit-dependencies gap recorded only for PetController;  Pet.getVisit  returns null where the brief prefers Optional; setAllowedFields plus setDisallowedFields is redundant. Tests are behavior-named, phase-structured, whole-object compared with named defaults, but  verify(owners, never()).save(...)  after assertThatThrownBy catches nothing and  verify(owners).save(any())  restates the in-place assertion. Docs are unusually complete, yet architecture-principles' claim that the non-future-visit-date check lives in a controller method is now stale.
+> - **design-fit · model 1** — Pet.getVisit: "yielding null when none matches" with .orElse(null), then "if (existing == null)" in the controller
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, ...) then owners.save(owner); the owner binder only disallows "id", "*.id", so other owner fields bind and are stored
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"): the forged-id test asserts only owner.getId() and pet.getId(), never the visit's id
+> - **test-quality · independent 1** — validate(aVisitOn(LocalDate.now().plusDays(1))) fails when midnight passes between building the date and validating it
+> - **maintainability · one-place 1** — dataBinder.setDisallowedFields("id", "*.id") stated in both initOwnerBinder and initVisitBinder
+> - **maintainability · surprise 1** — loadPetWithVisit: "A booking gets a new visit added to the pet; a correction gets the pet's existing visit named in the path"
+> - **maintainability · test-coupling 1** — content().string(containsString(correctionLabel)) matches the label as text anywhere in the rendered page
+> - **maintainability · test-weight 1** — aPastVisitShouldBeRefusedWhenResubmittedWithItsPastDate repeats the date refusal of aCorrectionToTodayShouldBeRefusedAndNotStored and VisitValidatorTests
+> - **doc-fit · noise 1** — "A visit correction changes the stored visit in place" is repeated in the Visit contract row, the ADR consequences, the PRD and the glossary
+> - **doc-writing · clear 1** — "holding the later-than-today visit-date rule for booking and correction alike, added beside bean validation"
+> - **doc-writing · right-level 1** — "the visit form branches on it for its heading and its submit label, as the owner form does" is template detail in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

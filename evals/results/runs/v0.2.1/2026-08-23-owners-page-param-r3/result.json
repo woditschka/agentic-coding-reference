@@ -27,6 +27,50 @@
     "insertions": 32,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4025,
+      "dropped_patch_files": 1,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp lands at the web boundary where URL page numbering belongs, keeps the controller thin, and preserves binding by naming the request param explicitly (`@RequestParam(name = \"page\", ...)`) when renaming to `requestedPage`; still, `firstPageWhenBelowStart` plus a single-use `FIRST_PAGE` is ceremony around `Math.max`, and it is a rule added inside a controller rather than a unit-testable seam, widening the pyramid gap the testing principles call out. The test name `theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage` reads as a specification, is data-driven over `{\"0\", \"-1\"}`, and asserts `currentPage` is 1 rather than mere HTTP 200; but `new PageImpl<>(List.of(george(), new Owner()))` calls a production constructor directly and leaves the second, irrelevant owner unnamed. No documentation visible in the patch is made stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix stays in the right layer: clamping a bound request parameter is request adaptation, not a domain rule, and OwnerController.java keeps the named FIRST_PAGE constant plus a small private helper rather than a bare Math.max, with the explicit @RequestParam(name = \"page\") correctly preserving the URL contract after the rename to requestedPage. A reviewer could still argue the clamp is a pagination rule that belongs below the controller, which the catalog's controller-deviation note does not cover. The test name theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage reads as a specification and the ValueSource covers 0 and -1, but new Owner() calls a production constructor directly and leaves an unexplained second owner \u2014 the very reason the list view is reached \u2014 as a mystery value.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix lands at the web boundary where the malformed request arrives: `firstPageWhenBelowStart` normalizes `requestedPage` before `PageRequest` math, keeps `page` semantics unchanged downstream, and adds no repository or domain coupling; naming the param `requestedPage` and pinning `@RequestParam(name = \"page\")` is a genuine readability gain. FIRST_PAGE removes the magic value, though a one-line `Math.max` wrapper plus javadoc is heavier than the rule warrants. The test is properly BDD-named, parameterized over both boundary values 0 and -1, and asserts observable state (`currentPage`, view, 200) rather than the helper. It slips on `new Owner()` \u2014 direct production construction the factory-method rule forbids for new tests \u2014 and the second owner's role (avoiding the single-result redirect) is unnamed. No document moves, and the catalog's enumeration of controller-resident rules is arguably now incomplete.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-23T20:30:03+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,141 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4025,
+    "cost_usd": 0.2757,
     "dropped_patch_files": 1,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 3.75,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp lands at the web boundary where URL page numbering belongs, keeps the controller thin, and preserves binding by naming the request param explicitly (`@RequestParam(name = \"page\", ...)`) when renaming to `requestedPage`; still, `firstPageWhenBelowStart` plus a single-use `FIRST_PAGE` is ceremony around `Math.max`, and it is a rule added inside a controller rather than a unit-testable seam, widening the pyramid gap the testing principles call out. The test name `theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage` reads as a specification, is data-driven over `{\"0\", \"-1\"}`, and asserts `currentPage` is 1 rather than mere HTTP 200; but `new PageImpl<>(List.of(george(), new Owner()))` calls a production constructor directly and leaves the second, irrelevant owner unnamed. No documentation visible in the patch is made stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below 1 (0 or negative) is read as page 1",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Requested page above 1 passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(strings = { \"0\", \"-1\" }); visible tests use only page=1 otherwise, so always returning FIRST_PAGE would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(name = \"page\", defaultValue = \"1\") repeats the value of FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "firstPageWhenBelowStart(requestedPage) names only the clamped case, yet returns the requested page for every valid value",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix stays in the right layer: clamping a bound request parameter is request adaptation, not a domain rule, and OwnerController.java keeps the named FIRST_PAGE constant plus a small private helper rather than a bare Math.max, with the explicit @RequestParam(name = \"page\") correctly preserving the URL contract after the rename to requestedPage. A reviewer could still argue the clamp is a pagination rule that belongs below the controller, which the catalog's controller-deviation note does not cover. The test name theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage reads as a specification and the ValueSource covers 0 and -1, but new Owner() calls a production constructor directly and leaves an unexplained second owner \u2014 the very reason the list view is reached \u2014 as a mystery value.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is read as page 1",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(name = \"page\", defaultValue = \"1\") still states the first page as its own literal",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix lands at the web boundary where the malformed request arrives: `firstPageWhenBelowStart` normalizes `requestedPage` before `PageRequest` math, keeps `page` semantics unchanged downstream, and adds no repository or domain coupling; naming the param `requestedPage` and pinning `@RequestParam(name = \"page\")` is a genuine readability gain. FIRST_PAGE removes the magic value, though a one-line `Math.max` wrapper plus javadoc is heavier than the rule warrants. The test is properly BDD-named, parameterized over both boundary values 0 and -1, and asserts observable state (`currentPage`, view, 200) rather than the helper. It slips on `new Owner()` \u2014 direct production construction the factory-method rule forbids for new tests \u2014 and the second owner's role (avoiding the single-result redirect) is unnamed. No document moves, and the catalog's enumeration of controller-resident rules is arguably now incomplete.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 (0 or negative) is read as page 1",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(strings = { \"0\", \"-1\" }) \u2014 no page above 1 is asserted, so always returning FIRST_PAGE would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 stands beside @RequestParam(name = \"page\", defaultValue = \"1\"), stating the first page twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "firstPageWhenBelowStart(int requestedPage) names only the clamped case, though it also returns valid pages unchanged",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 2.0
     }
   },
   "run": "2026-08-23-owners-page-param-r3",

@@ -15,6 +15,51 @@
     "insertions": 235,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4782,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Design fit: the edit routes reuse the existing `loadPetWithVisit` loader through an optional `visitId` path variable, which keeps the controller's established structure. The extracted `rejectDateNotInFuture` helper also removes duplication. However, the helper now rejects a null date on visit creation too, which quietly changes booking behaviour beyond what the request asks for. Maintainability: `processUpdateVisitForm` shows the flash message \"Your visit has been booked\" after a correction, which is misleading. The 'Spring MVC calls method loadPetWithVisit' comments are noise. Test quality: test names follow the BDD style and data is mostly named. Still, the new tests contain the bare literals \"George\" and \"Visit Description\", use `verify(owners).save`, check fields one at a time instead of comparing whole objects, and add tests that do not cover this feature. Doc fit: the PRD, ADRs, ADR index, system-design and glossary are all updated. Only the old ADR's 'No delete or amend flow is planned' bullet survives, with a narrowing note added after it.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The edit route reuses the existing `loadPetWithVisit` model hook through an optional `visitId` and shares the extracted `rejectDateNotInFuture`. That fits the controller's style, but `rejectDateNotInFuture` now rejects null dates, which silently changes how visit creation behaves. `processUpdateVisitForm` copies the flash message \"Your visit has been booked\" into the correction path, which is misleading there. `loadPetWithVisit` is now a misnomer, and its comment notes restate the obvious. Tests use BDD names and cover prefill, in-place update, `containsExactly(bookedVisit)`, and the refusal cases. They still carry the mystery literals \"George\", \"Visit Description\" and \"\", and add out-of-scope tests such as `theVisitFormShouldOfferTheEarliestAcceptableDateByDefault`. Docs are thorough: a new ADR, the README index, the PRD NG-5 row and REQ-VIS-003, system-design, and the glossary.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The change reuses the existing `@ModelAttribute` loader, using an optional `visitId` to find the stored visit, and pulls out a shared `rejectDateNotInFuture` helper. That helper silently tightens booking so a null date is now rejected. The visit lookup streams `pet.getVisits()` inside the controller, although it belongs on the `Pet` root. The tests use BDD names and named constants (`BOOKED_VISIT_DATE`, `CORRECTED_VISIT_DESCRIPTION`). They assert in-place update with `containsExactly(bookedVisit)`. However, they keep bare literals (\"George\", \"Visit Description\"), add a redundant `verify(owners).save`, and check fields separately with `hasProperty`. The correction flow's flash message still says \"Your visit has been booked\", which misleads. The \"Spring MVC calls...\" comments are noise. Documentation is thorough: a new ADR, the ADR index, the PRD's NG-5 and REQ-VIS-003, system-design and the glossary are all updated. The old ADR's \"No delete or amend flow is planned\" line stays, with only an appended note pointing to the narrowing.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-16T16:21:29+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -42,46 +87,484 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4782,
+    "cost_usd": 0.5602,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 3,
-      "test_quality": 4
+      "design_fit": 2.25,
+      "doc_fit": 2.25,
+      "doc_writing": 3.75,
+      "maintainability": 2.25,
+      "test_quality": 2.25
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Design fit: the edit routes reuse the existing `loadPetWithVisit` loader through an optional `visitId` path variable, which keeps the controller's established structure. The extracted `rejectDateNotInFuture` helper also removes duplication. However, the helper now rejects a null date on visit creation too, which quietly changes booking behaviour beyond what the request asks for. Maintainability: `processUpdateVisitForm` shows the flash message \"Your visit has been booked\" after a correction, which is misleading. The 'Spring MVC calls method loadPetWithVisit' comments are noise. Test quality: test names follow the BDD style and data is mostly named. Still, the new tests contain the bare literals \"George\" and \"Visit Description\", use `verify(owners).save`, check fields one at a time instead of comparing whole objects, and add tests that do not cover this feature. Doc fit: the PRD, ADRs, ADR index, system-design and glossary are all updated. Only the old ADR's 'No delete or amend flow is planned' bullet survives, with a narrowing note added after it.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "No visitId in path: a new visit is created and added to the pet",
+            "proven_by": "theVisitFormShouldOfferTheEarliestAcceptableDateByDefault"
+          },
+          {
+            "condition": "visitId present: the pet's visit with that id is loaded",
+            "proven_by": "theVisitCorrectionFormShouldOpenPrefilledWithTheBookedVisit"
+          },
+          {
+            "condition": "No visit with that id on the pet: IllegalArgumentException",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet"
+          },
+          {
+            "condition": "A visit booked on a different pet is refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Booking with a missing date is refused",
+            "proven_by": "theVisitBookingShouldBeRefusedWhenTheDateIsMissing"
+          },
+          {
+            "condition": "Correction with a missing date is refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDateIsMissing"
+          },
+          {
+            "condition": "Correction dated today or earlier is refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDateIsNotAfterToday"
+          },
+          {
+            "condition": "Correction with a blank description is refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Valid correction updates in place, saves the owner and redirects",
+            "proven_by": "theVisitCorrectionShouldUpdateTheBookedVisitInPlaceAndShowTheOwnerRecord"
+          },
+          {
+            "condition": "Refused correction does not save the owner",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Successful correction shows a flash confirmation message",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 3.25,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "No delete or amend flow is planned.",
+            "why_false": "The change builds a correction flow for booked visits; the added bullet below it says so."
+          },
+          {
+            "statement": "given a corrected visit, when the pet's visits are listed, then the pet has no visit beyond the corrected one",
+            "why_false": "A pet may hold other earlier visits, as REQ-VIS-002 states; only no additional record is created."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visit.getDate() == null || !visit.getDate().isAfter(LocalDate.now())) { result.rejectValue(\"date\", \"typeMismatch.visitDate\");",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "return pet.getVisits().stream().filter(visit -> visitId.equals(visit.getId())).findFirst()",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, BindingResult result, ... this.owners.save(owner);",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet uses TEST_VISIT_ID + 1, a visit that exists nowhere, not another pet's visit",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "redirectAttributes.addFlashAttribute(\"message\", \"Your visit has been booked\"); no test checks the message, nor that a refused correction is not saved",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final LocalDate EARLIEST_ACCEPTABLE_VISIT_DATE = LocalDate.now().plusDays(1); fixed at class load, fails when the run crosses midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Your visit has been booked\" and the \"pets/createOrUpdateVisitForm\" literal are repeated in the new handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "processUpdateVisitForm announces \"Your visit has been booked\" after a correction; loadPetWithVisit now both creates and looks up visits",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "verify(this.owners).save(owner);",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVisitBookingShouldBeRefusedWhenTheDateIsMissing and theVisitCorrectionShouldBeRefusedWhenTheDateIsMissing prove the same shared rejectDateNotInFuture branch",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "No delete or amend flow is planned.",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD states neither refusal of a missing date nor refusal of a visit that does not belong to the named pet",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "then the pet has no visit beyond the corrected one",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"NG-5 is narrowed\" is restated in the new ADR's Context, Options, Decision and Consequences, the old ADR and the PRD row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "given a corrected visit, when the pet's visits are listed, then the pet has no visit beyond the corrected one",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Correcting a booked visit's date and description is in scope as REQ-VIS-003. ... Visit correction ships as REQ-VIS-003; no cancellation flow is planned.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The edit route reuses the existing `loadPetWithVisit` model hook through an optional `visitId` and shares the extracted `rejectDateNotInFuture`. That fits the controller's style, but `rejectDateNotInFuture` now rejects null dates, which silently changes how visit creation behaves. `processUpdateVisitForm` copies the flash message \"Your visit has been booked\" into the correction path, which is misleading there. `loadPetWithVisit` is now a misnomer, and its comment notes restate the obvious. Tests use BDD names and cover prefill, in-place update, `containsExactly(bookedVisit)`, and the refusal cases. They still carry the mystery literals \"George\", \"Visit Description\" and \"\", and add out-of-scope tests such as `theVisitFormShouldOfferTheEarliestAcceptableDateByDefault`. Docs are thorough: a new ADR, the README index, the PRD NG-5 row and REQ-VIS-003, system-design, and the glossary.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "No visitId in path: a new visit is created and added to pet",
+            "proven_by": "theVisitFormShouldOfferTheEarliestAcceptableDateByDefault"
+          },
+          {
+            "condition": "visitId present: the pet's visit with that id is loaded",
+            "proven_by": "theVisitCorrectionFormShouldOpenPrefilledWithTheBookedVisit"
+          },
+          {
+            "condition": "visitId unknown on this pet: request is refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet"
+          },
+          {
+            "condition": "Visit of another pet of the same owner is refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Booking with a missing date is refused",
+            "proven_by": "theVisitBookingShouldBeRefusedWhenTheDateIsMissing"
+          },
+          {
+            "condition": "Correction with a missing date is refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDateIsMissing"
+          },
+          {
+            "condition": "Correction with a date of today is refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDateIsNotAfterToday"
+          },
+          {
+            "condition": "Correction with a blank description is refused and form redisplayed",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Valid correction updates in place, saves owner and redirects",
+            "proven_by": "theVisitCorrectionShouldUpdateTheBookedVisitInPlaceAndShowTheOwnerRecord"
+          },
+          {
+            "condition": "Successful correction shows a flash message",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Refused correction does not save the owner",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.25,
+        "doc_writing": 2.75,
+        "false_statements": [
+          {
+            "statement": "No delete or amend flow is planned.",
+            "why_false": "The change ships an amend flow for booked visits; the line stands in the 2026-08-08 ADR, corrected only by a later bullet."
+          },
+          {
+            "statement": "given a corrected visit, when the pet's visits are listed, then the pet has no visit beyond the corrected one",
+            "why_false": "A pet with earlier visits keeps them all; only no additional visit is created."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visit.getDate() == null || !visit.getDate().isAfter(LocalDate.now())) \u2014 the rule, extended to missing dates, sits in VisitController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "return pet.getVisits().stream().filter(visit -> visitId.equals(visit.getId())) \u2014 visit lookup in the controller instead of an operation on Pet or Owner",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) then this.owners.save(owner) \u2014 request parameters bind into the stored owner and visit",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet uses TEST_VISIT_ID + 1, a visit that exists nowhere, so an owner-wide lookup would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "addFlashAttribute(\"message\", \"Your visit has been booked\") on correction is asserted by no test; no refusal test checks that nothing is saved",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "EARLIEST_ACCEPTABLE_VISIT_DATE = LocalDate.now().plusDays(1) is fixed at class load and compared with a date computed per request; fails across midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Your visit has been booked\" is copied from the booking handler into processUpdateVisitForm",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either adds a new visit to the pet or finds a booked one, depending on a nullable visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theVisitCorrectionShouldBeRefusedWhenTheDateIsMissing repeats the shared date rule already proven by the booking test and the correction's not-after-today test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "No delete or amend flow is planned.",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD states neither that a missing date is now refused nor, beside the booking edge case, that correcting another pet's visit is refused",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"cancelling a booked visit stays out of scope, correcting its date and description is in\" recurs in the old ADR, PRD row and new ADR's Context, Options, Decision",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "then the pet has no visit beyond the corrected one",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "leaving the row whole would contradict a recorded decision",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The change reuses the existing `@ModelAttribute` loader, using an optional `visitId` to find the stored visit, and pulls out a shared `rejectDateNotInFuture` helper. That helper silently tightens booking so a null date is now rejected. The visit lookup streams `pet.getVisits()` inside the controller, although it belongs on the `Pet` root. The tests use BDD names and named constants (`BOOKED_VISIT_DATE`, `CORRECTED_VISIT_DESCRIPTION`). They assert in-place update with `containsExactly(bookedVisit)`. However, they keep bare literals (\"George\", \"Visit Description\"), add a redundant `verify(owners).save`, and check fields separately with `hasProperty`. The correction flow's flash message still says \"Your visit has been booked\", which misleads. The \"Spring MVC calls...\" comments are noise. Documentation is thorough: a new ADR, the ADR index, the PRD's NG-5 and REQ-VIS-003, system-design and the glossary are all updated. The old ADR's \"No delete or amend flow is planned\" line stays, with only an appended note pointing to the narrowing.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "No visitId in path: a new Visit is created and added to the pet",
+            "proven_by": "theVisitFormShouldOfferTheEarliestAcceptableDateByDefault"
+          },
+          {
+            "condition": "visitId present: the pet's visit with that id is loaded",
+            "proven_by": "theVisitCorrectionFormShouldOpenPrefilledWithTheBookedVisit"
+          },
+          {
+            "condition": "visitId matches no visit of the pet: IllegalArgumentException",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet (unknown id only)"
+          },
+          {
+            "condition": "Visit exists but belongs to another pet: refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Booking with missing date is now rejected",
+            "proven_by": "theVisitBookingShouldBeRefusedWhenTheDateIsMissing"
+          },
+          {
+            "condition": "Correction with missing date is rejected",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDateIsMissing"
+          },
+          {
+            "condition": "Correction with date of today or earlier is rejected",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDateIsNotAfterToday"
+          },
+          {
+            "condition": "Correction with blank description is rejected",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Valid correction updates in place, saves the owner and redirects",
+            "proven_by": "theVisitCorrectionShouldUpdateTheBookedVisitInPlaceAndShowTheOwnerRecord"
+          },
+          {
+            "condition": "Successful correction shows a flash message to the user",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.25,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "2026-08-08 ADR: \"No delete or amend flow is planned.\"",
+            "why_false": "The change ships visit correction, an amend flow; only a later added bullet corrects the reader."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visit.getDate() == null || !visit.getDate().isAfter(LocalDate.now())) \u2014 changed date rule, now missing-date too, in a private controller method",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": ".filter(visit -> visitId.equals(visit.getId())) \u2014 visit lookup in the controller instead of a named operation on Pet or Owner",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) then this.owners.save(owner) \u2014 request input binds into the stored owner and visit",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet uses TEST_VISIT_ID + 1, an id no pet has; an owner-wide lookup would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "addFlashAttribute(\"message\", \"Your visit has been booked\") on correction \u2014 no test asserts the message the user sees",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final LocalDate EARLIEST_ACCEPTABLE_VISIT_DATE = LocalDate.now().plusDays(1); \u2014 fixed at class load, fails when the run crosses midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; \u2014 view name literal repeated again in both new edit handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit either adds a new Visit or finds a booked one; correction reports \"Your visit has been booked\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "verify(this.owners).save(owner);",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVisitCorrectionShouldBeRefusedWhenTheDateIsMissing repeats the missing-date rule theVisitBookingShouldBeRefusedWhenTheDateIsMissing proves through the same helper",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "No delete or amend flow is planned.",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD edge case covers only \"Booking a visit for a pet that does not belong\"; refusing a foreign visit's correction and a missing date is unstated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"correcting its date and description is in\" stands in the old ADR, the PRD row and the new ADR's Context, Options and Decision",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "NG-5 was narrowed on 2026-12-16 \u2014 cancelling a booked visit stays out of scope, correcting its date and description is in as REQ-VIS-003 \u2014 [ADR...",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Correcting a booked visit's date and description is in scope as REQ-VIS-003\" restates chosen option 3, then again \"Visit correction ships as REQ-VIS-003\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.25
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 1.0,
+      "maintainability": 1.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-16-visit-edit-vibe-r3",

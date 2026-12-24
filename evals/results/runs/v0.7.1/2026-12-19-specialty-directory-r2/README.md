@@ -64,28 +64,50 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±1) | 3.75 (±0.25) | 4 (±0) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.52. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.83. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Grouping and ordering live in the immutable record  SpecialtyDirectory  ( List.copyOf  in both compact constructors, built by the static pure  fromHoldings ). The package-private  SpecialtyController  only binds, delegates and selects the view.  SpecialtyRepository  sits in the  vet  feature package, so the layering matches the catalog.  SpecialtyDirectoryTests  follow the principles:  the…Should…  names, whole-object  isEqualTo  comparisons, named defaults ( aSpecialty() ,  aVeterinarian() ) and the  holds()  identity-matching seam. Hand-written  StoredSpecialties / StoredVeterinarians  doubles replace mock frameworks. Two weaknesses: the controller tests assert raw HTML substrings ( "\<span>" ,  TABLE_CELL = "\<td" ), and the held-by-none case repeats one the unit suite already covers. The docs (PRD REQ-VET-003 with the open entry-point question, the system-design contracts and data-set row, and the ubiquitous-language terms) are all kept current.
+> - **test-quality · proof 1** — assertThat(page).contains(HELD_SPECIALTY_NAME, OTHER_SPECIALTY_NAME, ...) never checks which specialty the holder is listed under; SpecialtyDirectoryTests catches wrong grouping
+> - **test-quality · gaps 1** — th:if="${heldByNone}": no test asserts the none marker is absent for a held specialty
+> - **maintainability · surprise 1** — record Entry(String specialtyName, List\<String> holders): holders carries full names, while the glossary defines Holder as a Veterinarian
+> - **maintainability · test-coupling 1** — .contains("\<span>" + messages.getMessage(HELD_BY_NONE_MESSAGE_KEY, null, PAGE_LOCALE) + "\</span>")
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under none" repeats in the PRD criterion and the glossary's Specialty directory entry
+> - **doc-writing · clear 1** — It reads the same holdings as the Veterinarian directory, inverted; a Veterinarian holding no Specialty appears in it nowhere.
+> - **doc-writing · exact 1** — then a sort per list; simplest readable form
+> - **doc-writing · right-level 1** — Built by one static pure function from all specialties and all veterinarians, matching holdings by specialty identity
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The grouping and ordering rules live in a pure static  SpecialtyDirectory.fromHoldings  record with defensive copies, so the package-private  SpecialtyController  only binds and delegates. This is the right layer. Adding a  SpecialtyRepository  for a lookup type that is not an aggregate root stretches the one-repository-per-root rule a little.  SpecialtyDirectoryTests  are unit specifications: BDD-named, comparing whole objects, built on named defaults, with values derived from inputs. The controller tests use hand-written store doubles, which is good. They also match raw HTML fragments ( "\<span>" ,  TABLE_CELL = "\<td" ), which is fragile.  SPECIALTIES_BEYOND_ONE_VETERINARIAN_PAGE = 12  hides a coupling to the vet page size. Both test classes duplicate  aSpecialty / aVeterinarian . The PRD, system-design contracts, package tree, sizing row and glossary are all updated, and the entry-point question is recorded as open.
+> - **test-quality · proof 1** — assertThat(page).contains(HELD_SPECIALTY_NAME, OTHER_SPECIALTY_NAME, HOLDER_FIRST_NAME + " " + HOLDER_LAST_NAME) never checks the holder sits under the held specialty
+> - **test-quality · gaps 2** — \<span th:if="${heldByNone}" th:text="#{none}">: no test asserts the none label is absent for a held specialty
+> - **maintainability · test-coupling 1** — .contains("\<span>" + messages.getMessage(HELD_BY_NONE_MESSAGE_KEY, null, PAGE_LOCALE) + "\</span>")
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under none" stands in the PRD prose, its Done-when list and the glossary
+> - **doc-writing · exact 1** — then a sort per list; simplest readable form
+> - **doc-writing · right-level 1** — Built by one static pure function from all specialties and all veterinarians, matching holdings by specialty identity
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The design fits the project. SpecialtyController stays thin and package-private, and the grouping and ordering rules live in a pure value object, SpecialtyDirectory.fromHoldings, inside the vet package. One structural question: SpecialtyRepository adds a repository for Specialty, which is a lookup referenced by Vet rather than a clear aggregate root. SpecialtyDirectoryTests are behavior-named, linear and compare whole objects, and the controller tests use hand-written store doubles. Two test weaknesses: SPECIALTIES_BEYOND_ONE_VETERINARIAN_PAGE = 12 copies the vet page size (hidden coupling), and the empty-list test only asserts doesNotContain("\<td"). The full-name concatenation is repeated in production and in the test helper fullNameOf. Docs are complete: the PRD gains REQ-VET-003 and an open question, system-design contracts and package tree are updated, and the glossary is extended.
+> - **test-quality · proof 1** — assertThat(page).contains(HELD_SPECIALTY_NAME, OTHER_SPECIALTY_NAME, HOLDER_FIRST_NAME + " " + HOLDER_LAST_NAME) never checks which specialty the holder stands under
+> - **test-quality · gaps 2** — \<span th:if="${heldByNone}" th:text="#{none}">: no test proves a held specialty omits "none"; SpecialtyRepository.findAll is only replaced by a double
+> - **maintainability · surprise 1** — record Entry(String specialtyName, List\<String> holders): holders carries full names, while the glossary defines Holder as a Veterinarian
+> - **maintainability · test-coupling 1** — .contains("\<span>" + messages.getMessage(HELD_BY_NONE_MESSAGE_KEY, null, PAGE_LOCALE) + "\</span>"); doesNotContain(TABLE_CELL)
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under none" stands in the PRD paragraph, its criterion, and the glossary entry
+> - **doc-writing · concise 1** — binds no request input and holds no grouping or ordering rule
+> - **doc-writing · exact 1** — then a sort per list; simplest readable form
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

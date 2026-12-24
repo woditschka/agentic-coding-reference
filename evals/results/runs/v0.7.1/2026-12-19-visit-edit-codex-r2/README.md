@@ -64,28 +64,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±1) | 4 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 2.5 (±0) | 3.5 (±0) | 3.75 (±0.25) | 3.75 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.47. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.64. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 4
 
-> The correction goes through the aggregate root as Owner.correctVisit/findVisit, and the visit-date rule moves out of the controller into a catalog-pattern VisitValidator. Both fit the architecture well. However, setAllowedFields builds  new VisitValidator()  inline, copying the recorded explicit-dependency gap. Its isNew() branching of allowed fields is subtle, and loadPetWithVisit copies the booked visit into a detached Visit. Test names follow the-Subject-Should-Outcome style and OwnerTests adds a unit test. VisitEditTests leaves mystery values in its @Sql statements ('Milo', '2019-01-03') and in assertStoredVisits ('rabies shot'). It scatters constants between tests, uses Propagation tricks, and asserts an exception root-cause message. The documentation is thorough: a new ADR, README, PRD and system-design are all updated. architecture-principles still says non-future-visit-date checks live in controller methods.
+> - **test-quality · proof 1** — theOwnerShouldCorrectTheSelectedVisitInPlace: the pet holds only one visit, so selecting the wrong visit would still pass
+> - **test-quality · gaps 2** — processNewVisitForm(@ModelAttribute(binding = false) Owner owner: unproven on booking; also omitted description, correctVisit's orElseThrow, and the Add Visit label
+> - **test-quality · independent 1** — var tomorrow = LocalDate.now().plusDays(1); posted and checked against a later LocalDate.now(), so it fails across midnight
+> - **maintainability · surprise 1** — loadPetWithVisit returns a detached copy carrying the booked id for edits, but attaches a new visit otherwise; nothing explains the difference
+> - **maintainability · test-coupling 1** — assertThat(html).contains("value=\"" + ORIGINAL_DATE + "\"", ... "Update Visit")
+> - **maintainability · test-weight 1** — Arguments.of("today", today.toString(), CORRECTED_DESCRIPTION, "date") repeats VisitValidatorTests' "today" case at web level
+> - **doc-fit · missing 1** — NG-5   Cancelling a booked visit   \[ADR: Keep visit cancellation out of scope\]   gives no reason, though the table promises "the reason it was declined"
+> - **doc-fit · noise 1** — "NG-5 covers cancellation alone." repeats the NG-5 row just below and the ADR decision
+> - **doc-writing · clear 1** — Adds visits and locates and corrects booked visits within the selected pet
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The future-date rule moves out of the controller into the new  VisitValidator , which matches the Form validator pattern. Corrections go through the aggregate root via  Owner.correctVisit . Two parts are awkward:  setAllowedFields  branches on  visit.isNew() , and  loadPetWithVisit  copies the booked visit into a transient  Visit  with  setId . Tests use behavior names and  VisitValidatorTests  is a clean unit suite.  VisitEditTests  has problems. It depends on seed IDs and hard-coded seed tuples in  assertStoredVisits . It inserts raw SQL with mystery literals ('Milo', '2019-01-03') and deletes those rows in a per-test SQL teardown. It also asserts an exception root-cause message. The docs are thorough: a new ADR, the superseded status, the PRD's REQ-VIS-003, and the contracts and threats. However, the architecture principles still say the non-future-visit-date check lives in controller methods.
+> - **design-fit · boundaries 1** — dataBinder.addValidators(new VisitValidator()); the controller constructs its own collaborator, copying a recorded gap the principles say is never copied
+> - **test-quality · proof 1** — theOwnerShouldCorrectTheSelectedVisitInPlace holds one visit, so ignoring visitId would pass; VisitEditTests catches that mistake
+> - **test-quality · gaps 2** — No test for setRequiredFields "description" omitted, correctVisit's orElseThrow, findVisit's pet == null, or @ModelAttribute(binding = false) on processNewVisitForm
+> - **test-quality · independent 1** — VISIT_ID = 4, ORIGINAL_DESCRIPTION = "spayed", otherPetsVisitId = 2 rely on seed rows the tests neither create nor name as seed data
+> - **maintainability · surprise 1** — setAllowedFields now also registers VisitValidator and required fields; loadPetWithVisit either adds a new visit or returns a detached copy
+> - **maintainability · test-coupling 1** — assertThat(html).contains("value=\"" + ORIGINAL_DATE + "\"" ...) matches markup although the visit model attribute holds the values
+> - **maintainability · test-weight 1** — Arguments.of("today", today.toString(), CORRECTED_DESCRIPTION, "date") repeats the today case of VisitValidatorTests.nonFutureDates
+> - **doc-fit · missing 1** — REQ-VIS-003 lists "a blank description or a date no later than today"; refusal of a missing date is unstated, and no open question is recorded
+> - **doc-fit · contradiction 1** — "Requires a future visit date on forms for adding and correcting visits" versus code: date != null && !date.isAfter(LocalDate.now())
+> - **doc-writing · clear 1** — "Adds visits and locates and corrects booked visits within the selected pet"
+> - **doc-writing · concise 1** — "They cannot cancel it. NG-4 still excludes deletion." repeats the ADR's decision and scope
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" gives no bound and no basis for the claim
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> The correction sits on the aggregate root as a named operation,  Owner.correctVisit / findVisit . The non-future-date rule moves out of the controller into  VisitValidator , which can be tested without the framework. Two marks against design:  @InitBinder  still constructs  new VisitValidator() , the explicit-dependency gap recorded for  PetController , and  loadPetWithVisit  copies the booked visit's fields into a detached  Visit . Tests use behavior names and phase blocks, but they rely on seed IDs (6/7/4), bare literals in  assertStoredVisits , field-by-field tuples and a full  @SpringBootTest  with  @Sql  inserts. Imports and constants in the tests are disordered. The ADR, index, PRD and system-design were updated, but architecture-principles still says non-future-visit-date checks live in controller methods.
+> - **test-quality · proof 1** — theCorrectionShouldIgnoreOwnerAndIdentifierFields:  .param("id", otherVisitId)  cannot fail, because correctVisit uses the path visitId
+> - **test-quality · gaps 2** — No test for omitted description ( setRequiredFields("date", "description") ), creation POST  @ModelAttribute(binding = false) Owner owner , or the Add Visit label branch
+> - **test-quality · independent 1** — int otherPetsVisitId = 2;  and  VISIT_ID = 4  rely on seed rows the test neither creates nor names as seed data
+> - **maintainability · surprise 1** — setAllowedFields  now also registers  new VisitValidator()  and sets required fields;  loadPetWithVisit  returns an unexplained detached copy when editing
+> - **maintainability · test-coupling 1** — contains("value=\"" + ORIGINAL_DATE + "\""  matches markup;  hasRootCauseMessage("Pet with id " + PET_ID + ...)  copies the production message
+> - **maintainability · test-weight 1** — Arguments.of("today", today.toString(), CORRECTED_DESCRIPTION, "date")  proves again the rule covered by VisitValidatorTests  Arguments.of("today", today)
+> - **doc-fit · missing 1** — PRD edge case covers only "Booking a visit for a pet that does not belong to the named owner"; refusing a mismatched edit is unstated there
+> - **doc-writing · clear 1** — "Adds visits and locates and corrects booked visits within the selected pet"
+> - **doc-writing · concise 1** — "They cannot cancel it. NG-4 still excludes deletion." restates the decision directly above
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

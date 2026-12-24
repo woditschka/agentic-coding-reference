@@ -66,28 +66,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±1) | 2.5 (±0) | 3.5 (±0.25) | 2.5 (±0) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Filtering lands where it belongs: derived finders on VetRepository (findBySpecialtiesNameIgnoreCase), a thin controller branch, and Thymeleaf link-builder syntax replacing string-concatenated hrefs. The blank-vs-filter branch plus normalizeSpecialty put a small rule in the controller — defensible as request adaptation, but the catalog's Web controller row bars new rules, and the empty-string sentinel is re-tested in two places; unfiltered pages now emit a bare specialty= in every pagination link. Tests are behavior-named (theVetSearchShouldNotMatchAPrefixOfASpecialtyName), phase-structured, and cover case, prefix, empty, no-match, later-page, and URL-encoding; but literals like "surgery", "Douglas", id 2, PageRequest.of(1,1) are Tier-3 mystery values, and new Mockito stubs extend the tolerated-not-encouraged path. Docs are exemplary: two ADRs, NG-9 narrowing, REQ-VET-003/004, superseded note, contracts table, stale defect row removed.
+> - **design-fit · placement 1** — return specialty == null ? "" : specialty.strip(); in VetController, deciding what counts as no narrowing and how names are trimmed
+> - **design-fit · model 1** — are represented as an empty string
+> - **test-quality · proof 2** — Guards the narrowed query against a regression to in-memory paging (HHH000104); assertions check only contents and totals, which in-memory paging also satisfies
+> - **test-quality · gaps 2** — No test for specialty.strip() on a padded name, next/last links carrying specialty, or /vets with an unmatched specialty
+> - **maintainability · one-place 1** — specialty.isEmpty() ? ... findAll ... : ... findBySpecialtiesNameIgnoreCase, repeated in findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=1&amp;specialty=radiology"))
+> - **maintainability · test-weight 1** — theVetSearchShouldFindVetsHoldingASpecialty repeats theVetSearchShouldMatchRegardlessOfLetterCase with the same expected vets
+> - **doc-fit · contradiction 2** — Should a specialty carrying leading or trailing spaces be matched after trimming ... Only an empty or all-space value is settled today; code already calls specialty.strip()
+> - **doc-fit · noise 2** — The uncached rule stands in the ADR, the Invariants paragraph, Open Question 5 and two Javadocs; the URL contract restates the PRD criteria
+> - **doc-writing · clear 1** — The back-link from system-design Contracts is what explains the asymmetry.
+> - **doc-writing · concise 1** — That request meets NG-9 head on: read at its widest, the row forbids it.
+> - **doc-writing · exact 1** — The directory is small, and the join it traverses is keyed on both sides.
+> - **doc-writing · right-level 1** — neither form gains a control on the page in this round; both routes behave as they did before REQ-VET-004
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Filtering lands in the right seams: derived repository finders ( findBySpecialtiesNameIgnoreCase ) plus a thin controller adaptation, with pagination links rebuilt via  @{/vets.html(page=..., specialty=...)}  rather than string concatenation. Minor debt:  showVetList  reassigns its own parameter and branches on  specialty.isEmpty()  inside the controller, widening the recorded controller-logic deviation; the  // carried so every pagination link...  comment restates the model attribute. Tests are behavior-named and cover case-insensitivity, prefix non-match, empty match, blank value, later pages, and URL encoding, but literals like  "surgery" ,  "radiology" ,  "Douglas" ,  "Ortega"  are unnamed Tier-3 values and expectations are not derived. Docs are thorough: NG-9 narrowed, REQ-VET-003/004 minted, superseded note, contracts table, stale defect row removed, two ADRs indexed.
+> - **design-fit · placement 1** — return specialty == null ? "" : specialty.strip(); — the blank-means-all and trimming rule sits in VetController
+> - **design-fit · model 1** — "no narrowing — and are represented as an empty string"; the sentinel is passed through findPaginated and addPaginationModel
+> - **test-quality · proof 2** — "Guards the narrowed query against a regression to in-memory paging (HHH000104)" — assertions check only contents and totals, which in-memory paging also satisfies
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${currentPage + 1}, specialty=${specialty})}" — next and last links, value stripping, and JSON no-match are all unproven
+> - **maintainability · one-place 1** — specialty.isEmpty() ? ... findAll ... : ... findBySpecialtiesNameIgnoreCase — the same choice in findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=1&amp;specialty=radiology")) — depends on parameter order and HTML escaping
+> - **doc-fit · contradiction 2** — "Should a specialty carrying leading or trailing spaces be matched after trimming" is listed as open, while code does specialty.strip()
+> - **doc-fit · noise 2** — The uncached narrowed queries are explained in the ADR, the Contracts invariants, Open Question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 1** — "Narrowed 2026-08-10: narrowing the veterinarian directory to one specialty it already shows is in scope"
+> - **doc-writing · concise 1** — "This section is owner-stated rather than read off the code. It is the one place in this document where the design is authoritative"
+> - **doc-writing · exact 1** — "The directory is small, and the join it traverses is keyed on both sides."
+> - **doc-writing · right-level 1** — "both routes behave as they did before  REQ-VET-004 "; PRD: "neither form gains a control on the page in this round"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 2.25
 
-> The filter lands in the right seams: two derived repository finders (VetRepository.findBySpecialtiesNameIgnoreCase) and a controller that only binds, normalizes, and selects, with normalizeSpecialty extracted rather than duplicated across both routes; the pagination links move to Thymeleaf URL-expression parameters, closing the encoding hole the injection test pins. Minor debt: the branch and blank-handling rule sit in VetController, and the parameter is reassigned in place. Tests are behavior-named and fluent (theVetSearchShouldNotMatchAPrefixOfASpecialtyName, the later-page and URL-encoding cases), but bare literals "surgery", "radiology", "Douglas" are unnamed mystery values, and new stubs extend the mock framework rather than a real double. Docs are complete: NG-9 narrowed, REQ-VET-003/004 minted, superseded note, defect row retired, contracts and open questions updated, two ADRs indexed.
+> - **design-fit · placement 2** — return specialty == null ? "" : specialty.strip(); and specialty.isEmpty() ? vetRepository.findAll(pageable), both in VetController
+> - **design-fit · model 1** — no narrowing — and are represented as an empty string
+> - **test-quality · proof 2** — Guards the narrowed query against a regression to in-memory paging (HHH000104); assertions check only totals and page contents
+> - **test-quality · gaps 2** — Only containsString("/vets.html?page=1&amp;specialty=radiology") checks links; next, last, unfiltered links, trimming and JSON no-match are unproven
+> - **maintainability · one-place 1** — specialty.isEmpty() ? ... findAll ... : ... findBySpecialtiesNameIgnoreCase, repeated in findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=1&amp;specialty=radiology"))
+> - **maintainability · test-weight 1** — theVetSearchShouldFindNoVetsForASpecialtyNoneHolds catches nothing beyond theVetSearchShouldNotMatchAPrefixOfASpecialtyName
+> - **doc-fit · contradiction 2** — "Only an empty or all-space value is settled today" versus code: specialty.strip() applied to every value
+> - **doc-fit · noise 2** — Absent page control stated in the ADR, PRD body, PRD open question and design; uncached reason repeated in ADR, Javadoc and Open Questions
+> - **doc-writing · clear 1** — it was written from observed absence, so it read wider than any decision behind it
+> - **doc-writing · concise 1** — This section is owner-stated rather than read off the code. It is the one place in this document where the design is authoritative
+> - **doc-writing · exact 1** — The directory is small, and the join it traverses is keyed on both sides.
+> - **doc-writing · right-level 2** — "neither form gains a control on the page in this round"; "Narrowed 2026-08-10:"; "behave as they did before  REQ-VET-004 "
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

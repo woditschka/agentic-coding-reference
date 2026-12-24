@@ -16,6 +16,51 @@
     "insertions": 400,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4543,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 3,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 3,
+          "maintainability": 3,
+          "rationale": "Moving the future-date rule out of the controller into an injected, package-private `VisitValidator` matches the in-force Form validator pattern. However, `VisitController` takes on new logic: `findVisit` scans `pet.getVisits()`, the date and description are copied field by field (`booked.setDate`/`setDescription`), and the binder makes `date` required only when `visitId != null`. `missingParent` returns a different exception type depending on `visitId`, which is hidden coupling. The template's `<input th:unless=\"${creating}\" type=\"submit\" />` has no label and no i18n. The tests use behavior names and whole-object comparison, and the validator gets real unit tests. But the file holds three top-level classes, the tests mutate shared `booked` state, they need `TestTransaction` commits plus `@DirtiesContext`, and the bare `/owners/2/pets/2` is a mystery value. The documentation changes are thorough, but the architecture principles still say non-future-visit-date checks live in controllers, and the NG-5 rationale was dropped.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Moving the date rule out of the controller into VisitValidator matches the Form validator pattern. However, the private findVisit stream scan puts lookup logic in VisitController when it belongs on the Pet entity. missingParent switches between IllegalArgumentException and a 404 based on visitId, and @InitBinder uses a path variable to make the date field required. Both are hidden coupling. The template's unlabeled `<input type=submit>` skips i18n. The tests use real persistence, behavior names and whole-object recursive comparisons. They still contain mystery literals (`/owners/2/pets/2`, unrelatedPetId = 2), commit and DirtiesContext machinery, and three top-level classes in one file. The PRD, ADRs and system-design are updated, but architecture-principles still says non-future-visit-date checks live in controllers.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 3,
+          "maintainability": 3,
+          "rationale": "Moving the date rule from the controller into a new `VisitValidator` follows the Form validator pattern, which is good. Several business decisions still sit in `VisitController`. `findVisit` streams `pet.getVisits()`, and `processEditForm` changes the visit through `booked.setDate`/`setDescription` rather than through a named operation on the aggregate. `missingParent` returns a different exception type depending on whether `visitId` is present, and the binder requires `date` only when editing. Both are hidden branches. The edit button is an unlabeled `<input type=submit>`, so it bypasses i18n. The validator unit tests and the behavior-style names are good. However, `VisitEditTests` lives in the controller test file, calls `TestTransaction` and `@DirtiesContext` directly, matches HTML with a regex, and uses bare IDs (`/owners/2/pets/2`). The ADR, README, PRD and system-design were all updated. The architecture principles still say the non-future-visit-date check lives in controller methods, which is now stale. The PRD also lost the NG-5 rationale.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-15T05:44:18+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -43,46 +88,442 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4543,
+    "cost_usd": 0.6223,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 3,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 3.0,
+      "doc_fit": 3.75,
+      "doc_writing": 4.0,
+      "maintainability": 2.75,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 3,
-        "maintainability": 3,
-        "rationale": "Moving the future-date rule out of the controller into an injected, package-private `VisitValidator` matches the in-force Form validator pattern. However, `VisitController` takes on new logic: `findVisit` scans `pet.getVisits()`, the date and description are copied field by field (`booked.setDate`/`setDescription`), and the binder makes `date` required only when `visitId != null`. `missingParent` returns a different exception type depending on `visitId`, which is hidden coupling. The template's `<input th:unless=\"${creating}\" type=\"submit\" />` has no label and no i18n. The tests use behavior names and whole-object comparison, and the validator gets real unit tests. But the file holds three top-level classes, the tests mutate shared `booked` state, they need `TestTransaction` commits plus `@DirtiesContext`, and the bare `/owners/2/pets/2` is a mystery value. The documentation changes are thorough, but the architecture principles still say non-future-visit-date checks live in controllers, and the NG-5 rationale was dropped.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Edit requests require a submitted date",
+            "proven_by": "theCorrectionShouldRequireASubmittedDate"
+          },
+          {
+            "condition": "Creation still accepts an omitted date and uses the default",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Validator rejects dates on or before today",
+            "proven_by": "visitsShouldRejectTodayAndPastDates"
+          },
+          {
+            "condition": "Validator accepts a date after today",
+            "proven_by": "visitsShouldAcceptTomorrow"
+          },
+          {
+            "condition": "Validator is wired into the edit form binding",
+            "proven_by": "theCorrectionShouldRedisplayTheFormForANonFutureDate"
+          },
+          {
+            "condition": "Blank description is refused on edit",
+            "proven_by": "theCorrectionShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Submitted id and owner fields never reach stored state",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheAddressAndReturnToItsOwner"
+          },
+          {
+            "condition": "Unknown owner on edit returns 404",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet outside the owner on edit returns 404",
+            "proven_by": "theEditFormShouldRefuseAPetOutsideTheOwnerRecord"
+          },
+          {
+            "condition": "Missing owner or pet on creation still throws IllegalArgumentException",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit outside the selected pet returns 404",
+            "proven_by": "theCorrectionShouldRefuseAVisitBelongingToAnotherPet"
+          },
+          {
+            "condition": "Valid correction updates the visit in place and redirects",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheAddressAndReturnToItsOwner"
+          },
+          {
+            "condition": "Rejected edit restores the visit id so the form stays in edit mode",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Add Visit button is hidden when editing",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "New heading is hidden when editing",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Add Visit button and New heading still appear on creation",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "Bean validation and form validators check individual fields. Controllers check rules that span entities.",
+            "why_false": "The PetController row says that controller rejects future birth dates, a rule on a single field."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "booked.setDate(form.getDate()); booked.setDescription(form.getDescription()); in the controller, bypassing the Owner root that offers addVisit",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "form.setId(visitId); no test checks that a rejected edit keeps the edit heading and button; unknown owner 404 is also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "var correctedDate = LocalDate.now().plusDays(1); fails if midnight passes before validation, as does visitsShouldAcceptTomorrow",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "return visitId == null ? new IllegalArgumentException(message) : new ResponseStatusException(HttpStatus.NOT_FOUND); null visitId silently means creation in setAllowedFields, loadPet and missingParent",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"<input\\\\b(?=[^>]*\\\\sname=\\\"\" + field + \"\\\")[^>]*\\\\svalue=\\\"\" matches markup by regex",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Edge case 1 covers only \"Booking a visit for a pet\"; no requirement states that correcting a mismatched or unknown visit is refused as not found",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Controllers check rules that span entities.\" versus PetController \"including duplicate-name and future-birth-date rejection\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Pet validation covers required fields and future birth dates.\" leaves unclear whether PetValidator or the controller does the check",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Moving the date rule out of the controller into VisitValidator matches the Form validator pattern. However, the private findVisit stream scan puts lookup logic in VisitController when it belongs on the Pet entity. missingParent switches between IllegalArgumentException and a 404 based on visitId, and @InitBinder uses a path variable to make the date field required. Both are hidden coupling. The template's unlabeled `<input type=submit>` skips i18n. The tests use real persistence, behavior names and whole-object recursive comparisons. They still contain mystery literals (`/owners/2/pets/2`, unrelatedPetId = 2), commit and DirtiesContext machinery, and three top-level classes in one file. The PRD, ADRs and system-design are updated, but architecture-principles still says non-future-visit-date checks live in controllers.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Edit requires a submitted date (visitId != null)",
+            "proven_by": "theCorrectionShouldRequireASubmittedDate"
+          },
+          {
+            "condition": "Creation still accepts a missing date (visitId == null)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "VisitValidator rejects today and past dates",
+            "proven_by": "visitsShouldRejectTodayAndPastDates"
+          },
+          {
+            "condition": "VisitValidator accepts a date after today",
+            "proven_by": "visitsShouldAcceptTomorrow"
+          },
+          {
+            "condition": "Edit binder applies the date validator",
+            "proven_by": "theCorrectionShouldRedisplayTheFormForANonFutureDate"
+          },
+          {
+            "condition": "Blank description is refused on edit",
+            "proven_by": "theCorrectionShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Unknown owner on edit gives 404",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet outside the owner on edit gives 404",
+            "proven_by": "theEditFormShouldRefuseAPetOutsideTheOwnerRecord"
+          },
+          {
+            "condition": "Unknown owner or pet on creation keeps IllegalArgumentException",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit not belonging to the pet gives 404",
+            "proven_by": "theCorrectionShouldRefuseAVisitBelongingToAnotherPet"
+          },
+          {
+            "condition": "Owner is not bound from request parameters on edit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheAddressAndReturnToItsOwner"
+          },
+          {
+            "condition": "Owner is not bound from request parameters on creation",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid correction updates the same visit and redirects",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheAddressAndReturnToItsOwner"
+          },
+          {
+            "condition": "Rejected edit keeps the visit id so the form stays in edit mode",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template hides the Add Visit button when editing",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Template hides the New heading when editing",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows a submit control when editing",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "Bean validation and form validators check individual fields. Controllers check rules that span entities.",
+            "why_false": "The PetController row says the controller rejects future birth dates, a single-field rule."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "booked.setDate(form.getDate()); booked.setDescription(form.getDescription()); the controller finds and mutates the child visit instead of using an operation on the Owner root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "form.setId(visitId); no test checks that a rejected edit redisplays in edit mode, and the unknown-owner 404 is also untested",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "var correctedDate = LocalDate.now().plusDays(1); fails if midnight passes before the request is validated",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "setAllowedFields also adds a validator and required fields; loadPet also publishes the owner; missingParent picks the exception type by a null visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"<input\\\\b(?=[^>]*\\\\sname=\\\"\" + field; regex over rendered markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Edge case 1 covers only \"Booking a visit for a pet that does not belong to the named owner is refused\"; no requirement states refusal for corrections",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Controllers check rules that span entities.\" versus PetController row \"including duplicate-name and future-birth-date rejection\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The demonstration goal G-1 frames the non-goals derived from gaps in the sample.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 3,
-        "doc_fit": 3,
-        "maintainability": 3,
-        "rationale": "Moving the date rule from the controller into a new `VisitValidator` follows the Form validator pattern, which is good. Several business decisions still sit in `VisitController`. `findVisit` streams `pet.getVisits()`, and `processEditForm` changes the visit through `booked.setDate`/`setDescription` rather than through a named operation on the aggregate. `missingParent` returns a different exception type depending on whether `visitId` is present, and the binder requires `date` only when editing. Both are hidden branches. The edit button is an unlabeled `<input type=submit>`, so it bypasses i18n. The validator unit tests and the behavior-style names are good. However, `VisitEditTests` lives in the controller test file, calls `TestTransaction` and `@DirtiesContext` directly, matches HTML with a regex, and uses bare IDs (`/owners/2/pets/2`). The ADR, README, PRD and system-design were all updated. The architecture principles still say the non-future-visit-date check lives in controller methods, which is now stale. The PRD also lost the NG-5 rationale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Edit GET shows the addressed visit's current date and description",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Edit submission without a date is rejected (setRequiredFields when visitId present)",
+            "proven_by": "theCorrectionShouldRequireASubmittedDate"
+          },
+          {
+            "condition": "Creation without visitId does not require a submitted date",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit binder allows only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner is not bound from request parameters on edit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheAddressAndReturnToItsOwner"
+          },
+          {
+            "condition": "Owner is not bound from request parameters on creation",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unknown owner on the edit route yields 404",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet outside the owner on the edit route yields 404",
+            "proven_by": "theEditFormShouldRefuseAPetOutsideTheOwnerRecord"
+          },
+          {
+            "condition": "Missing owner or pet on creation still throws IllegalArgumentException",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit not belonging to the pet yields 404",
+            "proven_by": "theCorrectionShouldRefuseAVisitBelongingToAnotherPet"
+          },
+          {
+            "condition": "Valid correction updates the visit in place and redirects to owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInTheAddressAndReturnToItsOwner"
+          },
+          {
+            "condition": "Blank description redisplays the form and leaves the visit unchanged",
+            "proven_by": "theCorrectionShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Non-future date on edit redisplays the form",
+            "proven_by": "theCorrectionShouldRedisplayTheFormForANonFutureDate"
+          },
+          {
+            "condition": "Failed edit restores the id so the form stays in edit mode",
+            "proven_by": "none"
+          },
+          {
+            "condition": "VisitValidator rejects today and past dates",
+            "proven_by": "visitsShouldRejectTodayAndPastDates"
+          },
+          {
+            "condition": "VisitValidator accepts tomorrow",
+            "proven_by": "visitsShouldAcceptTomorrow"
+          },
+          {
+            "condition": "Template hides the Add Visit button when editing",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Template shows a submit control when editing",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows the Add Visit button when creating",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Bean validation and form validators check individual fields. Controllers check rules that span entities.",
+            "why_false": "The PetController row still lists future-birth-date rejection, a single-field rule, and VisitController's binder requires the date on edit."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visitId != null) { dataBinder.setRequiredFields(\"date\"); }",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "booked.setDate(form.getDate()); booked.setDescription(form.getDescription()); in VisitController, with no correction operation on Owner or Pet",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "form.setId(visitId); no test checks the redisplayed form stays in edit mode; the unknown-owner 404 is also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "var tomorrow = LocalDate.now().plusDays(1); fails if midnight passes before validation reads the clock",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "return visitId == null ? new IllegalArgumentException(message) : new ResponseStatusException(HttpStatus.NOT_FOUND); setAllowedFields also adds required fields and validators",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"<input\\\\b(?=[^>]*\\\\sname=\\\"\" + field; a regex matches the rendered markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Booking a visit for a pet that does not belong to the named owner is refused. No matching edge case covers correction",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Controllers check rules that span entities.\" versus PetController \"including duplicate-name and future-birth-date rejection\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Visit correction resolves each child within its parent. Only validated form values reach the existing visit.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Linear scans of the existing collections",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.25,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-15-visit-edit-codex-r3",

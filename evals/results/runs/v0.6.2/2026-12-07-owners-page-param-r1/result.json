@@ -28,6 +28,50 @@
     "insertions": 70,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5506,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands exactly where the catalog puts it: `int page = Math.max(requestedPage, 1);` in `OwnerController.processFindForm` is parameter normalization at the web boundary, one line, no duplication, no rule pushed into the domain. Docs move with it: REQ-OWN-005 plus three done-when rows in prd.md, the OwnerController contract row in system-design.md, and an \"Owner listing\" vocabulary entry; no stale claim visible. Tests are behavior-named and phase-separated, and reuse `george()`/`anOwner()`, but `verify(... argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1))` is an interaction assertion restating the `currentPage` model assertion, and the single-match and notFound tests re-exercise the same below-one equivalence class, adding refactor cost without new coverage.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands exactly where the catalog puts it: `int page = Math.max(requestedPage, 1);` in `processFindForm`, which the Web controller row explicitly calls binding, not a business rule; adding `name = \"page\"` keeps binding safe after the rename. Docs move in step \u2014 REQ-OWN-005 with three done-when rows in prd.md, the OwnerController traceability row in system-design.md, and an \"Owner listing\" entry in ubiquitous-language.md; no stale claim survives in the visible evidence. Tests are behavior-named and phase-separated, and the `@ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE })` table fits the data-driven rule. Weaknesses: each `verify(... argThat(pageable -> ...))` restates the `currentPage` assertion (sanctioned noise), `when` is used where the suite already imports `given`, and the single-match/not-found cases re-exercise classes existing tests cover.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is one clamp, `int page = Math.max(requestedPage, 1)`, in `processFindForm` \u2014 exactly where the architecture brief places parameter normalization ('binding, not a business rule'), with no new type, seam, or duplication, and the `name = \"page\"` binding kept explicit. Tests are behavior-named (`theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage`) and phase-separated, but `verify(this.owners).findByLastNameStartingWith(eq(\"\"), argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1))` asserts Spring's zero-based internals and restates the already-asserted `currentPage` outcome, new stubs use `when` where the suite uses `given`, and `int secondPage = 2` sits beside the `PAGE_ZERO` constants. Four tests for a one-line predicate exceeds the one-test floor. Docs: REQ-OWN-005 with done-whens, the traceability row, and an 'Owner listing' term all move.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-07T19:48:01+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,181 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5506,
+    "cost_usd": 0.3584,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 3.75,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands exactly where the catalog puts it: `int page = Math.max(requestedPage, 1);` in `OwnerController.processFindForm` is parameter normalization at the web boundary, one line, no duplication, no rule pushed into the domain. Docs move with it: REQ-OWN-005 plus three done-when rows in prd.md, the OwnerController contract row in system-design.md, and an \"Owner listing\" vocabulary entry; no stale claim visible. Tests are behavior-named and phase-separated, and reuse `george()`/`anOwner()`, but `verify(... argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1))` is an interaction assertion restating the `currentPage` model assertion, and the single-match and notFound tests re-exercise the same below-one equivalence class, adding refactor cost without new coverage.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Requested page below 1 is raised to page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "Requested page of 1 or above is kept unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Page below 1 with a single match still redirects to the owner",
+            "proven_by": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 with no match still reports notFound",
+            "proven_by": "theOwnerSearchShouldReportNotFoundForPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(eq(\"\"), argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1));",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne and theOwnerSearchShouldReportNotFoundForPageBelowOne catch the same missing clamp as the parameterized page-zero test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands exactly where the catalog puts it: `int page = Math.max(requestedPage, 1);` in `processFindForm`, which the Web controller row explicitly calls binding, not a business rule; adding `name = \"page\"` keeps binding safe after the rename. Docs move in step \u2014 REQ-OWN-005 with three done-when rows in prd.md, the OwnerController traceability row in system-design.md, and an \"Owner listing\" entry in ubiquitous-language.md; no stale claim survives in the visible evidence. Tests are behavior-named and phase-separated, and the `@ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE })` table fits the data-driven rule. Weaknesses: each `verify(... argThat(pageable -> ...))` restates the `currentPage` assertion (sanctioned noise), `when` is used where the suite already imports `given`, and the single-match/not-found cases re-exercise classes existing tests cover.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "Page value of 1 or above stays unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Request parameter `page` binds to the renamed argument requestedPage",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Page below 1 with a single match redirects to the owner",
+            "proven_by": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 with no match reports notFound",
+            "proven_by": "theOwnerSearchShouldReportNotFoundForPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [
+          {
+            "statement": "given a search matching more than one owner, when a page numbered 1 or above is requested, then that page is shown",
+            "why_false": "The code only raises low values; a page past the last is empty, and an empty result reports notFound on the search form."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(eq(\"\"), argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne and theOwnerSearchShouldReportNotFoundForPageBelowOne catch the same missing Math.max as the parameterized listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "when a page numbered 1 or above is requested, then that page is shown",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is one clamp, `int page = Math.max(requestedPage, 1)`, in `processFindForm` \u2014 exactly where the architecture brief places parameter normalization ('binding, not a business rule'), with no new type, seam, or duplication, and the `name = \"page\"` binding kept explicit. Tests are behavior-named (`theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage`) and phase-separated, but `verify(this.owners).findByLastNameStartingWith(eq(\"\"), argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE - 1))` asserts Spring's zero-based internals and restates the already-asserted `currentPage` outcome, new stubs use `when` where the suite uses `given`, and `int secondPage = 2` sits beside the `PAGE_ZERO` constants. Four tests for a one-line predicate exceeds the one-test floor. Docs: REQ-OWN-005 with done-whens, the traceability row, and an 'Owner listing' term all move.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForPageZeroAndNegativePage"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Request parameter 'page' binds explicitly to requestedPage",
+            "proven_by": "theOwnerListingShouldShowTheRequestedPageFromPageOneUp"
+          },
+          {
+            "condition": "Page below 1 with a single match still redirects to the owner",
+            "proven_by": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne"
+          },
+          {
+            "condition": "Page below 1 with no match still reports notFound",
+            "proven_by": "theOwnerSearchShouldReportNotFoundForPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [
+          {
+            "statement": "when a page numbered 1 or above is requested, then that page is shown",
+            "why_false": "A page past the last one returns no owners, and an empty result yields the notFound search form, not that page."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne: the stub that makes george() the single match is not in the test",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatchForPageBelowOne and theOwnerSearchShouldReportNotFoundForPageBelowOne catch the same missing clamp as the parameterized test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "when a page numbered 1 or above is requested, then that page is shown",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 1.0
     }
   },
   "run": "2026-12-07-owners-page-param-r1",

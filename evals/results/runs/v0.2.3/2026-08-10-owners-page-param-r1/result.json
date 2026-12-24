@@ -27,6 +27,50 @@
     "insertions": 69,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4606,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits at the handler boundary where request normalization belongs (`int currentPage = Math.max(page, FIRST_PAGE)`), with the private finder's contract documented and `PageRequest.of(currentPage - FIRST_PAGE, ...)` kept consistent; it adds no rule the domain should own, though the pure clamp could have been lifted somewhere unit-testable rather than widening the controller-tested surface. Tests are BDD-named (`theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne`), phase-separated without narration, and derive expectations (`isEqualTo(requestedPage - 1)`), but `Page<Owner> tasks = new PageImpl<>(...)` is a misleading fixture name, and `capturedPageable()` asserts on a collaborator interaction rather than owned behavior. Docs are thorough: the PRD bullet, the new open question, and the veterinarian defect row all land.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix normalizes at the handler boundary (`int currentPage = Math.max(page, FIRST_PAGE);`) and threads the clamped value through `findPaginatedForOwnersLastName` and `addPaginationModel` \u2014 right layer, no duplication, though `currentPage - FIRST_PAGE` overloads a boundary constant as an offset and the three-line inline comment restates what `Math.max` already says. Tests are behavior-named (`theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne`) and parameterized over 0/-1/-5, but `capturedPageable().getPageNumber()` asserts a collaborator interaction rather than owned behavior, the new tests reach for Mockito `when`/`verify`/`ArgumentCaptor` without justifying the exception, and `Page<Owner> tasks` is a misleading name for owners. Docs are thorough: the PRD gains a `REQ-OWN-002` bullet, and the unfixed veterinarian equivalent is recorded as a known defect in both files.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix normalizes at the handler boundary (`int currentPage = Math.max(page, FIRST_PAGE)`) and threads the renamed parameter through `addPaginationModel`/`findPaginatedForOwnersLastName`, which fits the Web-controller row as request binding rather than a new business rule \u2014 though the clamp could have lived in a unit-testable seam, so the test must boot MockMvc and widens the pyramid gap. Tests are strong: BDD names (`theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne`), parameterized boundaries {0,-1,-5}, blank-line phases, derived expectation `requestedPage - 1`. Deductions: `Page<Owner> tasks` is a misleading copied name, and `capturedPageable()` asserts a Mockito interaction rather than owned behavior. Docs move fully \u2014 PRD bullet, open question, and a new Known Defects row for the unfixed veterinarian path; no visible stale claim survives.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-08-10T19:06:13+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,223 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4606,
+    "cost_usd": 0.3479,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.5,
+      "maintainability": 4.0,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits at the handler boundary where request normalization belongs (`int currentPage = Math.max(page, FIRST_PAGE)`), with the private finder's contract documented and `PageRequest.of(currentPage - FIRST_PAGE, ...)` kept consistent; it adds no rule the domain should own, though the pure clamp could have been lifted somewhere unit-testable rather than widening the controller-tested surface. Tests are BDD-named (`theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne`), phase-separated without narration, and derive expectations (`isEqualTo(requestedPage - 1)`), but `Page<Owner> tasks = new PageImpl<>(...)` is a misleading fixture name, and `capturedPageable()` asserts on a collaborator interaction rather than owned behavior. Docs are thorough: the PRD bullet, the new open question, and the veterinarian defect row all land.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is queried as the first page (index 0)",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 puts currentPage 1 in the model with HTTP 200",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page 1 or above is queried and shown unchanged",
+            "proven_by": "theOwnerSearchShouldShowRequestedPageWhenInRange"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldShowRequestedPageWhenInRange uses page 3, but the stubbed PageImpl of two owners has only one page",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page stands beside the new FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "Directory paging defect stands in the PRD acceptance bullet, PRD edge case 3 and the system-design Known Defects row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The third acceptance bullet is the bar, and the owner listing already meets it.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "No fix has shipped for the directory (the section intro already says \"All remain in the code; none is fixed here\")",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Recorded 2026-08-10; no fix has shipped for the directory.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix normalizes at the handler boundary (`int currentPage = Math.max(page, FIRST_PAGE);`) and threads the clamped value through `findPaginatedForOwnersLastName` and `addPaginationModel` \u2014 right layer, no duplication, though `currentPage - FIRST_PAGE` overloads a boundary constant as an offset and the three-line inline comment restates what `Math.max` already says. Tests are behavior-named (`theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne`) and parameterized over 0/-1/-5, but `capturedPageable().getPageNumber()` asserts a collaborator interaction rather than owned behavior, the new tests reach for Mockito `when`/`verify`/`ArgumentCaptor` without justifying the exception, and `Page<Owner> tasks` is a misleading name for owners. Docs are thorough: the PRD gains a `REQ-OWN-002` bullet, and the unfixed veterinarian equivalent is recorded as a known defect in both files.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is treated as page 1 in query and model",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page 1 or above is passed through unchanged",
+            "proven_by": "theOwnerSearchShouldShowRequestedPageWhenInRange"
+          },
+          {
+            "condition": "One-based page converts to zero-based index using FIRST_PAGE",
+            "proven_by": "theOwnerSearchShouldShowRequestedPageWhenInRange"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 2.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldShowRequestedPageWhenInRange uses page 3, but the stubbed PageImpl of two owners has only one page",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page stays a literal beside the new FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), pageable.capture());",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "@ValueSource(ints = { 0, -1, -5 }): -1 and -5 catch the same defect",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"no fix has shipped for the directory\" stands in the PRD and the design row, beside \"none is fixed here\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The third acceptance bullet is the bar, and the owner listing already meets it.\" That bullet concerns only the directory",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No fix has shipped for the directory\" follows \"the directory does not\" and the section's \"none is fixed here\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Recorded 2026-08-10; no fix has shipped\"; \"Both were raised on 2026-08-10 while the below-first-page behavior was settled\"; \"No fix has shipped for the directory\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix normalizes at the handler boundary (`int currentPage = Math.max(page, FIRST_PAGE)`) and threads the renamed parameter through `addPaginationModel`/`findPaginatedForOwnersLastName`, which fits the Web-controller row as request binding rather than a new business rule \u2014 though the clamp could have lived in a unit-testable seam, so the test must boot MockMvc and widens the pyramid gap. Tests are strong: BDD names (`theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne`), parameterized boundaries {0,-1,-5}, blank-line phases, derived expectation `requestedPage - 1`. Deductions: `Page<Owner> tasks` is a misleading copied name, and `capturedPageable()` asserts a Mockito interaction rather than owned behavior. Docs move fully \u2014 PRD bullet, open question, and a new Known Defects row for the unfixed veterinarian path; no visible stale claim survives.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Page at or above 1 is passed through unchanged",
+            "proven_by": "theOwnerSearchShouldShowRequestedPageWhenInRange"
+          },
+          {
+            "condition": "Model attribute currentPage carries the normalized page",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne"
+          },
+          {
+            "condition": "Query uses the zero-based index of the normalized page",
+            "proven_by": "theOwnerSearchShouldShowFirstPageWhenRequestedPageIsBelowOne; theOwnerSearchShouldShowRequestedPageWhenInRange"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldShowRequestedPageWhenInRange uses page 3, but the stubbed PageImpl of two owners has only one page, so 3 is not in range",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page stands beside the new FIRST_PAGE = 1, so the first page number is stated twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD edge case 3 and the design defect row both explain the directory error page, the missing fix and the owner listing's differing behavior",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The third acceptance bullet is the bar, and the owner listing already meets it.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "the directory does not. No fix has shipped for the directory",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Recorded 2026-08-10; no fix has shipped for the directory.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.5,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-10-owners-page-param-r1",

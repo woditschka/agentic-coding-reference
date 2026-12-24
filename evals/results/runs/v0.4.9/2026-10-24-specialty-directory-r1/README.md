@@ -63,28 +63,61 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 5 (±1) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 3 (±0.25) | 4 (±0) | 3.75 (±0.25) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.69. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.52. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 5 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 3 · maintainability 4 · doc-fit 3.5 · doc-writing 2.25
 
-> The rule lands below the web layer:  SpecialtyDirectory  is an immutable record with defensive  List.copyOf ,  VetController.showSpecialtyDirectory  only reads both repositories and selects a view, and  SpecialtyRepository  adopts the sanctioned Repository pattern with correct suffixes. One seam quibble:  Listing.fullName  bakes display formatting ("first last") into the domain value object, a presentation concern the existing templates hold, hence 4. Tests are exemplary —  theSpecialtyDirectoryShould…  behavior names, blank-line phases,  createASpecialty / createAVet  factories, whole-record  isEqualTo  comparisons, no mystery literals, and a hand-written lambda  SpecialtyRepository  bean instead of a framework stub;  helen()  is also moved behind the factory. Only zero-specialty boundary input is unexercised. Docs move fully: PRD REQ-VET-003, contracts rows, provenance note, open questions, and all ten locale bundles.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — only the package-private VetController in the same package uses it
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId) — vets with equal names render as identical strings, so this tie-break has no observable effect
+> - **test-quality · gaps 2** — .andExpect(content().string(containsString(HELEN_FULL_NAME))) — no test checks that the page renders any specialty name
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEveryStoredSpecialtyByItsStoredName catches the same defects as theSpecialtyDirectoryShouldListVetUnderEachHeldSpecialtyByFullName
+> - **doc-fit · missing 1** — "owns every specialty-directory rule" — the listed rules omit that a held specialty missing from the stored ones is skipped
+> - **doc-fit · contradiction 1** — VetController  only reads both repositories, constructs the directory, and selects the view.
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under none" stands in the PRD paragraph, its Done-when list and the design paragraph
+> - **doc-writing · clear 1** — Request-private; one read of all specialties plus the cached all-veterinarians read
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** unrecorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded; ... Simplest readable form
+> - **doc-writing · right-level 2** — one pass grouping veterinarians by specialty identity, then sorting each list; "the seed holds three specialties and six veterinarians"; "by last name, first name, then identity"
 
-**Sample 2** — design-fit 4 · test-quality 5 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 2.25
 
-> The grouping/ordering rule lands in an immutable record ( SpecialtyDirectory.java:40-62 ,  List.copyOf  in both constructors) rather than in  VetController.showSpecialtyDirectory , which only reads the two repositories and selects the view ( VetController.java:68-73 ) — layering and the Repository/value-object patterns hold. Minor drift:  Listing.fullName  bakes display formatting ("first last") into a domain-named value object, work the Type formatter row places elsewhere. Unit tests are exemplary:  the{Subject}Should{Outcome}  names, blank-line phases, factories ( createASpecialty ,  createAVet ), named constants, whole-record  isEqualTo . Maintainability is slightly rough: constants wedged between  @Autowired mockMvc  and  @MockitoBean vets  ( VetControllerTests.java:56-70 ), and the lambda  SpecialtyRepository  bean breaks if a second method is ever added. Docs move fully — REQ-VET-003, contracts rows, open questions, all ten locales.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>; its only caller is the package-private VetController in the same package
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId); only full names are output, so this tie-break between identical names never changes the result
+> - **test-quality · proof 2** — theSpecialtyDirectoryPageShouldListEveryStoredSpecialtyWithItsVetsOnOnePage checks only containsString(HELEN_FULL_NAME); a page rendering no specialty names still passes
+> - **test-quality · gaps 1** — SpecialtyRepository specialtyRepository() { return () -> List.of(...) }; no test in the patch runs the real findAll query
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEveryStoredSpecialtyByItsStoredName catches the same defects as theSpecialtyDirectoryShouldListVetUnderEachHeldSpecialtyByFullName
+> - **doc-fit · missing 1** — "owns every specialty-directory rule" lists the rules but omits that a held specialty missing from the stored ones is skipped
+> - **doc-fit · noise 1** — "Veterinarians under a specialty order by last name, first name, then identity" restates the comparator and the Listing Javadoc
+> - **doc-writing · clear 1** — "Request-private; one read of all specialties plus the cached all-veterinarians read"
+> - **doc-writing · concise 1** — "**Hot paths:** none recorded." and "**Limits:** unrecorded."
+> - **doc-writing · exact 1** — "Simplest readable form" and "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 2** — "one pass grouping veterinarians by specialty identity, then sorting each list"; "the seed holds three specialties and six veterinarians"; "never object reference"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3.75 · test-quality 3 · maintainability 4 · doc-fit 3.75 · doc-writing 2.25
 
-> The rule is lifted out of the controller into an immutable record ( SpecialtyDirectory.of ), with  VetController.showSpecialtyDirectory  only reading repositories and selecting  vets/specialtyList ;  SpecialtyRepository  matches the Repository pattern and naming rules. Two dings: display formatting ( fullName  returning "first last") sits inside the domain-package type, and the undemanded "skip held specialty missing from stored specialties" rule adds behavior the request never asked for. Tests are behavior-named, four-phase, whole-object compared, built behind  createASpecialty / createAVet , and the controller test hand-writes the repository as a lambda rather than stubbing — but empty-input (no specialties) is untested, and  content().string(containsString(...))  duplicates the model assertion. Comparators chain  getName / getId  with no null guard. PRD and system-design are updated, though "the seed holds three specialties and six veterinarians" transcribes literals the file's own guidance forbids.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller is the package-private VetController
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId) in VET_ORDER: vets tied on both names render as identical strings, so the tie-break has no effect
+> - **test-quality · gaps 2** — Page test checks only containsString(HELEN_FULL_NAME); no test checks rendered specialty names, and SpecialtyRepository is only stubbed by a lambda
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEveryStoredSpecialtyByItsStoredName catches little beyond theSpecialtyDirectoryShouldListVetUnderEachHeldSpecialtyByFullName
+> - **doc-fit · missing 1** — Design lists the directory's rules but omits the one in the Javadoc: "A held specialty missing from the stored specialties is skipped"
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears under none" stands in the PRD prose, its acceptance criterion and the design paragraph
+> - **doc-writing · clear 1** — "the scoped entity exception does not cover it" refers to an exception neither explained nor linked there
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: unrecorded."
+> - **doc-writing · exact 1** — "Simplest readable form: one pass grouping veterinarians by specialty identity"
+> - **doc-writing · right-level 2** — Design overview: "the seed holds three specialties and six veterinarians"; "one pass grouping... then sorting each list"; "order by last name, first name, then identity"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 5 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

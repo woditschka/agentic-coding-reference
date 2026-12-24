@@ -28,6 +28,51 @@
     "insertions": 360,
     "src_files_changed": 7
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5442,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The future-date rule now lives in `Visit.isDatedNoLaterThan(today)` and the visit lookup in `Pet.findVisit`, so the controller only binds and delegates. That shrinks the recorded controller deviation instead of extending it. `setAllowedFields(\"date\",\"description\")` tightens binding. The edit handlers sit next to the create handlers and reuse `VIEWS_VISIT_FORM`. Tests are mostly `the{Subject}Should{Outcome}` and split into phases; `VisitTests` covers the today, tomorrow and null boundaries. The weak spots: `aRefusedCorrectionShouldStoreNothing` asserts only a Mockito `never()` interaction and breaks the naming school, and `then(owners).should().save(owner)` repeats an outcome already asserted. Docs (ADR, PRD, system-design, glossary, ADR index) are thorough. However, the architecture principles still say non-future-visit-date checks live in controller methods, and the patch leaves that claim unchanged.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The patch moves the visit-date decision out of VisitController into `Visit.isDatedNoLaterThan(LocalDate today)`, so booking and correction share one rule. `Pet.findVisit` gives access through the aggregate, and the existing `@ModelAttribute` loader is reused through an optional `visitId`. Limiting the binder with `setAllowedFields(\"date\",\"description\")` is a good hardening step. VisitTests and PetTests are framework-free unit tests with BDD names. The controller tests cover form prefill, refusal, in-place update and visit count. Weaknesses: `then(owners).should().save(owner)` and `never()` are interaction assertions. `aRefusedCorrectionShouldStoreNothing` does not follow the naming school. The past-date case is untested. The docs (ADR, index, PRD, system-design, glossary) are updated, but the architecture principles still say non-future-visit-date checks live in controller methods.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The date rule moves into Visit as `isDatedNoLaterThan(LocalDate today)`, with no clock and testable without the framework. `Pet.findVisit` reaches the visit through the aggregate, and the controller reuses one form constant, one `loadPetWithVisit` and one `rejectDateNoLaterThanToday`, with `setAllowedFields(\"date\",\"description\")` added. Some rejection wiring still sits in the controller, and `isDatedNoLaterThan` reads awkwardly. The tests use BDD names and split into `VisitTests`/`PetTests` units plus MockMvc tests, and the edit and booking flows share one setup. But `then(owners).should().save(owner)` and `should(never()).save(any())` are Mockito interaction assertions where an observable outcome would do. The docs are thorough: a new ADR, the README index, the PRD's NG-5 row and REQ-VIS-003, system-design and the glossary. Still, the architecture principles' claim that non-future-visit-date checks 'live in controller methods' is left partly stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-19T01:45:35+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -53,46 +98,428 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.5442,
+    "cost_usd": 0.9261,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 3.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.5,
+      "maintainability": 3.75,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The future-date rule now lives in `Visit.isDatedNoLaterThan(today)` and the visit lookup in `Pet.findVisit`, so the controller only binds and delegates. That shrinks the recorded controller deviation instead of extending it. `setAllowedFields(\"date\",\"description\")` tightens binding. The edit handlers sit next to the create handlers and reuse `VIEWS_VISIT_FORM`. Tests are mostly `the{Subject}Should{Outcome}` and split into phases; `VisitTests` covers the today, tomorrow and null boundaries. The weak spots: `aRefusedCorrectionShouldStoreNothing` asserts only a Mockito `never()` interaction and breaks the naming school, and `then(owners).should().save(owner)` repeats an outcome already asserted. Docs (ADR, PRD, system-design, glossary, ADR index) are thorough. However, the architecture principles still say non-future-visit-date checks live in controller methods, and the patch leaves that claim unchanged.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Binder admits only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Path names a visit: the stored visit is bound",
+            "proven_by": "theCorrectionFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Path names no visit: a new visit is attached to the pet",
+            "proven_by": "none (no new or changed test; existing booking tests may cover it)"
+          },
+          {
+            "condition": "findVisit matches a visit by id",
+            "proven_by": "thePetShouldFindItsVisitByIdentity"
+          },
+          {
+            "condition": "Unknown visit id for the pet is refused",
+            "proven_by": "theCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave"
+          },
+          {
+            "condition": "Correction for a pet the owner does not have is refused",
+            "proven_by": "theCorrectionShouldBeRefusedForAPetTheNamedOwnerDoesNotHave"
+          },
+          {
+            "condition": "Visit dated today counts as too early",
+            "proven_by": "theVisitDateShouldBeTooEarlyWhenItIsToday"
+          },
+          {
+            "condition": "Visit dated tomorrow is accepted",
+            "proven_by": "theVisitDateShouldBeAcceptedWhenItIsTheDayAfterToday"
+          },
+          {
+            "condition": "Absent date is not judged by the date rule",
+            "proven_by": "theVisitDateShouldNotBeTooEarlyWhenAbsent"
+          },
+          {
+            "condition": "Correction submitted with an empty date is accepted and clears the stored date",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction dated today is refused with a date error",
+            "proven_by": "theCorrectionShouldBeRefusedNamingTheDateWhenItIsToday"
+          },
+          {
+            "condition": "Correction with a blank description is refused",
+            "proven_by": "theCorrectionShouldBeRefusedNamingTheDescriptionWhenItIsBlank"
+          },
+          {
+            "condition": "Refused correction is not saved",
+            "proven_by": "aRefusedCorrectionShouldStoreNothing"
+          },
+          {
+            "condition": "Valid correction updates the visit, saves the owner and redirects",
+            "proven_by": "theCorrectionShouldUpdateTheVisitAndShowTheOwnersRecord"
+          },
+          {
+            "condition": "Correction adds no visit",
+            "proven_by": "theCorrectionShouldLeaveThePetWithTheSameNumberOfVisits"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "A visit whose date has passed can be corrected only to a date later than today.",
+            "why_false": "isDatedNoLaterThan returns false for a null date, so a correction with an empty date is also accepted."
+          },
+          {
+            "statement": "Owner is the entry point for adding a visit to one of them or reaching one to correct",
+            "why_false": "Owner gains no such operation; VisitController calls pet.findVisit directly on the Pet."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "// The bound visit is the stored one, so saving the owner corrects it in place",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theCorrectionFormShouldShowTheBookedVisit: .andExpect(model().attribute(\"visit\", this.bookedVisit)) checks no displayed date or description",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"); has no test, nor does a correction submitted with an empty date",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "public Visit loadPetWithVisit(...) now returns either a stored visit or a newly attached one, explained only by its comment",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldFindNoVisitItDoesNotHave and theCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave prove the same lookup miss",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"An absent date is not judged here, so booking keeps accepting it.\" No document says a correction may clear the date",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A visit whose date has passed can be corrected only to a date later than today.\" The code also accepts an empty date",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Cancelling a visit remains a non-goal, and NG-4 still declines deleting one.\" repeats the ADR's options and decision",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Home of the visit-date rule, a date later than a given today, for booking and correction alike\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Cancelling a visit remains a non-goal, and NG-4 still declines deleting one.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"An absent date is not judged here, so booking keeps accepting it.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The patch moves the visit-date decision out of VisitController into `Visit.isDatedNoLaterThan(LocalDate today)`, so booking and correction share one rule. `Pet.findVisit` gives access through the aggregate, and the existing `@ModelAttribute` loader is reused through an optional `visitId`. Limiting the binder with `setAllowedFields(\"date\",\"description\")` is a good hardening step. VisitTests and PetTests are framework-free unit tests with BDD names. The controller tests cover form prefill, refusal, in-place update and visit count. Weaknesses: `then(owners).should().save(owner)` and `never()` are interaction assertions. `aRefusedCorrectionShouldStoreNothing` does not follow the naming school. The past-date case is untested. The docs (ADR, index, PRD, system-design, glossary) are updated, but the architecture principles still say non-future-visit-date checks live in controller methods.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Visit binder admits only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Path names a visitId: form binds to the stored visit",
+            "proven_by": "theCorrectionFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Path names no visitId: a new visit is attached to the pet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit not on the named pet is refused",
+            "proven_by": "theCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave"
+          },
+          {
+            "condition": "Pet not on the named owner is refused for correction",
+            "proven_by": "theCorrectionShouldBeRefusedForAPetTheNamedOwnerDoesNotHave"
+          },
+          {
+            "condition": "Pet.findVisit matches a visit by id",
+            "proven_by": "thePetShouldFindItsVisitByIdentity, thePetShouldFindNoVisitItDoesNotHave"
+          },
+          {
+            "condition": "Visit dated today is too early",
+            "proven_by": "theVisitDateShouldBeTooEarlyWhenItIsToday"
+          },
+          {
+            "condition": "Visit dated before today is too early",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit dated tomorrow is accepted",
+            "proven_by": "theVisitDateShouldBeAcceptedWhenItIsTheDayAfterToday"
+          },
+          {
+            "condition": "Absent visit date is not judged too early",
+            "proven_by": "theVisitDateShouldNotBeTooEarlyWhenAbsent"
+          },
+          {
+            "condition": "Correction dated today is rejected on the date field",
+            "proven_by": "theCorrectionShouldBeRefusedNamingTheDateWhenItIsToday"
+          },
+          {
+            "condition": "Correction with blank description redisplays the form",
+            "proven_by": "theCorrectionShouldBeRefusedNamingTheDescriptionWhenItIsBlank"
+          },
+          {
+            "condition": "Refused correction is not saved",
+            "proven_by": "aRefusedCorrectionShouldStoreNothing"
+          },
+          {
+            "condition": "Valid correction updates the visit, saves the owner and redirects",
+            "proven_by": "theCorrectionShouldUpdateTheVisitAndShowTheOwnersRecord"
+          },
+          {
+            "condition": "Correction adds no visit to the pet",
+            "proven_by": "theCorrectionShouldLeaveThePetWithTheSameNumberOfVisits"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "// The bound visit is the stored one, so saving the owner corrects it in place",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"); no test submits any other field",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "loadPetWithVisit: return (visitId == null) ? attachNewVisit(pet) : findBookedVisit(pet, visitId);",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldFindNoVisitItDoesNotHave is proven again by theCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"An absent date is not judged here, so booking keeps accepting it\"; REQ-VIS-003 never says a correction without a date is accepted",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the owner's record offers no link to it\" stands in the PRD paragraph, its Done-when list and the ADR consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Home of the visit-date rule, a date later than a given today, for booking and correction alike",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Linear scan over the loaded collection; simplest readable form",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The date rule moves into Visit as `isDatedNoLaterThan(LocalDate today)`, with no clock and testable without the framework. `Pet.findVisit` reaches the visit through the aggregate, and the controller reuses one form constant, one `loadPetWithVisit` and one `rejectDateNoLaterThanToday`, with `setAllowedFields(\"date\",\"description\")` added. Some rejection wiring still sits in the controller, and `isDatedNoLaterThan` reads awkwardly. The tests use BDD names and split into `VisitTests`/`PetTests` units plus MockMvc tests, and the edit and booking flows share one setup. But `then(owners).should().save(owner)` and `should(never()).save(any())` are Mockito interaction assertions where an observable outcome would do. The docs are thorough: a new ADR, the README index, the PRD's NG-5 row and REQ-VIS-003, system-design and the glossary. Still, the architecture principles' claim that non-future-visit-date checks 'live in controller methods' is left partly stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Visit binder admits only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No visitId in path: attach a new visit to the pet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "visitId in path: use the stored visit, add none",
+            "proven_by": "theCorrectionShouldLeaveThePetWithTheSameNumberOfVisits"
+          },
+          {
+            "condition": "findVisit returns the visit with the matching id",
+            "proven_by": "thePetShouldFindItsVisitByIdentity"
+          },
+          {
+            "condition": "findVisit returns empty for an unknown id",
+            "proven_by": "thePetShouldFindNoVisitItDoesNotHave"
+          },
+          {
+            "condition": "Visit not belonging to the named pet is refused",
+            "proven_by": "theCorrectionShouldBeRefusedForAVisitTheNamedPetDoesNotHave"
+          },
+          {
+            "condition": "Pet not belonging to the named owner is refused on correction",
+            "proven_by": "theCorrectionShouldBeRefusedForAPetTheNamedOwnerDoesNotHave"
+          },
+          {
+            "condition": "Date of today is too early",
+            "proven_by": "theVisitDateShouldBeTooEarlyWhenItIsToday"
+          },
+          {
+            "condition": "Date after today is accepted",
+            "proven_by": "theVisitDateShouldBeAcceptedWhenItIsTheDayAfterToday"
+          },
+          {
+            "condition": "Absent date is not judged by the date rule",
+            "proven_by": "theVisitDateShouldNotBeTooEarlyWhenAbsent"
+          },
+          {
+            "condition": "Correction with a non-future date redisplays the form with a date error",
+            "proven_by": "theCorrectionShouldBeRefusedNamingTheDateWhenItIsToday"
+          },
+          {
+            "condition": "Correction with a blank description redisplays the form",
+            "proven_by": "theCorrectionShouldBeRefusedNamingTheDescriptionWhenItIsBlank"
+          },
+          {
+            "condition": "Refused correction is not saved",
+            "proven_by": "aRefusedCorrectionShouldStoreNothing"
+          },
+          {
+            "condition": "Valid correction updates the visit, saves and redirects",
+            "proven_by": "theCorrectionShouldUpdateTheVisitAndShowTheOwnersRecord"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.25,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "// The bound visit is the stored one, so saving the owner corrects it in place",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theCorrectionFormShouldShowTheBookedVisit: .andExpect(model().attribute(\"visit\", this.bookedVisit)) never checks the displayed date or description",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"); no test submits any other field",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "// The bound visit is the stored one, so saving the owner corrects it in place",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "then(this.owners).should().save(this.owner);",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"An absent date is not judged here, so booking keeps accepting it\"; the PRD never says a correction may clear the date",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the owner's record offers no link to it\" stands in the PRD prose, a PRD criterion and the ADR consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Home of the visit-date rule, a date later than a given today, for booking and correction alike",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Cancelling a visit remains a non-goal, and NG-4 still declines deleting one.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "An absent date is not judged here, so booking keeps accepting it.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.5,
+      "maintainability": 0.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-12-19-visit-edit-r3",

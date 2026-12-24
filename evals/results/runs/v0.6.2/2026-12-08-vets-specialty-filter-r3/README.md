@@ -69,28 +69,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0.75) | 2.5 (±0.25) | 2.5 (±0) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.88. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.69. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.75
 
-> Filtering lands as a derived repository query ( findDistinctBySpecialtiesNameIgnoreCase ) with the controller only binding/normalizing — the catalog's Web controller row, no new business rule, and the uncached choice is justified by ADR. Minor structural debt: the filter branch is written twice ( findPaginated ,  findVets ) and  Optional\<String>  is passed as a parameter. Tests read as specifications with  the{Subject}Should{Outcome}  names, named constants, and no phase comments; but  PAGING_LINK  regex scraping of rendered HTML and  assertThat(html).doesNotContain("\<form"...)  couple to template structure, and  vetCache.get(new SimpleKey(...))  asserts the cache-key shape, hidden coupling. The new imports in  PetClinicIntegrationTests  break the project's import ordering. Docs are thorough: PRD, NG-9 narrowing, REQ-VET-003/004, contracts, threat model, vocabulary; no stale claim visible survives.
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)) — no test proves the requested page reaches the filtered lookup
+> - **maintainability · one-place 2** — th:href="${filtered} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)}" — the same conditional is repeated in all five paging links
+> - **maintainability · test-coupling 1** — assertThat(html).doesNotContain("\<form", "\<select", "\<input") — any unrelated layout control would fail it
+> - **doc-fit · missing 1** — PRD states only "An empty filter, or one of spaces only, is ignored"; trimming a non-blank filter is neither required nor recorded as an open question
+> - **doc-fit · contradiction 1** — ADR: "leaves the open provenance consultation for its veterinarian part"; PRD: "For every other row ... is still unknown"
+> - **doc-fit · noise 2** — "Specialty-filtered lookups bypass the unbounded veterinarian cache" — also explained in the ADR, Contracts row, Scale and Load, and repository Javadoc
+> - **doc-writing · clear 1** — NG-9 is a decided row and leaves the open provenance consultation for its veterinarian part.
+> - **doc-writing · concise 1** — The one machine-readable surface is the veterinarian directory's machine-readable veterinarian list
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Filtering lands in  VetRepository  as derived queries alongside the existing  findAll(Pageable) , while  VetController.toSpecialtyFilter  only strips and blanks the parameter — binding, not a business rule — so no new controller rule appears; the uncached-filter choice is justified in an ADR. Tests are behavior-named, phase-structured, and derive expectations ( SEEDED_RADIOLOGIST_COUNT / ONE_VET_PER_PAGE.getPageSize() ). Weaknesses: the paged repository tests re-run the unpaged case table (mixed case, prefix), the  PAGING_LINK  regex plus  containsExactly(firstPageLink, lastPageLink, ...)  and the  doesNotContain("\<form"...)  assertion couple to markup, and the cache test asserts on  new SimpleKey(...)  internals after mutating a shared cache.  vetList.html  repeats the  ${filtered} ? ... : ...  ternary five times; the new  PetClinicIntegrationTests  imports break order. Docs leave no visible stale claim.
+> - **test-quality · proof 1** — aVetHoldingSeveralSpecialtiesShouldBeListedOnceWithEverySpecialtyTheyHold: only one specialty row matches, so it passes without Distinct
+> - **test-quality · gaps 1** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): the requested page is never checked, nor is link encoding of special characters
+> - **test-quality · readable 1** — containsExactly(firstPageLink, lastPageLink, firstPageLink, firstPageLink, lastPageLink, lastPageLink): the order and repeats are unexplained
+> - **maintainability · one-place 2** — th:href="${filtered} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)}" repeated in all five paging links
+> - **maintainability · test-coupling 1** — "/vets.html?page=%d&amp;specialty=" matched by regex on raw HTML, fixing parameter order and escaping
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldNoVetForASpecialtyTheClinicDoesNotKnow catches nothing beyond the prefix test on the same query
+> - **doc-fit · missing 1** — "An empty filter, or one of spaces only, is ignored": the PRD omits trimming of surrounding spaces and records no open question
+> - **doc-fit · contradiction 1** — "leaves the open provenance consultation for its veterinarian part" versus PRD "For every other row ... is still unknown"
+> - **doc-fit · noise 2** — "Specialty-filtered lookups bypass the unbounded veterinarian cache" is also explained in the ADR, Contracts row, Scale table and Javadoc
+> - **doc-writing · clear 1** — "NG-9 is a decided row and leaves the open provenance consultation for its veterinarian part."
+> - **doc-writing · concise 1** — "The one machine-readable surface is the veterinarian directory's machine-readable veterinarian list"
+> - **doc-writing · exact 1** — "Keep NG-9 whole. Rejected by the owner": the request shows no owner weighing or rejecting these options
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.75
 
-> Filtering lands in the right layers: trim/blank normalization stays in VetController.toSpecialtyFilter (binding, not a rule), matching lives in derived VetRepository.findDistinctBySpecialtiesNameIgnoreCase, and the uncached choice is justified by an ADR. Cost: the branch is written twice (findPaginated, findVets), and vetList.html repeats a  ${filtered} ? ... : ...  ternary on all five links where one link expression with a null-omitted parameter would do. Tests are behavior-named, fluent, derive expectations (SEEDED_RADIOLOGIST_COUNT / getPageSize()), but scrape HTML with a PAGING_LINK regex asserting six  &amp;  strings, assert Spring's SimpleKey cache internals, and label asserted values ANY_OTHER_LAST_NAME though the JSON test asserts them. Docs: PRD NG-9, REQ-VET-003/004, superseded list, contracts, threat model, vocabulary, two ADRs — no stale claim visible.
+> - **test-quality · proof 1** — aVetHoldingSeveralSpecialtiesShouldBeListedOnceWithEverySpecialtyTheyHold: filtering on one name joins one row, so it passes without Distinct
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page reaches the filtered lookup; link encoding is also untested
+> - **maintainability · one-place 2** — th:href="${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" is repeated in all five paging links
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(?\<target>/vets\\.html\\?page=\[^\"\]*)\"") matches raw markup and fixes the parameter order
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldNoVetForASpecialtyTheClinicDoesNotKnow catches little that the prefix test does not
+> - **doc-fit · missing 1** — The PRD states only that an empty or spaces-only filter is ignored; trimming a named filter is neither required there nor recorded as an open question
+> - **doc-fit · contradiction 1** — "A specialty filter names exactly one Specialty" against "A specialty filter naming a specialty that does not exist yields the empty veterinarian list"
+> - **doc-fit · noise 2** — The uncached filtered lookup is explained in the ADR, Contracts row, Scale and Load table, Threat Model row and repository Javadoc
+> - **doc-writing · clear 1** — "NG-9 is a decided row and leaves the open provenance consultation for its veterinarian part."
+> - **doc-writing · concise 1** — "The one machine-readable surface is the veterinarian directory's machine-readable veterinarian list"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

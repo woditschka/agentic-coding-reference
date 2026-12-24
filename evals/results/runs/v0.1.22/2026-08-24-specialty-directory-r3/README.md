@@ -63,28 +63,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.5 (±0) | 1.25 (±1.25) | 3.75 (±0.25) | 2.5 (±0) | 3.75 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.53. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.41. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 1.5 · test-quality 1.25 · maintainability 3.75 · doc-fit 2.5 · doc-writing 2.5
 
-> SpecialtyController.java follows the Web controller pattern (constructor injection, package-private, right package), but the whole projection rule — grouping by stored name, TreeMap ordering, byLastThenFirstName sorting — sits in showSpecialtyList, exactly the 'logic in the controller that belongs lower' the catalog forbids for new rules; it is pure logic that could have been unit-tested without booting the slice. Tests are strong: BDD names, hand-written FakeVetRepository over a mock framework, test-owned createVet/createSpecialty factories, empty-input case. Weak spots: the mutable FakeVetRepository bean is shared across tests, and asserting content does not contain "/specialties.html" does not actually verify absence of a navigation entry. Docs are updated in both prd.md and system-design.md, but the PRD's 'every specialty is listed by its stored name' contradicts the design note that only held specialties appear.
+> - **design-fit · placement 3** — specialties.computeIfAbsent(specialty.getName(), name -> new ArrayList\<>()).add(vet); grouping, inclusion and sorting all sit in SpecialtyController
+> - **design-fit · model 2** — Map\<String, List\<Vet>> specialties = new TreeMap\<>(); a specialty with its holders has no named type
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderAnEmptyPageWhenNoSpecialtiesExist: not(containsString("radiology")) holds for any output, since no fixture supplies radiology
+> - **test-quality · gaps 3** — No test covers a specialty nobody holds, or asserts which veterinarian appears under which specialty when several specialties exist
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldShowHoldingVeterinariansByFullName also decides last-name order and the first-name tie-break, which its name omits
+> - **maintainability · surprise 1** — Intentional reuse of the plural #{specialties} key over a column of single specialty names ... Not a copy-paste error.
+> - **maintainability · test-coupling 1** — content().string(stringContainsInOrder("dentistry", "radiology", "surgery")) matches page text although the "specialties" model attribute was available
+> - **doc-fit · missing 1** — "veterinarians within a specialty are listed alphabetically by last name" omits the first-name tie-break in byLastThenFirstName
+> - **doc-fit · contradiction 2** — prd.md: "every specialty is listed by its stored name"; system-design.md: "every held specialty by stored name"
+> - **doc-fit · noise 1** — Reachable by address alone stands in the requirement paragraph, a done-when item and an open question of prd.md
+> - **doc-writing · clear 1** — Inverse projection of the vet directory over the same cached  VetRepository  read
+> - **doc-writing · concise 2** — "The order is stable rather than arbitrary."; "Not a copy-paste error."; "appears under no specialty at all"
+> - **doc-writing · exact 1** — "gives alphabetical specialty order for free"; "is naturally omitted"
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 1.5 · test-quality 2.5 · maintainability 4 · doc-fit 2.5 · doc-writing 3.75
 
-> SpecialtyController fits the vet module, naming, and constructor-injection rules, but the grouping-and-ordering projection (TreeMap build plus byLastThenFirstName sort in showSpecialtyList) is a new rule inside a web controller — the architecture checklist bars this and offers the unused Domain service pattern; it also exposes a raw Map\<String,List\<Vet>> as the model. Tests are behavior-named, use a hand-written FakeVetRepository instead of a framework stub, and cover empty, single, multi-specialty, and no-specialty cases. Weaker points: raw-HTML stringContainsInOrder assertions, bare literals ("radiology") not tiered, a mutable repository bean shared across tests, and theSpecialtyDirectoryShouldBeReachableByAddressWithoutANavigationEntry asserting only that the page omits its own URL. Docs: prd REQ-SPECDIR-001, open questions, and the contracts table all move.
+> - **design-fit · placement 3** — specialties.computeIfAbsent(specialty.getName(), name -> new ArrayList\<>()).add(vet); grouping, sorting and the held-only rule all sit in SpecialtyController
+> - **design-fit · model 2** — Map\<String, List\<Vet>> specialties = new TreeMap\<>(); passed to the view as the directory concept
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredName uses only held specialties, so it passes although unheld specialties are missing
+> - **test-quality · gaps 2** — No test proves a vet appears only under their own specialty; the full-name test puts all vets under "radiology"
+> - **maintainability · surprise 1** — Intentional reuse of the plural #{specialties} key over a column of single specialty names
+> - **doc-fit · stale 1** — Specialty  row still lists only REQ-VET-001, while the  VetRepository  row gained REQ-SPECDIR-001
+> - **doc-fit · contradiction 2** — prd.md: "every specialty is listed by its stored name"; system-design.md: "every held specialty by stored name"
+> - **doc-fit · noise 1** — "reached by its own address alone" is stated in the PRD paragraph, a done-when item and an open question
+> - **doc-writing · clear 1** — Inverse projection of the vet directory over the same cached  VetRepository  read
+> - **doc-writing · concise 1** — (REQ-LANG-002). Not a copy-paste error.
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 1.5 · test-quality 1.25 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.75
 
-> SpecialtyController is correctly named, package-private, constructor-injected, and reuses the cached VetRepository read without duplication. But the inverse projection plus the PRD-decided ordering rule (TreeMap grouping and byLastThenFirstName sort in showSpecialtyList) is framework-free logic sitting in a web controller, which the catalog's Web controller row and the Available 'Domain service' pattern place lower; it is consequently only exercised through @WebMvcTest, widening the pyramid gap. Tests are BDD-named, use a hand-written FakeVetRepository over a mock framework, cover the empty boundary, and route construction through createVet/createSpecialty; deductions for bare literals ("radiology", "Helen") with no meaningful/irrelevant tier naming, the shared mutable fake bean, and the brittle not(containsString("/specialties.html")) proxy for "no navigation entry". PRD requirement, open questions, and the system-design contracts table are all updated; no visible claim goes stale.
+> - **design-fit · placement 3** — specialties.computeIfAbsent(specialty.getName(), name -> new ArrayList\<>()).add(vet); — grouping, inclusion rule and sorting all sit in SpecialtyController
+> - **design-fit · model 2** — Map\<String, List\<Vet>> specialties = new TreeMap\<>(); — the directory entry is a bare map keyed by a name string
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredName uses only held specialties, so it passes although unheld ones are dropped; the empty-page test only checks not(containsString("radiology"))
+> - **test-quality · gaps 3** — No test has a specialty without holders, and none checks which specialty a vet appears under; listing every vet under every specialty would pass
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldShowHoldingVeterinariansByFullName also decides the last-then-first-name ordering, which its name does not state
+> - **maintainability · surprise 1** — "Intentional reuse of the plural #{specialties} key over a column of single specialty names ... Not a copy-paste error."
+> - **maintainability · test-coupling 1** — content().string(stringContainsInOrder("dentistry", "radiology", "surgery")) matches whole-page text although the model attribute was available
+> - **doc-fit · missing 1** — "veterinarians within a specialty are listed alphabetically by last name" — the first-name tie-break in the code is not stated
+> - **doc-fit · contradiction 2** — prd.md "every specialty is listed by its stored name" versus system-design.md "every held specialty by stored name" and the code
+> - **doc-fit · noise 1** — "The page is reached by its own address alone" is repeated in the done-when list and again in the open questions
+> - **doc-writing · clear 1** — "Inverse projection of the vet directory over the same cached  VetRepository  read"
+> - **doc-writing · concise 1** — "The order is stable rather than arbitrary." and "Not a copy-paste error."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

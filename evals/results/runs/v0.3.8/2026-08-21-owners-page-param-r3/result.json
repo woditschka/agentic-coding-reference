@@ -27,6 +27,50 @@
     "insertions": 89,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.44,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix is a two-line clamp in OwnerController.processFindForm (`int pageToShow = Math.max(page, FIRST_PAGE)`), a request-normalization concern the Web controller row plausibly owns, with a named constant instead of a literal; the trailing `// a page before the first one is shown as the first page` restates the code and violates the no-narration rule, and leaving both `page` and `pageToShow` in scope invites a future caller to use the unclamped one. Tests are BDD-named (`theOwnerListingShouldShowTheFirstPageWhenThePageIsNegative`), phase-separated, constant-driven (`PAGE_BELOW_THE_FIRST`, `NEGATIVE_PAGE`), but `\"Franklin\"` is an unnamed literal, `pageOfSeveralOwners()` builds `new Owner()` directly, and `queriedPageIndex()` asserts on the repository call rather than owned behavior. Both prd.md and system-design.md move; the ad-hoc `REQ-OWNERSPAGEPARAM-001` id breaks the surrounding `REQ-OWN-00x` scheme.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in `OwnerController.processFindForm` as `Math.max(page, FIRST_PAGE)` with a named constant, applied once and threaded to both the query and the model \u2014 right layer for request-parameter normalization, no duplication, though the inline comment restates the code. Docs are the strongest part: the PRD gains a requirement, two done-when rows and two edge cases, the open-questions list records the untouched veterinarian listing, and the `OwnerController` contract row is updated; the requirement id `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-` vocabulary, but nothing stale survives. Tests are behavior-named and use named constants, yet page-0 and page--3 are copy-paste variants that the stated parameterized-test convention covers, `new Owner()` bypasses the factory rule, `\"Franklin\"` is a mystery literal, and `queriedPageIndex()` asserts on the captured `Pageable` \u2014 collaborator detail rather than owned behavior.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is a two-line clamp (`int pageToShow = Math.max(page, FIRST_PAGE)`) applied to both the query and the model call in `processFindForm`, which is the right seam for request normalization and leaves `addPaginationModel` untouched; it nonetheless lands a documented rule (REQ-OWNERSPAGEPARAM-001) inside a controller the architecture brief already flags for that deviation, and the new ID departs from the REQ-OWN-nnn vocabulary. Tests are behavior-named (`theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst`), phase-separated, comment-free, and cover zero, negative, and searched cases; but `queriedPageIndex()` verifies collaborator interaction rather than observable behavior already visible via `currentPage`, and `\"Franklin\"` is a bare literal. The `// a page before the first...` comment restates the code. Docs move in step: PRD requirement, done-when rows, edge cases, open questions, and the `OwnerController` contract row.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-08-21T20:19:45+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,243 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.44,
+    "cost_usd": 0.3552,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.5,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix is a two-line clamp in OwnerController.processFindForm (`int pageToShow = Math.max(page, FIRST_PAGE)`), a request-normalization concern the Web controller row plausibly owns, with a named constant instead of a literal; the trailing `// a page before the first one is shown as the first page` restates the code and violates the no-narration rule, and leaving both `page` and `pageToShow` in scope invites a future caller to use the unclamped one. Tests are BDD-named (`theOwnerListingShouldShowTheFirstPageWhenThePageIsNegative`), phase-separated, constant-driven (`PAGE_BELOW_THE_FIRST`, `NEGATIVE_PAGE`), but `\"Franklin\"` is an unnamed literal, `pageOfSeveralOwners()` builds `new Owner()` directly, and `queriedPageIndex()` asserts on the repository call rather than owned behavior. Both prd.md and system-design.md move; the ad-hoc `REQ-OWNERSPAGEPARAM-001` id breaks the surrounding `REQ-OWN-00x` scheme.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page 0 queries the first page and renders the list with HTTP 200",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst"
+          },
+          {
+            "condition": "Page 0 reports currentPage as 1",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst"
+          },
+          {
+            "condition": "Negative page is treated as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsNegative"
+          },
+          {
+            "condition": "Page below the first combined with a last-name search opens the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageOfMatchesWhenASearchAsksForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page above the first is passed through unchanged to query and model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): tests request only 0 and -3; always showing page 1 would pass every new test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst: the search and negative-page tests assert the same currentPage",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A negative page number opens the first page\" repeats the requirement prose and the first acceptance criterion",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "A negative page number opens the first page, exactly as the page before the first does.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The bug report named only the owner list, so the directory is untouched and undecided.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in `OwnerController.processFindForm` as `Math.max(page, FIRST_PAGE)` with a named constant, applied once and threaded to both the query and the model \u2014 right layer for request-parameter normalization, no duplication, though the inline comment restates the code. Docs are the strongest part: the PRD gains a requirement, two done-when rows and two edge cases, the open-questions list records the untouched veterinarian listing, and the `OwnerController` contract row is updated; the requirement id `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-` vocabulary, but nothing stale survives. Tests are behavior-named and use named constants, yet page-0 and page--3 are copy-paste variants that the stated parameterized-test convention covers, `new Owner()` bypasses the factory rule, `\"Franklin\"` is a mystery literal, and `queriedPageIndex()` asserts on the captured `Pageable` \u2014 collaborator detail rather than owned behavior.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page 0 queries the repository for the first page and renders the list",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst"
+          },
+          {
+            "condition": "Page 0 reports currentPage as the first page",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst"
+          },
+          {
+            "condition": "Negative page is queried and reported as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsNegative"
+          },
+          {
+            "condition": "Page below first combined with a last-name search opens the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageOfMatchesWhenASearchAsksForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page above the first is passed through unchanged to query and model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): new tests use only 0 and -3; always showing page 1 would pass them all",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 added while @RequestParam(defaultValue = \"1\") still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.owners).findByLastNameStartingWith(anyString(), pageable.capture()); test also copies FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Page 0, search and negative tests all repeat currentPage FIRST_PAGE and queriedPageIndex().isZero() for one Math.max",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "A negative page number opens the first page, exactly as the page before the first does.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "A negative page number opens the first page, exactly as the page before the first does.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The bug report named only the owner list, so the directory is untouched and undecided.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is a two-line clamp (`int pageToShow = Math.max(page, FIRST_PAGE)`) applied to both the query and the model call in `processFindForm`, which is the right seam for request normalization and leaves `addPaginationModel` untouched; it nonetheless lands a documented rule (REQ-OWNERSPAGEPARAM-001) inside a controller the architecture brief already flags for that deviation, and the new ID departs from the REQ-OWN-nnn vocabulary. Tests are behavior-named (`theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst`), phase-separated, comment-free, and cover zero, negative, and searched cases; but `queriedPageIndex()` verifies collaborator interaction rather than observable behavior already visible via `currentPage`, and `\"Franklin\"` is a bare literal. The `// a page before the first...` comment restates the code. Docs move in step: PRD requirement, done-when rows, edge cases, open questions, and the `OwnerController` contract row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page 0 queries the first page and renders the listing",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst"
+          },
+          {
+            "condition": "Page 0 reports currentPage as the first page",
+            "proven_by": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst"
+          },
+          {
+            "condition": "Page 0 with a last name search opens the first page of matches",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageOfMatchesWhenASearchAsksForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Negative page queries and reports the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsNegative"
+          },
+          {
+            "condition": "Page above the first passes through unchanged to query and model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "int pageToShow = Math.max(page, FIRST_PAGE); tests use only 0 and -3, so always showing page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 beside @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; copied into OwnerControllerTests",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldReportTheFirstPageAsCurrentWhenThePageIsBelowTheFirst: the same currentPage assertion recurs in the search and negative page tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "A negative page number opens the first page, exactly as the page before the first does.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "A negative page number opens the first page, exactly as the page before the first does.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The bug report named only the owner list, so the directory is untouched and undecided.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 1.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-21-owners-page-param-r3",

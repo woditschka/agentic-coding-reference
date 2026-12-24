@@ -27,6 +27,50 @@
     "insertions": 69,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3941,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 4,
+        "maintainability": 5,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 5,
+          "rationale": "The patch clamps the page once in OwnerController.processFindForm (`int currentPage = Math.max(page, 1);`) and passes the result to both findPaginatedForOwnersLastName and addPaginationModel. The architecture brief calls normalizing a request parameter binding, so the controller is the right place. The comment explains why the clamp happens before any arithmetic. The three parameterized tests use behavior names and cover the list, single-match redirect and not-found paths, including Integer.MIN_VALUE. Two things fall short: they call `new PageImpl<>(...)` directly instead of going through a factory, and the argThat check on the repository's Pageable leans toward implementation detail. The docs add REQ-OWN-005, an edge case and an open question, and update the contract table. The reworded provenance note mentions a confirmation date, but REQ-OWN-005 does not carry one.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix sits in the right place. `int currentPage = Math.max(page, 1);` in `OwnerController.processFindForm` normalizes a request parameter, which the Web controller catalog row counts as binding, not a business rule. Every later use now takes `currentPage`, and nothing is duplicated. The tests follow the `the{Subject}Should{Outcome}` naming and use parameterized sources with blank-line phases. They cover the listing, single-match redirect and no-match paths. However, `verify(...argThat(pageable.getPageNumber() == FIRST_PAGE_INDEX))` checks how the repository is called rather than what the user sees. The tests also lean on Mockito stubs, which are tolerated but not preferred. The code comment explains why the clamp exists. The PRD gains REQ-OWN-005 with acceptance criteria, an edge case and an open question. The system-design contract row is also updated, so no stale claim remains.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix `int currentPage = Math.max(page, 1);` sits in `OwnerController.processFindForm`, which fits the architecture: it says normalizing a parameter to its permitted range is binding, so it belongs in the controller. Both call sites use it, nothing is duplicated, and the comment explains why the clamp is needed. The tests follow `the{Subject}Should{Outcome}` naming and cover the listing, single-match redirect and no-match paths. Two things cost points: the tests check a mock interaction (`verify(...argThat(pageable.getPageNumber() == FIRST_PAGE_INDEX))`), and they build `new PageImpl<>` directly instead of through a factory. The PRD adds REQ-OWN-005 with an anchor, acceptance line, edge case and open question, and system-design adds the traceability link. However, the new provenance wording, 'provisional unless its text carries a confirmation date', has no dated requirement to back it.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-12T14:25:57+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,195 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3941,
+    "cost_usd": 0.4358,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 4,
-      "maintainability": 5,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 5,
-        "rationale": "The patch clamps the page once in OwnerController.processFindForm (`int currentPage = Math.max(page, 1);`) and passes the result to both findPaginatedForOwnersLastName and addPaginationModel. The architecture brief calls normalizing a request parameter binding, so the controller is the right place. The comment explains why the clamp happens before any arithmetic. The three parameterized tests use behavior names and cover the list, single-match redirect and not-found paths, including Integer.MIN_VALUE. Two things fall short: they call `new PageImpl<>(...)` directly instead of going through a factory, and the argThat check on the repository's Pageable leans toward implementation detail. The docs add REQ-OWN-005, an edge case and an open question, and update the contract table. The reworded provenance note mentions a confirmation date, but REQ-OWN-005 does not carry one.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 is shown as currentPage 1 in the pagination model",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Clamp happens before arithmetic, so Integer.MIN_VALUE does not overflow",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 with exactly one match redirects to that owner",
+            "proven_by": "theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with no match reports not found on the search form",
+            "proven_by": "theOwnerSearchShouldReportNoOwnerFoundWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage stubs any(Pageable.class) and never checks the first page was requested; the list test does",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldReportNoOwnerFoundWhenThePageIsBelowOne and the redirect test re-prove the single clamp the list test already covers",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Only a page below 1 is decided: it shows the first page\" repeats the requirement paragraph and its Done-when entry",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix sits in the right place. `int currentPage = Math.max(page, 1);` in `OwnerController.processFindForm` normalizes a request parameter, which the Web controller catalog row counts as binding, not a business rule. Every later use now takes `currentPage`, and nothing is duplicated. The tests follow the `the{Subject}Should{Outcome}` naming and use parameterized sources with blank-line phases. They cover the listing, single-match redirect and no-match paths. However, `verify(...argThat(pageable.getPageNumber() == FIRST_PAGE_INDEX))` checks how the repository is called rather than what the user sees. The tests also lean on Mockito stubs, which are tolerated but not preferred. The code comment explains why the clamp exists. The PRD gains REQ-OWN-005 with acceptance criteria, an edge case and an open question. The system-design contract row is also updated, so no stale claim remains.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 before the lookup",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Clamped page, not the raw one, reaches the pagination model",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Extreme low value is clamped before arithmetic, avoiding overflow",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 with exactly one match redirects to that owner",
+            "proven_by": "theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with no match reports not found",
+            "proven_by": "theOwnerSearchShouldReportNoOwnerFoundWhenThePageIsBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage stubs any(Pageable.class) and never checks that the first page was requested",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "Both theOwnerSearchShould... tests with { 0, -1 } catch the same missing clamp as theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Only a page below 1 is decided: it shows the first page\" repeats the REQ-OWN-005 paragraph and its Done-when entry",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix `int currentPage = Math.max(page, 1);` sits in `OwnerController.processFindForm`, which fits the architecture: it says normalizing a parameter to its permitted range is binding, so it belongs in the controller. Both call sites use it, nothing is duplicated, and the comment explains why the clamp is needed. The tests follow `the{Subject}Should{Outcome}` naming and cover the listing, single-match redirect and no-match paths. Two things cost points: the tests check a mock interaction (`verify(...argThat(pageable.getPageNumber() == FIRST_PAGE_INDEX))`), and they build `new PageImpl<>` directly instead of through a factory. The PRD adds REQ-OWN-005 with an anchor, acceptance line, edge case and open question, and system-design adds the traceability link. However, the new provenance wording, 'provisional unless its text carries a confirmation date', has no dated requirement to back it.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the owner query",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Clamped page is passed to the pagination model as currentPage",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Clamp precedes arithmetic, so Integer.MIN_VALUE does not overflow",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page below 1 with a single match still redirects to the owner",
+            "proven_by": "theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with no match still reports notFound",
+            "proven_by": "theOwnerSearchShouldReportNoOwnerFoundWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage stubs any(Pageable.class) and never checks that the first page was requested",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "Math.max(page, 1): every new test uses values below 1; none proves a page of 2 or more is kept",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerSearchShouldReportNoOwnerFoundWhenThePageIsBelowOne and the single-match test catch the same missing clamp as the list test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Only a page below 1 is decided: it shows the first page\" repeats the REQ-OWN-005 prose and its done-when line",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.25
     }
   },
   "run": "2026-09-12-owners-page-param-r2",

@@ -68,28 +68,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0.25) | 2.25 (±0) | 2.5 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.75. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.65. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Matching lives in the repository as derived queries ( findBySpecialtiesNameIgnoreCase ), leaving the controller only binding and blank-normalization ( filterOrNone ), which the catalog's Web controller row explicitly permits; the paging fragment, uncached filtered read, and three ADRs fit the existing seams. Docs are thorough: NG-9 narrowed, REQ-VET-003 minted with done-when rows, the stale known-defect row deleted, Contracts/Threat Model/View Templates updated, ADR index extended, open questions recorded. Tests are behavior-named, constant-driven, and put matching semantics on a real database (VetRepositoryTests). They lose a point for asserting exact rendered anchor markup with a whitespace-collapsing regex ( rendersAnchor ,  navigationLink ), which couples the paging tests to presentation detail, and for a heavy constant/helper apparatus supporting two link assertions.
+> - **design-fit · model 1** — @return the specialty to filter by, or null to list every veterinarian
+> - **test-quality · proof 2** — not(containsString(numberedLink(MIDDLE_PAGE, RADIOLOGY_QUERY))) checks raw content, though the helper says rendered tags keep template line breaks, so absence always holds
+> - **test-quality · gaps 2** — No test sends a specialty needing encoding or  __${...}__  through links, a padded value through the controller, or checks filtered reads stay uncached
+> - **test-quality · readable 1** — theSpecialtyFilterShouldNotMatchPartOfASpecialtyName includes "surgeryy", which is not part of a specialty name
+> - **maintainability · one-place 1** — if (specialtyFilter == null)  is repeated in findPaginated and findAll to choose filtered or unfiltered reads
+> - **maintainability · surprise 1** — pagingLink(${i}, ${specialty}, ${i}, null, null) with th:block wrappers explained only by the precedence comment
+> - **maintainability · test-coupling 2** — "\<a href=\"" + vetListHref(page, specialtyQuery) + "\" title=\"" + title + "\" class=\"" + iconClass
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchNoVetWhenNoneHoldsThatSpecialty catches nothing beyond the partial-name test's empty results
+> - **doc-fit · contradiction 2** — "The existing links are not rewritten by this decision" and "preprocessing elsewhere in the file", while vetList.html converts every paging link
+> - **doc-fit · noise 2** — The uncached-because-caller-keyed explanation stands in the ADR, Scale and Load, Threat Model and VetRepository Javadoc; the link rule likewise repeats
+> - **doc-writing · clear 1** — The two cached reads are keyed on nothing and on a page request, both drawn from a small set the application itself produces.
+> - **doc-writing · concise 1** — That is its own decision, and it is not this requirement's.
+> - **doc-writing · exact 1** — At the recorded staff size this is one indexed query against a small table
+> - **doc-writing · right-level 1** — NG-9 row: "Narrowed 2026-09-17: free-text veterinarian search stays out" puts change history in the requirements table
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Controller keeps only binding:  filterOrNone  normalizes blank to null (VetController.java) and delegates to derived repository queries, no business rule added; the uncached filtered read, the link-expression idiom, and the NG-9 narrowing each carry an ADR. Docs are unusually complete — PRD REQ-VET-003 with done-when rows, NG-9 rewritten, superseded note, resolved edge case 2, the Known Defects row for the JSON route removed, plus new Contracts, View Templates, Scale and Load, and Threat Model entries. Tests are behavior-named and parameterized, with  aPageHolding  as a factory and derived constants, but new controller tests extend the Mockito stub rather than a hand-written double, and the paging assertions pin exact anchor markup including  fa fa-fast-backward  classes. The 5-arg fragment called with  null, null  and the ~20-constant preamble are rough edges.
+> - **design-fit · model 1** — @return the specialty to filter by, or null to list every veterinarian
+> - **test-quality · proof 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsIt only asserts not(containsString(JAMES_LAST_NAME)); it passes if the JSON document lacks vetList
+> - **test-quality · gaps 2** — eq(SPECIALTY_HELEN_HOLDS), any(Pageable.class): wrong filtered page number goes unnoticed; controller non-trimming, uncached reads and link encoding also unproven
+> - **test-quality · readable 1** — theSpecialtyFilterShouldNotMatchPartOfASpecialtyName includes "surgeryy", which is not part of a specialty name
+> - **maintainability · one-place 1** — if (specialtyFilter == null) is repeated in findPaginated and findAll to choose filtered or unfiltered reads
+> - **maintainability · surprise 1** — Fragment inclusion outranks th:if in Thymeleaf's attribute precedence, so each conditional link wraps its th:replace in a th:block
+> - **maintainability · test-coupling 2** — return "\<a href=\"" + vetListHref(page, specialtyQuery) + "\" title=\"" + title + "\" class=\"" + iconClass
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchNoVetWhenNoneHoldsThatSpecialty catches nothing beyond theSpecialtyFilterShouldNotMatchPartOfASpecialtyName
+> - **doc-fit · contradiction 2** — The directory's paging links mix two idioms — parameters on the filtered links, preprocessing elsewhere in the file.
+> - **doc-fit · noise 2** — Uncached-because-caller-keyed reasoning stands in the cache ADR, Scale and Load row, Threat Model row and VetRepository Javadoc
+> - **doc-writing · clear 1** — Copying the surrounding idiom would splice caller text into an expression before parsing — the injection is into the template engine, not into the page
+> - **doc-writing · concise 1** — Every later link carrying a request value has a pattern to follow, and a reviewer has a bright line to judge against.
+> - **doc-writing · exact 1** — At the recorded staff size this is one indexed query against a small table
+> - **doc-writing · right-level 1** — when either form is requested, then it lists every veterinarian as it does today
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Matching stays in the repository as a derived query (VetRepository.findBySpecialtiesNameIgnoreCase), leaving VetController to bind and select — filterOrNone treats blank as absent, which the Web controller row calls binding, not a new business rule; naming and the Repository/fragment shapes match existing code. Tests are behavior-named and phase-separated, VetRepositoryTests exercises real seeded data for case-insensitivity, prefix rejection and paged counts, and constants carry roles (SPECIALTY_HELEN_HOLDS, MIDDLE_PAGE). Deductions: the paging assertions match exact rendered anchor markup (navigationLink builds href/title/class strings, RADIOLOGY_QUERY hardcodes "&amp;"), coupling tests to markup, and the five-positional-argument pagingLink fragment threads nulls. Documentation is complete: NG-9 narrowed, REQ-VET-003 minted, superseded note, defect row removed, threat-model and Scale and Load rows added, three ADRs indexed.
+> - **design-fit · model 1** — @return the specialty to filter by, or null to list every veterinarian
+> - **test-quality · proof 1** — content().string(not(containsString(numberedLink(MIDDLE_PAGE, RADIOLOGY_QUERY)))) checks raw markup, whose line breaks prevent any match
+> - **test-quality · gaps 2** — "The value is otherwise passed on untouched": no controller test sends a padded value; any(Pageable.class) leaves the requested page unproven
+> - **test-quality · readable 1** — private static final int ONLY_HELEN = 1; and "surgeryy" listed as partOfASpecialtyName
+> - **maintainability · one-place 1** — if (specialtyFilter == null) is repeated in findPaginated and findAll
+> - **maintainability · surprise 1** — pagingLink(${i}, ${specialty}, ${i}, null, null) with th:block wrappers explained only by a precedence comment
+> - **maintainability · test-coupling 2** — "\" title=\"" + title + "\" class=\"" + iconClass: whole anchors matched as text, including attribute order and icon classes
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchNoVetWhenNoneHoldsThatSpecialty catches nothing beyond theSpecialtyFilterShouldNotMatchPartOfASpecialtyName
+> - **doc-fit · contradiction 2** — The directory's paging links mix two idioms — parameters on the filtered links, preprocessing elsewhere in the file.
+> - **doc-fit · noise 2** — The no-eviction, caller-controlled-key reason stands in the ADR, the VetRepository Javadoc, Scale and Load, and the Threat Model
+> - **doc-writing · clear 1** — The two cached reads are keyed on nothing and on a page request, both drawn from a small set the application itself produces.
+> - **doc-writing · concise 1** — That is its own decision, and it is not this requirement's.
+> - **doc-writing · exact 1** — Some rows have since been decided.
+> - **doc-writing · right-level 1** — NG-9 row: "Narrowed 2026-09-17: free-text veterinarian search stays out" puts change history in the requirement table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

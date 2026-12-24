@@ -38,28 +38,39 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 3 (±0) | 4 (±1) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.33. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 3 · doc-fit 4 · doc-writing 3.75
 
-> page = Math.max(page, 1)  sits exactly where the Web controller row permits range normalization, so placement is right; the reassigned parameter and the comment restating the expression ('clamp before any arithmetic on it') are the only rough edges, the latter the restating-prose the principles forbid. Docs move fully: REQ-OWN-005 with done-when rows, edge cases, the OwnerController contract row, and an open question about the vet listing's shared page param — no visible stale claim. Tests are BDD-named and phase-clean, but four of the six drive the same equivalence class (page below 1 through search listing, single match, not-found), which the coverage rule calls proof of nothing further;  "Franklin" ,  "Unknown Surname" ,  "0"  are mystery literals, and the first test verifies clamping only through the  pageIndex(0)  stub matcher rather than an observable assertion.
+> - **maintainability · test-weight 2** — theOwnerSearchShouldListTheFirstPageOfMatches..., ...ShouldOpenTheSingleMatch..., ...ShouldReportNotFoundForAPageValueBelowOne all catch only the same missing clamp as the listing test
+> - **doc-fit · noise 1** — The lowest whole number the listing can read counts as below 1 and shows the first page.
+> - **doc-writing · clear 1** — the first page is the one marked as current and the page controls act from it
+> - **doc-writing · concise 1** — the first page of owners is listed as a normal response and no error page is shown
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 3 · doc-fit 5 · doc-writing 3.75
 
-> The fix lands exactly where the catalog puts it:  page = Math.max(page, 1)  in  OwnerController.processFindForm , which the Web controller row explicitly calls binding ("normalizing a request parameter to its permitted range"), with no new type and no rule pushed into the domain. Tests are BDD-named ( theOwnerListingShouldMarkTheFirstPageAsCurrentForAPageValueBelowOne ), phase-separated, comment-free, reuse  anOwner() / george() , and cover the  Integer.MIN_VALUE  boundary. Cost is the weak spot: a one-line clamp earns six tests plus six parameterized rows, with the listing-content and currentPage cases splitting assertions on identical setup, and  pageIndex(...)  asserting the Pageable the repository received rather than observable outcome. The inline comment restates the code it sits above, and the parameter is reassigned in place. PRD REQ-OWN-005 and the system-design contract row both move; no visible claim is left stale.
+> - **maintainability · test-weight 2** — theOwnerSearchShouldListTheFirstPageOfMatches..., ...OpenTheSingleMatch..., ...ReportNotFoundForAPageValueBelowOne all catch only the missing clamp the listing test already catches
+> - **doc-writing · clear 1** — The lowest whole number the listing can read counts as below 1 and shows the first page.
+> - **doc-writing · concise 1** — the first page of owners is listed as a normal response and no error page is shown
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3 · doc-fit 4 · doc-writing 4
 
-> The clamp sits in  OwnerController.processFindForm  ( page = Math.max(page, 1) ), which the Web controller row explicitly calls binding rather than a business rule, so the layer is right; mutating the bound parameter instead of deriving a normalized local, plus a comment that half-restates the code, is the only structural nit. Tests are BDD-named ( theOwnerListingShouldMarkTheFirstPageAsCurrentForAPageValueBelowOne ), phase-separated, free of narration, and assert through observable outcomes with the  pageIndex  matcher; the boundary test at page=2 earns its place. But six new tests for a one-line predicate overshoots the cost-of-a-test rule: the two parameterized tests share identical arrange and could be one, and the single-match/not-found cases re-run collaborator branches the clamp does not affect. Docs: REQ-OWN-005, done-when rows, edge cases, open questions, and the contract row all move; no visible stale claim survives.
+> - **maintainability · test-weight 2** — theOwnerSearchShouldListTheFirstPageOfMatches..., ...OpenTheSingleMatch..., ...ReportNotFoundForAPageValueBelowOne all catch only the missing clamp the listing test already catches
+> - **doc-fit · noise 1** — "The lowest whole number the listing can read counts as below 1 and shows the first page" repeats the REQ-OWN-005 prose and first criterion
+> - **doc-writing · clear 1** — "the first page is the one marked as current and the page controls act from it"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

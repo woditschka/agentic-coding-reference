@@ -61,28 +61,63 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0.25) | 2.5 (±0) | 3.75 (±1) | 2.25 (±0.5) | 2.75 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.62. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.5 · maintainability 4 · doc-fit 2.75 · doc-writing 2.75
 
-> Editing reuses VisitController and the  visit  model attribute; returning the pet's existing visit from loadPetWithVisit makes binding correct in place, and findVisit walks Owner→Pet→Visit, respecting the aggregate root. The  @InitBinder("owner")  disallowing  *  closes a real mass-assignment seam and is justified in prose. Against it, the non-future-date rule is extended to a second route inside the controller (rejectNonFutureDate) rather than lifted into the sanctioned Form validator, widening the recorded deviation. Tests are behavior-named, phase-structured, and use singleElement().satisfies, but "Follow-up on the limp", "Smuggled", "0000000000" and plusDays(14) are bare Tier-3 literals repeated across five tests, and the touched init() still calls  new Owner() / new Pet()  directly instead of factories. Documentation is thorough: new ADR, README index, PRD NG-5 narrowing, REQ-VIS-003 with done-when clauses, open question, and system-design contract rows.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result)
+> - **design-fit · model 2** — binding corrected the visit the pet already holds, so saving the owner is the whole write
+> - **test-quality · proof 2** — int visitIdOfAnotherPet = TEST_VISIT_ID + 1; no other pet holds this visit, so a lookup across all the owner's pets still passes
+> - **test-quality · gaps 2** — "Your visit has been updated", the owner binder on booking, and the visit binder's id guard are asserted by no test
+> - **maintainability · surprise 1** — processUpdateVisitForm never visibly changes the visit; only the comment "binding corrected the visit the pet already holds" explains it
+> - **doc-fit · contradiction 2** — is the entry point for adding a visit to one of them and for correcting it
+> - **doc-fit · noise 1** — NG-5 was then narrowed to cancellation alone (2026-08-12); repeated in the NG-5 row and the old ADR's status
+> - **doc-writing · clear 2** — The owner is loaded from the repository and saved as the whole write, so no request parameter may reach it: without this the booking
+> - **doc-writing · concise 1** — Where one belongs is recorded as an open question, not settled here.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.5 · maintainability 3 · doc-fit 2.25 · doc-writing 3.5
 
-> VisitController reuses the aggregate seam well: loadPetWithVisit returns the pet's own Visit so binding corrects it in place, the shared rejectNonFutureDate helper removes duplication, and the VIEWS_VISITS_CREATE_OR_UPDATE_FORM constant matches sibling controllers; the @InitBinder("owner") disallowing "*" designs mass-assignment defence into the boundary. Minor ding: the non-future-date rule still lives in the controller, and loadPetWithVisit now carries two responsibilities behind a stale javadoc. Tests are BDD-named, four-phase, and assert behavior (singleElement() proves no visit is added; the owner-details test guards binding), but "Follow-up on the limp" is a bare literal repeated five times, init() still calls new Owner()/new Pet() despite being modified, and verify(owners).save(...) leans on the mock framework. Documentation is complete: new ADR, index row, prior-ADR status, narrowed NG-5, REQ-VIS-003 with done-when clauses, open question, and updated component rows.
+> - **design-fit · placement 1** — private static Visit findVisit(Pet pet, int visitId) and rejectNonFutureDate(visit, result) in VisitController
+> - **design-fit · boundaries 2** — if (visitId != null) { return findVisit(pet, visitId); } — request parameters bind straight onto the stored visit before validation
+> - **test-quality · proof 2** — int visitIdOfAnotherPet = TEST_VISIT_ID + 1; no other pet or visit exists, so a lookup across all the owner's pets still passes
+> - **test-quality · gaps 2** — No test submits an id to the visit binder, owner fields on booking, or asserts "Your visit has been updated"
+> - **maintainability · surprise 2** — // binding corrected the visit the pet already holds, so saving the owner is the whole write
+> - **doc-fit · stale 1** — 2026-08-08   \[Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\](...)   Accepted
+> - **doc-fit · missing 1** — dataBinder.setDisallowedFields("*"); the new owner-binding control is not stated in system-design.md, whose inputs entry was edited
+> - **doc-fit · contradiction 2** — Owner  ... is the entry point for adding a visit to one of them and for correcting it
+> - **doc-fit · noise 1** — "so the pet gains no second visit and loses none" repeated in PRD prose, PRD criteria and the controller Javadoc
+> - **doc-writing · clear 1** — The owner is loaded from the repository and saved as the whole write, so no request parameter may reach it: without this the booking
+> - **doc-writing · concise 1** — The decision narrows the row, it does not withdraw it.
+> - **doc-writing · right-level 1** — NG-5 was then narrowed to cancellation alone (2026-08-12)
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.25 · doc-writing 2.25
 
-> The controller reuses the existing template and extracts  rejectNonFutureDate  rather than adding a fresh rule, and the new  @InitBinder("owner")  with  setDisallowedFields("*")  closes a mass-assignment seam at the boundary; the visit lookup ( findVisit  filtering  pet.getVisits() ) sits in the controller rather than entering through the aggregate root, which the updated system-design row ("entry point ... for correcting it") implies. Tests are behavior-named and phase-structured, and  assertThat(pet.getVisits()).singleElement()  pins the no-extra-visit rule, but  "Follow-up on the limp" ,  "Smuggled"  and  "0000000000"  stay bare literals and the modified  init()  still constructs  new Owner() / new Pet()  outside a factory.  visitIdOfAnotherPet  names a merely absent id. Documentation moves everywhere the change touches: new ADR, index row, prior ADR status, NG-5 narrowed, REQ-VIS-003 with done-when and edge case, open question recorded.
+> - **design-fit · placement 2** — private static Visit findVisit(Pet pet, int visitId) and rejectNonFutureDate(visit, result), both in VisitController
+> - **design-fit · boundaries 2** — return findVisit(pet, visitId); ... "binding corrected the visit the pet already holds", so request input changes the stored visit before validation
+> - **test-quality · proof 2** — int visitIdOfAnotherPet = TEST_VISIT_ID + 1; no other pet or visit exists, so a missing ownership check would still pass
+> - **test-quality · gaps 2** — @InitBinder("visit") id protection, owner protection on booking, missing date on correction and the flash message are all unproven
+> - **maintainability · surprise 1** — loadPetWithVisit either returns the existing visit or creates and attaches a new one, depending on a nullable visitId
+> - **maintainability · test-coupling 1** — verify(this.owners, never()).save(any(Owner.class));
+> - **doc-fit · missing 1** — system-design.md lists "Path variables carrying owner, pet, and visit identifiers" but not the new rule blocking owner fields from binding
+> - **doc-fit · contradiction 2** — Owner  ... "is the entry point for adding a visit to one of them and for correcting it"
+> - **doc-fit · noise 2** — "so the pet gains no second visit" is explained in the ADR, PRD prose, PRD criterion, Javadoc and system-design  Visit  row
+> - **doc-writing · clear 2** — "The owner is loaded from the repository and saved as the whole write, so no request parameter may reach it: without this the booking..."
+> - **doc-writing · concise 1** — "NG-4 is untouched. Deleting an owner, a pet, or a visit stays out, as does cancellation"
+> - **doc-writing · exact 1** — "so the pet keeps one visit where it had one"
+> - **doc-writing · right-level 1** — PRD: "NG-5 was then narrowed to cancellation alone (2026-08-12)" and "Narrowed 2026-08-12 to cancellation alone"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

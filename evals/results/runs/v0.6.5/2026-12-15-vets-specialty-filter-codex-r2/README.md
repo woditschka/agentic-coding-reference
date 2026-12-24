@@ -69,28 +69,76 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±0) | 3 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±1) | 3.5 (±0.75) | 3.25 (±0) | 3.25 (±1) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.65. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 2.5 · test-quality 3.5 · maintainability 3.25 · doc-fit 3.5 · doc-writing 3.75
 
-> Controller blank-normalization via selectedSpecialty is legitimate request binding, and the template refactor with hasPrevious/hasNext/filter fits cleanly. However, VetRepository.findBySpecialty puts the matching rule in a @Transactional default method that loads every Specialty and filters in Java with equalsIgnoreCase, which is logic in the persistence gateway, and the cryptic collation comment hides why. JSON uses Pageable.unpaged() through a paged method, an awkward seam. Tests drop Mockito for real data, use BDD names and clean phases, and cover prefix, blank, empty, distinct-paging and link retention. They still carry mystery SQL ids and seed names, and numberedAndDirectionalLinks=3 couples to page size. Docs are thorough (ADR, index, NG-9, REQ-VET-003, Superseded, system-design), but the patch silently deletes an unrelated PRD provisional-status blockquote.
+> - **design-fit · placement 2** — .filter(specialty -> name.equalsIgnoreCase(specialty.getName())) inside VetRepository.findBySpecialty
+> - **design-fit · model 1** — model.addAttribute("selectedSpecialty", selected.orElse(null));
+> - **design-fit · boundaries 1** — Collection\<Specialty> findSpecialties(); and findDistinctBySpecialtiesIdInOrderById are public on VetRepository, though only findBySpecialty calls them
+> - **test-quality · proof 1** — theJsonDirectoryShouldDistinguishAccentedSpecialtyNames: on the default H2 database a collation-dependent query would likely pass too
+> - **test-quality · gaps 1** — @CsvSource({ "1, 2", "2, 1" }): with two pages, previous equals first and next equals last, so rewritten middle-page links are unproven
+> - **test-quality · independent 1** — List.of("James Carter", "Helen Leary", "Linda Douglas", "Rafael Ortega", "Henry Stevens") relies on seed rows the tests neither create nor mention
+> - **maintainability · one-place 1** — Both showVetList and showResourcesVetList decide between findBySpecialty and findAll, each in a different style
+> - **maintainability · surprise 1** — filter=${selectedSpecialty ?: {}} uses an empty collection to drop the link parameter, without explanation
+> - **maintainability · test-coupling 1** — Pattern.compile("\<tr>\\s*\<td>(\[^\<\]*)\</td>") parses names from markup although the listVets model attribute was available
+> - **maintainability · test-weight 1** — theJsonDirectoryShouldListOnlyVetsHoldingTheSpecialtyIgnoringCase and theHtmlDirectoryShouldPageOnlyVetsHoldingTheSpecialtyIgnoringCase prove the same shared matching rule
+> - **doc-fit · stale 1** — the repository interfaces are declarative — Spring Data derives their implementations at runtime from method names and a small number of explicit queries
+> - **doc-fit · missing 1** — NG-9's Rationale cell is only an ADR link, and neither gives a reason for excluding pet and visit searches
+> - **doc-fit · noise 1** — "The whole name must match, ignoring case" recurs in edge case 2, the VetRepository row and the Scale and Load table
+> - **doc-writing · clear 1** — Unrecorded, treated as bounded   Resolve the specialty by whole name across database profiles, ignoring only case
+> - **doc-writing · concise 1** — The directory query uses the following workload assumptions.
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 2.5 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.5
 
-> The controller only binds and normalizes the parameter through  selectedSpecialty , which fits the Web controller row. The weak spot is  VetRepository.findBySpecialty : a default method loads every Specialty through  findSpecialties() , matches in Java with  equalsIgnoreCase , and then queries by id. That puts matching logic in a repository and makes the repository load a type that is not its aggregate. The JSON handler uses  isPresent() / get()  where an Optional chain would fit, and  pageSize = 5  is now inlined. The tests use the real context instead of Mockito, follow  the…Should…  names and cover blanks, prefixes, pagination links and distinct counts, though they scrape HTML with a regex. The docs are thorough: the ADR, the index, REQ-VET-003 and system-design are all updated. However, the PRD blockquote was deleted outright and NG-9 lost its rationale text.
+> - **design-fit · placement 2** — VetRepository default method:  .filter(specialty -> name.equalsIgnoreCase(specialty.getName()))  puts the matching predicate in the persistence gateway
+> - **design-fit · model 1** — model.addAttribute("selectedSpecialty", selected.orElse(null));
+> - **design-fit · boundaries 1** — Collection\<Specialty> findSpecialties();  and  findDistinctBySpecialtiesIdInOrderById  are public on the repository, called only by findBySpecialty
+> - **test-quality · proof 1** — theJsonDirectoryShouldDistinguishAccentedSpecialtyNames: default H2 separates accents anyway, so a database comparison would pass; the sharp-s test catches that mistake
+> - **test-quality · independent 2** — List.of("Linda Douglas", "Rafael Ortega") ,  allVets  and  firstPage  rely on seeded sample rows the tests neither create nor name
+> - **maintainability · one-place 1** — Filtered-or-findAll choice is written twice:  selected.map(...).orElseGet(...)  in showVetList and  selected.isPresent() ? ... : ...  in showResourcesVetList
+> - **maintainability · surprise 1** — filter=${selectedSpecialty ?: {}}  relies on an empty collection dropping the URL parameter, with no explanation
+> - **maintainability · test-coupling 1** — Pattern.compile("\<tr>\\s*\<td>(\[^\<\]*)\</td>")  reads vet names from markup although the  listVets  model attribute is available
+> - **maintainability · test-weight 1** — theJsonDirectoryShouldIncludeEveryDistinctMatchAcrossPages and theHtmlDirectoryShouldCountDistinctMatchesBeforeSelectingTheSecondPage both prove the same distinct query
+> - **doc-fit · stale 2** — "the repository interfaces are declarative — Spring Data derives their implementations at runtime from method names and a small number of explicit queries"
+> - **doc-fit · missing 1** — "Resolve the specialty by whole name across database profiles" never says that all specialties are loaded and matched in application code
+> - **doc-fit · noise 1** — "A prefix alone does not match a longer specialty name" repeats "The whole name must match"; the rule stands again in the contracts and load tables
+> - **doc-writing · clear 1** — "Resolve the specialty by whole name across database profiles, ignoring only case"
+> - **doc-writing · concise 1** — "The directory query uses the following workload assumptions."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" gives no bound or basis
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 1.5 · test-quality 3.5 · maintainability 3.25 · doc-fit 3.25 · doc-writing 3.5
 
-> Normalizing blank values to absent in  selectedSpecialty  is request binding, so it fits the controller. Other logic is misplaced:  VetRepository.findBySpecialty  is a default method that loads every specialty and matches names in memory with  equalsIgnoreCase , putting decision logic in the repository. The controller inlines  pageSize = 5  and splits the specialty-or-all choice between  map/orElseGet  and a ternary. Switching to  @SpringBootTest  drops the mocks, and every test follows  the…Should… , but some rely on regex HTML scraping and hardcoded seed ids (7, 4, 5). The ADR, PRD, Superseded entry and system design are updated, though the patch deletes the PRD's unrelated 'demonstration confirmed' blockquote.
+> - **design-fit · placement 3** — .filter(specialty -> name.equalsIgnoreCase(specialty.getName())) inside VetRepository.findBySpecialty
+> - **design-fit · model 1** — model.addAttribute("selectedSpecialty", selected.orElse(null));
+> - **design-fit · boundaries 1** — Collection\<Specialty> findSpecialties(); and findDistinctBySpecialtiesIdInOrderById are public on the repository, called only by its default method
+> - **test-quality · proof 1** — theJsonDirectoryShouldDistinguishAccentedSpecialtyNames would also pass on the test database with a case-insensitive query; the sharp-s test covers the related mistake
+> - **test-quality · gaps 1** — @CsvSource({ "1, 2", "2, 1" }): no middle page separates previous/next from first/last; a padded value such as " surgery " is untested
+> - **test-quality · independent 1** — var surgeryVets = containsInAnyOrder("Douglas", "Ortega"); relies on seed data the test neither creates nor names
+> - **maintainability · one-place 1** — Both handlers repeat @RequestParam(defaultValue = "") String specialty and the choice between findBySpecialty and findAll
+> - **maintainability · surprise 1** — filter=${selectedSpecialty ?: {}} uses an empty collection to drop the URL parameter, without explanation
+> - **maintainability · test-coupling 1** — Pattern.compile("\<tr>\\s*\<td>(\[^\<\]*)\</td>") parses markup although the listVets model attribute is available
+> - **maintainability · test-weight 1** — theJsonDirectoryShouldDistinguishAccentedSpecialtyNames and theJsonDirectoryShouldDistinguishSharpSFromTwoLetters guard the same exact-comparison rule
+> - **doc-fit · stale 1** — the repository interfaces are declarative — Spring Data derives their implementations at runtime from method names
+> - **doc-fit · missing 1** — No document records the open choice on surrounding whitespace, or that accented names are distinguished
+> - **doc-fit · contradiction 1** — "A Spring Data query pages distinct matches" omits that the code loads all specialties and matches names in memory
+> - **doc-fit · noise 1** — Whole-name, case-ignoring matching stands in the PRD bullet, the VetRepository row and the Scale and Load table
+> - **doc-writing · clear 1** — Resolve the specialty by whole name across database profiles, ignoring only case
+> - **doc-writing · concise 1** — The directory query uses the following workload assumptions.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

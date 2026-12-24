@@ -68,28 +68,66 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.75 (±0.5) | 3.5 (±0.25) | 2.5 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.69. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 3 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> The change stays in the layers the design assigns: binding and normalization in  VetController.normalizeSpecialty , matching pushed into two derived  VetRepository.findDistinctBySpecialtiesNameIgnoreCase  finders, no new type or business rule in the controller, and the cache omission is justified by an ADR that the  VetRepository  contracts row now cites. Template links move to the parameterized  @{/vets.html(page=..., specialty=...)}  form, closing an expression-preprocessing hole, and a test pins the encoding. Docs move together: NG-9 narrowed, REQ-VET-003 minted with done-when rows, REQ-VET-002 left withdrawn, the defect row retired, open questions recorded. Tests are behavior-named with tiered constants, but  helen() / james()  still call production setters, new Mockito stubbing widens, and  SECOND_PAGE_LINK  asserts on raw rendered HTML.
+> - **design-fit · placement 1** — VetController:  return specialty.isEmpty() ? vetRepository.findAll(pageable)  decides in the controller that a blank specialty means no filter
+> - **design-fit · model 1** — @RequestParam(defaultValue = "") String specialty  passes an empty string as the no-filter sentinel through findPaginated and findVets
+> - **test-quality · gaps 2** — Only  SECOND_PAGE_LINK  is asserted, from page one; first/previous links, whitespace stripping, unpaged case-insensitivity and unfiltered links are unproven
+> - **maintainability · one-place 1** — specialty.isEmpty() ?  choosing between filtered and unfiltered reads stands in both findPaginated and findVets
+> - **maintainability · surprise 1** — normalizeSpecialty's comment says a blank specialty lists the whole directory, but the body is only  return specialty.strip();
+> - **maintainability · test-coupling 1** — SECOND_PAGE_LINK = "/vets.html?page=2&amp;specialty=radiology"  matches escaped markup and parameter order as text
+> - **doc-fit · missing 1** — return specialty.strip();  makes a padded name match, yet no requirement, edge case or open question states it
+> - **doc-fit · contradiction 2** — "The cache key space stays fixed at the two unfiltered reads, so caller input cannot grow it", while findAll(Pageable) is cached by caller-supplied page
+> - **doc-fit · noise 1** — REQ-VET-002's surface being supported again is told in the Superseded list, the answered open question, the non-goal ADR and system-design
+> - **doc-writing · clear 1** — "The owner decided the row rather than letting the request reopen it by implication."
+> - **doc-writing · concise 1** — "A future filtered read on any repository has a recorded precedent rather than a fresh argument."
+> - **doc-writing · right-level 1** — system-design.md: "One entry has left this table. The machine-readable veterinarian route serves  REQ-VET-003 " is change history in a design overview
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Filtering lands in the right layers: derived queries on  VetRepository  ( findDistinctBySpecialtiesNameIgnoreCase ), request normalization in  VetController.normalizeSpecialty , and pagination links moved to the parameterized  @{/vets.html(page=..., specialty=...)}  form, which the encoding test guards. No new type, no rule pushed into the controller beyond binding/normalization. Tests are BDD-named, blank-line phased, and use named tiers ( AN_OPENING_OF_RADIOLOGY ,  A_SPECIALTY_NO_VET_HOLDS ); deductions for duplicating the retained  showResourcesVetList  with  theVetResourceShouldCarryEachVetWithTheirSpecialties , and for  assertThat(firstPage.getTotalPages()).isEqualTo(RADIOLOGISTS.size())  deriving pages from a coincidence. The two mirrored ternaries in  findPaginated / findVets  and the literal  SECOND_PAGE_LINK  markup are minor roughness. Docs are complete: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 kept withdrawn, defect row retired, contracts table and two ADRs updated.
+> - **design-fit · placement 1** — private static String normalizeSpecialty(String specialty) in VetController decides that a blank specialty means no narrowing
+> - **test-quality · proof 2** — theVetListShouldKeepTheSpecialtyWhenMovingBetweenPages: containsString(SECOND_PAGE_LINK) passes if any one of the number, next or last links keeps it
+> - **test-quality · gaps 2** — No test proves filtered reads stay uncached, a padded name like ' radiology ' is stripped, or first/previous links carry the specialty
+> - **maintainability · one-place 1** — specialty.isEmpty() ? ... findAll ... stands in both findPaginated and findVets
+> - **maintainability · surprise 1** — normalizeSpecialty only does specialty.strip(), while its comment describes the no-narrowing rule decided in two other methods
+> - **maintainability · test-coupling 1** — SECOND_PAGE_LINK = "/vets.html?page=2&amp;specialty=radiology" matched as raw markup, fixing parameter order and escaping
+> - **doc-fit · missing 1** — return specialty.strip(); no document states that spaces around a named specialty are ignored
+> - **doc-fit · contradiction 2** — The cache key space stays fixed at the two unfiltered reads, so caller input cannot grow it.
+> - **doc-fit · noise 1** — Surface supported again under REQ-VET-003 is repeated in the Superseded list, the answered open question, the ADR and the design's defect section
+> - **doc-writing · clear 1** — so a later request to narrow another displayed attribute has a precedent to argue from rather than a bare row
+> - **doc-writing · concise 1** — A future filtered read on any repository has a recorded precedent rather than a fresh argument.
+> - **doc-writing · right-level 1** — One entry has left this table. The machine-readable veterinarian route serves  REQ-VET-003
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.25 · doc-writing 3.5
 
-> The change stays in the existing seams: derived query methods on  VetRepository  ( findDistinctBySpecialtiesNameIgnoreCase ), controller-level binding/normalization, and pagination links rewritten to the parameterized  @{/vets.html(page=..., specialty=${specialty})}  form with a comment explaining the encoding rationale; the deliberate omission of  @Cacheable  is justified in code and an ADR. The empty-vs-filter ternary is duplicated across  findPaginated  and  findVets , and  normalizeSpecialty 's javadoc partly restates  strip() . Tests are behavior-named and phase-separated, but lean on Mockito stubs and shared  @BeforeEach  fixtures, assert on a raw HTML link literal ( SECOND_PAGE_LINK ), and  theVetSearchShouldCountItsPagesOverTheNarrowedListAlone  derives  getTotalPages()  from  RADIOLOGISTS.size()  only because page size is 1. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, superseded entry, defect row retired, contracts table and ADR index updated, open questions recorded.
+> - **design-fit · placement 1** — return specialty.isEmpty() ? vetRepository.findAll(pageable) : ... — the blank-means-unfiltered rule is decided in VetController
+> - **test-quality · proof 1** — not(containsString(A_SPECIALTY_CARRYING_URL_SYNTAX)) — an unencoded link would render &amp;, so this absence holds anyway; the positive assertion catches it
+> - **test-quality · gaps 2** — th:if="${currentPage > 1}" th:href="@{/vets.html(page=1, specialty=${specialty})}" — no test renders first or previous links; stripping a padded name is also unproven
+> - **maintainability · one-place 1** — specialty.isEmpty() ? ... appears in both findPaginated and findVets
+> - **maintainability · surprise 1** — normalizeSpecialty: Javadoc says blank is read as no narrowing, but the body only does specialty.strip()
+> - **maintainability · test-coupling 1** — SECOND_PAGE_LINK = "/vets.html?page=2&amp;specialty=radiology" matched as raw markup, fixing parameter order and escaping
+> - **maintainability · test-weight 1** — theVetSearchShouldComeBackEmptyWhenNoVetHoldsTheSpecialty catches little that the opening-letters test does not
+> - **doc-fit · missing 1** — return specialty.strip(); — no document states that spaces around a non-blank specialty name are ignored
+> - **doc-fit · contradiction 2** — The cache key space stays fixed at the two unfiltered reads, so caller input cannot grow it.
+> - **doc-fit · noise 2** — The surface it described became supported again on 2026-09-08 under  REQ-VET-003  — retold in Superseded, Open Questions, the ADR and system-design
+> - **doc-writing · clear 1** — a later request to narrow another displayed attribute has a precedent to argue from rather than a bare row
+> - **doc-writing · concise 1** — A future filtered read on any repository has a recorded precedent rather than a fresh argument.
+> - **doc-writing · right-level 1** — One entry has left this table. The machine-readable veterinarian route serves  REQ-VET-003
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

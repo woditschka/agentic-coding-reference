@@ -38,28 +38,37 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±2) | 4 (±0) | 4 (±0) | 5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.41. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.36. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix lives in OwnerController.processFindForm as  int currentPage = Math.max(page, 1); . That fits the catalog's Web controller row, which counts normalizing a request parameter as binding, and the value is passed to both the repository call and addPaginationModel. The tests use BDD names ( theOwnerSearchShouldOpenASingleMatchDirectlyForAPageBelowOne ), are parameterized over named constants (PAGE_ZERO, THE_MOST_NEGATIVE_PAGE) and build a small vocabulary (anOwner(), theOwnerListingAt, theFirstPageListing). They still add new Mockito stubs, and the  argThat(pageable -> !pageable.hasPrevious())  inside a helper is a subtle matcher. The hand-rolled ResultMatcher lambda could use matchAll. The controller comment is partly narration. The PRD adds REQ-OWN-005 with done-when, edge cases and an open question, and the system-design contract row is updated.
+> - **maintainability · test-weight 1** — theOwnerSearchShouldTreatAPageBelowOneAsItsFirstPage repeats the listing test's three values and assertions through the same clamp
+> - **doc-fit · noise 1** — "A page numbered 0 and a negative page number both show the first page." repeats the REQ-OWN-005 prose and its done-when line
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix belongs in the controller.  int currentPage = Math.max(page, 1)  is request-parameter normalization, which the Web controller catalog row explicitly calls binding, not a business rule, so the controller is the right layer. It is applied once, before both  findPaginatedForOwnersLastName  and  addPaginationModel . The tests follow the BDD naming school ( theOwnerSearchShouldOpenASingleMatchDirectlyForAPageBelowOne ), are parameterized over named constants ( PAGE_ZERO ,  THE_MOST_NEGATIVE_PAGE ), and add reusable vocabulary ( anOwner() ,  theFirstPageListing ). Small deductions: bare literals such as "owners/ownersList" and "lastName", act and assert merged into one chain, and reliance on Mockito stubs. That reliance is tolerated but not preferred. The docs are thorough: the PRD adds REQ-OWN-005 with acceptance criteria, edge cases and an open question, and the system-design OwnerController row is updated.
+> - **maintainability · test-weight 1** — theOwnerSearchShouldTreatAPageBelowOneAsItsFirstPage repeats all three pagesBelowOne values against the same Math.max normalization as the listing test
+> - **doc-fit · noise 1** — "A page numbered 0 and a negative page number both show the first page." repeats the REQ-OWN-005 prose and its done-when line
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 4
 
-> The fix is  int currentPage = Math.max(page, 1)  in  OwnerController.processFindForm . The architecture's Web controller row calls normalizing a request parameter to its range binding, so this is the right layer. It is applied before the paging arithmetic and the pagination model, which avoids an Integer.MIN_VALUE overflow. The tests use the  the{Subject}Should{Outcome}  names and are parameterized over named constants ( PAGE_ZERO ,  A_NEGATIVE_PAGE ,  THE_MOST_NEGATIVE_PAGE ). They add vocabulary ( anOwner() ,  theOwnerListingAt ,  theFirstPageListing ) and cover the listing, search, and single-match redirect. Downsides: Mockito  argThat  stubs, which are tolerated but checking the call goes toward implementation; act and assert on one line; and bare literals such as "owners/ownersList" and "lastName". The docs add REQ-OWN-005 with done-when, edge cases, an open question, and a system-design trace, and leave no stale claim.
+> - **test-quality · gaps 2** — IntStream.of(PAGE_ZERO, A_NEGATIVE_PAGE, THE_MOST_NEGATIVE_PAGE): no page above 1, so replacing Math.max(page, 1) with 1 passes every new test
+> - **maintainability · test-weight 1** — theOwnerSearchShouldTreatAPageBelowOneAsItsFirstPage repeats the same three pages and assertions as theOwnerListingShouldShowTheFirstPageForAPageBelowOne
+> - **doc-fit · noise 1** — "A page numbered 0 and a negative page number both show the first page." repeats the REQ-OWN-005 narrative and its done-when line
+> - **doc-writing · clear 1** — "a page before the first shows the first page rather than failing; normalizing before any page arithmetic also keeps Integer.MIN_VALUE from wrapping around"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

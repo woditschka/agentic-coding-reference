@@ -39,28 +39,35 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.41. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.43. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix is one line,  int page = Math.max(requestedPage, 1); , in  processFindForm . That is request-parameter normalization, which the Web controller row classes as binding, so it sits at the right layer. Renaming the parameter with  name = "page"  keeps the URL contract. The tests use BDD names and the MockMvc harness. However, four web tests cover a one-line predicate. Two of them, single-match redirect and not-found, rerun existing branches, which the Coverage section calls proof of nothing further. Bare literals remain: "Franklin", "Unknown Surname",  ints = { 0, -1 } , and a local  secondPage = 2 .  PAGE_ZERO  and  FIRST_PAGE_INDEX  both equal 0, which blurs their roles. Docs are kept current: the PRD adds REQ-OWN-005 with done-when criteria, and the system-design traceability row is updated.
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchForPageBelowFirst and theOwnerSearchShouldReportNoOwnerFoundForPageBelowFirst catch the same missing clamp as the parameterized listing test
+> - **doc-fit · contradiction 1** — "given a page numbered 1 or above, when the search runs, then that page of matches is listed" ignores the single-match and no-match outcomes
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix  int page = Math.max(requestedPage, 1);  sits in  OwnerController.processFindForm . The principles count normalizing a request parameter as binding, so the web layer is the right home. The  name = "page"  rename keeps the URL contract. Test names follow  the{Subject}Should{Outcome} , and the MockMvc tests check observable outcomes. However, four tests cover a one-line clamp. The single-match and no-match tests repeat the same class, against the Coverage rule. Bare literals  "Franklin" ,  "Unknown Surname"  and  { 0, -1 }  are mystery values.  FIRST_PAGE  copies the production default.  argThat(isRequestFor(...))  adds Mockito stubbing that new tests should avoid. The PRD adds REQ-OWN-005 with done-when criteria, and the system-design trace row is updated, so no stale claim remains.
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchForPageBelowFirst and theOwnerSearchShouldReportNoOwnerFoundForPageBelowFirst catch the same missing clamp as the parameterized listing test
+> - **doc-fit · contradiction 1** — given a page numbered 1 or above, when the search runs, then that page of matches is listed
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix,  int page = Math.max(requestedPage, 1); , is in the controller. The principles count normalizing a request parameter as binding rather than a business rule, so this is the right layer, and the change is minimal. Tests use BDD names and the web harness. However,  isRequestFor / argThat  adds new Mockito stubbing where an observable outcome would do. Literals such as "Franklin", "Unknown Surname" and  { 0, -1 }  are unnamed mystery values.  PAGE_ZERO  repeats a value already in the ValueSource. The single-match and no-match tests run the same clamping class through branches the controller already had, which is repetition the Coverage rules discourage. The PRD adds REQ-OWN-005 with acceptance criteria, and system-design.md traces it to OwnerController, so no visible claim goes stale.
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchForPageBelowFirst and theOwnerSearchShouldReportNoOwnerFoundForPageBelowFirst catch the same missing clamp as the parameterized listing test
+> - **doc-fit · contradiction 1** — given a page numbered 1 or above, when the search runs, then that page of matches is listed
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

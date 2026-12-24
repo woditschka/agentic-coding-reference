@@ -68,28 +68,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.25 (±0) | 2.5 (±0) | 2.75 (±0) | 2 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.58. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.51. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.75 · doc-writing 2
 
-> Filtering is pushed down to  VetRepository  as derived queries ( findDistinctBySpecialtiesNameIgnoreCase , paged and collection overloads), keeping the matching rule out of the controller and out of the  vets  cache; the controller only branches on  StringUtils.hasText , and the template switches to  @{/vets.html(page=...,specialty=${specialty})}  so paging carries the filter without a page control, as the request required. Minor debt: the hasText branch is repeated in  showVetList ,  findPaginated , and  showResourcesVetList . Tests are behavior-named ( theVetPageShouldPageWithinTheFilteredResults ) and cover case, prefix, blank, padded, and no-match paths through the real stack, but rely on bare seeded literals ( "Douglas" ,  6L ,  2L ) and carry narrating comments the principles ban. Documentation is complete: NG-9 narrowed, REQ-VET-003/004 minted, REQ-VET-002 left withdrawn, defect row removed, ADR and open question recorded.
+> - **design-fit · placement 1** — VetController: "if (StringUtils.hasText(specialty))" decides that a blank filter means no filter, a rule stated in REQ-VET-003 and REQ-VET-004
+> - **test-quality · proof 2** — theVetPageShouldPageWithinTheFilteredResults asserts only totalItems 2L and the model attribute; two matches fit one page, so broken paging passes
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${i},specialty=${specialty})}" is asserted by no test; no filtered result in the tests exceeds one page
+> - **test-quality · readable 1** — model().attribute("totalItems", 6L) and jsonPath("$.vetList.length()").value(6) do not explain that six is the full seeded vet count
+> - **maintainability · one-place 2** — StringUtils.hasText(specialty) is repeated in showVetList, findPaginated and showResourcesVetList
+> - **maintainability · test-weight 2** — Case-insensitivity and the unheld specialty are proven in ClinicServiceTests and again on both the HTML and JSON surfaces; partial name is proven twice
+> - **doc-fit · stale 1** — "Spring Data repository for veterinarians; results are cached; supports filtering by whole, case-insensitive specialty name"
+> - **doc-fit · noise 2** — "the withdrawn  REQ-VET-002  stays withdrawn and its id is not reused" recurs in the ADR Decision, PRD edge case 2 and Superseded list; ADR Consequences explains it again
+> - **doc-writing · clear 2** — "For both surfaces the filter matches the whole specialty name and ignores letter case, an empty or blank filter is treated as no filter at all, a specialty no veterinarian holds yields..."
+> - **doc-writing · concise 1** — "This sits against the NG-9 boundary" ... "and the boundary has to say which side it lands on"
+> - **doc-writing · exact 1** — "Left uncached: the filtered listing is not hot" has nothing behind it
+> - **doc-writing · right-level 2** — PRD requirements carry change history: "is a supported surface again under  REQ-VET-004 ", "unchanged from today", "the full list is returned as today"
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.75 · doc-writing 2
 
-> Filtering lands in the repository as derived queries (VetRepository.findDistinctBySpecialtiesNameIgnoreCase, both overloads) with the cache boundary reasoned about, and the controller stays thin; but the blank-is-absent rule is a StringUtils.hasText branch repeated three times in VetController (showVetList, findPaginated, showResourcesVetList) — copy-paste variance and a small rule sitting above the layer that owns it. Tests are behavior-named, yet violate the post-2026-07-31 data rules: bare literals "SuRgErY", "surg", "cardiology", "Douglas", "Ortega" are mystery values with no constants or factories, theVetPageShouldPageWithinTheFilteredResults asserts a model attribute on a single-page result rather than paging, and the vetList.html link change is untested. Documentation is complete: ADR, NG-9 narrowing, REQ-VET-003/004, superseded note, open question, contracts table, retired defect row.
+> - **design-fit · placement 1** — VetController: "if (StringUtils.hasText(specialty))" decides that a blank filter means no filter, inside the web handler
+> - **test-quality · proof 2** — theVetPageShouldPageWithinTheFilteredResults asserts only "totalItems", 2L and the specialty attribute; two vets fit one page, so no paging occurs
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${i},specialty=${specialty})}": no test renders or checks a pagination link carrying the specialty
+> - **test-quality · readable 1** — model().attribute("totalItems", 6L): the seeded total of six vets is not explained in the test
+> - **maintainability · one-place 2** — "if (StringUtils.hasText(specialty))" is repeated in showVetList, findPaginated and showResourcesVetList
+> - **maintainability · test-weight 2** — Case-insensitive, partial-name and unheld-specialty matching are proven in ClinicServiceTests and again in VetSpecialtyFilterIntegrationTests
+> - **doc-fit · stale 1** — "Spring Data repository for veterinarians; results are cached; supports filtering by whole, case-insensitive specialty name"
+> - **doc-fit · noise 2** — "the withdrawn REQ-VET-002 stays withdrawn and its id is not reused" appears in the ADR decision, ADR consequences, PRD edge case and Superseded list
+> - **doc-writing · clear 2** — "For both surfaces the filter matches the whole specialty name and ignores letter case, an empty or blank filter is treated as no filter at all, a specialty..."
+> - **doc-writing · concise 1** — "Filtering the directory by an attribute already on the page is a distinct, bounded capability that stays clear of free-text search"
+> - **doc-writing · exact 1** — "Left uncached: the filtered listing is not hot"
+> - **doc-writing · right-level 2** — PRD: "Narrowed 2026-08-26: ... is now in scope", "is a supported surface again", "without the filter each surface behaves as it does today"
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.75 · doc-writing 2.25
 
-> Repository-derived finders (VetRepository.findDistinctBySpecialtiesNameIgnoreCase) keep matching out of the controller, and VetController stays adapter-shaped; the cost is duplicated hasText branching in both findPaginated and showResourcesVetList, so the blank-is-absent rule lives in two controller sites rather than one seam. Naming, javadoc, and the Thymeleaf @{/vets.html(page=...,specialty=...)} rewrite are clean. Tests are behavior-named and use the sanctioned MockMvc harness, but carry Tier-3 mystery values throughout (hasSize(2), totalItems 6L, "Douglas", "Ortega", "surgery"), add narration comments ("No trimming is applied..."), and use full @SpringBootTest for a web-layer rule. Documentation is complete: NG-9 narrowed, REQ-VET-003/004 minted, REQ-VET-002 update, defect row removed, open question recorded.
+> - **design-fit · placement 1** — if (StringUtils.hasText(specialty)) { in VetController: the blank-means-no-filter rule is decided in the web handler
+> - **test-quality · proof 2** — theVetPageShouldPageWithinTheFilteredResults asserts only totalItems 2L and the specialty attribute; two matches never fill a second page
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${i},specialty=${specialty})}": no test checks that any rendered pagination link carries the specialty
+> - **test-quality · readable 1** — model().attribute("totalItems", 6L): the seeded total that means "unfiltered" is not explained
+> - **maintainability · one-place 2** — StringUtils.hasText(specialty) is repeated in showVetList, findPaginated and showResourcesVetList
+> - **maintainability · test-weight 2** — Case-insensitive, partial-name and unheld-specialty matching are proven in ClinicServiceTests and again in VetSpecialtyFilterIntegrationTests
+> - **doc-fit · stale 1** — Spring Data repository for veterinarians; results are cached; supports filtering by whole, case-insensitive specialty name
+> - **doc-fit · noise 2** — "REQ-VET-002 stays withdrawn and its id is not reused" stands in the ADR decision, PRD edge case 2 and Superseded list; ADR consequences restate it
+> - **doc-writing · clear 2** — For both surfaces the filter matches the whole specialty name and ignores letter case, an empty or blank filter is treated as no filter at all, a specialty no veterinarian holds
+> - **doc-writing · concise 1** — NG-9 is narrowed, not lifted: the directory gains one bounded filter, and free-text veterinarian search remains declined.
+> - **doc-writing · exact 1** — Left uncached: the filtered listing is not hot
+> - **doc-writing · right-level 1** — The machine-readable list is a supported surface again under  REQ-VET-004 ; the withdrawn  REQ-VET-002  stays withdrawn
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

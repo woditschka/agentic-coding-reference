@@ -62,28 +62,57 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1) | 3 (±0.25) | 3.5 (±0) | 4 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 1** — design-fit 2.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> The new VisitValidator applies the in-force Form validator pattern and moves the non-future-date rule out of processNewVisitForm, so it is unit-tested in VisitValidatorTests. The correction goes through the Owner aggregate: Pet.getVisit, then owners.save(owner). loadPetWithVisit now branches on the optional visitId, and the global setAllowedFields quietly narrows the booking binder too. The tests use BDD names, four phases, factories, named constants, a real repository and registered @AfterEach cleanup. They compare extracted fields rather than whole objects. The ADR, PRD, ADR index and system-design updates are thorough. The architecture principles still say 'non-future-visit-date checks live in controller methods', which this patch makes stale.
+> - **design-fit · model 1** — Pet.getVisit: "Return the Visit with the given id, or null if none found for this Pet."
+> - **design-fit · boundaries 2** — "The bound visit is the one loadPetWithVisit(...) reached through the owner, so saving the owner stores the correction in place"
+> - **test-quality · proof 1** — theVisitCorrectionShouldBeRefusedForAVisitNotBelongingToTheNamedPetAndOwner uses only another owner's visit; an owner-wide lookup accepting a sibling pet's visit would pass
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits another field, such as an owner's address, and checks it is not stored
+> - **maintainability · surprise 1** — loadPetWithVisit: "A booking route names no visit and receives a new visit added to the pet. A correction route names a visit"
+> - **maintainability · test-coupling 1** — VisitValidatorTests copies the production constant: NON_FUTURE_VISIT_DATE_CODE = "typeMismatch.visitDate"
+> - **maintainability · test-weight 1** — rejectedCorrections repeats "today" and "a past date", both already proven in VisitValidatorTests
+> - **doc-fit · noise 1** — "A visit whose date has already passed cannot keep that date when corrected" stands in PRD edge case 4, PRD Open Questions and ADR Consequences
+> - **doc-writing · concise 1** — "Nobody has said whether that is intended." repeats the open question "Should a visit whose date has passed be correctable?"
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-09-11: correcting a booked visit's date and description is in scope as REQ-VIS-003"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.75 · test-quality 3 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> The non-future-date rule moves out of processNewVisitForm into a new VisitValidator. It takes today's date as an argument, is registered through @InitBinder("visit"), and serves both booking and correction. That removes a controller rule rather than adding one. Pet.getVisit mirrors Owner.getPet, the edit save goes through OwnerRepository, and setAllowedFields("date","description") narrows what the form can bind. The tests use BDD names, factories, named constants, a real repository and registered cleanup. However, they check selected fields with extracting(...) instead of comparing whole objects. loadPetWithVisit now branches on a nullable visitId, and getVisit returns null. The docs are thorough: new ADR, PRD, contracts table and threat model all updated. The architecture principles still say non-future-visit-date checks live in controller methods, which is now stale.
+> - **design-fit · model 1** — Pet.getVisit: "or null if no such Visit exists for this Pet"; the controller must translate the null into a refusal
+> - **design-fit · boundaries 2** — "The bound visit is the one loadPetWithVisit(...) reached through the owner, so saving the owner stores the correction in place"
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits any other field, though the rule decides what can be stored
+> - **maintainability · surprise 1** — loadPetWithVisit either adds a new visit to the pet or looks up an existing one; only its comment explains this
+> - **maintainability · test-coupling 1** — VisitValidatorTests: NON_FUTURE_VISIT_DATE_CODE = "typeMismatch.visitDate" copies the production constant
+> - **maintainability · test-weight 1** — rejectedCorrections repeats "today" and "a past date", both already proven in VisitValidatorTests
+> - **doc-fit · noise 1** — "A visit whose date has already passed cannot keep that date when corrected" stands in the ADR, the PRD edge cases and Open Questions
+> - **doc-writing · clear 1** — "Should the owner's record offer a way into correcting a visit? Deferred by the owner" uses "owner" for both pet owner and product owner
+> - **doc-writing · right-level 1** — system-design VisitValidator row: "receives today's date from its caller rather than reading the clock"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4
+**Sample 3** — design-fit 3.75 · test-quality 3 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> The patch moves the non-future date rule out of processNewVisitForm into a form validator, VisitValidator, which takes today's date as an argument. Booking and correction now share the rule, and the controller holds one rule fewer. The visit is reached through owner, then pet (Pet.getVisit, modeled on the existing lookup), and owners.save(owner) updates it in place. Tests use BDD names, factories, ANY_ constants, real MockMvc and the repository, and cleanup tracked through arrangedOwnerIds. Minor gaps: theVisitValidatorShouldSupportVisitsOnly tests framework plumbing, and assertions pick out fields instead of comparing whole objects. The docs are updated thoroughly (new ADR, superseded status, index, NG-5 row, REQ-VIS-003, open questions, system-design). One claim in the architecture principles is now stale: 'non-future-visit-date checks live in controller methods'.
+> - **design-fit · model 1** — Pet.getVisit: "Return the Visit with the given id, or null if none found for this Pet."
+> - **design-fit · boundaries 1** — "The bound visit is the one loadPetWithVisit(...) reached through the owner, so saving the owner stores the correction in place"
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits another field, such as an owner field, and checks it is not stored
+> - **maintainability · surprise 1** — loadPetWithVisit either adds a new visit or finds an existing one; the edit handler's in-place save is understood only through its comment
+> - **maintainability · test-coupling 1** — VisitValidatorTests: NON_FUTURE_VISIT_DATE_CODE = "typeMismatch.visitDate" copies the production constant
+> - **maintainability · test-weight 1** — rejectedCorrections repeats both "today" and "a past date", already proven in VisitValidatorTests
+> - **doc-fit · noise 1** — "A visit whose date has passed therefore cannot keep that date on correction" stands in the ADR, PRD edge case 4 and Open Questions
+> - **doc-writing · clear 1** — "The sample now corrects visits forward, as it already does owner and pet details."
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-09-11: correcting a booked visit's date and description is in scope as REQ-VIS-003"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

@@ -38,28 +38,44 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 3.75 (±0.5) | 4 (±0) | 3.75 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.35. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The clamp sits beside the existing  lastName.strip()  normalization in  processFindForm , treating a page number as request-binding hygiene rather than a new controller business rule, and  FIRST_PAGE  documents the 1-vs-0 base honestly; both call sites are updated consistently. Tests are BDD-named ( theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst ), phase-separated, cover 0 and -1 plus the searched-name route, and add an  anOwner()  anonymous factory. Deductions:  theOwnerListingShouldNotFail...  largely duplicates the parameterized case; ArgumentCaptor on  Pageable.getPageNumber()  leans on implementation detail; the  // a request for a page before the first  comment and the Javadoc on  SEARCHED_LAST_NAME / NO_LAST_NAME_SEARCHED  restate the code. Docs move in step, but  REQ-OWNERSPAGEPARAM-001  breaks the  REQ-OWN-00n  convention it sits among.
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page
+> - **maintainability · test-weight 1** — theOwnerListingShouldNotFailWhenAskedForAPageBeforeTheFirst repeats the setup and page=0 request of the parameterized listing test, adding only status and view
+> - **doc-fit · noise 1** — A page before the first behaves as the first page whether or not a last name was searched for.
+> - **doc-writing · concise 1** — /** The last name searched for in the search-route clamp test. */ restates SEARCHED_LAST_NAME
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> The fix is minimal and lands at the binding seam:  FIRST_PAGE  plus  Math.max(page, FIRST_PAGE)  in  processFindForm , threaded to both the query and  addPaginationModel , with no duplication — though it adds another rule to a controller the catalog says holds none, widening the pyramid gap. Tests are BDD-named ( theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst ), parameterized over 0 and -1, and every literal is named ( NO_LAST_NAME_SEARCHED ,  FIRST_PAGE_INDEX ); but the  ArgumentCaptor\<Pageable>  assertions probe how Spring Data is called rather than observed behavior, and the second and third tests largely re-cover the first. The  // a request for a page before the first...  comment restates the code. Docs move (PRD requirement, done-when rows, edge case 4,  OwnerController  contract row), but the coined ID  REQ-OWNERSPAGEPARAM-001  breaks the  REQ-OWN-00N  scheme beside it.
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page
+> - **maintainability · test-coupling 1** — private static final int FIRST_PAGE = 1; copied from the controller into the test class
+> - **maintainability · test-weight 1** — theOwnerListingShouldNotFailWhenAskedForAPageBeforeTheFirst repeats the page 0 request and stubbing of the parameterized listing test
+> - **doc-fit · noise 1** — "A page before the first behaves as the first page" repeats the requirement sentence and the first acceptance criterion in prd.md
+> - **doc-writing · clear 1** — "given that same request, when the reply is checked, then it is the ordinary listing" depends on the preceding bullet
+> - **doc-writing · concise 1** — "The last name searched for in the search-route clamp test." restates the constant SEARCHED_LAST_NAME
+> - **doc-writing · exact 1** — "Normalizes the requested page number and the searched last name before use" does not say what normalizing does
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The clamp is minimal and correct, but it sits in processFindForm (OwnerController.java:112) and must be threaded through two call sites, where placing Math.max inside findPaginatedForOwnersLastName would normalize every path once; it also adds a fresh rule to a controller, which the catalog's Web controller row disallows, and the rule is pure logic yet is only exercised through MockMvc, widening the pyramid gap. The local name  requestedPage  denotes the normalized page, and the  // a request for a page before the first...  comment restates the code. Tests are BDD-named with an  anOwner()  factory and named tiers, but carry restating javadoc on constants, overlap across three cases, and assert captured Pageable internals. Docs update PRD and contracts; the  REQ-OWNERSPAGEPARAM-001  id breaks the  REQ-OWN-###  convention beside it.
+> - **maintainability · test-weight 1** — theOwnerListingShouldNotFailWhenAskedForAPageBeforeTheFirst repeats the page=0 request and setup of the parameterized listing test
+> - **doc-fit · noise 1** — A page before the first behaves as the first page whether or not a last name was searched for.
+> - **doc-writing · clear 1** — given that same request, when the reply is checked, then it is the ordinary listing rather than an error page.
+> - **doc-writing · concise 1** — // a request for a page before the first opens the first page
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

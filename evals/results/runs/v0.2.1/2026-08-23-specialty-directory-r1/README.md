@@ -63,28 +63,63 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0) | 3.75 (±0.25) | 3.5 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.59. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.49. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.5
 
-> The inversion is lifted out of the controller into an immutable record with a pure static factory (SpecialtyHolders.java:47), so VetController.java:69 stays a thin bind-delegate-select adapter and the new rule is unit-testable — exactly the pyramid shift the principles ask for. SpecialtyRepository follows the Repository pattern and documents why it is uncached. SpecialtyHoldersTests is near-exemplary: behavior names, factories, named constants, real objects, blank-line phases; only theSpecialtyDirectoryShouldShowAHoldingVetWhoseSpecialtyIsASeparateInstance asserts identifier-grouping implementation detail. The controller tests regress: directoryRowFor scrapes HTML with a regex and reintroduces bare literals ("radiology", setId(1)). The template concatenates names with a trailing-space hack and renders #{none}, which the PRD's own open question says was not required.
+> - **design-fit · boundaries 1** — public record SpecialtyHolders; public interface SpecialtyRepository: only the vet package uses either type
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldShowEachHoldingVetByFullName: extracting(vet -> vet.getFirstName() + " " + vet.getLastName()) builds the full name inside the test
+> - **test-quality · gaps 2** — th:if="${holders.veterinarians.isEmpty()}" th:text="#{none}": no test asserts the label for surgery or its absence for radiology
+> - **maintainability · test-coupling 1** — Pattern.compile("\<tr\[^>\]*>(.*?)\</tr>", Pattern.DOTALL).matcher(page)
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachHoldingVetByFullName repeats what the page-level full-name test and the other holder tests catch
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — Should a specialty no veterinarian holds be marked as unheld: no document records that the page already shows "none"
+> - **doc-fit · noise 1** — " Vet.specialties  is unidirectional" is explained in system-design.md, the SpecialtyHolders Javadoc and the SpecialtyRepository Javadoc
+> - **doc-writing · clear 1** — therefore inverts a complete specialty list against a complete veterinarian list, which is what lets an unheld specialty still appear — paired with no one
+> - **doc-writing · concise 1** — A veterinarian holding no specialty appears nowhere on the page, which lists specialties rather than the roster. Every specialty appears on one page, with no paging.
+> - **doc-writing · right-level 1** — **Veterinarian directory** and **Specialty directory** were resolved during  REQ-SPC-001 , against the PRD and the system design rather than the survey.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 3.5 · doc-fit 3.25 · doc-writing 3.5
 
-> Inversion logic sits in SpecialtyHolders.directory rather than VetController.showSpecialtyDirectory, so the controller stays a thin adapter and the rule is unit-testable; SpecialtyRepository follows the Repository row and the uncached-cache reasoning is documented. Weaknesses: specialtyList.html introduces #{specialties}, #{vets}, #{none} but no message-bundle entry is visible, despite the PRD asserting the page falls under REQ-LANG-002; and #{none} decides the 'mark unheld specialties' question the PRD records as still open. The template's  vet.firstName + ' ' + vet.lastName + ' '  trailing-space concatenation is a rendering hack. SpecialtyHoldersTests are exemplary (factories, behavior names, phases), but directoryRowFor regex-scrapes \<tr> markup — brittle structural coupling — and isNotSameAs asserts the arrange.
+> - **design-fit · boundaries 1** — public record SpecialtyHolders(Specialty specialty, List\<Vet> veterinarians); only the package-private VetController uses it
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldShowEachHoldingVetByFullName: extracting(vet -> vet.getFirstName() + " " + vet.getLastName()) builds the name itself; the controller test catches a wrong order
+> - **test-quality · gaps 2** — th:if="${holders.veterinarians.isEmpty()}" th:text="#{none}" is never asserted; nor are SpecialtyRepository.findAll() against stored data and the record's null check and copy
+> - **maintainability · surprise 1** — SpecialtyHolders: "One specialty paired with the veterinarians holding it", yet its static directory(...) builds the whole listing
+> - **maintainability · test-coupling 1** — Pattern.compile("\<tr\[^>\]*>(.*?)\</tr>", Pattern.DOTALL).matcher(page)
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowEachHoldingVetByFullName catches only the grouping defects that the separate-instance test already catches
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "Should a specialty no veterinarian holds be marked as unheld" is left open; no document says the page already shows "none"
+> - **doc-fit · contradiction 1** — "Every individual requirement remains provisional" beside "One requirement is an exception to the banner above"
+> - **doc-fit · noise 1** — "A specialty no veterinarian holds is reachable only through  SpecialtyRepository " is also explained in the SpecialtyRepository and SpecialtyHolders Javadoc
+> - **doc-writing · clear 1** — "therefore inverts a complete specialty list against a complete veterinarian list, which is what lets an unheld specialty still appear — paired with no one"
+> - **doc-writing · concise 1** — "Retrieve all Specialtys from the data store. @return a Collection of Specialtys"
+> - **doc-writing · right-level 1** — "Veterinarian directory and Specialty directory were resolved during  REQ-SPC-001 , against the PRD and the system design rather than the survey"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.75
 
-> The inversion lives in  SpecialtyHolders.directory , a record in the vet package, so  VetController.showSpecialtyDirectory  stays a bind-delegate-select adapter with no new rule — right layer, and unit-testable without the framework. Reusing  VetController  rather than a  SpecialtyController  is defensible but slightly stretches the one-surface-per-controller row.  SpecialtyHoldersTests  is exemplary:  the{Subject}Should{Outcome}  names,  createASpecialty / createAVet  factories, named constants, real objects, blank-line phases;  assertThat(heldRadiology).isNotSameAs(listedRadiology)  asserts setup, and  directoryRowFor 's  \<tr>  regex scrape is fragile. Main gap:  specialtyList.html  introduces  #{specialties}  and  #{none} , but no message bundle is added, while the new REQ-SPC-001 text asserts the page's wording falls under REQ-LANG-002 — a claim the patch leaves unbacked. Docs otherwise thorough.
+> - **design-fit · boundaries 1** — public record SpecialtyHolders(Specialty specialty, List\<Vet> veterinarians) — its only production caller is the package-private VetController
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldShowEachHoldingVetByFullName: extracting(vet -> vet.getFirstName() + " " + vet.getLastName()) builds the name in the test itself
+> - **test-quality · gaps 2** — No test gives two vets the same specialty: computeIfAbsent(held.getId(), id -> new ArrayList\<>()).add(vet); the "none" label and SpecialtyRepository.findAll are also unproven
+> - **maintainability · surprise 1** — SpecialtyHolders.directory(...): a record for one pairing also builds the whole listing, under a noun name
+> - **maintainability · test-coupling 1** — Pattern.compile("\<tr\[^>\]*>(.*?)\</tr>", Pattern.DOTALL).matcher(page)
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "Should a specialty no veterinarian holds be marked as unheld" omits that the page already renders th:text="#{none}"
+> - **doc-fit · noise 1** — "unidirectional, so a specialty no veterinarian holds is reachable only from here" stands in SpecialtyRepository, SpecialtyHolders and system-design.md
+> - **doc-writing · clear 1** — therefore inverts a complete specialty list against a complete veterinarian list, which is what lets an unheld specialty still appear — paired with no one
+> - **doc-writing · concise 1** — It presents the same Veterinarian-to-Specialty relationship as the Veterinarian directory, read from the specialty side.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

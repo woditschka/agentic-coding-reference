@@ -27,6 +27,50 @@
     "insertions": 379,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.9708,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "VisitController reuses the existing @ModelAttribute seam: loadPetWithVisit now takes an optional visitId and returns the resident Visit, so binding corrects in place, and the owner->pet->visit traversal doubles as the authorization check; rejectDateNotInTheFuture extracts the existing rule instead of duplicating it, and Pet.getVisit mirrors Owner.getPet. Tests are behavior-named, four-phase, mock-free against real H2, and assert the no-second-visit criterion, but rely on seeded IDs with no factory methods, assert field-by-field, repeat the bare literal \"booster shot\", and leave Pet.getVisit (null and wrong-pet paths) with no framework-free unit test; ClinicServiceTests reuses owner6/pet7/2013-02-01 magic values. Docs are thorough (new ADR, NG-5 narrowing, NG-10, REQ-VIS-003, open questions), yet the visible OwnerRepository row keeps its old requirement list while Pet/Visit/VisitController gained REQ-VIS-003.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The controller reuses the existing @ModelAttribute loader by branching on an optional visitId, and Pet.getVisit traverses the aggregate root, so correction binds the resident visit in place with no duplication. The future-date rule is extracted into rejectDateNotInTheFuture but stays in VisitController rather than moving to the in-force Form validator pattern, so the new path remains untestable without booting the web layer. New tests are BDD-named with role-describing constants, but ClinicServiceTests.theVisitShouldBeUpdatedInPlaceForThePet carries mystery literals (findById(6), getPet(7), LocalDate.of(2013,2,1)), and assertThatTheVisitStillReads clears without flushing, so the refusal tests never prove nothing was written. Docs are thorough (new ADR, README, NG-5/NG-10, REQ-VIS-003), but the OwnerRepository contract row omits REQ-VIS-003.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "VisitController mirrors the existing create/edit shape: `loadPetWithVisit` gains an optional `visitId`, resolves through owner->pet->visits so the aggregate root stays the entry and write path (`owners.save(owner)`), and the future-date check is extracted to `rejectDateNotInTheFuture` rather than duplicated \u2014 no new controller rule. `Pet.getVisit` mirrors `Owner.getPet`, though returning null keeps that legacy fragility. VisitCorrectionIntegrationTests names behavior BDD-style, uses named fixture constants and no mock framework, but asserts prefill via raw `value=\"...\"` HTML substrings, and the added ClinicServiceTests.theVisitShouldBeUpdatedInPlaceForThePet reverts to mystery literals (6, 7, LocalDate.of(2013,2,1)) with no factory; the unit-testable `getVisit` gets no unit test. Docs are thorough (new ADR, README, NG-5/NG-10, REQ-VIS-003), but system-design's OwnerRepository row still omits REQ-VIS-003.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-27T21:02:02+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,520 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.9708,
+    "cost_usd": 0.62,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 2.25,
+      "doc_fit": 2.5,
+      "doc_writing": 2.0,
+      "maintainability": 3.25,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "VisitController reuses the existing @ModelAttribute seam: loadPetWithVisit now takes an optional visitId and returns the resident Visit, so binding corrects in place, and the owner->pet->visit traversal doubles as the authorization check; rejectDateNotInTheFuture extracts the existing rule instead of duplicating it, and Pet.getVisit mirrors Owner.getPet. Tests are behavior-named, four-phase, mock-free against real H2, and assert the no-second-visit criterion, but rely on seeded IDs with no factory methods, assert field-by-field, repeat the bare literal \"booster shot\", and leave Pet.getVisit (null and wrong-pet paths) with no framework-free unit test; ClinicServiceTests reuses owner6/pet7/2013-02-01 magic values. Docs are thorough (new ADR, NG-5 narrowing, NG-10, REQ-VIS-003, open questions), yet the visible OwnerRepository row keeps its old requirement list while Pet/Visit/VisitController gained REQ-VIS-003.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "visitId absent: a new Visit is added to the pet (booking path)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "visitId present: the pet's existing visit backs the form",
+            "proven_by": "theVisitCorrectionFormShouldShowTheRecordedDateAndDescription"
+          },
+          {
+            "condition": "Binding and save update that visit's date and description",
+            "proven_by": "theVisitCorrectionShouldReplaceTheDetailsInPlace"
+          },
+          {
+            "condition": "Correction adds no second visit",
+            "proven_by": "theVisitCorrectionShouldNotAddASecondVisitToThePet"
+          },
+          {
+            "condition": "Visit not found on the pet: refused with IllegalArgumentException",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet"
+          },
+          {
+            "condition": "Pet not belonging to the named owner: correction refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenThePetDoesNotBelongToTheOwner"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description refuses the correction and redisplays the form",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Date of today refuses the correction",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture"
+          },
+          {
+            "condition": "Null date skips the future-date check on correction",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Refused correction is not saved",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.5,
+        "doc_writing": 2.0,
+        "false_statements": [
+          {
+            "statement": "the pet and visit workflows branch on it to choose between insert and update",
+            "why_false": "The visit workflow branches on `visitId == null` from the path, not on the persisted test of BaseEntity."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectDateNotInTheFuture(Visit visit, BindingResult result)",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "public Visit getVisit(Integer id) { ... return null; }",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, BindingResult result) ... this.owners.save(owner);",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThatTheVisitStillReads: this.entityManager.clear(); without a flush, a wrongly saved refusal is discarded and the test still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "if (visit.getDate() != null && ...): no test submits a correction with an empty date, which would be stored",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; repeated as a literal in both new handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit either adds a new Visit or finds a stored one; \"Spring MVC calls method loadPetWithVisit(...) before processUpdateVisitForm is called\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "content().string(containsString(\"value=\\\"\" + booked.getDate() + \"\\\"\"))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "ClinicServiceTests.theVisitShouldBeUpdatedInPlaceForThePet repeats the in-place and visit-count checks of VisitCorrectionIntegrationTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "`OwnerRepository` row, \"the sole write path for the owner\u2013pet\u2013visit graph\", lists REQ-VIS-001 but not REQ-VIS-003",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the pet and visit workflows branch on it to choose between insert and update\" versus code `if (visitId == null)`",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No page links to the correction form\" stands in NG-10, Visits prose, the open questions, ADR Decision and ADR Consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "Thymeleaf evaluates `th:each` first, so `visit` there is the row being iterated, not the form-backing one: the guard hides the not-yet-persisted row",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so that binding mutates that visit in place\" is said again in the same Javadoc's @return and in the processUpdateVisitForm comment",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "The rule is not a bean-validation constraint because a Visit is born dated tomorrow",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "The visit form's earlier-visits rows carry that same test as `th:if=\"${!visit['new']}\"` on the element that also carries `th:each`",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The controller reuses the existing @ModelAttribute loader by branching on an optional visitId, and Pet.getVisit traverses the aggregate root, so correction binds the resident visit in place with no duplication. The future-date rule is extracted into rejectDateNotInTheFuture but stays in VisitController rather than moving to the in-force Form validator pattern, so the new path remains untestable without booting the web layer. New tests are BDD-named with role-describing constants, but ClinicServiceTests.theVisitShouldBeUpdatedInPlaceForThePet carries mystery literals (findById(6), getPet(7), LocalDate.of(2013,2,1)), and assertThatTheVisitStillReads clears without flushing, so the refusal tests never prove nothing was written. Docs are thorough (new ADR, README, NG-5/NG-10, REQ-VIS-003), but the OwnerRepository contract row omits REQ-VIS-003.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "No visitId in path: a new Visit is added to the pet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "visitId present: form is backed by the pet's recorded visit",
+            "proven_by": "theVisitCorrectionFormShouldShowTheRecordedDateAndDescription"
+          },
+          {
+            "condition": "Accepted correction updates the visit's date and description in place",
+            "proven_by": "theVisitCorrectionShouldReplaceTheDetailsInPlace"
+          },
+          {
+            "condition": "Accepted correction adds no second visit",
+            "proven_by": "theVisitCorrectionShouldNotAddASecondVisitToThePet"
+          },
+          {
+            "condition": "Visit not found on the pet: IllegalArgumentException",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet"
+          },
+          {
+            "condition": "Pet not belonging to the owner: correction refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenThePetDoesNotBelongToTheOwner"
+          },
+          {
+            "condition": "Pet.getVisit matches by id",
+            "proven_by": "theVisitCorrectionShouldReplaceTheDetailsInPlace"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are still new",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Submitted date of today or earlier is rejected on correction",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture"
+          },
+          {
+            "condition": "Missing date skips the future-date check on correction",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description is rejected and the form redisplayed",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Refused correction leaves the stored visit unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameters bind onto the stored Owner during correction",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.0,
+        "doc_fit": 2.5,
+        "doc_writing": 1.75,
+        "false_statements": [
+          {
+            "statement": "the pet and visit workflows branch on it to choose between insert and update",
+            "why_false": "VisitController branches on `visitId == null` from the path, not on the BaseEntity persisted test."
+          },
+          {
+            "statement": "The rule is not a bean-validation constraint because a Visit is born dated tomorrow",
+            "why_false": "A default of tomorrow satisfies a future-date constraint, so it does not prevent one."
+          },
+          {
+            "statement": "OwnerRepository row: sole write path for the graph, implementing REQ-VIS-001 but not REQ-VIS-003",
+            "why_false": "Corrections are also saved through owners.save(owner), so the requirement list is incomplete."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectDateNotInTheFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "\"binding mutates that visit in place\": the stored visit is changed directly, with no Owner operation; getVisit returns null when absent",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) then this.owners.save(owner)",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThatTheVisitStillReads calls entityManager.clear() without flushing, so a wrongly saved refused correction is discarded and the assertion still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "visit.getDate() != null: no test submits a correction with a missing date, which decides what is stored",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; is repeated as a literal in both new handlers beside the existing ones",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit either adds a new Visit or finds a recorded one; in-place update through binding is explained only by comments",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(containsString(\"value=\\\"\" + booked.getDate() + \"\\\"\"))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "ClinicServiceTests.theVisitShouldBeUpdatedInPlaceForThePet repeats the in-place and same-count checks of VisitCorrectionIntegrationTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "OwnerRepository row, \"the sole write path for the owner\u2013pet\u2013visit graph\", still lists REQ-VIS-001 without REQ-VIS-003",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the pet and visit workflows branch on it to choose between insert and update\" versus code `if (visitId == null)`",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No page links to the correction form\" stands in the ADR decision, ADR consequences, NG-10, Visits prose and open questions",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "Thymeleaf evaluates `th:each` first, so `visit` there is the row being iterated, not the form-backing one: the guard hides the not-yet-persisted row",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"or null if none found for this Pet\" repeated in @return; \"keeping it here, in one place, is what stops booking and correction drifting apart\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "The rule is not a bean-validation constraint because a Visit is born dated tomorrow",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 2
+          },
+          {
+            "evidence": "PRD NG-5 row: \"Confirmed deliberate 2026-08-08; narrowed 2026-08-27\"; system design: `th:if=\"${!visit['new']}\"` on the element that also carries `th:each`",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "VisitController mirrors the existing create/edit shape: `loadPetWithVisit` gains an optional `visitId`, resolves through owner->pet->visits so the aggregate root stays the entry and write path (`owners.save(owner)`), and the future-date check is extracted to `rejectDateNotInTheFuture` rather than duplicated \u2014 no new controller rule. `Pet.getVisit` mirrors `Owner.getPet`, though returning null keeps that legacy fragility. VisitCorrectionIntegrationTests names behavior BDD-style, uses named fixture constants and no mock framework, but asserts prefill via raw `value=\"...\"` HTML substrings, and the added ClinicServiceTests.theVisitShouldBeUpdatedInPlaceForThePet reverts to mystery literals (6, 7, LocalDate.of(2013,2,1)) with no factory; the unit-testable `getVisit` gets no unit test. Docs are thorough (new ADR, README, NG-5/NG-10, REQ-VIS-003), but system-design's OwnerRepository row still omits REQ-VIS-003.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "visitId absent: a new Visit is added to the pet (booking path)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "visitId present: the pet's existing visit backs the form",
+            "proven_by": "theVisitCorrectionFormShouldShowTheRecordedDateAndDescription"
+          },
+          {
+            "condition": "Visit not found on the pet: request refused with IllegalArgumentException",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet"
+          },
+          {
+            "condition": "Pet not belonging to the named owner: correction refused",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenThePetDoesNotBelongToTheOwner"
+          },
+          {
+            "condition": "Pet.getVisit matches by id among the pet's visits",
+            "proven_by": "theVisitCorrectionShouldReplaceTheDetailsInPlace"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction date of today or earlier is rejected",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture"
+          },
+          {
+            "condition": "Correction with an empty (null) date skips the future-date rule",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction with a blank description redisplays the form",
+            "proven_by": "theVisitCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Valid correction is saved explicitly through owners.save",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid correction redirects to the owner page",
+            "proven_by": "theVisitCorrectionShouldReplaceTheDetailsInPlace"
+          },
+          {
+            "condition": "Valid correction adds no second visit to the pet",
+            "proven_by": "theVisitCorrectionShouldNotAddASecondVisitToThePet"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.5,
+        "doc_writing": 2.0,
+        "false_statements": [
+          {
+            "statement": "the pet and visit workflows branch on it to choose between insert and update",
+            "why_false": "VisitController branches on whether visitId is in the path, not on the BaseEntity persisted test."
+          },
+          {
+            "statement": "OwnerRepository row: sole write path for the owner\u2013pet\u2013visit graph, implementing REQ-VIS-001 but not REQ-VIS-003",
+            "why_false": "Corrections are now saved through OwnerRepository, so the row's requirement list is out of date."
+          },
+          {
+            "statement": "The rule is not a bean-validation constraint because a Visit is born dated tomorrow",
+            "why_false": "A default date of tomorrow would satisfy a future-date constraint, so it does not explain the choice."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectDateNotInTheFuture(Visit visit, BindingResult result) in VisitController; \"keeping it here, in one place\"",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Return the Visit with the given id, or null if none found for this Pet.\"",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request parameters into the stored owner and visit, then saves the owner",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theVisitCorrectionShouldReplaceTheDetailsInPlace: flushAndClear() in the test transaction persists the bound managed visit even if owners.save(owner) is removed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "if (visit.getDate() != null && ...) : no test submits a correction with an empty date",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "loadPetWithVisit either adds a new Visit or returns the stored one; comments must explain that \"binding corrects it in place\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(containsString(\"value=\\\"\" + booked.getDate() + \"\\\"\"))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "ClinicServiceTests.theVisitShouldBeUpdatedInPlaceForThePet repeats the in-place and visit-count checks of VisitCorrectionIntegrationTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "`OwnerRepository` ... the sole write path for the owner\u2013pet\u2013visit graph ... REQ-PET-001, REQ-VIS-001",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the pet and visit workflows branch on it to choose between insert and update\" versus code: if (visitId == null)",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No page links to the correction form\" is also stated in the ADR decision, ADR consequences, the NG-10 row and the open questions",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Thymeleaf evaluates `th:each` first, so `visit` there is the row being iterated, not the form-backing one: the guard hides the not-yet-persisted row\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so that binding mutates that visit in place\", repeated in @return \"so that binding corrects it in place\" and in the POST handler comment",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The rule is not a bean-validation constraint because a Visit is born dated tomorrow\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md: \"carry that same test as `th:if=\"${!visit['new']}\"` on the element that also carries `th:each`\"; prd.md: \"narrowed 2026-08-27 to cancellation alone\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.25,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 1.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-27-visit-edit-r2",

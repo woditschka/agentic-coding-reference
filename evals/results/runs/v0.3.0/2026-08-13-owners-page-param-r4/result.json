@@ -27,6 +27,50 @@
     "insertions": 23,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3693,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands in the right place: `FIRST_PAGE` plus `int pageNumber = Math.max(page, FIRST_PAGE)` normalizes once and both downstream calls (`findPaginatedForOwnersLastName(pageNumber, ...)`, `addPaginationModel(pageNumber, ...)`) use it, with no duplication. It does add a normalization rule to a controller \u2014 the catalog's Web controller row bars new rules, and a tiny pure clamp would have been unit-testable, so the test stays a slice test that widens the pyramid gap. `theOwnerListingShouldTreatPageBelowOneAsTheFirstPage` is a proper BDD behavior name, parameterized over 0 and -3, phase-separated, fluent; but `new Owner()` calls a production constructor directly instead of an anonymous factory, which the post-2026-07-31 rule forbids. The two-line why-comment partly restates `Math.max`. No visible documentation goes stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix stays in the layer that owns request binding: `OwnerController.java:99` clamps with `Math.max(page, FIRST_PAGE)` and threads `pageNumber` to both call sites (lines 113, 127), no duplication, matching the surrounding style. It is arguably one more rule inside a controller the Pattern Catalog already flags, and the clamp is pure logic that a formatter or small unit could expose \u2014 testing it through MockMvc widens the pyramid gap the principles describe. The test name `theOwnerListingShouldTreatPageBelowOneAsTheFirstPage` is a true behavior name, `@ValueSource(ints = {0, -3})` covers boundary and beyond, and phases are blank-line separated; but `new Owner()` bypasses the factory rule for new tests, and `attribute(\"currentPage\", 1)` restates a bare literal. No documentation moves.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in the web adapter where the request param is bound, uses a named FIRST_PAGE constant, and threads pageNumber through both the query and addPaginationModel \u2014 a minimal, well-placed fix, though normalizing inside findPaginatedForOwnersLastName would avoid leaving both page and pageNumber live in the same scope for a future editor to confuse. The test name theOwnerListingShouldTreatPageBelowOneAsTheFirstPage reads as a specification, the ValueSource covers 0 and -3, phases are unnarrated, and asserting currentPage==1 pins the behavior rather than the implementation; but new Owner() and new PageImpl<>(...) construct production types directly instead of going behind factories, which the post-2026-07-31 rule requires. The controller comment's second clause restates the code. No visible documentation is made stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-12T22:33:07+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,123 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3693,
+    "cost_usd": 0.2642,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands in the right place: `FIRST_PAGE` plus `int pageNumber = Math.max(page, FIRST_PAGE)` normalizes once and both downstream calls (`findPaginatedForOwnersLastName(pageNumber, ...)`, `addPaginationModel(pageNumber, ...)`) use it, with no duplication. It does add a normalization rule to a controller \u2014 the catalog's Web controller row bars new rules, and a tiny pure clamp would have been unit-testable, so the test stays a slice test that widens the pyramid gap. `theOwnerListingShouldTreatPageBelowOneAsTheFirstPage` is a proper BDD behavior name, parameterized over 0 and -3, phase-separated, fluent; but `new Owner()` calls a production constructor directly instead of an anonymous factory, which the post-2026-07-31 rule forbids. The two-line why-comment partly restates `Math.max`. No visible documentation goes stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page before the owner query",
+            "proven_by": "theOwnerListingShouldTreatPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 shows currentPage 1 in the listing model",
+            "proven_by": "theOwnerListingShouldTreatPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`FIRST_PAGE = 1` is added while `@RequestParam(defaultValue = \"1\") int page` still states the first page as its own literal",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix stays in the layer that owns request binding: `OwnerController.java:99` clamps with `Math.max(page, FIRST_PAGE)` and threads `pageNumber` to both call sites (lines 113, 127), no duplication, matching the surrounding style. It is arguably one more rule inside a controller the Pattern Catalog already flags, and the clamp is pure logic that a formatter or small unit could expose \u2014 testing it through MockMvc widens the pyramid gap the principles describe. The test name `theOwnerListingShouldTreatPageBelowOneAsTheFirstPage` is a true behavior name, `@ValueSource(ints = {0, -3})` covers boundary and beyond, and phases are blank-line separated; but `new Owner()` bypasses the factory rule for new tests, and `attribute(\"currentPage\", 1)` restates a bare literal. No documentation moves.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page",
+            "proven_by": "theOwnerListingShouldTreatPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Normalized page is used for the repository query",
+            "proven_by": "theOwnerListingShouldTreatPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Normalized page is shown as currentPage in the model",
+            "proven_by": "theOwnerListingShouldTreatPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so the requested page is never checked",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in the web adapter where the request param is bound, uses a named FIRST_PAGE constant, and threads pageNumber through both the query and addPaginationModel \u2014 a minimal, well-placed fix, though normalizing inside findPaginatedForOwnersLastName would avoid leaving both page and pageNumber live in the same scope for a future editor to confuse. The test name theOwnerListingShouldTreatPageBelowOneAsTheFirstPage reads as a specification, the ValueSource covers 0 and -3, phases are unnarrated, and asserting currentPage==1 pins the behavior rather than the implementation; but new Owner() and new PageImpl<>(...) construct production types directly instead of going behind factories, which the post-2026-07-31 rule requires. The controller comment's second clause restates the code. No visible documentation is made stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page",
+            "proven_by": "theOwnerListingShouldTreatPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-08-13-owners-page-param-r4",

@@ -27,6 +27,50 @@
     "insertions": 52,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6145,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at one seam: `FIRST_PAGE` plus `int pageToShow = Math.max(page, FIRST_PAGE)` feeds both `findPaginatedForOwnersLastName` and `addPaginationModel`, so rows and paging controls cannot diverge. But it adds a behavioral rule to `OwnerController.processFindForm` \u2014 the PRD itself tags it `REQ-OWNERSPAGEPARAM-001` \u2014 and the catalog's Web controller row plus the 'a new rule added to a controller is a fresh violation' clause put clamping below the web layer, where it would be unit-testable; hence the framework-booting slice test. The test name reads as a specification, is parameterized over 0 and -3, and the captor helper's Javadoc justifies rather than narrates; `new Owner()` bypasses the factory rule for new tests. PRD and system-design updates leave no visible stale claim.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 3,
+          "maintainability": 4,
+          "rationale": "The fix clamps at the request boundary with a named FIRST_PAGE constant and threads pageToShow into both findPaginatedForOwnersLastName and addPaginationModel, so rows and paging controls agree \u2014 right layer for input normalization, minimal diff, no duplication; the two-line comment above it edges toward narration. The test is BDD-named, parameterized over 0 and -3, four-phase with no phase comments, and names its irrelevant fixture well, but it constructs `new Owner()` and `new PageImpl<>` directly instead of behind a factory as required for tests written from 2026-07-31 on, and the ArgumentCaptor javadoc is long prose in a suite that bans narration. Docs move well (PRD requirement, anchor, Done-when bullets, system-design row), yet the retained \"ten further questions stay open\" is stale after two are added.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at the request boundary: `FIRST_PAGE` plus `int pageToShow = Math.max(page, FIRST_PAGE)` in OwnerController.processFindForm, threaded through both findPaginatedForOwnersLastName and addPaginationModel so rows and paging controls agree \u2014 no duplication, no leakage into the repository. It is still a new rule inside a controller, untestable without booting the web layer, widening the pyramid gap the principles flag. The test name follows the BDD school, is parameterized over 0 and -3, uses blank-line phases with no phase comments, and names its fixture meaningfully, but it constructs `new Owner()` directly rather than behind a factory as required for new tests, and the queriedPage() Javadoc is long narration. Docs are complete: PRD prose, anchor, two Done-when bullets, provenance carve-out, two new open questions, and the system-design component row.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 2,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-17T23:53:40+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,204 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6145,
+    "cost_usd": 0.3296,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.5,
+      "maintainability": 5.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at one seam: `FIRST_PAGE` plus `int pageToShow = Math.max(page, FIRST_PAGE)` feeds both `findPaginatedForOwnersLastName` and `addPaginationModel`, so rows and paging controls cannot diverge. But it adds a behavioral rule to `OwnerController.processFindForm` \u2014 the PRD itself tags it `REQ-OWNERSPAGEPARAM-001` \u2014 and the catalog's Web controller row plus the 'a new rule added to a controller is a fresh violation' clause put clamping below the web layer, where it would be unit-testable; hence the framework-booting slice test. The test name reads as a specification, is parameterized over 0 and -3, and the captor helper's Javadoc justifies rather than narrates; `new Owner()` bypasses the factory rule for new tests. PRD and system-design updates leave no visible stale claim.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBeforeTheFirst"
+          },
+          {
+            "condition": "Page below 1 is clamped to 1 for the paging model (currentPage)",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBeforeTheFirst"
+          },
+          {
+            "condition": "Page of 1 or above passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds two open questions to that list but leaves the count at ten in the line it rewrites."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -3 }) \u2014 no test requests a page above 1, so always serving page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "Every derived requirement remains provisional, and ten further questions stay open",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "that attribute drives the paging controls, while the rows the reader sees come from the stubbed page, so under @WebMvcTest the captured Pageable is the only place",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "This is deliberately not redundant with the currentPage model assertion",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "It is also where the defect lived \u2014 the zero-based offset page - 1 went negative for a page before the first.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 3,
-        "maintainability": 4,
-        "rationale": "The fix clamps at the request boundary with a named FIRST_PAGE constant and threads pageToShow into both findPaginatedForOwnersLastName and addPaginationModel, so rows and paging controls agree \u2014 right layer for input normalization, minimal diff, no duplication; the two-line comment above it edges toward narration. The test is BDD-named, parameterized over 0 and -3, four-phase with no phase comments, and names its irrelevant fixture well, but it constructs `new Owner()` and `new PageImpl<>` directly instead of behind a factory as required for tests written from 2026-07-31 on, and the ArgumentCaptor javadoc is long prose in a suite that bans narration. Docs move well (PRD requirement, anchor, Done-when bullets, system-design row), yet the retained \"ten further questions stay open\" is stale after two are added.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBeforeTheFirst"
+          },
+          {
+            "condition": "Page below 1 is clamped to 1 for the paging model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBeforeTheFirst"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds two open questions to that list but leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "`FIRST_PAGE = 1` stands beside `@RequestParam(defaultValue = \"1\") int page`, so the first page number is stated twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"ten further questions stay open\" while the patch adds two more open questions",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"that attribute drives the paging controls, while the rows the reader sees come from the stubbed page, so under {@code @WebMvcTest} the captured {@link Pageable} is the only place\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This is deliberately not redundant with the {@code currentPage} model assertion\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"It is also where the defect lived \u2014 the zero-based offset {@code page - 1} went negative for a page before the first.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at the request boundary: `FIRST_PAGE` plus `int pageToShow = Math.max(page, FIRST_PAGE)` in OwnerController.processFindForm, threaded through both findPaginatedForOwnersLastName and addPaginationModel so rows and paging controls agree \u2014 no duplication, no leakage into the repository. It is still a new rule inside a controller, untestable without booting the web layer, widening the pyramid gap the principles flag. The test name follows the BDD school, is parameterized over 0 and -3, uses blank-line phases with no phase comments, and names its fixture meaningfully, but it constructs `new Owner()` directly rather than behind a factory as required for new tests, and the queriedPage() Javadoc is long narration. Docs are complete: PRD prose, anchor, two Done-when bullets, provenance carve-out, two new open questions, and the system-design component row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBeforeTheFirst"
+          },
+          {
+            "condition": "Page value below 1 is clamped to 1 for the paging model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageIsBeforeTheFirst"
+          },
+          {
+            "condition": "Page value of 1 or above, such as 2, passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds two open questions to that list but leaves the count at ten in the line it rewrites."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -3 }) \u2014 no test requests page 2, so always serving page 1 would pass; ArgumentCaptor is newly imported",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "Every derived requirement remains provisional, and ten further questions stay open",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "that attribute drives the paging controls, while the rows the reader sees come from the stubbed page, so under {@code @WebMvcTest} the captured {@link Pageable} is",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "This is deliberately not redundant with the {@code currentPage} model assertion",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "It is also where the defect lived \u2014 the zero-based offset {@code page - 1} went negative for a page before the first.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 2,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 1.0,
+      "test_quality": 2.0
     }
   },
   "run": "2026-08-18-owners-page-param-r3",

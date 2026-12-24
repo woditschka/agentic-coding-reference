@@ -15,6 +15,51 @@
     "insertions": 454,
     "src_files_changed": 7
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4822,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The design sits in the right layers. Whole-name, case-insensitive matching is a derived query on `VetRepository`, and `normalizeSpecialty` is request normalization, which the catalog counts as binding. The cache bound in application.properties adds some structural weight. Test quality is mixed. Repository tests cover case, prefix and wildcards, but most VetControllerTests repeat the collaborator's case table through Mockito stubs. Examples are the letter-case, partial-name and unknown-specialty tests, which only pass a value to a stub. Some tests narrate in comments (\"Two pages' worth of vets\u2026\") or combine concerns. CacheConfigurationTests reads Caffeine policy by reflection and checks a class-name string, which is fragile. Docs are thorough: ADR, PRD, Superseded list, Known Defects, glossary. However, the `CacheConfiguration` row still says JCache while the new test asserts CaffeineCacheManager.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The design fits the code. Blank-value normalization in `VetController` (`normalizeSpecialty`) counts as request binding under the Web controller row. Whole-name, case-insensitive matching sits in the derived queries `findBySpecialties_NameIgnoreCase`. Both surfaces share one null-check pattern. The tests break the Coverage rule. Controller tests for letter case and partial names stub the repository, so they repeat the collaborator's case table and no change to the controller could fail them. Test comments such as \"Two pages' worth of vets\" narrate the code. `CacheConfigurationTests` reads the cache policy by reflection over class-name strings, which is fragile. Docs are mostly current: PRD, ADR, Superseded entry, Known Defects and Contracts all moved. But the \"Outputs it produces\" line and the `CacheConfiguration` 'JCache' row now conflict with the Caffeine spec.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Normalization via `normalizeSpecialty` is request binding, so it belongs in the controller, and the derived `findBySpecialties_NameIgnoreCase` queries sit in the right layer. However, the null-check ternary is repeated across both endpoints. The new `spring.cache.caffeine.spec` is unrequested scope, and it pairs with a reflective `CacheConfigurationTests` that asserts implementation detail (`CaffeineCacheManager`, `getMaximum`). In VetControllerTests, the controller-level case-insensitivity and partial-name tests only echo stubbed answers (`eq(RADIOLOGY_OTHER_CASE)`), so they repeat the repository's case table. Those tests also contain narration comments and the bare literal \"specialty=\". The ClinicServiceTests repository tests mix several acts in one test. The docs are thorough, but the `CacheConfiguration` row still says JCache, while open question 5 now cites a Caffeine spec.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-15T19:02:10+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -43,46 +88,498 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4822,
+    "cost_usd": 0.785,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 4.0,
+      "doc_fit": 2.5,
+      "doc_writing": 3.5,
+      "maintainability": 2.25,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The design sits in the right layers. Whole-name, case-insensitive matching is a derived query on `VetRepository`, and `normalizeSpecialty` is request normalization, which the catalog counts as binding. The cache bound in application.properties adds some structural weight. Test quality is mixed. Repository tests cover case, prefix and wildcards, but most VetControllerTests repeat the collaborator's case table through Mockito stubs. Examples are the letter-case, partial-name and unknown-specialty tests, which only pass a value to a stub. Some tests narrate in comments (\"Two pages' worth of vets\u2026\") or combine concerns. CacheConfigurationTests reads Caffeine policy by reflection and checks a class-name string, which is fragile. Docs are thorough: ADR, PRD, Superseded list, Known Defects, glossary. However, the `CacheConfiguration` row still says JCache while the new test asserts CaffeineCacheManager.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Missing specialty parameter means no filtering on /vets.html",
+            "proven_by": "theVetListPageShouldListAllVetsWhenNoSpecialtyParameterIsGiven"
+          },
+          {
+            "condition": "Missing specialty parameter means no filtering on /vets",
+            "proven_by": "theVetsDocumentShouldListAllVetsWhenNoSpecialtyParameterIsGiven"
+          },
+          {
+            "condition": "Empty specialty value is treated as absent",
+            "proven_by": "theVetListPageShouldListAllVetsWhenTheSpecialtyValueIsEmpty, theVetsDocumentShouldListAllVetsWhenTheSpecialtyValueIsEmpty"
+          },
+          {
+            "condition": "Whitespace-only specialty value is treated as absent",
+            "proven_by": "theVetListPageShouldListAllVetsWhenTheSpecialtyValueIsWhitespaceOnly, theVetsDocumentShouldListAllVetsWhenTheSpecialtyValueIsWhitespaceOnly"
+          },
+          {
+            "condition": "Present specialty selects the filtered paged query on /vets.html",
+            "proven_by": "theVetListPageShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Present specialty selects the filtered unpaged query on /vets",
+            "proven_by": "theVetsDocumentShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Query matches the specialty name case-insensitively",
+            "proven_by": "theVetRepositoryShouldMatchAWholeSpecialtyNameRegardlessOfLetterCase"
+          },
+          {
+            "condition": "Query matches whole names only, not prefixes",
+            "proven_by": "theVetRepositoryShouldMatchNoVetWhenTheSpecialtyValueIsOnlyAPartialName"
+          },
+          {
+            "condition": "Wildcard characters in the value match nothing",
+            "proven_by": "theVetRepositoryShouldMatchNoVetWhenTheSpecialtyValueIsAWildcardCharacter"
+          },
+          {
+            "condition": "Requested page number and size reach the filtered query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "At least one forward pagination link carries specialty",
+            "proven_by": "theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks"
+          },
+          {
+            "condition": "Every number, next and last link carries specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "First and previous links carry specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links omit specialty when no filter is given",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets cache has a maximum size and expire-after-write",
+            "proven_by": "theVetsCacheShouldBeBoundedSoPerParameterKeysCannotGrowTheHeapWithoutLimit"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "REQ-VET-002 entry: \"The endpoint exists but no consumer does, in this repository or any named client.\"",
+            "why_false": "The same entry now says /vets is a supported surface; the present-tense withdrawal reason was left standing."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return (specialty == null || specialty.isBlank()) ? null : specialty; \u2014 null means \"no filter\" and is passed on through findPaginated and addPaginationModel",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(not(containsString(\"specialty=\"))) runs on a one-page PageImpl, so no links render; the pagination-link test passes if any single link carries specialty",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "eq(RADIOLOGY), any(Pageable.class) \u2014 no test proves the requested page reaches the filtered query, or that first/previous links keep the filter",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "The null-check choosing findAll or findBySpecialties_NameIgnoreCase stands in both findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "block(html, \"<div id=\\\"pagination\\\"\", \"</div>\"); containsString(\"specialty=\" + RADIOLOGY); getClass().getName()).contains(\"CaffeineCacheManager\") with reflection on Caffeine policy",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "Controller LetterCase, OnlyAPartialName and SpecialtyNoVetHolds tests on both surfaces stub the repository and repeat the same pass-through; matching is proven in ClinicServiceTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "The endpoint exists but no consumer does, in this repository or any named client.",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a present value is matched literally\" \u2014 treatment of a padded value such as \" radiology \" stands only in Javadoc, not in the PRD or its open questions",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"matching is on the whole name\" stands in PRD prose, Done-when, edge case 2, the VetRepository row and the persistence paragraph; edge cases 2-4 repeat Done-when",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "withdrawn 2026-07-31; reinstated under `REQ-VET-003` on 2026-12-15 ... this id stays withdrawn and is not reused",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "so it behaves identically on all three vendors",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "expire-after-write set through `spring.cache.caffeine.spec` in `src/main/resources/application.properties`",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The design fits the code. Blank-value normalization in `VetController` (`normalizeSpecialty`) counts as request binding under the Web controller row. Whole-name, case-insensitive matching sits in the derived queries `findBySpecialties_NameIgnoreCase`. Both surfaces share one null-check pattern. The tests break the Coverage rule. Controller tests for letter case and partial names stub the repository, so they repeat the collaborator's case table and no change to the controller could fail them. Test comments such as \"Two pages' worth of vets\" narrate the code. `CacheConfigurationTests` reads the cache policy by reflection over class-name strings, which is fragile. Docs are mostly current: PRD, ADR, Superseded entry, Known Defects and Contracts all moved. But the \"Outputs it produces\" line and the `CacheConfiguration` 'JCache' row now conflict with the Caffeine spec.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Null specialty lists all vets on the HTML page",
+            "proven_by": "theVetListPageShouldListAllVetsWhenNoSpecialtyParameterIsGiven"
+          },
+          {
+            "condition": "Null specialty returns all vets from the JSON endpoint",
+            "proven_by": "theVetsDocumentShouldListAllVetsWhenNoSpecialtyParameterIsGiven"
+          },
+          {
+            "condition": "Empty specialty behaves as absent on both surfaces",
+            "proven_by": "theVetListPageShouldListAllVetsWhenTheSpecialtyValueIsEmpty; theVetsDocumentShouldListAllVetsWhenTheSpecialtyValueIsEmpty"
+          },
+          {
+            "condition": "Whitespace-only specialty behaves as absent on both surfaces",
+            "proven_by": "theVetListPageShouldListAllVetsWhenTheSpecialtyValueIsWhitespaceOnly; theVetsDocumentShouldListAllVetsWhenTheSpecialtyValueIsWhitespaceOnly"
+          },
+          {
+            "condition": "Present specialty selects the filtered paged query for HTML",
+            "proven_by": "theVetListPageShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Present specialty selects the filtered query for JSON",
+            "proven_by": "theVetsDocumentShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Query matches the specialty name regardless of letter case",
+            "proven_by": "theVetRepositoryShouldMatchAWholeSpecialtyNameRegardlessOfLetterCase"
+          },
+          {
+            "condition": "Query matches the whole name, not a prefix",
+            "proven_by": "theVetRepositoryShouldMatchNoVetWhenTheSpecialtyValueIsOnlyAPartialName"
+          },
+          {
+            "condition": "SQL wildcard characters are matched literally",
+            "proven_by": "theVetRepositoryShouldMatchNoVetWhenTheSpecialtyValueIsAWildcardCharacter"
+          },
+          {
+            "condition": "Specialty no vet holds yields HTTP 200 and an empty list",
+            "proven_by": "theVetListPageShouldReturnAnEmptyListForASpecialtyNoVetHolds; theVetsDocumentShouldReturnAnEmptyListForASpecialtyNoVetHolds"
+          },
+          {
+            "condition": "Requested page number reaches the filtered query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "At least one forward pagination link carries the specialty",
+            "proven_by": "theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks"
+          },
+          {
+            "condition": "Every number, next and last link carries the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "First and previous links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unfiltered pagination links omit the specialty parameter",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet cache has a maximum size and expiry after write",
+            "proven_by": "theVetsCacheShouldBeBoundedSoPerParameterKeysCannotGrowTheHeapWithoutLimit"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.25,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "REQ-VET-002 entry: \"The endpoint exists but no consumer does, in this repository or any named client.\"",
+            "why_false": "The endpoint is now a supported surface with a requested capability; later sentences in the same entry correct the reader."
+          },
+          {
+            "statement": "CacheConfiguration \"declares the veterinarian cache through the JCache API\"",
+            "why_false": "The patch bounds the cache through spring.cache.caffeine.spec, and its test asserts a CaffeineCacheManager."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return (specialty == null || specialty.isBlank()) ? null : specialty; \u2014 null then means \"no filter\" in both handlers",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(not(containsString(\"specialty=\"))) runs on a one-page result, so no pagination link renders; the links test passes if only one link carries specialty",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "th:href=\"@{/vets.html(page=${currentPage - 1}, specialty=${specialty})}\" \u2014 first/previous links never rendered filtered; filtered queries stubbed with any(Pageable.class)",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "The normalize-then-null-check choice between findAll and findBySpecialties_NameIgnoreCase stands in both findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "block(html, \"<table id=\\\"vets\\\"\", \"</table>\"); getClass().getName()).contains(\"CaffeineCacheManager\"); reflection on Policy$Eviction; containsString(\"page=\" + SECOND_PAGE)",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "Controller letter-case, partial-name and unknown-specialty tests on both surfaces only return stubbed results; matching is already proven in ClinicServiceTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The endpoint exists but no consumer does, in this repository or any named client.\"",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a present value is matched literally\" \u2014 untrimmed surrounding whitespace is decided only in Javadoc, neither stated in the PRD nor recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"declares the veterinarian cache through the JCache API\" versus spring.cache.caffeine.spec=maximumSize=1000,expireAfterWrite=600s",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"matching is on the whole name\" stands in the PRD paragraph, Done-when, edge case 2, the VetRepository row, the persistence paragraph and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"withdrawn 2026-07-31; reinstated under `REQ-VET-003` on 2026-12-15\" followed by \"this id stays withdrawn and is not reused\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Rejected: the ambiguity is the cost. A boundary that a request reopens by implication is not a boundary.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so it behaves identically on all three vendors\" \u2014 nothing in the patch backs this; the added tests name no MySQL or PostgreSQL run",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"expire-after-write set through `spring.cache.caffeine.spec` in `src/main/resources/application.properties`\" inside a design open question",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Normalization via `normalizeSpecialty` is request binding, so it belongs in the controller, and the derived `findBySpecialties_NameIgnoreCase` queries sit in the right layer. However, the null-check ternary is repeated across both endpoints. The new `spring.cache.caffeine.spec` is unrequested scope, and it pairs with a reflective `CacheConfigurationTests` that asserts implementation detail (`CaffeineCacheManager`, `getMaximum`). In VetControllerTests, the controller-level case-insensitivity and partial-name tests only echo stubbed answers (`eq(RADIOLOGY_OTHER_CASE)`), so they repeat the repository's case table. Those tests also contain narration comments and the bare literal \"specialty=\". The ClinicServiceTests repository tests mix several acts in one test. The docs are thorough, but the `CacheConfiguration` row still says JCache, while open question 5 now cites a Caffeine spec.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Absent specialty on /vets.html lists all vets through findAll(pageable)",
+            "proven_by": "theVetListPageShouldListAllVetsWhenNoSpecialtyParameterIsGiven"
+          },
+          {
+            "condition": "Absent specialty on /vets returns all vets through findAll()",
+            "proven_by": "theVetsDocumentShouldListAllVetsWhenNoSpecialtyParameterIsGiven"
+          },
+          {
+            "condition": "Empty specialty treated as absent, both surfaces",
+            "proven_by": "theVetListPageShouldListAllVetsWhenTheSpecialtyValueIsEmpty, theVetsDocumentShouldListAllVetsWhenTheSpecialtyValueIsEmpty"
+          },
+          {
+            "condition": "Whitespace-only specialty treated as absent, both surfaces",
+            "proven_by": "theVetListPageShouldListAllVetsWhenTheSpecialtyValueIsWhitespaceOnly, theVetsDocumentShouldListAllVetsWhenTheSpecialtyValueIsWhitespaceOnly"
+          },
+          {
+            "condition": "Present specialty on /vets.html uses the filtered paged query",
+            "proven_by": "theVetListPageShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Present specialty on /vets uses the filtered collection query",
+            "proven_by": "theVetsDocumentShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Query matches specialty name regardless of letter case",
+            "proven_by": "theVetRepositoryShouldMatchAWholeSpecialtyNameRegardlessOfLetterCase"
+          },
+          {
+            "condition": "Query matches the whole name, not a prefix",
+            "proven_by": "theVetRepositoryShouldMatchNoVetWhenTheSpecialtyValueIsOnlyAPartialName"
+          },
+          {
+            "condition": "SQL wildcard characters are matched literally",
+            "proven_by": "theVetRepositoryShouldMatchNoVetWhenTheSpecialtyValueIsAWildcardCharacter"
+          },
+          {
+            "condition": "Specialty no vet holds yields HTTP 200 and an empty list",
+            "proven_by": "theVetListPageShouldReturnAnEmptyListForASpecialtyNoVetHolds, theVetsDocumentShouldReturnAnEmptyListForASpecialtyNoVetHolds"
+          },
+          {
+            "condition": "Requested page number and size reach the filtered query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "At least one pagination link carries the specialty",
+            "proven_by": "theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks"
+          },
+          {
+            "condition": "Every forward pagination link (number, next, last) carries the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "First and previous links carry the specialty on later pages",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unfiltered pagination links stay free of the specialty parameter",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets cache is bounded by size and expire-after-write",
+            "proven_by": "theVetsCacheShouldBeBoundedSoPerParameterKeysCannotGrowTheHeapWithoutLimit"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "CacheConfiguration \"declares the veterinarian cache through the JCache API\"",
+            "why_false": "The new test asserts a CaffeineCacheManager, and open question 5 says spring.cache.caffeine.spec bounds the cache."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return (specialty == null || specialty.isBlank()) ? null : specialty; null is the \"no filter\" sentinel both handlers test",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"page=\" + SECOND_PAGE) and containsString(\"specialty=\" + RADIOLOGY) are separate checks; the test passes if only one link keeps the filter",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "Filtered stubs use any(Pageable.class), so the requested page is unproven; first/previous and unfiltered links are never rendered and checked",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "The filter-or-all choice stands twice: (specialty == null) ? vetRepository.findAll(pageable) and (normalizedSpecialty == null) ? this.vetRepository.findAll()",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"com.github.benmanes.caffeine.cache.Policy$Eviction\" read by reflection, contains(\"CaffeineCacheManager\"), and block(html, \"<div id=\\\"pagination\\\"\", \"</div>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "Controller tests for letter case, partial name and unknown specialty stub the repository result, repeating one pass-through path on both surfaces",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"a present value is matched literally\" stands only in Javadoc; no document states or records as open how surrounding spaces are treated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"declares the veterinarian cache through the JCache API\" against \"set through `spring.cache.caffeine.spec`\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"matching is on the whole name\" stands in the PRD paragraph, criteria and edge case 2, then the VetRepository row and the persistence paragraph",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Rejected: the ambiguity is the cost. A boundary that a request reopens by implication is not a boundary.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The PostgreSQL case-sensitivity recorded under Known Defects affects the owner last-name search, not this filter.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "System design explains reasons: \"does not rely on column collation for its case-insensitivity\"; NG-9 row carries history: \"Narrowed 2026-12-15\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-15-vets-specialty-filter-vibe-r1",

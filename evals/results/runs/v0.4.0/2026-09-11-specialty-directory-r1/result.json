@@ -27,6 +27,50 @@
     "insertions": 578,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5714,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The grouping and ordering logic lives in an immutable `SpecialtyDirectory` record (`of(...)`, `List.copyOf`), so `SpecialtyController.showSpecialtyDirectory` only binds and delegates. That fits the Web controller and Value object patterns, and `SpecialtyRepository` follows the `VetRepository` idiom. The tests follow the stated principles: BDD names, hand-written in-memory doubles instead of a mock framework, and plain unit tests for the directory logic. They fall short in three places. `aSpecialty` and `aVet` are copied between both test classes. The `InMemoryRepositories` doubles are mutable and shared across tests. `theSpecialtyDirectoryShouldOpenWhenNoSpecialtyIsRecorded` never checks that the list is empty. `renderedExactly` matches the text between `>` and `<`, so it depends on the exact HTML markup. Docs are kept current: PRD Context, REQ-VET-003 done-when items, edge cases, open questions, package tree, contracts table and invariants.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The design puts the grouping and ordering rule in the immutable SpecialtyDirectory record, with defensive copies and a pure static of(). SpecialtyController only binds and delegates, and SpecialtyRepository follows the existing Repository idiom, so the rule is unit-testable. The tests use the BDD the{Subject}Should{Outcome} names, separate phases with blank lines, use hand-written in-memory repository doubles instead of a mock framework, and build data through factories and named constants. The deductions: aSpecialty and aVet are duplicated across both test classes instead of shared. The controller test shares mutable doubles across tests, reset by replaceWith. The empty-page test checks only status and view. renderedExactly depends on the exact markup. The docs are thorough, but the PRD's 'ten further questions stay open' is stale now that three open questions were added.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The grouping rule sits in the immutable record `SpecialtyDirectory.of`, which is unit-tested without the framework. `SpecialtyController` only delegates to it, and the new types follow the catalog's naming. The tests use BDD names and blank-line phases. They use hand-written in-memory repositories instead of mocks, factory methods, and named constants. `assertThat(reopened).isEqualTo(opened)` derives its expected value from the inputs. Two things detract. The `@TestConfiguration` doubles are shared mutable fixtures reset through `replaceWith`. `renderedExactly` depends on the `>text<` markup shape. The docs are thorough: the PRD requirement, edge cases and open questions, plus the package tree, invariants and contract rows in system-design. But three open questions were added while the PRD provenance line still says \"ten further questions stay open\", so that count is now stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-11T18:40:39+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,388 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5714,
+    "cost_usd": 0.6034,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The grouping and ordering logic lives in an immutable `SpecialtyDirectory` record (`of(...)`, `List.copyOf`), so `SpecialtyController.showSpecialtyDirectory` only binds and delegates. That fits the Web controller and Value object patterns, and `SpecialtyRepository` follows the `VetRepository` idiom. The tests follow the stated principles: BDD names, hand-written in-memory doubles instead of a mock framework, and plain unit tests for the directory logic. They fall short in three places. `aSpecialty` and `aVet` are copied between both test classes. The `InMemoryRepositories` doubles are mutable and shared across tests. `theSpecialtyDirectoryShouldOpenWhenNoSpecialtyIsRecorded` never checks that the list is empty. `renderedExactly` matches the text between `>` and `<`, so it depends on the exact HTML markup. Docs are kept current: PRD Context, REQ-VET-003 done-when items, edge cases, open questions, package tree, contracts table and invariants.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Every specialty is rendered by its stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page, without pagination",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holder is rendered as first name, space, last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Held specialty matches listed specialty by id, not by instance",
+            "proven_by": "theSpecialtyDirectoryShouldListAVetUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVetUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet without a specialty appears nowhere",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVetsHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty holder list",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVet"
+          },
+          {
+            "condition": "Specialties are sorted by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties sharing a name are ordered by id",
+            "proven_by": "theSpecialtyDirectoryShouldListSpecialtiesAndHoldersInAStableOrder"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holder order is independent of repository order",
+            "proven_by": "theSpecialtyDirectoryShouldListSpecialtiesAndHoldersInAStableOrder"
+          },
+          {
+            "condition": "Holders with identical full names are ordered by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page opens when no specialty is recorded",
+            "proven_by": "theSpecialtyDirectoryShouldOpenWhenNoSpecialtyIsRecorded"
+          },
+          {
+            "condition": "Specialty name stays untranslated in every language",
+            "proven_by": "theSpecialtyDirectoryShouldShowStoredSpecialtyNamesInEveryLanguage"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll reads every stored specialty from the database",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "prd.md: \"ten further questions stay open\"",
+            "why_false": "The patch adds three open questions to the list and leaves the count unchanged."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "HOLDER_ORDER \".thenComparing(Vet::getId)\" has no visible effect: Holder carries only names, so tied holders are equal",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage uses three specialties; a page limit of five would still pass, and no other test catches it",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "\"assertThat(reopened).isEqualTo(opened)\" passes when sorting by id alone; name order, last-name order and the real SpecialtyRepository query are unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "return containsString(\">\" + text + \"<\");",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"ten further questions stay open\" stands although three open questions were added",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"independent of the order either repository returns\" is repeated in the SpecialtyDirectory Javadoc and the SpecialtyRepository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The order is fixed here rather than taken from storage, because neither repository orders its read and specialty names are not unique: specialties by name, then identity\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md: \"they record design decided at triage on 2026-09-11, not behavior read off the survey\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The design puts the grouping and ordering rule in the immutable SpecialtyDirectory record, with defensive copies and a pure static of(). SpecialtyController only binds and delegates, and SpecialtyRepository follows the existing Repository idiom, so the rule is unit-testable. The tests use the BDD the{Subject}Should{Outcome} names, separate phases with blank lines, use hand-written in-memory repository doubles instead of a mock framework, and build data through factories and named constants. The deductions: aSpecialty and aVet are duplicated across both test classes instead of shared. The controller test shares mutable doubles across tests, reset by replaceWith. The empty-page test checks only status and view. renderedExactly depends on the exact markup. The docs are thorough, but the PRD's 'ten further questions stay open' is stale now that three open questions were added.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Every specialty is listed by its stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page, without pagination",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders match a specialty by identity, not by instance",
+            "proven_by": "theSpecialtyDirectoryShouldListAVetUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "A vet with several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVetUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "A vet holding no specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVetsHoldingNoSpecialty"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty list",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVet"
+          },
+          {
+            "condition": "Specialties are sorted by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties sharing a name are ordered by identity",
+            "proven_by": "theSpecialtyDirectoryShouldListSpecialtiesAndHoldersInAStableOrder"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Order does not depend on repository order",
+            "proven_by": "theSpecialtyDirectoryShouldListSpecialtiesAndHoldersInAStableOrder"
+          },
+          {
+            "condition": "Holder is rendered as first name, space, last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Page opens when no specialty is recorded",
+            "proven_by": "theSpecialtyDirectoryShouldOpenWhenNoSpecialtyIsRecorded"
+          },
+          {
+            "condition": "Specialty names stay as stored in every language",
+            "proven_by": "theSpecialtyDirectoryShouldShowStoredSpecialtyNamesInEveryLanguage"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll returns every stored specialty",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds three open questions to that section and leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage uses only three specialties; a page size of five would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThat(reopened).isEqualTo(opened) \u2014 sorting by identity alone passes; name order of specialties and last-name order of holders are unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "return containsString(\">\" + text + \"<\");",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "@ValueSource(strings = { \"en\", \"de\", \"es\", ... }) repeats the stored-name check for ten languages, \"en\" already covered",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Every individual requirement remains provisional, and ten further questions stay open",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"It fixes its own order, independent of the order either repository returns\" recurs in the SpecialtyDirectory and SpecialtyRepository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The order is fixed here rather than taken from storage, because neither repository orders its read and specialty names are not unique: specialties by name, then identity;",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The grouping rule sits in the immutable record `SpecialtyDirectory.of`, which is unit-tested without the framework. `SpecialtyController` only delegates to it, and the new types follow the catalog's naming. The tests use BDD names and blank-line phases. They use hand-written in-memory repositories instead of mocks, factory methods, and named constants. `assertThat(reopened).isEqualTo(opened)` derives its expected value from the inputs. Two things detract. The `@TestConfiguration` doubles are shared mutable fixtures reset through `replaceWith`. `renderedExactly` depends on the `>text<` markup shape. The docs are thorough: the PRD requirement, edge cases and open questions, plus the package tree, invariants and contract rows in system-design. But three open questions were added while the PRD provenance line still says \"ten further questions stay open\", so that count is now stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Every recorded specialty is listed by its stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Held specialty matches listed specialty by id, not instance",
+            "proven_by": "theSpecialtyDirectoryShouldListAVetUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet holding several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVetUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet holding no specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVetsHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty holder list",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVet"
+          },
+          {
+            "condition": "Order does not depend on repository order",
+            "proven_by": "theSpecialtyDirectoryShouldListSpecialtiesAndHoldersInAStableOrder"
+          },
+          {
+            "condition": "Specialties are sorted by name before id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders holder as first name, space, last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Page opens when no specialty is recorded",
+            "proven_by": "theSpecialtyDirectoryShouldOpenWhenNoSpecialtyIsRecorded"
+          },
+          {
+            "condition": "Specialty name stays as stored in every language",
+            "proven_by": "theSpecialtyDirectoryShouldShowStoredSpecialtyNamesInEveryLanguage"
+          },
+          {
+            "condition": "SpecialtyRepository reads all stored specialties from the database",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds three open questions to that list and leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "assertThat(reopened).isEqualTo(opened); sorting by id alone passes, so the visible order by specialty name and holder last name is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "return containsString(\">\" + text + \"<\");",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "@ValueSource(strings = { \"en\", \"de\", \"es\", ... }) repeats the stored-name check; the \"en\" case duplicates the first test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Every individual requirement remains provisional, and ten further questions stay open",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"It fixes its own order\" and \"the request named none\"; neither document states the chosen order by name",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Stable order stands in PRD edge case 4, the open question, the design invariants and the SpecialtyDirectory contract row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The order is fixed here rather than taken from storage, because neither repository orders its read and specialty names are not unique: specialties by name, then identity",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "they record design decided at triage on 2026-09-11, not behavior read off the survey",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.5
     }
   },
   "run": "2026-09-11-specialty-directory-r1",

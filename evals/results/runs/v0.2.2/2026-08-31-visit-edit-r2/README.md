@@ -63,28 +63,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.5) | 2.75 (±0.25) | 2.25 (±0) | 2.5 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.61. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.55. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.5
 
-> The correction path reuses  loadPetWithVisit  with an optional  visitId  and resolves the visit by traversing  pet.getVisits()  (findVisit), keeping the aggregate boundary intact; the date rule is extracted to  rejectIfDateNotInFuture  and reused rather than duplicated, so no new controller rule appears. The hard-coded flash string "Your visit has been corrected" repeats the existing untranslated pattern. Tests are behavior-named, built behind  aBookedVisit / aPetHolding / anOwnerOf  factories, and assert in-place correction plus  hasSize(1) ; weaknesses are bare  LocalDate.now().plusDays(14)  literals in three tests, exception-message assertions coupling to wording, and no test for the PRD done-when "offers no way into the correction". Docs move everywhere the change touches: new ADR, NG-5 narrowed, REQ-VIS-003, contracts, threat model, vocabulary.
+> - **design-fit · placement 2** — private void rejectIfDateNotInFuture(Visit visit, BindingResult result) in VisitController now also decides the correction rule
+> - **design-fit · model 2** — for (Visit visit : pet.getVisits()) { if (visitId.equals(visit.getId())) — controller finds the child and binding changes it, bypassing Owner
+> - **design-fit · boundaries 2** — returns the visit already held by the pet, so binding mutates the stored visit in place
+> - **test-quality · proof 2** — theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet uses UNRELATED_VISIT_ID = 99, which no pet holds; an owner-wide lookup would still pass
+> - **test-quality · gaps 2** — Unproven: flash message "Your visit has been corrected", a date before today, and "offers no way into the correction of any visit"
+> - **maintainability · one-place 1** — processVisitCorrectionForm repeats the check, hasErrors, save and redirect flow and the literal "pets/createOrUpdateVisitForm"
+> - **maintainability · surprise 2** — loadPetWithVisit either adds a new visit or returns a stored one; "Binding therefore corrects it in place" is explained only by comment
+> - **maintainability · test-coupling 1** — .hasMessageContaining("Pet with id " + UNRELATED_PET_ID + " not found for owner with id " + TEST_OWNER_ID)
+> - **maintainability · test-weight 1** — aPastVisitShouldBeCorrectableOnlyByMovingItsDateIntoTheFuture largely repeats the successful correction test
+> - **doc-fit · contradiction 2** — Owner  ... "is the entry point for adding a visit to one of them or correcting one", yet Owner has no such operation
+> - **doc-fit · noise 2** — "reached by addressing the visit directly" recurs in PRD prose, acceptance criterion and open question, and in ADR Decision and Consequences
+> - **doc-writing · clear 1** — The sample no longer corrects forward only for owners and pets: one visit field pair is now correctable in place.
+> - **doc-writing · concise 1** — The row is therefore reopened by the owner, not by the request.
+> - **doc-writing · right-level 1** — Glossary: "replaces those details in place (owner decision 2026-08-31)"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.25 · doc-writing 3.5
 
-> The edit path reuses  loadPetWithVisit  with an optional  visitId  and resolves the visit by traversing the aggregate root ( findVisit ), so no second record appears and no new repository or rule is introduced — the date check is extracted to  rejectIfDateNotInFuture  and shared rather than duplicated. A fresh hard-coded user-facing string, "Your visit has been corrected", follows existing style but repeats the REQ-LANG-002 gap. Tests are BDD-named, construction sits behind  aBookedVisit / aPetHolding / anOwnerOf , and constants are tiered; weaker points are bare inline  plusDays(14)  literals,  hasProperty  field-picking instead of whole-object comparison,  should().save(...)  interaction assertions, and no test for the documented "offers no way into the correction" clause. Documentation is thorough: new ADR, superseded status, PRD NG-5 narrowing, REQ-VIS-003, contracts, threat row, vocabulary.
+> - **design-fit · placement 2** — private void rejectIfDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · boundaries 2** — returns the visit already held by the pet, so binding mutates the stored visit in place
+> - **test-quality · proof 1** — aPastVisitShouldBeCorrectableOnlyByMovingItsDateIntoTheFuture submits only a future date; the "only" side is never exercised there
+> - **test-quality · gaps 2** — No test covers the flash "Your visit has been corrected", a missing or malformed correction date, or the owner's record offering no link
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated in the new GET and POST handlers beside the existing booking handlers
+> - **maintainability · surprise 2** — loadPetWithVisit: "With no visitId in the path this serves the booking form... With a visitId it serves the correction form"
+> - **maintainability · test-coupling 1** — .hasMessageContaining("Pet with id " + UNRELATED_PET_ID + " not found for owner with id " + TEST_OWNER_ID)
+> - **maintainability · test-weight 1** — aPastVisitShouldBeCorrectableOnlyByMovingItsDateIntoTheFuture repeats the successful date change already proven by theVisitCorrectionShouldChangeTheVisitAndReturnToTheOwnerRecord
+> - **doc-fit · missing 1** — "then that visit is changed and the owner's record is shown" omits the confirmation message the code adds
+> - **doc-fit · contradiction 2** — Owner row: "is the entry point for adding a visit to one of them or correcting one", but Owner has no such operation
+> - **doc-fit · noise 2** — "offers no way into the correction" stands in PRD prose, done-when and open question, and in the ADR's decision and consequences
+> - **doc-writing · clear 1** — The sample no longer corrects forward only for owners and pets: one visit field pair is now correctable in place.
+> - **doc-writing · concise 1** — Binding therefore corrects it in place and the pet's visit count is unchanged.
+> - **doc-writing · right-level 1** — PRD: "NG-5 was then narrowed on 2026-08-31"; glossary: "(owner decision 2026-08-31)"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.5
 
-> The correction reuses  loadPetWithVisit  with an optional  visitId , resolving the visit by traversal from the owner aggregate ( findVisit ), so binding mutates the stored visit in place — right seam, no duplicate route logic, and the date rule is extracted ( rejectIfDateNotInFuture ) rather than added anew. Debt:  findVisit 's loop belongs on  Pet  as aggregate child lookup, and the new flash literal "Your visit has been corrected" hard-codes user-facing text that REQ-LANG-002 forbids. Tests are behavior-named, factory-built ( aBookedVisit ,  aPetHolding ), and use named tiers ( SOME_DESCRIPTION ), but the PRD's own done-when "the owner's record offers no way into the correction" is untested, and refusal tests assert on exception message text. Documentation is thorough: new ADR, old ADR/README status, PRD, contracts, threat model, vocabulary.
+> - **design-fit · placement 2** — private void rejectIfDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also governing corrections
+> - **design-fit · boundaries 2** — returns the visit already held by the pet, so binding mutates the stored visit in place
+> - **test-quality · proof 1** — aPastVisitShouldBeCorrectableOnlyByMovingItsDateIntoTheFuture submits only a future date; the 'only' side is never exercised there
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...): no test submits a correction without a date; the correction flash message is also unproven
+> - **maintainability · one-place 1** — processVisitCorrectionForm repeats the reject, hasErrors, return "pets/createOrUpdateVisitForm", save, flash and redirect sequence of processNewVisitForm
+> - **maintainability · surprise 2** — loadPetWithVisit: 'With no visitId ... a fresh visit is added'; 'With a visitId it ... returns the visit already held by the pet'
+> - **maintainability · test-coupling 1** — .hasMessageContaining("Visit with id " + UNRELATED_VISIT_ID + " not found")
+> - **maintainability · test-weight 1** — aPastVisitShouldBeCorrectableOnlyByMovingItsDateIntoTheFuture repeats the success path of theVisitCorrectionShouldChangeTheVisitAndReturnToTheOwnerRecord
+> - **doc-fit · contradiction 2** — Owner  ... is the entry point for adding a visit to one of them or correcting one
+> - **doc-fit · noise 2** — 'offers no way into the correction' stands in the PRD paragraph, Done-when and open question, and in the ADR Decision and Consequences
+> - **doc-writing · clear 1** — The sample no longer corrects forward only for owners and pets: one visit field pair is now correctable in place.
+> - **doc-writing · concise 1** — Binding therefore corrects it in place and the pet's visit count is unchanged. (repeats the loadPetWithVisit Javadoc)
+> - **doc-writing · right-level 1** — Glossary entry: 'replaces those details in place (owner decision 2026-08-31)'
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

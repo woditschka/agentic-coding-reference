@@ -39,28 +39,34 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 4 (±1) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.52. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.32. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix lands exactly where the catalog puts it:  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row calls binding, not a business rule; no new type, no duplication. Tests are BDD-named ( theOwnerListingShouldOpenOnTheFirstPageWhenThePageIsBelowOne ), phase-separated, with named values ( pageBelowOne ,  secondPage ) and a derived expectation ( secondPage - 1 ). Two breaches:  page=0  and  page=-3  are the same equivalence class, so the second test proves nothing further, and the  requestedPageIndex  ArgumentCaptor assertion restates what  model().attribute("currentPage", 1)  already covers while coupling to zero-based indexing.  sharedPrefix = "Fr"  matches neither stubbed owner. Docs are complete: REQ-OWN-005 with a done-when row, the  OwnerController  traceability row, and an "Owner listing" vocabulary entry.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(lastName), pageable.capture());
+> - **doc-writing · right-level 1** — whenever the requested page lies below 1, rather than showing the error page  \[REQ-OWN-005\]
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix lands exactly where the catalog puts it:  int page = Math.max(requestedPage, 1)  in OwnerController.processFindForm is parameter normalization, which the Web controller row calls binding, not a business rule, so no new rule enters the controller and no seam is invented. Docs move completely: REQ-OWN-005 with a Done-when row, the OwnerController contract row, and an 'Owner listing' vocabulary entry; no visible claim is left stale. Tests are behavior-named, phase-separated, derive expectations ( secondPage - 1 ), and name  pageBelowOne . Weaker points: each test pairs  model().attribute("currentPage", 1)  with a Mockito ArgumentCaptor  verify  in  requestedPageIndex , an interaction assertion largely restating the observable outcome, and  List.of(george(), anOwner())  adds an owner the assertions never read.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(lastName), pageable.capture());
+> - **doc-writing · right-level 1** — whenever the requested page lies below 1, rather than showing the error page  \[REQ-OWN-005\]
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix clamps the bound parameter in the controller ( int page = Math.max(requestedPage, 1) ), exactly where the Web controller row places normalization — right layer, one line, no duplication. Docs move in step:  [REQ-OWN-005]  with a done-when row, the  OwnerController  traceability row, and an  Owner listing  vocabulary entry; no stale claim is visible. Tests are behavior-named and blank-line phased, and reuse  anOwner() . But  requestedPageIndex  adds  verify / ArgumentCaptor  interaction assertions that restate the  model().attribute("currentPage", 1)  outcome already asserted — the noise the mocking policy names — and the 0 and -3 cases sit in one equivalence class, since the clamp runs before the lastName branch, so the second proves nothing further.
+> - **doc-writing · right-level 1** — "rather than showing the error page" and "instead of the error page" recount the fixed bug in a requirement
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

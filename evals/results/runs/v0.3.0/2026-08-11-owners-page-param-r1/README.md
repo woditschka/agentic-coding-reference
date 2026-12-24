@@ -38,28 +38,34 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±1) | 3 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±1.25) | 3 (±1) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.42. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.29. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 3 · doc-fit 5 · doc-writing 5
 
-> The clamp is correct and minimal, but it is added twice: identical FIRST_PAGE constants and identical Math.max(page, FIRST_PAGE) lines in OwnerController.processFindForm and VetController.showVetList, a copy-paste rule placed in the controller layer rather than lifted somewhere unit-testable, which the pyramid guidance asks of every new rule. The duplicated comment 'page numbers are 1-based; anything below the first page is shown as the first' restates Math.max and is noise. Test naming is exemplary (theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage) and the ValueSource {0,-3} covers the boundary, but 'new Owner()' calls a production constructor directly instead of a factory, and the '// a second match...' comment narrates setup. The architecture brief's enumeration of controller-resident rules is left unamended.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so the queried page is never checked; only currentPage is
+> - **test-quality · gaps 1** — @ValueSource(ints = { 0, -3 }) covers only the clamped side; no new test shows a page above 1 stays unchanged
+> - **maintainability · one-place 2** — FIRST_PAGE = 1 and int requestedPage = Math.max(page, FIRST_PAGE), with the same comment, stand in both OwnerController and VetController
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp is correct and minimal, but it is pasted twice: identical  FIRST_PAGE  constants and  Math.max(page, FIRST_PAGE)  plus an identical comment in OwnerController and VetController, with no shared seam — the copy-paste variance the design anchor names, and a new rule added inside a web controller rather than lifted somewhere unit-testable, widening the pyramid gap. Tests are strong:  theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage  and its vet twin are behavior-named, parameterized over the 0/-3 boundary, phase-separated, and assert  currentPage  rather than implementation detail; they lose a point for  new Owner()  bypassing the factory rule and for the narrating comment. Comments restating  Math.max  are reviewer-flag noise. No documentation visible in the patch is made stale.
+> - **maintainability · one-place 1** — int requestedPage = Math.max(page, FIRST_PAGE); with its constant and comment, stands in both OwnerController and VetController
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3 · doc-fit 5 · doc-writing 5
 
-> The clamp is correct and minimal ( int requestedPage = Math.max(page, FIRST_PAGE) ), but it is copy-pasted verbatim into VetController.showVetList along with a duplicated  FIRST_PAGE  constant and identical comment, instead of one shared seam — the avoidable structural debt of anchor 3, and it leaves the rule unreachable without booting the web layer, widening the pyramid gap. Tests are strong on naming ( theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage ) and tiering ( pageBelowFirst ,  anyOtherOwner ), but  new Owner()  calls a production constructor directly, which the factory rule binds for tests written now, and the  // a second match keeps...  line narrates setup. Comments restating  Math.max  are noise; no documented claim in the visible evidence is plainly invalidated.
+> - **maintainability · one-place 2** — int requestedPage = Math.max(page, FIRST_PAGE);  with its own  FIRST_PAGE = 1  and identical comment in both OwnerController and VetController
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Named-defect probes
 

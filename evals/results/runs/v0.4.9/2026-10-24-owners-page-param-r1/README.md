@@ -38,28 +38,34 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 5 (±0) | 5 (±0) | 4 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.42. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.28. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix sits exactly where the catalog puts it:  int page = Math.max(requestedPage, 1)  in OwnerController.processFindForm is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule; the explicit  name = "page"  keeps the renamed binding correct, and  requestedPage / page  read honestly. Docs move with it — REQ-OWN-005 gets an anchor, prose, and a done-when row in prd.md, and the OwnerController row in system-design.md gains the requirement; no stale visible claim survives. The test is behavior-named and phase-structured, but constructs  new Owner()  directly instead of an anonymous factory, leaves the bare  0  in  pageable.getPageNumber() == 0  as a mystery literal, and the  verify(...argThat(...))  asserts repository-call detail already implied by the  currentPage  assertion.
+> - **test-quality · readable 1** — argThat(pageable -> pageable.getPageNumber() == 0) stands unexplained beside FIRST_PAGE = 1
+> - **doc-writing · concise 1** — then the first page of the list is shown rather than the error page
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix sits exactly where the catalog puts it:  int page = Math.max(requestedPage, 1)  in  processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule; the explicit  name = "page"  with a renamed  requestedPage  reads naturally and adds no duplication. Docs move in step —  REQ-OWN-005  with anchor, prose, and a done-when line in prd.md, plus the  OwnerController  Implements column in system-design.md; no stale claim visible survives. The test is well named and phase-structured with  FIRST_PAGE , but  new Owner()  bypasses the factory the principles require for new tests, the second owner is unexplained scaffolding, and  argThat(pageable -> pageable.getPageNumber() == 0)  asserts repository-call detail already covered by the  currentPage  model assertion.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -1 }) — no page above 1 is tested, so always using page 1 would pass
+> - **doc-writing · concise 1** — shows the first page of the owner list, not the error page
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix clamps the bound parameter in  OwnerController.processFindForm  ( int page = Math.max(requestedPage, 1) ), which the Web controller row explicitly classes as binding/normalization, not a business rule — right layer, no duplication, and  requestedPage  vs  page  reads clearly. Docs move with it:  REQ-OWN-005  gains an anchor, prose, and a Done-when bullet, and the  OwnerController  traceability row lists it; no stale claim visible in the evidence survives. The test is behavior-named, blank-line phased, parameterized over {0, -1}, and uses  FIRST_PAGE , but calls the production constructor  new Owner()  instead of a factory alongside  george() , leaves  twoOwners  unmotivated, and the  verify(..., argThat(pageable -> pageable.getPageNumber() == 0))  asserts repository interaction detail already covered by the  currentPage  model assertion.
+> - **test-quality · readable 1** — argThat(pageable -> pageable.getPageNumber() == 0) stands unexplained beside FIRST_PAGE = 1
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

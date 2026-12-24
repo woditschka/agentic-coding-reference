@@ -69,28 +69,53 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 4 (±1.25) | 2.5 (±0.25) | 3.75 (±0) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.53. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.65. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 4 · maintainability 2.5 · doc-fit 3.75 · doc-writing 4
 
-> The matching rule sits on the entity as package-private  Vet.hasSpecialty , and  VetController  only binds the parameter and filters, which fits the catalog. Two things cost design and maintainability points. The controller hand-pages matches with  skip/limit  and  new PageImpl , and  selectedSpecialty  is a list ( List.of()  vs  List.of(specialty) ) only so the template drops the parameter, which is obscure. The old JSON comment also survives. The tests swap Mockito for a hand-written  VetRepository  double and use BDD names and named constants. But  VetSpecialtyTests  borrows  VetControllerTests.helen() ,  theFilteredDirectoryShouldKeepAllSpecialtiesInNameOrder  re-tests Vet's own sorting, and the regex pagination-link test is heavy. The PRD, a new ADR plus its index row, the superseded entry, the Contracts rows, the overview and the known-defects table all moved together, so no visible claim is left stale.
+> - **design-fit · placement 1** — var content = matches.stream().skip(pageable.getOffset()).limit(pageSize).toList();
+> - **test-quality · readable 1** — VetSpecialtyTests: var vet = VetControllerTests.helen(); the specialties that decide the result are defined in another class
+> - **maintainability · one-place 2** — specialty.isBlank() decides 'no filter' separately in showVetList, findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — model.addAttribute("selectedSpecialty", specialty.isBlank() ? List.of() : List.of(specialty)); a singular name holds a list to drop the link parameter
+> - **maintainability · test-coupling 1** — var unfilteredNextPage = "/vets.html?page=2\""; matched as raw markup text including the closing quote
+> - **doc-fit · missing 1** — "' radiology ', false" is decided and tested, but no document states that padded values are not trimmed or records the open question
+> - **doc-fit · noise 1** — NG-9 narrowing stands in the ADR, the PRD table row and the PRD note: "permits filtering the veterinarian directory by a displayed attribute"
+> - **doc-writing · clear 1** — Persisted veterinarian with specialties sorted for display and whole-name matching independent of case
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 3.75 · doc-writing 3.75
 
-> The matching rule sits on the entity as a domain predicate,  Vet.hasSpecialty , and the controller only binds the blank-value case and selects the response. That fits the Web controller row. Some debt remains:  findPaginated  pages by hand with  PageImpl , and the  selectedSpecialty  single-element-List trick, which drops the parameter from links when it is blank, carries no explanation. Tests use BDD names and a hand-written  @TestBean  double, and  hasSpecialty  gets its own unit suite. However, the page literals "3"/"4" and the six expected link pages hide a coupling to the controller's page size of 5, and the  CsvSource  rows are bare literals. Docs are thorough: new ADR, ADR index, NG-9 row, REQ-VET-003, Superseded entry, contracts table, and the removed known-defect row.
+> - **test-quality · gaps 2** — .limit(pageSize) on filtered matches: only pages 3 and 4 have their content asserted, so removing the limit passes every test
+> - **test-quality · readable 1** — var vet = VetControllerTests.helen(); the specialties that decide the match are set in another class
+> - **maintainability · one-place 2** — specialty.isBlank() decides 'no filter' separately in showVetList, findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — model.addAttribute("selectedSpecialty", specialty.isBlank() ? List.of() : List.of(specialty)): singular name holds a list to drop the URL parameter
+> - **doc-fit · missing 1** — "' radiology ', false": the choice not to trim surrounding whitespace is tested but stated in no document or open question
+> - **doc-fit · noise 1** — "A prefix alone does not match a longer specialty name." repeats "matches the full name", also stated in the ADR
+> - **doc-writing · clear 1** — The decision permits other displayed attributes as a category. Specialty is the only requested filter.
+> - **doc-writing · right-level 1** — permits filtering the veterinarian directory by a displayed attribute (narrowed 2026-12-19)
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 4 · maintainability 2.5 · doc-fit 3.75 · doc-writing 4
 
-> The matching rule sits in the right place:  Vet.hasSpecialty  is a package-private domain method. The controller, however, pages in memory with  skip/limit  and  new PageImpl\<> , which adds structural debt where a repository query would fit. Passing  selectedSpecialty  as  List.of() / List.of(specialty)  to make Thymeleaf drop the parameter is an unexplained trick, and  isBlank()  is checked in two separate places. The tests replace  @MockitoBean  with a hand-written  @TestBean  double, follow the  the…Should…  naming, and add a unit test for  hasSpecialty . Weak points:  VetSpecialtyTests  is a second top-level class that borrows  VetControllerTests.helen() , the link test parses links with a regex, and it reads  vetList[0]  by index. The docs (PRD, ADR, its index, system-design contracts, I/O and defects) are all brought up to date consistently.
+> - **design-fit · placement 1** — matches.stream().skip(pageable.getOffset()).limit(pageSize).toList(); return new PageImpl\<>(content, pageable, matches.size()) in VetController
+> - **test-quality · readable 1** — var vet = VetControllerTests.helen(); the specialties that decide the match are defined in another test class
+> - **maintainability · one-place 2** — specialty.isBlank() decides 'no filter' separately in showVetList, findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — model.addAttribute("selectedSpecialty", specialty.isBlank() ? List.of() : List.of(specialty)); unexplained list trick to drop the link parameter
+> - **maintainability · test-coupling 1** — var unfilteredNextPage = "/vets.html?page=2\""; matched as raw markup text, closing quote included
+> - **doc-fit · missing 1** — "' radiology ', false": the untrimmed-value choice is tested, but neither a requirement nor an open question records it
+> - **doc-fit · noise 1** — "A prefix alone does not match a longer specialty name." repeats "matches the full name", the ADR decision and the Vet row
+> - **doc-writing · clear 1** — "The decision permits other displayed attributes as a category. Specialty is the only requested filter."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

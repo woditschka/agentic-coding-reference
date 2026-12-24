@@ -69,28 +69,50 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0) | 4 (±0.25) | 3.75 (±0.5) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.53. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.72. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The filter is normalized in the controller as binding ( specialtyFilter  uses  StringUtils::hasText ), which the Web controller row explicitly allows. Matching sits in derived queries ( findDistinctBySpecialtiesNameIgnoreCase ) in VetRepository, and filtered results stay uncached on purpose. Tests follow the  the{Subject}Should{Outcome}  naming and use named constants. A  @DataJpaTest  covers the case, partial-name and 'none' classes. However, the web tests rely on Mockito stubs (tolerated, not preferred), use bare literals such as "Ear & Nose", and copy the hard-coded  /vets.html?page=%d  link format. The template's  filterQuery  string building is slightly fiddly. Docs are thorough: an NG-9 ADR, the PRD preamble and row, a fresh REQ-VET-004 with VET-002 kept withdrawn, the contracts table, the removed Known Defect and the cache note.
+> - **test-quality · proof 2** — theUnfilteredDirectoryPageShouldListEveryVeterinarianAPageAtATime stubs any(Pageable.class) and asserts only the full list; paging could break unnoticed
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(SPECIALTY_FILTER), any(Pageable.class)): no test proves the requested page reaches the filtered query
+> - **maintainability · test-coupling 1** — FILTERED_PAGE_LINK = PAGE_LINK + "&amp;specialty=%s" and "page=\\d+\"" match raw markup, parameter order and escaping as text
+> - **doc-fit · noise 1** — "filtered results are not", "filtered pages bypass it", "a filtered list bypasses it": the cache bypass is stated three times in system-design.md
+> - **doc-writing · clear 1** — "The directory is published in two forms, a page read a page at a time and the machine-readable veterinarian list."
+> - **doc-writing · concise 1** — "The decision says nothing about pets or visits beyond leaving their part of the row unchanged."
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 4
 
-> The design fits the existing structure. Matching is pushed into derived repository queries ( findDistinctBySpecialtiesNameIgnoreCase , paged and unpaged), and they stay uncached on purpose. The controller only normalizes binding through one shared  specialtyFilter  helper, which the Web controller row allows. The tests follow the stated principles well: names use  the…Should… , there is a real  @DataJpaTest  for the matching rule, and the controller covers one representative path per decision. Weak spots remain: bare literals such as  "Ear & Nose" ,  "surg" ,  "cardiology"  and  "listVets" , a  SPECIALTY  constant that mirrors the parameter name, and existing Mockito stubs. In the template,  filterQuery  string concatenation is workable but rough. The docs are thorough: a non-goal ADR, the PRD NG-9 row and preamble, REQ-VET-003/004, the Superseded entry, Contracts, Known Defects, Scale and Load, and glossary terms.
+> - **test-quality · proof 2** — theUnfilteredDirectoryPageShouldListEveryVeterinarianAPageAtATime: stub uses findAll(any(Pageable.class)), so broken paging still passes
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(SPECIALTY_FILTER), any(Pageable.class)): no test proves the requested page reaches the filtered query
+> - **maintainability · surprise 1** — th:with="filterQuery=${specialty == null ? '' : '&specialty=' + #uris.escapeQueryParam(specialty)}" hand-builds and escapes a query fragment without explanation
+> - **maintainability · test-coupling 1** — PAGE_LINK_ENDING_WITHOUT_FILTER = "page=\\d+\"" and "&amp;specialty=%s" match rendered markup as text
+> - **doc-fit · contradiction 1** — One database query returning every matching veterinarian with its specialties
+> - **doc-fit · noise 1** — "filtered results are not", "filtered pages bypass it", "a filtered list bypasses it": the cache bypass stands in three system-design places
+> - **doc-writing · concise 1** — The decision says nothing about pets or visits beyond leaving their part of the row unchanged.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 3.5 · doc-writing 3.75
 
-> Filtering goes through derived queries in VetRepository (findDistinctBySpecialtiesNameIgnoreCase). The controller keeps only blank-to-absent normalization (specialtyFilter via StringUtils::hasText), which the principles count as binding, so the layering fits. The tests use BDD names and cover blank, empty, encoded and pagination-link cases. Weak spots: framework stubs in VetControllerTests, constants that look meaningful but are not needed (SPECIALTY, PAGE, JAMES_ID), and mystery literals in the encode test and the @ValueSource strings. The javadoc on specialtyFilter restates its code. The docs are thorough: NG-9 is narrowed with an ADR, REQ-VET-004 is new, the REQ-VET-002 entry is updated, the known-defect row is removed, and the Contracts and Vets rows, threat model, glossary and cache open question are all updated.
+> - **test-quality · proof 2** — theUnfilteredDirectoryPageShouldListEveryVeterinarianAPageAtATime: findAll(any(Pageable.class)) is stubbed with one full page, so broken paging still passes
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(SPECIALTY_FILTER), any(Pageable.class)): no test proves the requested page number or size reaches the filtered query
+> - **maintainability · test-coupling 1** — FILTERED_PAGE_LINK = PAGE_LINK + "&amp;specialty=%s"; PAGE_LINK_ENDING_WITHOUT_FILTER = "page=\\d+\"" match raw markup as text
+> - **doc-fit · missing 1** — "A specialty filter query parameter on both veterinarian directory routes": the URL contract's parameter name  specialty  is never stated in the documents
+> - **doc-fit · contradiction 1** — "One database query returning every matching veterinarian with its specialties", while the derived query has no fetch join
+> - **doc-fit · noise 1** — "filtered results are not" cached, "filtered pages bypass it", "a filtered list bypasses it": the same caching fact in the contract row and both load rows
+> - **doc-writing · clear 1** — "NG-9 leaves the open provenance consultation; the Non-Goals preamble names it decided."
+> - **doc-writing · concise 1** — "The decision says nothing about pets or visits beyond leaving their part of the row unchanged." repeats the preceding paragraph
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

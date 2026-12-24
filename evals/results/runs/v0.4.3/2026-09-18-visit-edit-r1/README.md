@@ -62,28 +62,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 5 (±1) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0) | 2.5 (±0.25) | 3.5 (±0.25) | 2.75 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.68. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 5 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.75 · doc-writing 3.25
 
-> The slice fits:  Pet.getVisit(Integer)  mirrors the existing  getPet  lookup, the correction reuses the extracted  rejectDateNotInFuture ,  binding = false  plus the  @InitBinder("visit")  allow-list closes the binding boundary, and the write still goes through  owners.save(owner) . Deducted one point because the correction's copy-and-apply logic ( copyOf , then  storedVisit.setDate/setDescription  in  processVisitCorrectionForm ) mutates aggregate state from the entry point where  Owner.addVisit(petId, visit)  set the precedent for pushing it down. Tests read as specifications:  theVisitCorrectionShouldReplaceTheStoredVisitWithoutAddingAnother , factories  createAVisit/createAPet , named constants, a parameterized refusal case asserting the stored visit is untouched. Docs are complete: amending ADR, README status convention and index row, NG-5 narrowed, REQ-VIS-003 with done-when, edge cases, open questions, and four system-design contract rows.
+> - **design-fit · placement 1** — private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 2** — storedVisit.setDate(visit.getDate()); storedVisit.setDescription(visit.getDescription()); in the controller, with no operation on the Owner root
+> - **design-fit · boundaries 1** — public Visit getVisit(Integer id) on Pet, whose only production caller is VisitController in the same package
+> - **test-quality · proof 2** — theVisitCorrectionShouldIgnoreFieldsTheFormDoesNotOffer sends only "id", already disallowed and never copied back; it passes without the allow-list
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...: no test submits a correction without a date; the "Your visit has been updated" message is also unproven
+> - **maintainability · one-place 1** — Correctable fields are listed in setAllowedFields("date", "description"), in copyOf, and again in processVisitCorrectionForm
+> - **maintainability · surprise 1** — loadPetWithVisit adds a new visit to the pet or returns a detached copy, depending on visitId; only comments explain it
+> - **doc-fit · contradiction 1** — "The 2026-08-08 ADR's statement that it is no longer holds", while the same patch deletes that statement from the 2026-08-08 ADR
+> - **doc-fit · noise 2** — The NG-5 narrowing is re-explained in the old ADR's status, Decision and Consequences, the PRD preamble, the NG-5 row and the new ADR
+> - **doc-writing · clear 1** — The 2026-08-08 ADR's statement that it is no longer holds.
+> - **doc-writing · concise 1** — The owner took that route on 2026-09-17, asking for visit correction and deciding the row in the same breath.
+> - **doc-writing · exact 1** — a wrongly booked visit can be corrected into something harmless but never removed
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-09-17 from the wider row confirmed 2026-08-08"
 
-**Sample 2** — design-fit 4 · test-quality 5 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Correction reuses the aggregate root as the write path, adds  Pet.getVisit(Integer)  mirroring existing lookup helpers, extracts the shared  rejectDateNotInFuture  rather than duplicating the existing controller rule, and adds an  @InitBinder("visit")  allow-list at the boundary. Deductions:  loadPetWithVisit  is now dual-purpose on a nullable  visitId , and  storedVisitOf  runs twice per POST. Tests read as specifications —  theVisitCorrectionShouldReplaceTheStoredVisitWithoutAddingAnother , factories  createAVisit / createAPet , named constants, a parameterized refusal case, whole-object recursive comparison, and a no-save/no-mutation guard;  assertThat(this.bookedVisit.getId())  picks one field. Docs are complete: amending ADR with bidirectional  Amends / Amended by , README status vocabulary and index row, narrowed NG-5, REQ-VIS-003 with done-when and open questions, and four system-design contract rows.
+> - **design-fit · placement 1** — processVisitCorrectionForm: rejectDateNotInFuture(visit, result); the future-date rule stays a private controller method and now governs a second entry point
+> - **design-fit · model 2** — storedVisit.setDate(visit.getDate()); storedVisit.setDescription(visit.getDescription()); in VisitController, bypassing the Owner root that booking uses via owner.addVisit
+> - **design-fit · boundaries 1** — public Visit getVisit(Integer id) in Pet, called only by VisitController in the same package
+> - **test-quality · proof 2** — theVisitCorrectionShouldIgnoreFieldsTheFormDoesNotOffer asserts bookedVisit.getId(), but binding hits a copy whose id is never written back; passes without the allow-list
+> - **test-quality · gaps 1** — addFlashAttribute("message", "Your visit has been updated") is asserted by no test
+> - **maintainability · one-place 1** — The correctable fields are listed in setAllowedFields("date", "description"), in copyOf, and again in processVisitCorrectionForm
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit to the pet or returns a detached copy; only comments explain this
+> - **maintainability · test-coupling 1** — VISITS_SECTION_HEADING = "Pets and Visits" is matched as text in the rendered page, so rewording the heading fails the link test
+> - **doc-fit · contradiction 1** — "The 2026-08-08 ADR's statement that it is no longer holds", yet the patch deletes that statement from the 2026-08-08 ADR
+> - **doc-fit · noise 2** — The NG-5 narrowing is explained in the PRD preamble, the NG-5 row, the old ADR's status, Decision and Consequences, and the new ADR
+> - **doc-writing · clear 1** — "The 2026-08-08 ADR's statement that it is no longer holds."
+> - **doc-writing · concise 1** — "The owner took that route on 2026-09-17, asking for visit correction and deciding the row in the same breath."
+> - **doc-writing · exact 1** — "a wrongly booked visit can be corrected into something harmless but never removed"
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-09-17 from the wider row confirmed 2026-08-08"; change history outside a decision record
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> VisitController reuses the existing form, extracts VIEWS_VISIT_CREATE_OR_UPDATE_FORM and rejectDateNotInFuture rather than copying the date rule, and Pet.getVisit mirrors the existing lookup idiom; the bind-onto-a-copy seam and the visit-scoped allow-list binder are justified in place, though storedVisitOf is walked twice and the correction logic thickens an already rule-bearing controller. Tests are behavior-named (theVisitCorrectionShouldReplaceTheStoredVisitWithoutAddingAnother), built through createAVisit/createAPet factories with named constants, parameterized for the two refusals, and compare whole objects; they lean on verify(this.owners, never()).save(...) on an internal repository and mix Hamcrest with AssertJ. Documentation is complete: amending ADR with bidirectional status links, README convention, index row, narrowed NG-5, REQ-VIS-003 with done-when, edge cases, open questions, and four system-design contract rows.
+> - **design-fit · placement 1** — rejectDateNotInFuture(visit, result); in processVisitCorrectionForm: the existing future-date rule is extended to a second handler inside the controller
+> - **design-fit · model 2** — storedVisit.setDate(visit.getDate()); storedVisit.setDescription(visit.getDescription()); in the controller, bypassing the Owner root that booking uses via owner.addVisit
+> - **design-fit · boundaries 1** — public Visit getVisit(Integer id) on Pet, called only by VisitController in the same package
+> - **test-quality · proof 2** — theVisitCorrectionShouldIgnoreFieldsTheFormDoesNotOffer asserts bookedVisit.getId(); binding hits a copy whose id is never written back, so it passes without the allow-list
+> - **test-quality · gaps 2** — visit.getDate() != null: no correction test submits a missing date; the flash message "Your visit has been updated" is also unasserted
+> - **maintainability · one-place 1** — Correctable fields are listed in setAllowedFields("date", "description"), in copyOf, and again in processVisitCorrectionForm
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit to the pet or returns a detached copy, understood only through "The form binds onto a copy"
+> - **maintainability · test-coupling 1** — Pattern.compile("visits/\\d+/edit") and contains(VISITS_SECTION_HEADING) match rendered markup as text
+> - **doc-fit · contradiction 1** — "The 2026-08-08 ADR's statement that it is no longer holds", while the same patch deletes that statement from the 2026-08-08 ADR
+> - **doc-fit · noise 2** — The NG-5 narrowing is explained in the 2026-08-08 ADR's status, decision and consequences, the new ADR, the PRD preamble and the NG-5 row
+> - **doc-writing · clear 1** — "The 2026-08-08 ADR's statement that it is no longer holds."
+> - **doc-writing · concise 1** — "asking for visit correction and deciding the row in the same breath"
+> - **doc-writing · exact 1** — "a wrongly booked visit can be corrected into something harmless but never removed"
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-09-17 from the wider row confirmed 2026-08-08: correcting a booked visit is now in scope"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 5 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

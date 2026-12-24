@@ -64,28 +64,53 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0.25) | 4 (±0) | 3.75 (±0.25) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.45. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 3.5 · doc-writing 3.75
 
-> The design fits the feature package. The grouping rule lives in the package-private  SpecialtyDirectory.from  mapper, and  showSpecialtyDirectory  only delegates and selects the view.  SpecialtyRepository  follows the read-only  Repository  pattern. One minor flaw: the  Entry  record, presented as a value object, holds mutable  Vet  entities.  SpecialtyDirectoryTests  are framework-free, BDD-named, compare whole objects and use the  aSpecialty() / aVet()  named defaults. The controller tests checking layout navigation and the absent link on  /vets.html  add little, and Mockito stubs are kept where a real double was possible. The Javadoc explains why matching uses persisted id. The PRD, the ubiquitous language, the system-design contracts table, the scale table and the SQL-injection row (now 'static JPQL') are all brought up to date.
+> - **test-quality · proof 2** — theHoldersShouldBeOrderedByLastName: both vets share first name ANY_NAME, so sorting by first name before last name still passes every test
+> - **test-quality · gaps 1** — th:if="${entry.veterinarians.isEmpty()}": no test asserts the label is absent for a held specialty
+> - **test-quality · readable 1** — theHoldersSharingALastNameShouldBeOrderedByFirstName: the shared last name is set only inside the aVet() helper
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" matches layout markup as text
+> - **doc-fit · missing 1** — "ordered by last name", "alphabetically" and "shown as having no veterinarians" are stated as requirements; no open question is recorded for these author choices
+> - **doc-fit · contradiction 1** — "then group veterinarians under each specialty and sort both levels" versus findAllByOrderByNameAsc and sorting before grouping
+> - **doc-fit · noise 1** — "no other page links to it" stands in the PRD prose, a PRD done-when item and the system-design invariants
+> - **doc-writing · clear 1** — "in-memory grouping by specialty identity and comparator sorts, worst-case time linearithmic in veterinarian–specialty pairs, linear space; no pagination"
+> - **doc-writing · exact 1** — "Simplest readable form"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.75
 
-> Grouping logic sits in the package-private  SpecialtyDirectory  record with a static  from  mapper, matching the catalog.  showSpecialtyDirectory  only binds, delegates and selects the view, and  SpecialtyRepository  follows the repository pattern.  SpecialtyDirectoryTests  are framework-free, use the-Subject-Should-Outcome names, compare whole objects and use named defaults ( aSpecialty ,  aVet ). In the controller tests,  theSpecialtyDirectoryShouldCarryNavigationToOwnerSearch...  tests the layout rather than the new behavior. The no-link test checks only  /vets.html , while the PRD promises that no page links to the directory.  SPECIALTY_IDS_CLEAR_OF_FIXTURE_IDS  is a hidden coupling. The PRD, ubiquitous-language, contracts table, package tree and SQL-injection row are all updated.
+> - **test-quality · proof 2** — theHoldersShouldBeOrderedByLastName: both vets share ANY_NAME as first name, so sorting by first name before last name still passes every test
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.isEmpty()}": no test asserts the "no veterinarians" text is absent for a specialty with holders
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" matched as raw markup text through containsString
+> - **doc-fit · missing 1** — "alphabetically", "ordered by last name", "shown as having no veterinarians": choices the request left open, stated as requirements with no open question recorded
+> - **doc-fit · noise 1** — "a veterinarian holding no specialty appears nowhere on it" stands in the PRD paragraph, the PRD done-when list and the glossary
+> - **doc-writing · clear 1** — "in-memory grouping by specialty identity and comparator sorts, worst-case time linearithmic in veterinarian–specialty pairs, linear space; no pagination"
+> - **doc-writing · exact 1** — "Simplest readable form"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 3.5
 
-> The grouping rule sits in a package-private  SpecialtyDirectory  record with a static  from  mapper. That keeps the  VetController.showSpecialtyDirectory  handler to a single delegating line.  SpecialtyRepository  follows the read-only  Repository  style, and the template sits under  vets/ . The unit suite  SpecialtyDirectoryTests  uses BDD names, named defaults ( aSpecialty() ,  aVet() ) and whole-object  isEqualTo  comparisons, and covers identity matching, multiple holders, empty input and ordering. Weaknesses: the identity test builds a  Specialty  inline. The "no link" requirement is tested only against  /vets.html .  VetControllerTests  adds fragile hard-coded href strings and the noise constant  SPECIALTY_IDS_CLEAR_OF_FIXTURE_IDS . The docs (PRD REQ-VET-003, contracts table, ubiquitous language, and the SQL-injection row now reading "static JPQL") are all brought up to date.
+> - **test-quality · proof 2** — theHoldersShouldBeOrderedByLastName: both vets keep first name ANY_NAME, so a comparator sorting by first name, then last name still passes every test
+> - **test-quality · gaps 1** — th:if="${entry.veterinarians.isEmpty()}": no test asserts the label is absent when a specialty has holders
+> - **maintainability · test-coupling 1** — OWNER_SEARCH_LINK = "href=\"/owners/find\"" matches raw layout markup as text
+> - **doc-fit · missing 1** — "alphabetically, on one page" and "shown as having no veterinarians" are author choices; no open question is recorded for them
+> - **doc-fit · noise 1** — "a veterinarian holding no specialty appears nowhere on it" stands in the PRD prose, its criteria and the glossary
+> - **doc-writing · clear 1** — "in-memory grouping by specialty identity and comparator sorts, worst-case time linearithmic in veterinarian–specialty pairs, linear space; no pagination"
+> - **doc-writing · exact 1** — "Simplest readable form"
+> - **doc-writing · right-level 1** — "its static  from  mapper builds it from specialties and veterinarians"; "comparator sorts" in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

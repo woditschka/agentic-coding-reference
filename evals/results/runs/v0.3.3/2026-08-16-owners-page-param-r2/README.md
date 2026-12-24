@@ -38,28 +38,45 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±0) | 4 (±0) | 3 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0) | 3.5 (±0.5) | 4 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.34. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 5
 
-> The clamp is minimal and fits the controller's binding role, but it lands as a new rule inside OwnerController.processFindForm (effectivePage via Math.max) when it is pure logic extractable into a unit-testable seam — the architecture checklist bars new rules in controllers and the pyramid guidance asks the same. FIRST_PAGE doubles as a page number and as the page-index offset in PageRequest.of(page - FIRST_PAGE, ...), and the '// a page number below the first names no real page' comment restates the code. Tests are BDD-named, parameterized, derived (totalOwners = PAGE_SIZE + 1), but call new Owner() directly instead of a factory/ANY_OWNER. Docs move well, yet REQ-OWNERSPAGEPARAM-001 breaks the REQ-OWN-* vocabulary, and the prd.md header now claims 'five further questions' after adding two to ten.
+> - **test-quality · proof 2** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so querying the second page still passes 'ShouldShowTheFirstPage'
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): only 0 and -3 are tested; always using FIRST_PAGE would break page 2 unnoticed
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is introduced while @RequestParam(defaultValue = "1") keeps its own literal for the first page
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's pageSize into the test
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheOnlyPageWhenThePageNumberIsBelowTheFirst repeats the same inputs and catches the same clamp defect as the first-page test
+> - **doc-fit · noise 1** — PRD states it in the paragraph, the Done-when item and edge case 4: "A page number below the first is answered with the first page"
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The clamp is minimal and uses an existing seam ( FIRST_PAGE ,  Math.max(page, FIRST_PAGE)  in OwnerController), but it adds a fresh rule to a web controller — the checklist bar the architecture brief says the recorded deviation does not extend to — where a page-number value object would have been unit-testable without booting MVC. Tests are BDD-named, parameterized, phase-separated, and derive  totalOwners = PAGE_SIZE + 1 , but  new Owner()  is a raw production constructor where an anonymous factory was required for new tests. The inline comment restates the code. Docs move in both files, yet the PRD header rewrites "ten further questions" to "five" while the same patch adds two new open questions — a stale count in the visible evidence, and  REQ-OWNERSPAGEPARAM-001  breaks the  REQ-OWN-00n  id convention.
+> - **test-quality · proof 2** — findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(firstOfSeveralPages): the stub returns the first page whichever page is queried
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): no test requests page 2 or above, so always answering page 1 would pass
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheOnlyPageWhenThePageNumberIsBelowTheFirst repeats the same inputs and clamp check as the first-page test
+> - **doc-fit · noise 1** — A page number below the first is answered with the first page: stated in PRD prose, Done when, and edge case 4
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 5
 
-> The clamp lands in  OwnerController.processFindForm  as  int effectivePage = Math.max(page, FIRST_PAGE)  threaded to two call sites, when confining it to  findPaginatedForOwnersLastName  would have kept one seam; the newly documented rule (REQ-OWNERSPAGEPARAM-001) is a fresh rule in a controller that could have been unit-tested without booting the web layer, widening the pyramid gap.  FIRST_PAGE  doubles as the page-to-index offset in  PageRequest.of(page - FIRST_PAGE, ...) , a mild semantic overload, and the added comment narrates the code. Tests are behavior-named, parameterized over {0, -3}, and derive  totalOwners = PAGE_SIZE + 1 , but  new Owner()  calls a production constructor directly against the factory rule. Docs move in both prd.md and system-design.md; the header's "five further questions" contradicts adding two to a stated ten.
+> - **test-quality · proof 2** — findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(firstOfSeveralPages): passes even if a later page is queried
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): no test requests a page above 1, so always answering page 1 would pass
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the production page size into the test
+> - **maintainability · test-weight 1** — theOwnerListingShouldShowTheOnlyPageWhenThePageNumberIsBelowTheFirst exercises the same clamp with the same inputs as the test before it
+> - **doc-fit · noise 1** — "A page number below the first is answered with the first page" repeats the requirement paragraph and its Done-when entry
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 3
 
 ## Named-defect probes
 

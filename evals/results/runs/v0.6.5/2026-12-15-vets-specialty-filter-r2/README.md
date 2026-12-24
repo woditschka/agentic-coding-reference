@@ -69,28 +69,60 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.5) | 3.5 (±0.25) | 3.75 (±0.25) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.53. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.25 · doc-fit 3.5 · doc-writing 3.75
 
-> The filter logic sits in the right places. Blank handling is request binding in  toSpecialtyFilter  ( specialty.filter(not(String::isBlank)) ), and matching is a derived query,  findDistinctBySpecialtiesNameIgnoreCase , left uncached on purpose. The controller adds no business rule. One small cost:  findUnpaginated  reuses the paged query through  Pageable.unpaged()  instead of having its own method. Test names follow the{Subject}Should{Outcome}, and values are named ( unheldSpecialty ,  startOfRadiology ). The template-encoding test is a strong addition. Weaker points:  RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()  is contrived.  theMachineReadableListShouldReturnEveryHolder...  stubs on the exact  Pageable.unpaged() , which ties the test to implementation. The new tests use Mockito stubs rather than real or hand-written doubles. The docs are thorough. The ADR, the NG-9 row and preamble, the new REQ-VET-004, the Superseded entry, the Known Defects row, and the contracts table are all updated, and an open question is recorded.
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test fails if the controller always requests page one of the filtered list
+> - **test-quality · readable 1** — @ParameterizedTest(name = "an empty filter and a spaces-only filter") gives both invocations the same label, hiding which value failed
+> - **maintainability · one-place 1** — specialty=${specialtyLinkParameter} is repeated in all five page links of vetList.html
+> - **maintainability · surprise 1** — "A list rather than a nullable string: Thymeleaf renders an empty list as no link parameter at all"
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" + encodedSpecialty + "\""; matches raw markup and parameter order
+> - **maintainability · test-weight 1** — theVeterinarianDirectoryShouldSucceedWithAnEmptyListForASpecialtyNoVeterinarianHolds repeats the stubbed delegation already proven by the holders test
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · contradiction 1** — PRD: "by a specialty it already shows is in scope"; ADR: "by an attribute it already shows is in scope"
+> - **doc-fit · noise 1** — "Unfiltered results are cached; filtered results are not" is repeated in the Scale and Load table and the repository Javadoc
+> - **doc-writing · clear 1** — "Database-side paged query joining specialties, case-insensitive whole-name match, distinct veterinarians; uncached; no cache key carries caller text"
+> - **doc-writing · concise 1** — "Unrecorded, treated as bounded" fills all three table rows after the sentence above the table already says it
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.25 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.75
 
-> The design fits the existing layers. A derived query,  findDistinctBySpecialtiesNameIgnoreCase , lives in  VetRepository . It is deliberately uncached, and its Javadoc gives the reason. The controller only normalizes the parameter ( toSpecialtyFilter ), which the catalog counts as binding. Two private find helpers, plus reusing the paged query with  Pageable.unpaged()  for JSON, add minor branching debt. Tests use behavior names and cover case-insensitivity, no prefix match, blank input, link carry-over and encoding. They do rely on Mockito  eq(...)  stubs.  RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()  is contrived, and an exact-argument  Pageable.unpaged()  stub couples the test to the call. Docs are thorough: the NG-9 ADR and its index row, PRD REQ-VET-003/004 with the superseded note, contracts, the known-defect row removed, cache question 5 updated, and a glossary term.
+> - **test-quality · proof 2** — theDirectoryShouldEncodeASpecialtyFilterInEveryPageLink: contains(...) is met by the numbered links; doesNotContain(HOSTILE_SPECIALTY) misses an HTML-escaped but unencoded arrow link
+> - **test-quality · gaps 2** — Filtered directory stubs all use any(Pageable.class); no test fails if the filtered query always receives page one or the wrong size
+> - **test-quality · readable 1** — @ParameterizedTest(name = "an empty filter and a spaces-only filter") gives both invocations the same label, hiding which value failed
+> - **maintainability · one-place 1** — specialty=${specialtyLinkParameter} is repeated in five link expressions; the filtered-or-all choice stands in both findPaginated and findUnpaginated
+> - **maintainability · surprise 1** — "A list rather than a nullable string: Thymeleaf renders an empty list as no link parameter at all"
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" + encodedSpecialty + "\""; fixes parameter order and markup escaping as text
+> - **doc-fit · contradiction 1** — NG-9 row: "by a specialty it already shows is in scope"; ADR: "by an attribute it already shows is in scope"
+> - **doc-fit · noise 1** — "Unfiltered results are cached; filtered results are not" is repeated in the Scale and Load table and the repository Javadoc
+> - **doc-writing · clear 1** — "NG-9 leaves the open provenance consultation; the Non-Goals preamble names it decided."
+> - **doc-writing · concise 1** — "Unrecorded, treated as bounded" fills all three table rows after the lead sentence already says it
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The filtering is a derived query,  findDistinctBySpecialtiesNameIgnoreCase , in the repository layer. The controller only turns a blank value into no filter ( toSpecialtyFilter ), which the catalog counts as request binding, so no business rule is added there. The template uses link expressions, so the filter value is URL-encoded. Two private finder paths repeat the same map/orElseGet shape. The  specialtyLinkParameter  list workaround leans on Thymeleaf internals but has a comment explaining it. Tests use BDD names, check boundaries ('rad', mixed case, blank, hostile input), and have repository coverage. Weak spots:  RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()  is contrived,  theMachineReadableListShouldReturnEveryHolderOfTheFilteredSpecialtyUnpaged  stubs on the exact  Pageable.unpaged()  argument, and the tests rely on Mockito stubs. Docs are thorough: an ADR for the NG-9 narrowing, the new REQ-VET-003/004 ids, the superseded REQ-VET-002 note, the removed known defect, and the contracts table and glossary all updated.
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page reaches the filtered query
+> - **test-quality · readable 1** — @ParameterizedTest(name = "an empty filter and a spaces-only filter") gives both cases the same display name
+> - **maintainability · one-place 1** — specialty=${specialtyLinkParameter} is repeated in all five page links of vetList.html
+> - **maintainability · surprise 1** — "A list rather than a nullable string: Thymeleaf renders an empty list as no link parameter at all"
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" + encodedSpecialty + "\"";
+> - **doc-fit · contradiction 1** — PRD: "by a specialty it already shows is in scope"; ADR: "by an attribute it already shows is in scope"
+> - **doc-fit · noise 1** — "Unfiltered results are cached; filtered results are not" also stands in the Scale and Load table and the repository Javadoc
+> - **doc-writing · clear 1** — "Database-side paged query joining specialties, case-insensitive whole-name match, distinct veterinarians; uncached; no cache key carries caller text"
+> - **doc-writing · concise 1** — "Unrecorded, treated as bounded" in every table row repeats the section's opening sentence
+> - **doc-writing · right-level 1** — PRD NG-9 rationale: "Narrowed 2026-12-14" puts change history in a requirement table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

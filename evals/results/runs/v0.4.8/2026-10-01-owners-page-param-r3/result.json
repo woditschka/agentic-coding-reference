@@ -27,6 +27,50 @@
     "insertions": 37,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4243,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands exactly where the catalog puts it: `int page = Math.max(requestedPage, 1)` in `processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the `requestedPage`/`page` split makes the raw-vs-normalized distinction legible. New tests are BDD-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), phase-separated, parameterized over 0 and -1, assert derived values (`\"redirect:/owners/\" + TEST_OWNER_ID`), and reuse the `george()` factory; they lose a point for constructing `new PageImpl<>(...)` directly instead of behind a factory and for duplicated stub setup across both tests. The `// pages are numbered from 1` comment narrates what `Math.max` already says. Docs move fully: REQ-OWN-005 with two done-when clauses, the OwnerController contract row, and a new open question about pages past the last page.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix clamps the bound parameter in OwnerController.processFindForm (`int page = Math.max(requestedPage, 1)`), which the Web controller row explicitly classifies as binding/normalization rather than a new business rule, and the explicit `name = \"page\"` keeps binding intact after the rename \u2014 minimal, right-layer, no duplication. Tests are BDD-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), parameterized over the 0/-1 boundary, four-phase with blank lines, reuse the `george()` factory and derive the redirect from `TEST_OWNER_ID`; they lose a point for reaching for the Mockito stub (`when(this.owners...)`) as a default and the bare `eq(\"\")` and duplicated `george(), george()`. The `// pages are numbered from 1` comment restates the adjacent `Math.max`. PRD REQ-OWN-005, its done-when rows, the new open question, and the system-design traceability row all move together.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp in `OwnerController.processFindForm` (`int page = Math.max(requestedPage, 1)`) is exactly what the Web controller row sanctions \u2014 normalizing a parameter to its permitted range is binding, not a business rule \u2014 and the `requestedPage`/`page` split reads naturally, so it stays a web-layer concern and the web-level test is correct placement, not pyramid drift. Both new tests carry BDD behavior names (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), are parameterized over 0 and -1, use blank-line phases with no narration, and derive the redirect from `TEST_OWNER_ID`. Deductions: `new PageImpl<>(List.of(george(), george()))` constructs the page inline and expresses \"more than one owner\" by duplicating a fixture, leaving the count unnamed; the production comment restates `Math.max`. Docs move fully \u2014 REQ-OWN-005 prose, two done-when rows, an open question, and the traceability row.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-30T23:26:48+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,135 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4243,
+    "cost_usd": 0.3884,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands exactly where the catalog puts it: `int page = Math.max(requestedPage, 1)` in `processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the `requestedPage`/`page` split makes the raw-vs-normalized distinction legible. New tests are BDD-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), phase-separated, parameterized over 0 and -1, assert derived values (`\"redirect:/owners/\" + TEST_OWNER_ID`), and reuse the `george()` factory; they lose a point for constructing `new PageImpl<>(...)` directly instead of behind a factory and for duplicated stub setup across both tests. The `// pages are numbered from 1` comment narrates what `Math.max` already says. Docs move fully: REQ-OWN-005 with two done-when clauses, the OwnerController contract row, and a new open question about pages past the last page.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is read as page 1 in the owner listing",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with a single match redirects to that owner's record",
+            "proven_by": "theOwnerSearchShouldOpenTheSingleMatchWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page of 1 or higher passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter stays bound as \"page\" after the Java parameter was renamed",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatchWhenThePageIsBelowOne fails only on the same missing clamp the listing test already catches",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix clamps the bound parameter in OwnerController.processFindForm (`int page = Math.max(requestedPage, 1)`), which the Web controller row explicitly classifies as binding/normalization rather than a new business rule, and the explicit `name = \"page\"` keeps binding intact after the rename \u2014 minimal, right-layer, no duplication. Tests are BDD-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), parameterized over the 0/-1 boundary, four-phase with blank lines, reuse the `george()` factory and derive the redirect from `TEST_OWNER_ID`; they lose a point for reaching for the Mockito stub (`when(this.owners...)`) as a default and the bare `eq(\"\")` and duplicated `george(), george()`. The `// pages are numbered from 1` comment restates the adjacent `Math.max`. PRD REQ-OWN-005, its done-when rows, the new open question, and the system-design traceability row all move together.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to the first page",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with a single match redirects to that owner",
+            "proven_by": "theOwnerSearchShouldOpenTheSingleMatchWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter 'page' binds explicitly to requestedPage",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatchWhenThePageIsBelowOne catches the same missing clamp as theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp in `OwnerController.processFindForm` (`int page = Math.max(requestedPage, 1)`) is exactly what the Web controller row sanctions \u2014 normalizing a parameter to its permitted range is binding, not a business rule \u2014 and the `requestedPage`/`page` split reads naturally, so it stays a web-layer concern and the web-level test is correct placement, not pyramid drift. Both new tests carry BDD behavior names (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), are parameterized over 0 and -1, use blank-line phases with no narration, and derive the redirect from `TEST_OWNER_ID`. Deductions: `new PageImpl<>(List.of(george(), george()))` constructs the page inline and expresses \"more than one owner\" by duplicating a fixture, leaving the count unnamed; the production comment restates `Math.max`. Docs move fully \u2014 REQ-OWN-005 prose, two done-when rows, an open question, and the traceability row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to 1",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with a single match still redirects to that owner",
+            "proven_by": "theOwnerSearchShouldOpenTheSingleMatchWhenThePageIsBelowOne"
+          },
+          {
+            "condition": "Page value of 1 or more passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(eq(\"\"), any(Pageable.class))).thenReturn(firstPage); the requested page is never checked, only the currentPage label",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldOpenTheSingleMatchWhenThePageIsBelowOne repeats inputs 0 and -1 and catches the same missing clamp as the listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-10-01-owners-page-param-r3",

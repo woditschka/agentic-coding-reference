@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±2) | 4 (±1) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.47. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.31. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  int currentPage = Math.max(page, FIRST_PAGE)  in OwnerController.processFindForm is parameter normalization, explicitly binding rather than a business rule, so no new controller rule and no duplication; both call sites (findPaginatedForOwnersLastName, addPaginationModel) use the clamped value. The overflow comment earns its place — Integer.MIN_VALUE would wrap in page-1. Docs move with the code: REQ-OWN-005 in prd.md with a Done-when row, and the OwnerController traceability row updated. The test is behavior-named, parameterized over 0/-1/MIN_VALUE, uses named constants and factories (anOwner, aFirstPageOfMoreOwnersThanFit) with a derived total, no phase comments. Deduction: argThat(pageable -> getPageNumber() == 0) couples to the stub's Pageable when model attribute currentPage already proves the clamp.
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside the unchanged @RequestParam(defaultValue = "1") int page
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix clamps at the web boundary ( int currentPage = Math.max(page, FIRST_PAGE)  in OwnerController.processFindForm), which the catalog's Web controller row explicitly calls binding, not a business rule; the named FIRST_PAGE constant and the overflow rationale comment earn their space rather than restating code, and both call sites are switched consistently. The test is behavior-named ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), parameterized over 0, -1, and Integer.MIN_VALUE, phase-separated without narration, and builds data through  anOwner()  /  aFirstPageOfMoreOwnersThanFit  with derived totals. It loses a point for encoding the expectation inside a Mockito  argThat  stub — an unmatched page yields a null page and an opaque 500 instead of a clear assertion failure. Docs move in step: REQ-OWN-005 with anchor, done-when clause, and the OwnerController traceability row.
+> - **test-quality · gaps 2** — @ValueSource(ints = { PAGE_ZERO, A_NEGATIVE_PAGE, Integer.MIN_VALUE }); no test requests a page above 1, so always using FIRST_PAGE would pass
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp sits in OwnerController.processFindForm ( int currentPage = Math.max(page, FIRST_PAGE) ), exactly where the catalog places request normalization, with both call sites switched to  currentPage  and no new layer or type; the lone comment earns its place by explaining the Integer.MIN_VALUE overflow the clamp order prevents. Docs move in step: REQ-OWN-005 gains prose, an anchor, and a Done-when row in prd.md, and system-design.md's OwnerController row lists it, leaving no visible stale claim. The test is behavior-named, four-phase, parameterized over PAGE_ZERO/A_NEGATIVE_PAGE/Integer.MIN_VALUE, and asserts the model whole. It loses a point for verifying through a Mockito  argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE_INDEX)  stub, so a regression surfaces as an unstubbed null rather than a clear expectation failure.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

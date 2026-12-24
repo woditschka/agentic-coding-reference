@@ -68,28 +68,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±2) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0.25) | 2.5 (±0) | 2.5 (±0) | 3.5 (±0) | 3.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.93. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 1** — design-fit 2.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.5 · doc-writing 3.5
 
-> Filtering lands in the right seams: two derived finders on VetRepository (findDistinctBySpecialtiesNameIgnoreCase, with the no-cache rationale documented) and a thin controller that only normalizes and delegates; the shared asRequestedSpecialty helper avoids copy-paste across both handlers, though the blank-means-absent rule is one more small rule sitting in a controller. Tests are behavior-named (theVetDirectoryShouldKeepTheSpecialtyNarrowingAcrossPages), use named constants (RADIOLOGY, prefixOfRadiology) and existing factories, and cover empty/blank/no-match/paging; the HTML-substring assertion on "/vets.html?page=2&amp;specialty=" is brittle, and the JSON surface gets no blank-value test. Docs are unusually complete (ADR, NG-9 narrowing, REQ-VET-003/004, defect row removed), but prd.md still says "ten further questions stay open" after adding two. vetList.html repeats the narrowed/unnarrowed ternary five times.
+> - **design-fit · placement 1** — private static String asRequestedSpecialty(String specialty) — the blank-means-whole-directory rule and the choice of query sit in VetController
+> - **design-fit · model 2** — "@return the specialty to narrow by, or null for the whole directory"; the null is passed through controller methods and into the template
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=" + RADIOLOGY) matches the numbered, next or last link, so any of them may lose the specialty unnoticed
+> - **test-quality · gaps 2** — eq(RADIOLOGY), any(Pageable.class): no test requests a narrowed page 2; JSON blank, JSON no-match and whitespace stripping are also untested
+> - **maintainability · one-place 2** — th:href="${narrowed} ? @{/vets.html(page=1,specialty=${specialtyFilter})} : @{/vets.html(page=1)}" — the same conditional is repeated in five links
+> - **maintainability · test-coupling 1** — content().string(containsString("Helen Leary")) matches rendered markup where the listVets model attribute was available
+> - **maintainability · test-weight 1** — ClinicServiceTests: the "RaDiOlOgY" paged test makes the same assertion as the paged RADIOLOGY test and catches its defects
+> - **doc-fit · stale 1** — "ten further questions stay open — see \[Open Questions\](#open-questions)" stands although two questions were added
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); — no document states that spaces around a named specialty are ignored
+> - **doc-fit · noise 1** — "A specialty named only in part matches no veterinarian" and the blank-value edge case repeat the requirement paragraph above them
+> - **doc-writing · clear 1** — "NG-9 leaves the open provenance consultation in its narrowed form."
+> - **doc-writing · concise 1** — "Uncached for the same reason as the other narrowed-read method on this interface: the specialty comes from the request..." restates the full reason
+> - **doc-writing · right-level 1** — "Naming nothing, or nothing but spaces, lists the whole directory as before." — change history in a requirement
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.5 · doc-writing 3.5
 
-> Reuses the Repository pattern via a derived query ( findDistinctBySpecialtiesNameIgnoreCase , both overloads) and keeps the controller thin, but  findPaginated 's null-check branch and  asRequestedSpecialty  put query selection and blank-normalization in the controller — small and mirroring owner search, yet the layer the catalog flags. Tests are behavior-named ( theVetDirectoryShouldMatchTheSpecialtyNameRegardlessOfCase ), name their data ( RADIOLOGY ,  prefixOfRadiology ,  specialtyNoVetHolds ), and cover blank, no-match, case, prefix, and pagination carry-over; against that, new tests stub with Mockito without recording the exception, assert on raw HTML substrings ( "/vets.html?page=2&amp;specialty=" ), and skip blank/case coverage on the JSON surface. The five repeated  ${narrowed} ? ... : ...  ternaries and the twice-stated caching javadoc are reviewable noise. Documentation is complete: ADR, NG-9 narrowing, REQ-VET-003/004, superseded note, contracts table, and the retired known-defect row all move.
+> - **design-fit · placement 1** — private static String asRequestedSpecialty(String specialty) — the blank-means-whole-directory rule sits in VetController
+> - **design-fit · model 2** — @return the specialty to narrow by, or null for the whole directory
+> - **test-quality · proof 2** — theVetDirectoryShouldKeepTheSpecialtyNarrowingAcrossPages: one containsString for page=2, satisfied by the number, next or last link alone
+> - **test-quality · gaps 2** — showResourcesVetList(@RequestParam(required = false) String specialty): no JSON test for a blank or unmatched specialty; stripping is also unproven
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=1,specialty=${specialtyFilter})} : @{/vets.html(page=1)} — repeated in five links; null branch repeated in two handlers
+> - **maintainability · surprise 1** — null when the whole directory was asked for, which is what the template branches on. Named apart from the row loop's "specialty" variable
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" + RADIOLOGY))
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); — no document says spaces around a named specialty are ignored
+> - **doc-fit · noise 1** — The surface it described was asked for on 2026-08-15 and is now  REQ-VET-003  — also in the Superseded list and the ADR
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation in its narrowed form.
+> - **doc-writing · concise 1** — Uncached for the same reason as the other narrowed-read method on this interface: the specialty comes from the request, and the "vets" cache
+> - **doc-writing · right-level 1** — Naming nothing, or nothing but spaces, lists the whole directory as before.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.5 · doc-writing 2.5
 
-> Filtering rides on derived repository finders (findDistinctBySpecialtiesNameIgnoreCase, paged and unpaged) rather than controller-side logic, and the uncached-read choice is justified in the Javadoc. But asRequestedSpecialty puts the blank-means-unfiltered product rule in VetController, which the catalog's Web controller row treats as a fresh violation. Tests are renamed to the BDD school, name their data (specialtyNoVetHolds, prefixOfRadiology, RADIOLOGY), and split real-data matching in ClinicServiceTests from stubbed dispatch in VetControllerTests; the JSON surface, though, is only tested for match and unfiltered cases, never blank/whitespace. The page-link ternary is repeated five times in vetList.html. Docs are complete: ADR, narrowed NG-9, REQ-VET-003/004, retired-id note, contracts table, and the removed known-defect row.
+> - **design-fit · placement 2** — private static String asRequestedSpecialty(String specialty) — the blank-means-whole-directory rule and the query choice sit in VetController
+> - **design-fit · model 2** — @return the specialty to narrow by, or null for the whole directory
+> - **test-quality · proof 2** — theVetDirectoryShouldKeepTheSpecialtyNarrowingAcrossPages: containsString("/vets.html?page=2&amp;specialty=") passes if any one of the number, next or last links is right
+> - **test-quality · gaps 2** — showResourcesVetList: asRequestedSpecialty(specialty) — no test requests /vets with a blank specialty or one no vet holds
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=...,specialty=${specialtyFilter})} : @{/vets.html(page=...)} repeated in five links; null check repeated in both handlers
+> - **maintainability · surprise 1** — Named apart from the row loop's "specialty" variable in the template.
+> - **maintainability · test-coupling 1** — content().string(not(containsString("James Carter"))) where the listVets model attribute was available
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); — no document states that spaces around a named specialty are ignored
+> - **doc-fit · noise 1** — Neither form offers a control for choosing a specialty — also stated in the ADR consequences and the PRD open question
+> - **doc-writing · clear 1** — A request to narrow the veterinarian directory to one specialty puts the row's edge in question.
+> - **doc-writing · concise 1** — Uncached for the same reason as the other narrowed-read method on this interface: the specialty comes from the request, and the "vets" cache...
+> - **doc-writing · right-level 2** — PRD: "(stated 2026-08-15)" twice, "lists the whole directory as before", "every veterinarian is listed as before"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

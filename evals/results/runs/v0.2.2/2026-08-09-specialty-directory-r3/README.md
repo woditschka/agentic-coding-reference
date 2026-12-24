@@ -63,28 +63,63 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0.25) | 2.5 (±0.5) | 2.5 (±0.25) | 3.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.76. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Grouping, ordering and full-name formatting sit in the immutable  SpecialtyDirectory  record (unit-testable, no framework), leaving  SpecialtyController.showSpecialtyList  a pure bind-delegate-select — the Web controller row honored, and the pyramid moved.  SpecialtyRepository  uses the narrow  Repository  base so no write method exists; controller and record stay package-private. Gap:  specialtyList.html  introduces  #{specialties}  and  #{none}  but no message bundle is touched, and system-design.md states a build-time test compares every bundle's keys against templates — the content assertions would not catch  ??specialties_en?? . Tests are behavior-named, factory-built, phase-structured; bare vet ids ( createVet(1, "Helen", "Leary") ) remain Tier-3 mystery values and constants duplicate across two classes. prd.md says "seven further questions stay open" while adding four to a list of ten.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (used only inside the vet package)
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListAllSpecialtiesOnOnePage uses three specialties and checks only absent "totalPages", "currentPage"; a limit of five would pass
+> - **test-quality · gaps 2** — for (Specialty specialty : vet.getSpecialties()): no test has a vet with two specialties; vet case and id ordering and the real repository read are also unproven
+> - **maintainability · surprise 1** — BY_LAST_NAME_THEN_FIRST_NAME also compares by Vet::getId, unlike its sibling BY_NAME_THEN_ID, which names that step
+> - **maintainability · test-coupling 1** — Pattern.compile("menuItem\\s*\\(\\s*'(\[^'\]*)'") matches the layout's template source as text
+> - **maintainability · test-weight 2** — SpecialtyControllerTests repeats stored name, full name, omitted vet, unheld specialty and no-specialties cases already in SpecialtyDirectoryTests
+> - **doc-fit · stale 1** — Every individual requirement remains provisional
+> - **doc-fit · contradiction 1** — "Whether either case deserves wording of its own is unanswered" against th:text="#{none}" in specialtyList.html
+> - **doc-fit · noise 2** — Reachable by address alone: stated in PRD prose, done-when, two open questions, the SpecialtyController design row and its Javadoc
+> - **doc-writing · clear 1** — It owns three rules the page depends on: veterinarians are grouped under a specialty by the specialty's identifier (never by instance, since entities compare by identity...
+> - **doc-writing · concise 1** — knowing that address is the only way to reach it. Nothing in the system links to it, and no navigation entry leads to it.
+> - **doc-writing · right-level 1** — applies both orderings in Java rather than in SQL
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.5
 
-> Placement is idiomatic: SpecialtyController is a thin package-private adapter (showSpecialtyList delegates to SpecialtyDirectory.of), the grouping/ordering/full-name rules live in an immutable record with defensive List.copyOf, and SpecialtyRepository extends the narrow Repository base so no write method exists; contracts and PRD rows were updated alongside. Tests are behavior-named (theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty), phase-separated, built through VetTestFixtures factories, and push most coverage into framework-free unit tests. Deductions: bare vet ids (createVet(1, "Helen", "Leary", ...)) are mystery values beside named RADIOLOGY_ID; @MockitoBean stubs are used without stating the exception; SpecialtyControllerTests largely re-asserts the projection's unit cases; and the linkage test couples to layout markup via a menuItem regex. prd.md's header now claims "seven further questions stay open" while the patch adds four.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListAllSpecialtiesOnOnePage uses three specialties and checks only absent 'totalPages', 'currentPage'; a cap of five would pass
+> - **test-quality · gaps 2** — SpecialtyRepository.findAll() is only mocked; vet case-insensitive order, the vet identifier tie and veterinarianNames immutability have no test
+> - **maintainability · surprise 1** — BY_LAST_NAME_THEN_FIRST_NAME also orders by Vet::getId, unlike its sibling BY_NAME_THEN_ID, which names that step
+> - **maintainability · test-coupling 1** — Pattern.compile("menuItem\\s*\\(\\s*'(\[^'\]*)'") matches the layout's template source syntax
+> - **maintainability · test-weight 2** — SpecialtyControllerTests repeats stored name, full name, omitted vet, unheld specialty and no specialties, already proven in SpecialtyDirectoryTests
+> - **doc-fit · missing 1** — "applies both orderings in Java rather than in SQL" — neither document states the orderings: specialty name, and last name then first name
+> - **doc-fit · contradiction 1** — "Whether either case deserves wording of its own is unanswered" versus template th:text="#{none}"
+> - **doc-fit · noise 2** — Reachable by address alone: PRD paragraph, last criterion, two open questions, SpecialtyController contract row, controller Javadoc
+> - **doc-writing · clear 1** — "It owns three rules the page depends on: veterinarians are grouped ... (never by instance, since entities compare by identity, and never by name ...)"
+> - **doc-writing · concise 1** — "knowing that address is the only way to reach it. Nothing in the system links to it, and no navigation entry leads to it."
+> - **doc-writing · right-level 2** — "(requested 2026-08-08)"; "It was named literally when the page was requested"; "Three rows are not derived ... were written to REQ-VET-003"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 3 · doc-fit 2.75 · doc-writing 3.5
 
-> SpecialtyController stays thin (two reads, delegate, view) and the grouping/ordering rules live in the immutable SpecialtyDirectory record with defensive List.copyOf, so no rule lands in the web layer; minor friction is a repository for Specialty, a non-root lookup type, and a projection type matching no catalog pattern without an ADR. Tests are BDD-named, phase-structured, factory-built (VetTestFixtures), and unit-first, but vet ids are bare literals (createVet(1, "Helen", "Leary")) beside named RADIOLOGY_ID, MockitoBean stubs are unjustified, and SpecialtyDirectoryLinkageTests passes vacuously if NAVIGATION_ENTRY stops matching. Docs are thorough (REQ-VET-003, contracts rows, invariants), yet prd.md now claims "seven further questions" after adding four and removing none.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller, SpecialtyController, is package-private in the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListAllSpecialtiesOnOnePage uses three specialties and attributeDoesNotExist("totalPages", "currentPage"); a cap of five entries would still pass
+> - **test-quality · gaps 2** — Unproven: .thenComparing(Vet::getId), case-insensitive veterinarian names, List.copyOf(veterinarianNames), "none" hidden for held specialties, SpecialtyRepository.findAll against stored data
+> - **test-quality · readable 1** — SpecialtyDirectoryTests.theSpecialtyDirectoryShouldRenderWhenTheClinicKnowsNoSpecialties renders nothing; it asserts entries() is empty
+> - **maintainability · test-weight 2** — ShouldNameEachVeterinarianByFullName, ShouldOmitAVeterinarianHoldingNoSpecialty and ShouldListEverySpecialtyByItsStoredName stand in both SpecialtyControllerTests and SpecialtyDirectoryTests
+> - **doc-fit · missing 1** — "applies both orderings in Java rather than in SQL" — neither document states the chosen orders: specialty name, veterinarian last name then first name
+> - **doc-fit · noise 2** — "that address is the page's only entry point" repeats the PRD paragraph, its done-when item, two open questions and the controller Javadoc
+> - **doc-writing · clear 1** — "It owns three rules the page depends on: veterinarians are grouped ... (never by instance, since ..., and never by name, since ...); ..."
+> - **doc-writing · concise 1** — "knowing that address is the only way to reach it. Nothing in the system links to it, and no navigation entry leads to it."
+> - **doc-writing · right-level 1** — system-design.md: "groups veterinarians under a specialty by identifier, and applies both orderings in Java rather than in SQL"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

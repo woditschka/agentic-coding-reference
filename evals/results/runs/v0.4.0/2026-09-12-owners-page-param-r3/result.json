@@ -27,6 +27,50 @@
     "insertions": 57,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3906,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix puts `Math.max(page, 1)` in `OwnerController.processFindForm`. The testing principles assign request normalization to the web controller, so this is the right layer, and `currentPage` reaches both the query and `addPaginationModel` without duplication. The parameterized test `theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage` follows the BDD naming rule, uses named constants (`PAGE_ZERO`, `LOWEST_BINDABLE_PAGE`, `SOME_PAGE_COUNT_ABOVE_ONE`) and a factory for the page, and asserts on the model and view. It also adds a Mockito `ArgumentCaptor` and `verify` on the repository's `Pageable`, which leans on mock-framework internals the principles only tolerate. A few constant comments come close to narrating the code. The PRD adds REQ-OWN-005 with a done-when criterion, and the system-design traceability row is updated to match.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix is placed well. The principles assign request normalization to the web controller, and `int currentPage = Math.max(page, 1);` sits in `processFindForm` and feeds both `findPaginatedForOwnersLastName` and `addPaginationModel`, with no new layer or duplication. The test has a BDD name, is parameterized through `@ValueSource`, uses role-named constants (`PAGE_ZERO`, `LOWEST_BINDABLE_PAGE`, `SOME_PAGE_COUNT_ABOVE_ONE`) and builds its data in factories. But `ArgumentCaptor`/`verify` on the repository leans on the mock framework and interaction detail. The raw `page` stays in scope beside `currentPage`, and the constant comments add some prose. The PRD adds REQ-OWN-005 and the system-design trace row is updated. However, the new 'unless marked confirmed' wording refers to a marker that nothing in the patch shows.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is a one-line clamp, `Math.max(page, 1)`, in `OwnerController.processFindForm`. This is request normalization, which the principles assign to the web controller, and `currentPage` is passed to both the query and the pagination model. The test is a parameterized case with a behavior name, `theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`. It has no mystery values, uses `SOME_PAGE_COUNT_ABOVE_ONE`, derives the page total and keeps construction inside factories. However, the `ArgumentCaptor`/`verify` on `findByLastNameStartingWith` checks how the controller calls the repository, not what the listing shows. The comments on the test constants and the controller also lean toward narration. The docs add REQ-OWN-005 with a 'Done when' criterion and update the traceability row for `OwnerController`.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-11T22:44:59+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,135 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3906,
+    "cost_usd": 0.3937,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 5.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix puts `Math.max(page, 1)` in `OwnerController.processFindForm`. The testing principles assign request normalization to the web controller, so this is the right layer, and `currentPage` reaches both the query and `addPaginationModel` without duplication. The parameterized test `theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage` follows the BDD naming rule, uses named constants (`PAGE_ZERO`, `LOWEST_BINDABLE_PAGE`, `SOME_PAGE_COUNT_ABOVE_ONE`) and a factory for the page, and asserts on the model and view. It also adds a Mockito `ArgumentCaptor` and `verify` on the repository's `Pageable`, which leans on mock-framework internals the principles only tolerate. A few constant comments come close to narrating the code. The PRD adds REQ-OWN-005 with a done-when criterion, and the system-design traceability row is updated to match.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 yields currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Clamp precedes the zero-based subtraction, so Integer.MIN_VALUE does not wrap",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "clamping before the zero-based conversion keeps a page below one from failing the query or wrapping around at the int minimum",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix is placed well. The principles assign request normalization to the web controller, and `int currentPage = Math.max(page, 1);` sits in `processFindForm` and feeds both `findPaginatedForOwnersLastName` and `addPaginationModel`, with no new layer or duplication. The test has a BDD name, is parameterized through `@ValueSource`, uses role-named constants (`PAGE_ZERO`, `LOWEST_BINDABLE_PAGE`, `SOME_PAGE_COUNT_ABOVE_ONE`) and builds its data in factories. But `ArgumentCaptor`/`verify` on the repository leans on the mock framework and interaction detail. The raw `page` stays in scope beside `currentPage`, and the constant comments add some prose. The PRD adds REQ-OWN-005 and the system-design trace row is updated. However, the new 'unless marked confirmed' wording refers to a marker that nothing in the patch shows.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the owner query",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 is shown as currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Clamp runs before zero-based subtraction, so the int minimum does not wrap",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE, LOWEST_BINDABLE_PAGE }): no page above 1, so always using page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "clamping before the zero-based conversion keeps a page below one from failing the query or wrapping around at the int minimum",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is a one-line clamp, `Math.max(page, 1)`, in `OwnerController.processFindForm`. This is request normalization, which the principles assign to the web controller, and `currentPage` is passed to both the query and the pagination model. The test is a parameterized case with a behavior name, `theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`. It has no mystery values, uses `SOME_PAGE_COUNT_ABOVE_ONE`, derives the page total and keeps construction inside factories. However, the `ArgumentCaptor`/`verify` on `findByLastNameStartingWith` checks how the controller calls the repository, not what the listing shows. The comments on the test constants and the controller also lean toward narration. The docs add REQ-OWN-005 with a 'Done when' criterion and update the traceability row for `OwnerController`.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to first page for the repository query",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Clamped page number is passed to the model as currentPage",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Clamp runs before zero-based subtraction, so Integer.MIN_VALUE does not wrap",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "clamping before the zero-based conversion keeps a page below one from failing the query or wrapping around at the int minimum",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 2.0
     }
   },
   "run": "2026-09-12-owners-page-param-r3",

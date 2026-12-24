@@ -38,28 +38,34 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±1) | 5 (±1) | 4 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.29. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and no new type or layer is introduced. Docs keep pace — REQ-OWN-005 with two done-when rows and edge case 4 in  prd.md , plus the  OwnerController  contract row amended to name the normalization and the new requirement; no stale claim survives in the visible evidence. The test covers both 0 and -1 with a behavior name, but  Page\<Owner> tasks = new PageImpl\<>(List.of(george(), new Owner()))  is a misleading fixture name and a direct production constructor where a factory is required, the second owner is unnamed irrelevant data, and  verify(... argThat(pageable -> pageable.getPageNumber() == 0))  asserts a collaborator interaction alongside the already-sufficient  currentPage  assertion.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat(pageable -> pageable.getPageNumber() == 0));
+> - **doc-fit · noise 1** — A listing page of zero and a negative listing page both show the first page, never the error page.
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The fix sits exactly where the catalog puts it:  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the explicit  name = "page"  keeps binding intact after the rename. Docs move with it:  REQ-OWN-005  with two done-when lines and edge case 4 in prd.md, plus the  OwnerController  contract row and traceability in system-design.md — no visible stale claim survives. The test name  theOwnerListingShouldShowTheFirstPageForAPageBelowOne  and the  @ValueSource(ints = {0, -1})  table read as specification, but it constructs  new Owner()  directly instead of behind a factory, names the page  tasks , leaves that second owner an unexplained value, and  argThat(pageable -> pageable.getPageNumber() == 0)  asserts the collaborator call shape on top of the  currentPage  attribute.
+> - **test-quality · readable 1** — Page\<Owner> tasks = new PageImpl\<>(List.of(george(), new Owner())); owners are named tasks, and the need for a second owner is unexplained
+> - **doc-fit · noise 1** — "A listing page of zero and a negative listing page both show the first page" repeats the REQ-OWN-005 paragraph and its first criterion
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the explicit  name = "page"  keeps the renamed binding correct. Docs move with it —  REQ-OWN-005 , two done-when rows, edge case 4, and the  OwnerController  contract row all reflect the new behavior, leaving no visible stale claim. The test is behavior-named and parameterized over 0 and -1, but it violates several stated testing principles:  Page\<Owner> tasks  is a misleading name for owners,  new Owner()  calls a production constructor instead of an anonymous factory, and  verify(... argThat(pageable -> pageable.getPageNumber() == 0))  asserts repository interaction detail already covered by the  currentPage  model assertion.
+> - **doc-fit · noise 1** — Edge case 4, "A listing page of zero and a negative listing page both show the first page", repeats the REQ-OWN-005 prose and first criterion
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

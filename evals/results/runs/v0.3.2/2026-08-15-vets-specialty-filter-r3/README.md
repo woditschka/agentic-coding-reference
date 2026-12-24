@@ -68,28 +68,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.25 (±0.25) | 2.5 (±0) | 2.5 (±0.25) | 2.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.05. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> The rule lands in the repository ( findDistinctBySpecialtiesNameIgnoreCase ) rather than the controller, matching the Web controller and Repository rows, with the caching and case-normalization choices recorded in an ADR; the controller keeps only binding ( selectedSpecialty ) and a null dispatch. Blemishes: the same null/filtered ternary appears in both  findPaginated  and  findVets , and vetList.html repeats a five-way  ${narrowed} ? ... : ...  link expression, adding real view duplication for a Thymeleaf null-param quirk. Tests are behavior-named, phase-separated, and use named constants and helpers, but new web tests still reach for Mockito stubs ( given(...) ) and lean on shared  @BeforeEach  counts ( hasSize(2) ). Documentation is complete: NG-9 narrowed, REQ-VET-003/004 minted, REQ-VET-002 left withdrawn, defect row retired, ADR index updated.
+> - **design-fit · model 1** — @return the specialty to filter by, or {@code null} to list every veterinarian
+> - **test-quality · proof 2** — theVetListPagingLinksShouldCarryTheSpecialty: one containsString for page=2 passes if only one of the numbered, next or last links carries it
+> - **test-quality · gaps 2** — No test for JSON with an unmatched specialty, paged query letter case, or first/previous links carrying the specialty
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seed rows the test neither creates nor names as seed data
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} is repeated in all five paging links
+> - **maintainability · surprise 1** — each link picks between two forms because Thymeleaf renders a null parameter as a bare name and equals sign
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=2&amp;specialty=" + RADIOLOGY) fixes parameter order and escaping as raw markup
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · contradiction 1** — "Narrowing a listing by an attribute that listing already shows is in scope" versus "still needs its own recorded owner decision"
+> - **doc-fit · noise 2** — "bounds neither its size nor its entries' lifetime" is explained in ADR context, options and decision, system-design, and repository Javadoc
+> - **doc-writing · clear 1** — Two rules govern repository reads that a caller's text selects.
+> - **doc-writing · concise 1** — This is request binding, not a rule about which veterinarians a reader may see — that rule lives in the repository query.
+> - **doc-writing · exact 1** — The specialty table holds a handful of rows, so the scan cost is immaterial here.
+> - **doc-writing · right-level 2** — One row was retired on 2026-08-15: the machine-readable veterinarian route now serves; also "unchanged from before this capability" and cache reasons in system-design
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.25
 
-> The rule lands in  VetRepository.findDistinctBySpecialtiesNameIgnoreCase  rather than the controller, so the *Web controller* row is respected;  selectedSpecialty / findVets  keep binding thin, and the uncached, case-normalized choice is reasoned in an ADR. Cost is the template: each of five pagination links is duplicated behind a  ${narrowed} ? ... : ...  ternary (vetList.html), copy-paste variance a helper or param map would avoid. Tests are behavior-named, phase-separated, parameterized for blank values, and cover matching, prefix, empty result, encoding, and paging. But new controller tests stub the internal repository with Mockito,  hasSize(2)  leans on the shared  @BeforeEach  fixture,  containsExactlyInAnyOrder("Leary","Stevens") / isEqualTo(2)  are seed-derived literals, and the duplicate-specialty test asserts two acts. Docs are complete: NG-9 narrowed, REQ-VET-003/004 minted, defect row retired, two ADRs indexed.
+> - **design-fit · model 1** — "or {@code null} to list every veterinarian"; findPaginated and findVets both branch on  specialty == null
+> - **test-quality · proof 2** — theVetListPagingLinksShouldCarryTheSpecialty: containsString("/vets.html?page=2&amp;specialty=") is satisfied by any one of the number, next or last links
+> - **test-quality · gaps 2** — Paging tests render only page 1, so first and previous links with specialty are never rendered; JSON with an unmatched specialty is also untested
+> - **test-quality · independent 1** — assertThat(radiologists.getTotalElements()).isEqualTo(2) relies on seeded radiologists the test neither creates nor names
+> - **maintainability · one-place 2** — "${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)}" is repeated in all five paging links
+> - **maintainability · surprise 1** — private String selectedSpecialty(String specialty): the name does not say that it turns blank into null
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" + RADIOLOGY)) matches escaped markup and parameter order as text
+> - **doc-fit · stale 1** — "Every individual requirement remains provisional, and ten further questions stay open"
+> - **doc-fit · noise 2** — "bounds neither its size nor its entries' lifetime" is restated in the ADR's context, options and decision, in system-design, and in the repository Javadoc
+> - **doc-writing · clear 1** — "each link picks between two forms because Thymeleaf renders a null parameter as a bare name and equals sign, which would change the address"
+> - **doc-writing · concise 1** — "This is request binding, not a rule about which veterinarians a reader may see — that rule lives in the repository query."
+> - **doc-writing · exact 1** — "The specialty table holds a handful of rows, so the scan cost is immaterial here."
+> - **doc-writing · right-level 1** — system-design: "One row was retired on 2026-08-15: the machine-readable veterinarian route now serves  REQ-VET-004 ."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Filtering lands in VetRepository.findDistinctBySpecialtiesNameIgnoreCase rather than the controller, which only maps blank to null (VetController.selectedSpecialty) — the Web controller row holds, and both ADRs record the case-normalization and no-cache rules. Deduction: the pagination ternary is copy-pasted across five links in vetList.html, five places to edit for the next parameter. Tests are behavior-named and four-phase, cover partial-name, no-match, encoding, blank via @ValueSource, and duplicate specialty rows behind persistVetHoldingTwoSpecialtyRowsNamed; but new controller tests extend the Mockito stubs the principles call a conscious exception, and "Ada"/"Nakamura", "Leary", "Stevens" are bare Tier-3 literals. Javadoc on the private selectedSpecialty largely restates the code. Docs: NG-9 narrowed, REQ-VET-003/004 minted, the withdrawn defect row retired, contracts updated — nothing visible left stale.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null; — null then means 'no filter' in findPaginated, findVets and the template
+> - **test-quality · proof 1** — not(containsString("specialty=radiology & surgery")) holds even unencoded, since HTML escaping turns & into &amp;; only the %26 check proves encoding
+> - **test-quality · gaps 2** — Only containsString("/vets.html?page=2&amp;specialty=") is checked from page 1; first/previous links never render, next/last may drop it; JSON no-match untested
+> - **test-quality · independent 1** — assertThat(radiologists.getTotalElements()).isEqualTo(2) relies on seed rows the test neither creates nor names
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} is repeated in all five paging links
+> - **maintainability · surprise 1** — each link picks between two forms because Thymeleaf renders a null parameter as a bare name and equals sign
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=" + RADIOLOGY)) pins parameter order and escaping as raw markup
+> - **doc-fit · stale 1** — Every individual requirement remains provisional, and ten further questions stay open
+> - **doc-fit · contradiction 1** — 'Narrowing a listing by an attribute that listing already shows is in scope' versus 'still needs its own recorded owner decision'
+> - **doc-fit · noise 2** — 'bounds neither its size nor its entries' lifetime' is explained in ADR context, option 2 and decision, system-design, and the repository Javadoc
+> - **doc-writing · clear 1** — The link expression is parameterized so the builder encodes the value; each link picks between two forms because Thymeleaf renders a null parameter as
+> - **doc-writing · concise 1** — This is request binding, not a rule about which veterinarians a reader may see — that rule lives in the repository query.
+> - **doc-writing · exact 1** — The specialty table holds a handful of rows, so the scan cost is immaterial here.
+> - **doc-writing · right-level 2** — system-design: 'One row was retired on 2026-08-15', 'Owner search predates this rule'; PRD: 'unchanged from before this capability'
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

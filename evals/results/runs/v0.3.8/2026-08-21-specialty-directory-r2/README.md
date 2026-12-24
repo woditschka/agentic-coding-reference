@@ -63,28 +63,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 2.75 (±0.25) | 3.25 (±0) | 2.25 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.25 · doc-writing 3.5
 
-> Derivation sits in an immutable  SpecialtyDirectory  record with a static factory, leaving  SpecialtyController.showSpecialtyList  to bind, delegate, select — the *Web controller* row honored rather than widened, and justified by an ADR naming the option set. Naming, package placement, and the narrow  SpecialtyRepository  (single declared read, no CRUD base) match the catalog. Tests are behavior-named, four-phase, factory-built via  VetTestFixtures , and unit-testable without Spring; deductions for bare literals ( "Helen" ,  "radiology" ,  "Helen Leary" ) that the three-tier convention would name, and for Mockito stubbing of internal repositories.  specialtyList.html  introduces  #{specialties} / #{none}  with no bundle change in the patch, and ordering is enforced twice (query  ORDER BY  plus  sorted() ). Documentation is thorough: PRD, ADR index, contracts, package tree, open questions, vocabulary.
+> - **design-fit · model 1** — Map\<String, List\<String>> holderNamesBySpecialtyName: specialties are matched by name string instead of identity
+> - **design-fit · boundaries 1** — public static SpecialtyDirectory of(...): public although its only production caller is the package-private SpecialtyController
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldShowEachSpecialtyWithItsHolders checks only separate containsString matches, never which specialty Helen Leary is listed under
+> - **test-quality · gaps 2** — th:if="${listing.veterinarianNames.isEmpty()}" th:text="#{none}" is unproven, as are the holder separator and the empty directory
+> - **maintainability · one-place 1** — Specialty order is stated twice: "ORDER BY specialty.name" in SpecialtyRepository and .sorted() in SpecialtyDirectory.of
+> - **maintainability · surprise 1** — 'specialties' matches no menuItem in the layout, so no navigation entry is marked active
+> - **maintainability · test-coupling 1** — content().string(not(containsString("nav-link active")))
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage repeats the assertion of theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder; the omission rule is proven again in the controller test
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · contradiction 2** — PRD: "lists the specialty with nothing under it"; template: th:text="#{none}" for an empty listing
+> - **doc-fit · noise 2** — "reachable by its address alone" is repeated in the PRD text and criterion, the contracts table, the controller Javadoc and the template comment
+> - **doc-writing · clear 1** — REQ-SPEC-001  is the one exception to that observed-behavior derivation.
+> - **doc-writing · concise 1** — The product owner stated it on 2026-08-21; it was not reconstructed from observed behavior.
+> - **doc-writing · exact 1** — adds a second owning side to keep consistent
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.25 · doc-writing 3.75
 
-> SpecialtyDirectory.java lands the inversion in an immutable record with defensive copies (List.copyOf) and a static factory, leaving SpecialtyController.showSpecialtyList to bind, delegate, and pick a view — the Web controller row honoured, with an ADR recording it. Tests are behavior-named (theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds), phase-structured, and built behind VetTestFixtures factories; gaps are the untested empty-clinic edge case the PRD itself lists and the CSS-coupled 'nav-link active' assertion. The real weakness: specialtyList.html introduces #{specialties} and #{none} but no messages bundle is touched, so the page renders ??specialties?? and the REQ-LANG-002 key-parity test breaks. Docs move thoroughly — PRD, ADR index, contracts table, package line, vocabulary.
+> - **design-fit · model 1** — holderNamesBySpecialtyName.getOrDefault(specialtyName, List.of()) groups by name string, so same-named specialties would merge their holders
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory, with public static of(...), is called only by the package-private SpecialtyController
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldShowEachSpecialtyWithItsHolders checks separate containsString values, never that Helen Leary stands under radiology
+> - **test-quality · gaps 2** — th:if="${listing.veterinarianNames.isEmpty()}" th:text="#{none}" has no test on either side; the empty-clinic edge case is also unproven
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentHoldersOfOneSpecialtyInAStableOrder does not name the last-then-first-name order it asserts
+> - **maintainability · one-place 1** — Specialty order stands in both "ORDER BY specialty.name" and SpecialtyDirectory's .sorted()
+> - **maintainability · surprise 1** — showSpecialtyList, VIEW_SPECIALTY_LIST and specialtyList.html use the term the glossary says to avoid: "Avoid: Specialty list"
+> - **maintainability · test-coupling 1** — not(containsString("nav-link active")) and not(containsString("href=\"/specialties.html\"")) match markup as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage repeats the stable-order test's assertion; omission of James Carter is proven again at web level
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · contradiction 2** — "lists the specialty with nothing under it" versus template th:text="#{none}" for the empty case
+> - **doc-fit · noise 2** — "reachable by its address alone" is explained in the PRD paragraph, its criterion, the contracts row, the controller Javadoc and the template comment
+> - **doc-writing · clear 1** — REQ-SPEC-001  is the one exception to that observed-behavior derivation.
+> - **doc-writing · concise 1** — The product owner stated it on 2026-08-21; it was not reconstructed from observed behavior.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.5
 
-> SpecialtyDirectory is an immutable record with List.copyOf defensive copies, deriving page content outside the controller; SpecialtyController only binds, delegates and selects a view, so no new rule lands in the web layer, and SpecialtyRepository follows the existing narrow-read repository shape. Tests are behavior-named (theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds), phase-separated, built through VetTestFixtures factories, and put the derivation rules in a framework-free unit test with the slice test covering only web concerns. Deductions: SpecialtyControllerTests still stubs both repositories with @MockitoBean where a hand-written double would fit a one-method interface, and SpecialtyDirectoryTests uses bare literals ("radiology", "Helen Leary") rather than named meaningful values; ordering is applied twice (@Query ORDER BY plus .sorted()). Docs are fully current: ADR, PRD REQ-SPEC-001, contracts table, package tree, vocabulary.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Listing> listings), used only inside the vet package
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldShowEachSpecialtyWithItsHolders only checks containsString for each name, never that Helen Leary stands under radiology
+> - **test-quality · gaps 2** — th:if="${listing.veterinarianNames.isEmpty()}" th:text="#{none}" has no test on either side; the empty-clinic edge case is also unproven
+> - **maintainability · one-place 1** — Specialty order is stated twice: "ORDER BY specialty.name" in SpecialtyRepository and ".sorted()" in SpecialtyDirectory.of
+> - **maintainability · surprise 1** — VIEW_SPECIALTY_LIST = "vets/specialtyList" and showSpecialtyList, although the new glossary entry says "Avoid: Specialty list"
+> - **maintainability · test-coupling 1** — content().string(not(containsString("nav-link active"))) matches a CSS class string in the markup
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage asserts the same names as theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder, which catches the same defects
+> - **doc-fit · contradiction 2** — PRD: "lists the specialty with nothing under it"; template: th:if="${listing.veterinarianNames.isEmpty()}" th:text="#{none}"
+> - **doc-fit · noise 2** — "reachable by its address alone" is repeated in the PRD paragraph, PRD criterion, contracts row, SpecialtyController Javadoc and template comment
+> - **doc-writing · clear 1** — "Does the specialty directory read against NG-9?"
+> - **doc-writing · concise 1** — "The product owner stated it on 2026-08-21; it was not reconstructed from observed behavior." repeats the preceding sentence
+> - **doc-writing · exact 1** — "adds a second owning side to keep consistent"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

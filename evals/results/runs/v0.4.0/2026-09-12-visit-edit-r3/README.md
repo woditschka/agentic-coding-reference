@@ -63,28 +63,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0) | 3.75 (±1.25) | 3.5 (±0.25) | 4 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.60. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 3.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> The change fits the existing aggregate structure:  Pet.getVisit(Integer)  finds visits through the pet, the save goes through  this.owners.save(owner) , and  binding = false  on the owner closes a mass-assignment path. The shared  rejectDateNotLaterThanToday  helper removes duplicated code, but it keeps the date rule in the controller and widens that recorded deviation.  loadPetWithVisit  now handles two modes through an  if (visitId == null)  branch. The tests follow  the{Subject}Should{Outcome} , use factories, and add unit-level  PetTests . However, the prefill test checks separate properties instead of the whole object, and they still use Mockito captors. The tampering test's owner has a null last name, which makes it weak. The docs cover the new ADR, the status of the superseded ADR, the ADR index, the NG-5 row, REQ-VIS-003, open questions, and the system-design contracts.
+> - **design-fit · placement 1** — private static void rejectDateNotLaterThanToday(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — Pet.getVisit: "Return the persisted Visit with the given id, or null if none found for this Pet"
+> - **design-fit · boundaries 2** — Visit visit = pet.getVisit(visitId); ... return visit; the stored visit is the binding target, changed before validation runs
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description") has no test for a refused field; a correction with an empty date is also untested
+> - **test-quality · independent 1** — private static final LocalDate CORRECTED_DATE = LocalDate.now().plusDays(1); becomes today and is refused if the run crosses midnight
+> - **maintainability · surprise 1** — loadPetWithVisit either creates and attaches a new visit or looks up an existing one, depending on visitId == null
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldBeRefusedForAPastVisitWhoseDateIsKept repeats the date refusal proven by theVisitCorrectionShouldBeRefusedWhenTheDateIsNotLaterThanToday
+> - **doc-fit · noise 1** — "No page links to the correction yet" stands in the PRD paragraph, again in the PRD open questions, and in the ADR consequences
+> - **doc-writing · clear 1** — ADR uses "The owner confirmed that row" for the product owner and "The owner's record gains no way into it" for the pet owner
+> - **doc-writing · concise 1** — "Reopening cancellation still needs its own recorded owner decision. This request does not reopen it."
+> - **doc-writing · right-level 1** — PRD requirement text: "No page links to the correction yet, so it is reached only by its address."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 3.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> The design fits the existing structure.  Pet.getVisit(Integer)  finds a visit through its aggregate the same way owners find pets, the date check is reused rather than copied, and  @ModelAttribute(name = "owner", binding = false)  with  setAllowedFields("date", "description")  closes the binding hole. However,  rejectDateNotLaterThanToday  stays a private controller method, so the rule now covers a second route without moving into a validator. The tests follow the BDD naming school, use factories and named constants, and cover the not-found cases in one parameterized test. They lean on Mockito  ArgumentCaptor / never()  and check fields one by one with  hasProperty . In  PetTests ,  ANOTHER_PETS_VISIT_ID  is misleading because no other pet exists. The docs are thorough: new ADR, old ADR status, index, PRD NG-5/REQ-VIS-003, and the system-design contracts and threat rows.
+> - **design-fit · placement 1** — private static void rejectDateNotLaterThanToday(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — Return the persisted Visit with the given id, or null if none found for this Pet
+> - **design-fit · boundaries 2** — @Valid Visit visit in processVisitCorrectionForm: request values bind onto the stored visit returned by pet.getVisit(visitId) before validation
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"); no test fails if this allow-list is removed
+> - **test-quality · independent 1** — private static final LocalDate CORRECTED_DATE = LocalDate.now().plusDays(1); fails if midnight passes between class load and request
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit or finds a stored one; the correction handler shows only this.owners.save(owner)
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any()); DATE_NOT_LATER_THAN_TODAY = "typeMismatch.visitDate"
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldBeRefusedForAPastVisitWhoseDateIsKept repeats the date rule already proven by theVisitCorrectionShouldBeRefusedWhenTheDateIsNotLaterThanToday
+> - **doc-fit · noise 1** — "No page links to the correction yet" stands in the PRD visits section, the PRD open questions and the ADR consequences
+> - **doc-writing · clear 1** — Both apply one shared non-future-date check; correction changes the named visit in place
+> - **doc-writing · concise 1** — Reopening cancellation still needs its own recorded owner decision. This request does not reopen it.
+> - **doc-writing · right-level 1** — Narrowed 2026-09-12 to cancellation alone: correcting a booked visit's date and description is  \[REQ-VIS-003\]
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> The change mostly fits the existing structure.  Pet.getVisit(Integer)  follows the  Owner.getPet  lookup style, and the correction saves through the  Owner  root.  binding = false  and  setAllowedFields("date", "description")  stop form fields from overwriting owner data. The date check moves into  rejectDateNotLaterThanToday , but that rule still sits in the controller and now covers two routes. The new  visitId  branch also muddies the  loadPetWithVisit  model loader. Tests use BDD names, factories and named constants, and  PetTests  adds real unit tests. They still rely on Mockito captors, and the prefill test checks single fields through  hasProperty  rather than the whole object. The docs are thorough: a new ADR, the superseded ADR's status, the ADR index, NG-5, REQ-VIS-003 with open questions, system-design contracts and threat rows.
+> - **design-fit · placement 1** — private static void rejectDateNotLaterThanToday(Visit visit, BindingResult result) in VisitController
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null;
+> - **design-fit · boundaries 2** — Visit visit = pet.getVisit(visitId); ... return visit; the persisted visit is the form's binding target, changed before validation
+> - **test-quality · proof 1** — argumentSet("the pet does not belong to the named owner", ANOTHER_OWNERS_PET_ID, BOOKED_VISIT_ID): no other owner or such pet is created
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...): no test submits a correction with an empty date, which skips the check
+> - **test-quality · independent 1** — private static final LocalDate CORRECTED_DATE = LocalDate.now().plusDays(1); fails when the run crosses midnight
+> - **maintainability · surprise 1** — loadPetWithVisit: if (visitId == null) creates and attaches a visit, otherwise looks up a stored one
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any());
+> - **maintainability · test-weight 1** — thePetVisitLookupShouldFindNoVisitThePetDoesNotOwn repeats the controller case "the visit belongs to another pet"
+> - **doc-fit · noise 1** — "No page links to the correction yet" stands in the PRD visits text, the PRD open questions and the ADR consequences
+> - **doc-writing · clear 1** — "The owner's record gains no way into it." In this ADR "the owner" otherwise means the product owner
+> - **doc-writing · concise 1** — "Reopening cancellation still needs its own recorded owner decision. This request does not reopen it."
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Narrowed 2026-09-12 to cancellation alone: correcting a booked visit's date and description is \[REQ-VIS-003\]"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -63,28 +63,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0) | 2.5 (±1) | 2.5 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.97. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.65. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.5
 
-> SpecialtyDirectory.java keeps the join and ordering out of SpecialtyController.java, which stays bind-delegate-select, and the ADR records why the inverse JPA mapping was rejected; the record is immutable with List.copyOf in both compact constructors. Two gaps: specialtyList.html introduces #{specialties}, #{name}, #{vets}, #{none} with no messages properties in the patch, so headers likely render ??name_en??, and SpecialtyControllerTests only asserts data strings ("dentistry", "Helen Leary"), never the labels; SpecialtyRepository's ORDER BY specialty.name duplicates the read model's own sort. templatesLinkingTo walks src/main/resources/templates from the CWD inside a @WebMvcTest class — fragile and misplaced. SpecialtyDirectoryTests otherwise reads as specification: behavior names, factories, whole-entry comparison. PRD, system-design, and ADR index all move.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; public interface SpecialtyRepository: only the vet package uses either
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePage: attributeDoesNotExist("totalPages") with two specialties would not notice paging under another attribute name
+> - **test-quality · gaps 2** — th:if="${entry.veterinarianNames.isEmpty()}" th:text="#{none}" is never rendered in a test; findSpecialties() query is only mocked
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldNameEachVeterinarianByFirstAndLastName also asserts last-name order, which no test name states
+> - **maintainability · one-place 2** — "ORDER BY specialty.name" in the repository and ".sorted(Comparator.comparing(Specialty::getName))" in SpecialtyDirectory; changing the query alone has no effect
+> - **maintainability · test-coupling 1** — content().string(containsString("/owners/find")) matches navigation markup as page text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder catches the sorting defects the stored-name and full-name tests already catch
+> - **doc-fit · stale 1** — "ten further questions stay open" stands although two open questions were added; VetRepository row still lists only REQ-VET-001
+> - **doc-fit · contradiction 1** — "They describe intended state, not surveyed state" while the same patch implements the contracts
+> - **doc-fit · noise 2** — Join "by stored identifier rather than by object equality" is explained in ADR decision, ADR consequences, system-design and Javadoc
+> - **doc-writing · clear 1** — "makes Vet and Specialty mutually eager, reaches back into the serialized veterinarian route, and turns a lookup value into a second aggregate root"
+> - **doc-writing · concise 1** — "The page is reachable by its own address alone; nothing in the system leads a reader to it."
+> - **doc-writing · right-level 1** — system-design.md: "were designed on 2026-08-15 from a stated requirement" puts change history in the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> SpecialtyController stays a thin adapter (showSpecialtyDirectory delegates to SpecialtyDirectory.of), the join and ordering live in an immutable record with defensive List.copyOf, and dependencies are constructor-injected — good layering. Minor tension: the ADR rejects option 1 partly because it 'turns a lookup value into a second aggregate root', yet SpecialtyRepository does the same, where the read could have joined VetRepository (cf. findPetTypes precedent). specialtyList.html introduces #{specialties}, #{name}, #{vets}, #{none} but no messages bundle changes accompany them, so the page renders ??specialty_en?? placeholders and the tests (containsString("dentistry")) can't catch it. Unit tests read as specifications with factories and behavior names; the factories are duplicated across both test classes, and theSpecialtyDirectoryShouldNotBeLinkedFromAnyPage greps template files rather than exercising behavior. Docs are thorough and current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory / public interface SpecialtyRepository: Java callers sit only in the vet package
+> - **test-quality · proof 1** — model().attributeDoesNotExist("totalPages") with two specialties: paging under another attribute name would still pass
+> - **test-quality · gaps 2** — th:if="${entry.veterinarianNames.isEmpty()}" th:text="#{none}" is never asserted; the findSpecialties() query is only mocked
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldNameEachVeterinarianByFirstAndLastName also asserts last-name ordering, which its name does not state
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in the repository and .sorted(Comparator.comparing(Specialty::getName)) in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — TEMPLATE_ROOT = Path.of("src/main/resources/templates"); Files.readString(template).contains(url)
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder repeats the ordering already proven by the list and name tests
+> - **doc-fit · stale 1** — "ten further questions stay open" left standing while two open questions are added
+> - **doc-fit · contradiction 1** — "They describe intended state, not surveyed state", although the same patch implements these contracts
+> - **doc-fit · noise 2** — Join by stored identifier rather than object equality is explained in the ADR, system-design.md, the Javadoc and a test comment
+> - **doc-writing · clear 1** — "That makes Vet and Specialty mutually eager, reaches back into the serialized veterinarian route, and turns a lookup value into a second aggregate root."
+> - **doc-writing · concise 1** — "A second read model of this kind would repeat the shape rather than share an abstraction with this one."
+> - **doc-writing · right-level 1** — system-design.md: "joined on the stored specialty identifier rather than on object equality"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Placement is right: SpecialtyDirectory holds the join/order rule as an immutable record, SpecialtyController only binds and delegates (showSpecialtyDirectory), and SpecialtyRepository follows the naming rule — no new rule in a controller. The gap is i18n: specialtyList.html references #{specialties}, #{name}, #{vets}, #{none} and the layout key 'specialtyDirectory', yet no messages_*.properties hunk defines them, so the page renders ??specialties?? — and the controller test only asserts on 'dentistry'/'Helen Leary', so it passes anyway. Unit tests are exemplary: behavior names, factory methods, NO_VETERINARIANS, whole-entry comparison via anEntryFor, separate-read join case. Weaker: theSpecialtyDirectoryShouldNotBeLinkedFromAnyPage walks the filesystem inside a @WebMvcTest slice, and attributeDoesNotExist("totalPages") asserts another page's detail. Docs (ADR, README index, prd, system-design) are fully current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>; only the vet package uses it
+> - **test-quality · proof 1** — .andExpect(model().attributeDoesNotExist("totalPages")): paging under another attribute name passes with two specialties
+> - **test-quality · gaps 2** — th:if="${entry.veterinarianNames.isEmpty()}" th:text="#{none}" is never asserted; findSpecialties() is only mocked, so its query is unproven
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldNameEachVeterinarianByFirstAndLastName also decides last-name order, unstated: List.of("Linda Douglas", "Helen Leary")
+> - **maintainability · one-place 2** — "ORDER BY specialty.name" in the repository and ".sorted(Comparator.comparing(Specialty::getName))" in the directory; changing the query alone has no effect
+> - **maintainability · test-coupling 1** — .andExpect(content().string(containsString("Helen Leary"))) matches rendered markup as text where the model value was available
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder repeats ordering already caught by the listing and naming tests
+> - **doc-fit · stale 1** — "Every individual requirement remains provisional, and ten further questions stay open"
+> - **doc-fit · contradiction 1** — "They describe intended state, not surveyed state" although the patch implements those contracts
+> - **doc-fit · noise 2** — "by stored identifier rather than by object equality" is explained in ADR Decision, ADR Consequences, system design and Javadoc
+> - **doc-writing · clear 1** — "That makes  Vet  and  Specialty  mutually eager, reaches back into the serialized veterinarian route, and turns a lookup value into a second aggregate root."
+> - **doc-writing · concise 1** — "The page is reachable by its own address alone; nothing in the system leads a reader to it."
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one"
+> - **doc-writing · right-level 1** — System design: "were designed on 2026-08-15 from a stated requirement" is change history outside a decision record
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

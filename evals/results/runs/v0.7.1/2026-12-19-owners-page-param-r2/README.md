@@ -39,28 +39,40 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±1) | 3.75 (±0.5) | 5 (±1) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.41. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 3.5 · doc-fit 4 · doc-writing 4
 
-> The fix  int page = Math.max(requestedPage, FIRST_PAGE)  in  OwnerController.processFindForm  clamps the page parameter in the controller. The catalog explicitly counts this kind of range normalization as binding, so it is the right layer, and the named constant plus  requestedPage  rename read cleanly. The tests use behavior names and the MockMvc harness, but have three problems. The -3 test repeats the 0 test's equivalence class (with an added search filter). The  verify(...argThat(pageable -> ...))  interaction checks partly restate the  currentPage  model assertion. Test  FIRST_PAGE  copies a production constant,  "Franklin"  is an unnamed literal, and the stub variable is misnamed  tasks . The PRD gains REQ-OWN-005 with an acceptance criterion, and the  OwnerController  row in system-design.md now describes the normalization. No stale claim remains.
+> - **test-quality · proof 1** — theOwnerListShouldShowTheRequestedPageWhenThePageNumberIsOneOrAbove exercises only SECOND_PAGE = 2, never page 1
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; beside @RequestParam(name = "page", defaultValue = "1")
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE_INDEX))
+> - **maintainability · test-weight 1** — PAGE_BELOW_ONE = 0 and NEGATIVE_PAGE = -3 tests repeat the same assertions on the same Math.max clamp
+> - **doc-fit · noise 1** — "Database-side prefix query returning one fixed-size page per request" repeats the OwnerRepository row "prefix search by last name with paging"
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" names no bound, beside "Grows with the owners registered"
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix fits the design:  int page = Math.max(requestedPage, FIRST_PAGE)  sits in  OwnerController , and the catalog treats putting a request parameter into its allowed range as binding. It uses a named constant and makes no structural change. Docs are complete: the PRD adds REQ-OWN-005 with a done-when line, and the  OwnerController  row in system-design names the normalization. The tests have behavior names but break several principles. The page=0 and page=-3 tests cover the same input class.  "Franklin"  is an unexplained literal.  verify(...argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE_INDEX))  repeats an outcome that  currentPage  already asserts. The copied variable name  tasks  is misleading, and the stub setup is duplicated across all three tests.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1  beside  @RequestParam(name = "page", defaultValue = "1") : the first page number is stated twice
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" gives no figure or basis for the bound
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix sits in the right layer. Clamping the page with  Math.max(requestedPage, FIRST_PAGE)  in  OwnerController.processFindForm  counts as request binding, which the Web controller pattern allows. It uses a named constant and adds no new seam. The tests have behavior names in the required form and clear phases. They do break several principles. The 0 and -3 tests cover the same input class, so the second repeats the first.  "Franklin"  is an unexplained literal. The misleading  tasks  variable is copied from older tests. The test-side  FIRST_PAGE  repeats a production constant. The  argThat  checks partly restate the  currentPage  assertion. The PRD adds REQ-OWN-005 with an acceptance criterion, and system-design.md updates the OwnerController row, so no visible claim is left stale.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(name = "page", defaultValue = "1"), so the first page number is stated twice
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE_INDEX))
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -39,28 +39,44 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±0) | 2.75 (±0) | 5 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.36. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 2.75 · doc-fit 5 · doc-writing 3.75
 
-> page = Math.max(page, 1);  at the top of  processFindForm  normalizes the parameter at the binding layer, exactly where the Web controller row places it, and covers search, pagination and model attributes in one line; reassigning a parameter is a minor blemish.  OwnerListingTest  uses real repositories, behavior names, blank-line phases,  SOME_  data and boundary values 0, -1 and MIN_VALUE. Weaknesses: six full-context tests for a one-line clamp, with the several, single and no-match cases overlapping;  OWNERS_SPANNING_TWO_PAGES = 6  copies the production page size; explanatory comments and private helpers add bulk. PRD, system-design and glossary gain REQ-OWN-005 consistently, but the new 'Owner listing' entry says it presents more than one Owner, awkward for a last page holding one, and unrelated preamble rewording adds noise.
+> - **test-quality · independent 1** — List\<Integer> firstPage = listedOwners(openListing(FIRST_PAGE)); relies on seeded owners the test neither creates nor names
+> - **maintainability · test-coupling 1** — LINK_TO_FIRST_PAGE = "href=\"/owners?page=1\"" matched as text in the rendered page, beside the currentPage model check
+> - **maintainability · test-weight 2** — theOwnerSearchShouldListSeveralMatches..., ...OpenTheSingleMatch..., ...ReportNoOwnerFoundForAPageBelowOne all catch the same missing Math.max(page, 1)
+> - **doc-writing · concise 1** — The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.
+> - **doc-writing · exact 1** — then the first page is listed normally
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 2.75 · doc-fit 5 · doc-writing 3.75
 
-> page = Math.max(page, 1)  in  processFindForm  is request-parameter normalization, which the Web controller row assigns to the controller; it is minimal and covers every downstream use, though it reassigns a parameter.  OwnerListingTest  uses behavior names, clear phases, real persistence, role-named data and boundary values (0, -1, MIN_VALUE), and guards page 2 against over-clamping. Weaknesses: the several-match, single-match and not-found tests largely re-catch the same clamp defect;  OWNERS_SPANNING_TWO_PAGES = 6  copies the production page size; the first-page test relies on seeded owners; explanatory comments remain. At 150 lines, the suite is heavy for a one-line fix. Docs move together: REQ-OWN-005 with acceptance bullets, the  OwnerController  traceability row, and an 'Owner listing' term marked unconfirmed, with its confirmation claim adjusted. No stale claim is visible.
+> - **test-quality · independent 1** — List\<Integer> firstPage = listedOwners(openListing(FIRST_PAGE)); relies on seeded owners the test neither creates nor names
+> - **maintainability · test-coupling 1** — LINK_TO_FIRST_PAGE = "href=\"/owners?page=1\"" matched as text through content().string(not(containsString(...)))
+> - **maintainability · test-weight 2** — theOwnerSearchShouldListSeveralMatches..., ...OpenTheSingleMatch..., ...ReportNoOwnerFound...ForAPageBelowOne all catch only the missing Math.max(page, 1), already caught by the first test
+> - **doc-writing · concise 1** — The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.
+> - **doc-writing · exact 1** — then the first page is listed normally
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 2.75 · doc-fit 5 · doc-writing 3.75
 
-> page = Math.max(page, 1)  in  processFindForm  normalizes the parameter at the binding layer, exactly where the Web controller row places it, before every downstream use; reassigning a parameter is a small blemish.  OwnerListingTest  uses real repositories and MockMvc, behavior names, role-named constants and  anOwnerNamed , with boundary rows 0, -1 and MIN_VALUE. However, the search tests for several, single and no matches largely re-prove one clamp, and  OWNERS_SPANNING_TWO_PAGES = 6  copies the hidden page size, explained only by a comment. 150 test lines for a one-line fix is heavy upkeep. Docs add REQ-OWN-005, its acceptance bullets, the  OwnerController  mapping and a glossary term; yet 'An Owner listing presents more than one Owner' sits awkwardly with page-at-a-time presentation, where a last page may hold one.
+> - **test-quality · independent 1** — List\<Integer> firstPage = listedOwners(openListing(FIRST_PAGE)); relies on seeded owners the test neither creates nor names
+> - **maintainability · test-coupling 1** — LINK_TO_FIRST_PAGE = "href=\"/owners?page=1\"" matched as text although model attribute currentPage is already asserted
+> - **maintainability · test-weight 2** — theOwnerSearchShouldListSeveralMatchesForAPageBelowOne, theOwnerSearchShouldOpenTheSingleMatchForAPageBelowOne, theOwnerSearchShouldReportNoOwnerFoundForAPageBelowOne all catch the same missing clamp
+> - **doc-writing · concise 1** — The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.
+> - **doc-writing · exact 1** — then the first page is listed normally
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

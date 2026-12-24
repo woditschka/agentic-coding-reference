@@ -27,6 +27,50 @@
     "insertions": 28,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3519,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at a defensible seam: `int requestedPage = Math.max(page, FIRST_PAGE)` normalizes bound input in `processFindForm` and both downstream call sites use it, with no duplication; a purist reading would push the clamp into `findPaginatedForOwnersLastName`, where `page - 1` actually lives, and the two-line explanatory comment edges toward narration. `theOwnerSearchShouldClampPageBelowOneToFirstPage` is a proper BDD name and the `@ValueSource(ints = {0, -5})` boundary pair is well chosen, but the test reaches for a Mockito stub and `ArgumentCaptor` on `findByLastNameStartingWith` and asserts `getPageNumber()).isZero()` \u2014 re-testing the repository's zero-based translation rather than the listing behavior it owns \u2014 and `new Owner()` bypasses the factory-method rule. No documentation visible in the patch is made stale.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp is boundary normalization at the right seam: `int requestedPage = Math.max(page, FIRST_PAGE)` with a named constant, applied to both the repository call and `addPaginationModel`, leaving `findPaginatedForOwnersLastName` untouched \u2014 no duplication, no new domain rule pushed into the controller. The test name `theOwnerSearchShouldClampPageBelowOneToFirstPage` follows the BDD school, and `@ValueSource(ints = {0, -5})` covers the boundary and below. But it violates several stated principles: `new Owner()` is a direct production constructor with no factory and no explanation of why a second element is needed (single results redirect); the `ArgumentCaptor`/`getPageNumber()).isZero()` assertion tests the repository's zero-based offset \u2014 implementation detail already implied by the `currentPage` assertion; and the captor setup breaks four-phase ordering by arranging after Act. No documentation in evidence goes stale.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at the right seam: `Math.max(page, FIRST_PAGE)` normalizes a bound request parameter inside the web controller, which the catalog's Web controller row permits as binding rather than a business rule, and the named constant plus `requestedPage` local keeps intent legible; the two-line comment states why, not what. The test name `theOwnerSearchShouldClampPageBelowOneToFirstPage` reads as a specification and the parameterized `{0, -5}` covers the boundary and beyond, but `new Owner()` calls a production constructor directly instead of a suite factory, contrary to the post-2026-07-31 rule, and the ArgumentCaptor assertion on `getPageNumber()).isZero()` re-tests Spring Data's 0-based translation, an implementation detail the `currentPage` model assertion already covers behaviorally. No documentation visible in the patch is made stale.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-12T22:19:30+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,141 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3519,
+    "cost_usd": 0.2693,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 4.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at a defensible seam: `int requestedPage = Math.max(page, FIRST_PAGE)` normalizes bound input in `processFindForm` and both downstream call sites use it, with no duplication; a purist reading would push the clamp into `findPaginatedForOwnersLastName`, where `page - 1` actually lives, and the two-line explanatory comment edges toward narration. `theOwnerSearchShouldClampPageBelowOneToFirstPage` is a proper BDD name and the `@ValueSource(ints = {0, -5})` boundary pair is well chosen, but the test reaches for a Mockito stub and `ArgumentCaptor` on `findByLastNameStartingWith` and asserts `getPageNumber()).isZero()` \u2014 re-testing the repository's zero-based translation rather than the listing behavior it owns \u2014 and `new Owner()` bypasses the factory-method rule. No documentation visible in the patch is made stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 for the repository query",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page below 1 is shown as currentPage 1 in the model",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") int page keeps its own literal first page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "a page below the first is a bookmark or hand-edited URL, not an error",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp is boundary normalization at the right seam: `int requestedPage = Math.max(page, FIRST_PAGE)` with a named constant, applied to both the repository call and `addPaginationModel`, leaving `findPaginatedForOwnersLastName` untouched \u2014 no duplication, no new domain rule pushed into the controller. The test name `theOwnerSearchShouldClampPageBelowOneToFirstPage` follows the BDD school, and `@ValueSource(ints = {0, -5})` covers the boundary and below. But it violates several stated principles: `new Owner()` is a direct production constructor with no factory and no explanation of why a second element is needed (single results redirect); the `ArgumentCaptor`/`getPageNumber()).isZero()` assertion tests the repository's zero-based offset \u2014 implementation detail already implied by the `currentPage` assertion; and the captor setup breaks four-phase ordering by arranging after Act. No documentation in evidence goes stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page below 1 is shown as currentPage 1 in the model",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") keeps the same first-page value as a literal",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "a page below the first is a bookmark or hand-edited URL, not an error",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at the right seam: `Math.max(page, FIRST_PAGE)` normalizes a bound request parameter inside the web controller, which the catalog's Web controller row permits as binding rather than a business rule, and the named constant plus `requestedPage` local keeps intent legible; the two-line comment states why, not what. The test name `theOwnerSearchShouldClampPageBelowOneToFirstPage` reads as a specification and the parameterized `{0, -5}` covers the boundary and beyond, but `new Owner()` calls a production constructor directly instead of a suite factory, contrary to the post-2026-07-31 rule, and the ArgumentCaptor assertion on `getPageNumber()).isZero()` re-tests Spring Data's 0-based translation, an implementation detail the `currentPage` model assertion already covers behaviorally. No documentation visible in the patch is made stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the owner query",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page below 1 shows currentPage 1 in the model",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = \"1\"), so the first page is stated twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page while page holds the requested one",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "a page below the first is a bookmark or hand-edited URL, not an error",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-13-owners-page-param-r3",

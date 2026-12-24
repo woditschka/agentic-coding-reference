@@ -38,28 +38,37 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 3 (±0) | 3 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 4 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.35. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.26. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp is added directly in  processFindForm  (OwnerController.java +97-100), a pure, framework-free rule that the testing principles say belongs in a unit and the architecture checklist flags as a new rule in a web controller; it works but widens the pyramid gap and reassigns the bound  page  parameter in place. The comment  // treat any page below the first page as the first page  restates the three lines under it, the exact noise the principles forbid. The new test is well named, parameterized, and adds  createAnOwner() , but asserts only status 200 and view name plus  verify(...findByLastNameStartingWith(anyString(), any(Pageable.class)))  — an interaction check that never pins the resolved page, so it would pass if page were clamped to any value. No documentation visible in the patch is made stale.
+> - **test-quality · proof 2** — theOwnerListShouldOpenOnPageOne... checks only status, view and any(Pageable.class); clamping to page 2 would still pass
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), any(Pageable.class));
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp is placed at the top of  processFindForm  and reassigns the bound  page  parameter, rather than normalizing at the pagination seam ( findPaginated / PageRequest.of ) where the off-by-one actually originates; adding it to the controller also widens the recorded controller-rule deviation instead of narrowing it. The comment  // treat any page below the first page as the first page  restates the  if (page \< 1)  line verbatim, which the testing principles explicitly call noise. The test is well named and phase-separated, but  verify(this.owners).findByLastNameStartingWith(...)  asserts an interaction rather than the behavior, and nothing asserts the request actually lands on page one;  createAnOwner()  returns a bare  new Owner()  while  george()  still constructs directly, so the factory vocabulary is applied inconsistently. No documented claim in the visible evidence is left stale.
+> - **test-quality · proof 2** — theOwnerListShouldOpenOnPageOne... only verifies findByLastNameStartingWith(anyString(), any(Pageable.class)); clamping to page 2 would still pass
+> - **test-quality · readable 1** — List.of(george(), createAnOwner()): nothing explains that a second owner is needed to avoid the single-result redirect
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), any(Pageable.class)); interaction check on a mock that adds no behavioral proof
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The clamp in OwnerController.processFindForm ( if (page \< 1) page = 1; ) is minimal and sits at the web boundary where the request param is bound, so it reads as input normalization rather than a new controller business rule; clamping where the PageRequest is built would be marginally more central, and reassigning the parameter plus the comment restating the code ( // treat any page below the first page as the first page ) is avoidable noise. The test name  theOwnerListShouldOpenOnPageOneWhenPageParamIsBelowOne  follows the BDD school and the CsvSource covers 0 and -1, but it never asserts page one: only status 200, the view name, and a  verify  on the repository interaction. The two-owner  PageImpl  fixture is unnamed irrelevant data. No documentation is touched or invalidated.
+> - **test-quality · proof 2** — theOwnerListShouldOpenOnPageOne... verifies only any(Pageable.class); clamping to another page, or showing currentPage 0, still passes
+> - **test-quality · readable 1** — List.of(george(), createAnOwner()): nothing explains that a second owner is needed to get the list view
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(anyString(), any(Pageable.class));
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Named-defect probes
 

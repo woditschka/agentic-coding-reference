@@ -69,28 +69,50 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±1) | 3.5 (±0) | 4 (±0) | 3.75 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.48. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.96. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> Matching lives in VetRepository's derived query, while VetController only normalizes blanks through specialtyFilter, so layering follows the Web controller row. Leaving the filtered query uncached is justified in its Javadoc. Tests use the real repository and MockMvc, are behavior-named, and cover encoding, paging, blank values and distinct counting. Weaknesses: phase-less MockMvc chains, a bare '1' in theSpecialtyQueryShouldCountAVetOnce, seed-data coupling (RADIOLOGY_ID, DOUGLAS_ID), private named defaults and a wildcard matcher import. Maintainability is slightly reduced by the explicit \<Collection\<Vet>>map witness, an Optional parameter, the long derived method name and the list-valued specialtyFilter workaround, though that is commented. Docs are thorough: ADR, index, narrowed NG-9, REQ-VET-003, superseded entry, contracts, threat table, removed defect row, glossary and a recorded whitespace question.
+> - **test-quality · gaps 2** — theDirectoryShouldListNobodyForASpecialtyNobodyHolds asserts only view and empty listVets; pagination links for zero total pages (sequence(1, totalPages)) are unproven
+> - **maintainability · one-place 1** — specialty=${specialtyFilter} is repeated in all five pagination links of vetList.html
+> - **maintainability · surprise 1** — // A list, because a template link renders an empty one as no parameter at all, but renders null as a bare parameter name
+> - **maintainability · test-coupling 1** — String toPage1 = "/vets.html?page=1&amp;specialty=" + ENCODED_SPECIALTY; matched by regex on raw HTML, fixing parameter order and escaping
+> - **doc-fit · noise 1** — "Filtered results are uncached" in the VetRepository row, repeated as "uncached" in both new data-set rows of system-design.md
+> - **doc-writing · clear 1** — A list, because a template link renders an empty one as no parameter at all, but renders null as a bare parameter name
+> - **doc-writing · concise 1** — "Free-text search stays out, and filtering by an attribute the directory already shows is in." is restated at once under the ADR's Decision
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> Matching sits in VetRepository's derived query, while blank normalization stays in VetController's specialtyFilter, as the catalog requires; both routes share findHolding, and the uncached choice is justified. Tests are behavior-named, use real repositories without mocks, and cover reserved-character links, blank values, distinct counts and lists beyond one page. However, PAGE_SIZE copies a production value, RADIOLOGY_ID and DOUGLAS_ID couple to seed ids, and raw JDBC inserts add setup. Maintainability is slightly rough: Optional passed as a parameter, a  \<Collection\<Vet>>map  type witness, a list-valued specialtyFilter needing an explanatory comment, and link expressions repeated five times. Docs are thorough: NG-9 narrowed with an indexed ADR, REQ-VET-003 minted, the stale defect row removed, contracts, security profile and glossary updated, and the whitespace question recorded.
+> - **test-quality · gaps 2** — No test for "a name with surrounding spaces is matched as given", for OrderById (seed order already matches), or for "Not cached"
+> - **maintainability · one-place 1** — "specialty=${specialtyFilter}" is repeated in all five pagination links of vetList.html
+> - **maintainability · surprise 1** — "A list, because a template link renders an empty one as no parameter at all, but renders null as a bare parameter name"
+> - **maintainability · test-coupling 1** — "private static final int PAGE_SIZE = 5;" copies the production page size; page links are matched by regex with fixed parameter order
+> - **doc-fit · noise 1** — "It matches the whole specialty name and disregards letter case" recurs in two PRD bullets, the VetRepository design row and the Javadoc
+> - **doc-writing · clear 1** — "A list, because a template link renders an empty one as no parameter at all, but renders null as a bare parameter name"
+> - **doc-writing · concise 1** — "The ID stays withdrawn." repeats "withdrawn 2026-07-31"; ADR option 3 restates the quoted owner decision and the Decision section
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" gives no size or bound in either new data-set row
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 3.5 · doc-fit 4 · doc-writing 4
 
-> Matching lives in VetRepository's derived query, while VetController only normalizes blank input through specialtyFilter, so layering fits the catalog; the uncached choice is justified in Javadoc. Tests use real repositories and MockMvc, cover blank, unheld, partial-name, paging and encoded-link cases, and have outcome-style names. Weaknesses: ClinicServiceTests uses raw JdbcTemplate inserts and the bare specialty names "dentistry" and "surgery", RADIOLOGY_ID and seed counts couple tests to seed data, and named defaults stay private. Maintainability is slightly reduced by the explicit \<Collection\<Vet>>map type witness, an Optional passed as a parameter, and the list-valued specialtyFilter model attribute that needs a comment. Docs move thoroughly: NG-9 ADR and index, REQ-VET-003, Superseded entry, contracts, threat table, removed defect row and glossary; no visible stale claim survives.
+> - **test-quality · gaps 1** — No test for "a name with surrounding spaces is matched as given" or for "Not cached: the name is request text"
+> - **maintainability · one-place 1** — specialty=${specialtyFilter}  is repeated in all five pagination links of vetList.html
+> - **maintainability · surprise 1** — "A list, because a template link renders an empty one as no parameter at all, but renders null as a bare parameter name"
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5;  copies the controller's local  int pageSize = 5;
+> - **doc-fit · noise 1** — "It matches the whole specialty name and disregards letter case" recurs in two PRD bullets and the  VetRepository  contract row
+> - **doc-writing · concise 1** — "The ID stays withdrawn." repeats "withdrawn 2026-07-31" in the same list entry
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -68,28 +68,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±2) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.25) | 2.75 (±0.5) | 2.25 (±0.25) | 2.5 (±0.25) | 2.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.01. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 1** — design-fit 2.5 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2.5
 
-> Narrowing lands in  VetRepository  as a parameterized JPQL query applied before paging, keeping  VetController  a thin adapter; the uncached-key reasoning and both ADRs fit the catalog. Two identical  @Query  strings and the repeated  ${narrowed} ? ... : ...  ternary on every  vetList.html  href are avoidable duplication, and  namedSpecialtyOf  is widened to package-private for a test rather than a production caller. Tests are behavior-named and phase-structured with real fixtures, though new Mockito stubbing is unjustified and  ClinicServiceTests  carries bare literals ("Leary", "Stevens",  isEqualTo(2) ) plus narrating comments. Docs are near-complete, but the visible threat row still claims data access uses "one parameterized JPQL query" after two were added.
+> - **design-fit · placement 1** — return stripped.isEmpty() ? null : stripped; (blank-means-unnarrowed rule in VetController)
+> - **design-fit · model 2** — return namedSpecialty == null ? vetRepository.findAll(pageable) : vetRepository.findBySpecialtyName(namedSpecialty, pageable);
+> - **design-fit · boundaries 1** — Package-private so the reading can be asserted directly, without a request.
+> - **test-quality · proof 1** — assertThat(firstPageOfSurgeons.getContent()).hasSize(onePerPage); counts only, never checks which vets matched
+> - **test-quality · gaps 2** — findBySpecialtyName("surgery", PageRequest.of(0, onePerPage)): paged query's case and whole-name matching, blank JSON specialty, and first/previous links are unproven
+> - **maintainability · one-place 2** — "(SELECT specialty FROM vet.specialties specialty WHERE UPPER(specialty.name) = UPPER(:specialty))" stated twice; narrowed/unnarrowed href choice repeated in five links
+> - **maintainability · surprise 1** — Thymeleaf renders an empty "specialty=" for a null parameter rather than dropping it, so each href picks between a narrowed and an unnarrowed expression
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology"))
+> - **maintainability · test-weight 1** — theVetDirectoryShouldIgnoreSpacesAroundTheSpecialtyName repeats theSubmittedSpecialtyShouldLoseTheSpacesAroundIt
+> - **doc-fit · stale 1** — Data access is exclusively through Spring Data JPA derived queries and one parameterized JPQL query
+> - **doc-fit · contradiction 1** — The boundary is the attribute the directory already publishes. A future request to match on a veterinarian's name ... meets NG-9 unnarrowed
+> - **doc-fit · noise 2** — Deliberately not cached: the specialty is caller-supplied; same explanation in the ADR, the system-design invariants and the threat table
+> - **doc-writing · clear 1** — a blank value is the broadest search — the same reading of an empty search box that OwnerController.processFindForm applies to a last name
+> - **doc-writing · concise 1** — A specialty a vet actually holds, so a passing test cannot be read as the name having been discarded.
+> - **doc-writing · right-level 2** — then it behaves as it did before narrowing existed; also "renders the paging links it renders today" and "exactly the links it has today"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.5
 
-> Narrowing lands in VetRepository with paging pushed to the database (findBySpecialtyName overloads) and the controller stays an adapter, matching the Repository/Web-controller rows; the blank-value normalization in VetController.namedSpecialtyOf is request adaptation but still adds a small rule to a controller, and the JPQL EXISTS string is copy-pasted across both overloads. Tests are BDD-named and cover case-insensitivity, prefix rejection, empty/blank, paging, encoding, and both surfaces, with the reading lifted into a framework-free unit class; ClinicServiceTests leans on bare seeded literals ("surgery", expected 2/2) rather than named or derived values, and vetList.html repeats a narrowed/unnarrowed ternary five times. Documentation is complete: two ADRs, index, NG-9 narrowing, REQ-VET-003, superseded note, contracts, threats, defect row removed.
+> - **design-fit · placement 1** — return stripped.isEmpty() ? null : stripped; (blank-means-unfiltered rule in VetController.namedSpecialtyOf)
+> - **design-fit · model 2** — return namedSpecialty == null ? vetRepository.findAll(pageable) : vetRepository.findBySpecialtyName(namedSpecialty, pageable);
+> - **design-fit · boundaries 1** — Package-private so the reading can be asserted directly, without a request.
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=radiology") passes on the numbered link alone, even if the next or last link drops the specialty
+> - **test-quality · gaps 2** — No test sends a blank specialty to /vets, or a mixed-case or partial name to the separate paged findBySpecialtyName query
+> - **test-quality · readable 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seed data the test does not explain
+> - **maintainability · one-place 2** — WHERE UPPER(specialty.name) = UPPER(:specialty) is written in two @Query strings; the narrowed ? ... : ... href choice is repeated five times
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology")) fixes parameter order and escaping
+> - **maintainability · test-weight 1** — theVetDirectoryShouldIgnoreSpacesAroundTheSpecialtyName proves again theSubmittedSpecialtyShouldLoseTheSpacesAroundIt
+> - **doc-fit · stale 1** — Data access is exclusively through Spring Data JPA derived queries and one parameterized JPQL query
+> - **doc-fit · contradiction 1** — The boundary is the attribute the directory already publishes. A future request to match on a veterinarian's name ... meets NG-9 unnarrowed
+> - **doc-fit · noise 2** — The uncached-because-unbounded-cache explanation stands in the ADR, the design invariants, the threat table and the VetRepository Javadoc
+> - **doc-writing · clear 1** — A future request to match on a veterinarian's name, or on a partial specialty, meets NG-9 unnarrowed
+> - **doc-writing · concise 1** — A specialty a vet actually holds, so a passing test cannot be read as the name having been discarded.
+> - **doc-writing · right-level 2** — then it behaves as it did before narrowing existed; code comments: "renders the paging links it renders today", "exactly the links it has today"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.25 · doc-writing 2.5
 
-> Narrowing lands in VetRepository with paging applied before selection, keeping the controller thin; the new findBySpecialtyName pair repeats an identical JPQL string, and vetList.html repeats the narrowed/unnarrowed ternary in five hrefs — avoidable copy-paste. namedSpecialtyOf is package-private purely for tests, a small surface widening that is at least named. Tests are behavior-named and phase-structured, and the framework-free VetControllerSpecialtyNameTests moves a rule into the pyramid's base; ClinicServiceTests leaves mystery literals ("surgery", isEqualTo(2), isEqualTo(2) page count) undeclared and underived, and new stubs reach for the mock framework. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted with done-when clauses, the Known Defects row for the JSON route removed, contracts and threat model updated, two ADRs indexed.
+> - **design-fit · placement 1** — static String namedSpecialtyOf(String specialty) in VetController decides that a blank specialty means the whole directory
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; the null then steers findPaginated, addPaginationModel and showResourcesVetList
+> - **test-quality · proof 1** — theVetDirectoryShouldKeepTheNamedSpecialtyOnLaterPages: one containsString for page=2 is satisfied by the numbered, next or last link alone
+> - **test-quality · gaps 2** — No test sends a blank specialty to /vets, checks letter case on the paged query, or checks narrowed first/previous links
+> - **maintainability · one-place 2** — Identical "SELECT vet FROM Vet vet WHERE EXISTS ..." string on both findBySpecialtyName methods;  ${narrowed} ? ... : ...  repeated in five hrefs
+> - **maintainability · surprise 1** — Thymeleaf renders an empty "specialty=" for a null parameter rather than dropping it, so each href picks between a narrowed and an unnarrowed expression
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology"))
+> - **maintainability · test-weight 1** — theVetDirectoryShouldIgnoreSpacesAroundTheSpecialtyName proves again the stripping covered by theSubmittedSpecialtyShouldLoseTheSpacesAroundIt
+> - **doc-fit · stale 1** — Data access is exclusively through Spring Data JPA derived queries and one parameterized JPQL query
+> - **doc-fit · contradiction 2** — No caller-supplied value reaches a cache key, so the unbounded  vets  cache cannot be grown from outside.
+> - **doc-fit · noise 2** — The uncached-lookup explanation stands in the ADR, the system-design invariants paragraph, the threat table row and the VetRepository Javadoc
+> - **doc-writing · clear 1** — A future request to match on a veterinarian's name, or on a partial specialty, meets NG-9 unnarrowed
+> - **doc-writing · concise 1** — The two unnarrowed read methods keep the caching they have ... The unnarrowed directory keeps its cache hit.
+> - **doc-writing · right-level 2** — then it behaves as it did before narrowing existed; likewise code comments "renders today" and "exactly the links it has today"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -63,28 +63,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 3.75 (±1.25) | 3.25 (±0.25) | 2.5 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.53. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 3.75 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.5
 
-> Placement is right:  SpecialtyController  only binds, delegates and selects a view, while the grouping rule sits in the immutable  SpecialtyDirectory  value object, keeping the new rule out of the controller and unit-testable without the framework; naming and the  Repository / Controller  suffixes match the catalog. Gaps:  specialtyList.html  introduces  #{specialties}  with no bundle entry in the patch, risking REQ-LANG-002's key-parity gate;  SpecialtyDirectory.equals / hashCode  have no caller; the Scale and Load row claims "one grouping pass with per-group sorting" and O(n log n) while  entryFor  nests a per-specialty filter over all vets. Tests are BDD-named, factory-built, mock-framework-free and well-layered, but  InMemoryRepositories.Store  is a shared mutable fixture and  containsString("specialty1\<")  asserts markup detail.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — only the vet package uses it
+> - **test-quality · proof 1** — SpecialtyControllerTests: containsString("radiology") and containsString("Helen Leary") pass even when the veterinarian is not under the specialty
+> - **test-quality · gaps 1** — .thenComparing(Vet::getId) and .thenComparing(Specialty::getId): no test uses equal names
+> - **maintainability · one-place 1** — ORDER BY specialty.name in SpecialtyRepository and .sorted(Comparator.comparing(Specialty::getName)...) in SpecialtyDirectory
+> - **maintainability · surprise 1** — final class VetTestData — the principles prohibit Data as a type suffix
+> - **maintainability · test-coupling 1** — content().string(containsString("specialty1\<")) matches markup as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowASpecialtyNameAsStored catches the same defect as the other exact Entry name assertions
+> - **doc-fit · missing 1** — "in a stable order" — the chosen veterinarian order, last name then first name, is stated in no document
+> - **doc-fit · contradiction 2** — "one grouping pass with per-group sorting; worst-case O(n log n) time" versus orderedVets.stream().filter(...) run for each specialty
+> - **doc-fit · noise 1** — "by its stored name" stands in the REQ-VET-003 paragraph, the first Done-when item, and edge case 4
+> - **doc-writing · clear 1** — "Two full reads and one grouping pass with per-group sorting; worst-case O(n log n) time and O(n) space, n being specialties plus veterinarian–specialty pairs"
+> - **doc-writing · concise 1** — "The veterinarian directory answers which specialties a veterinarian holds; staff also ask the inverse."
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copies seed counts into the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.75 · test-quality 3.75 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.5
 
-> Placement is right:  SpecialtyController.showSpecialtyDirectory  only binds, delegates and selects a view, while the grouping rule sits in an immutable value object ( SpecialtyDirectory.of , equals/hashCode,  List.copyOf ) that is unit-testable without the framework — the pyramid direction the principles ask for. Deductions: ordering is defined twice ( SpecialtyRepository   ORDER BY specialty.name  plus  Comparator.comparing(Specialty::getName) ),  SpecialtyDirectory / Entry  are public where the package-private controller is the only caller, and  entryFor  rescans every vet per specialty. Tests are behavior-named, factory-built ( VetTestData.createAVet ), doubles hand-written — but  InMemoryRepositories.Store  is a mutable fixture shared across tests, and  containsString("specialty1\<")  /  not(containsString("?page="))  assert raw markup. The new Scale row's "one grouping pass ... O(n log n)" misstates the nested filter it documents;  #{specialties}  adds no bundle key.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository; public static SpecialtyDirectory of(...) — only the package-private SpecialtyController calls them
+> - **design-fit · fit-for-purpose 1** — SpecialtyDirectory equals/hashCode overrides: no production code or test compares directories; tests compare entries()
+> - **test-quality · proof 1** — SpecialtyControllerTests 'ShouldListEverySpecialtyWithTheVeterinariansHoldingIt' stores one specialty and checks two independent containsString; SpecialtyDirectoryTests catches the mistake
+> - **test-quality · gaps 1** — .thenComparing(Vet::getId) and .thenComparing(Specialty::getId): no test uses equal names
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and .sorted(Comparator.comparing(Specialty::getName)...) in SpecialtyDirectory
+> - **maintainability · surprise 1** — final class VetTestData — uses the prohibited suffix Data and does not say that it builds entities
+> - **maintainability · test-coupling 1** — content().string(containsString("specialty1\<")) and not(containsString("?page="))
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowASpecialtyNameAsStored repeats the name mapping other exact Entry assertions already prove
+> - **doc-fit · missing 1** — "in a stable order" — the chosen order of veterinarians, last name then first name, is stated in no document
+> - **doc-fit · contradiction 2** — "one grouping pass with per-group sorting; worst-case O(n log n) time" versus entryFor filtering all orderedVets for each specialty
+> - **doc-fit · noise 1** — Unheld specialty still listed: stated in edge case 2, the open question, and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "Two full reads and one grouping pass with per-group sorting; worst-case O(n log n) time and O(n) space, n being specialties plus veterinarian–specialty pairs"
+> - **doc-writing · concise 1** — "Every specialty appears on one page, never split across pages."
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" — copied data counts in the design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Placement is idiomatic: package-private  SpecialtyController  only binds and delegates, grouping lives in the immutable  SpecialtyDirectory  read model (List.copyOf, value equality, record Entry), template sits beside vets/vetList, and contracts/package rows are added. Minor friction:  SpecialtyRepository  is a repository for a non-root lookup, and  SpecialtyDirectory  is public though only the vet package and template use it. Tests are strong — behavior names ( theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian ),  VetTestData  factories, hand-written in-memory repositories instead of a mock framework, whole-Entry comparisons. Weaker spots: static  RADIOLOGY / HELEN_LEARY  are shared mutable entities, and  containsString("specialty1\<")  plus  not(containsString("?page="))  assert unexplained markup. Docs move broadly, but the new Scale row's "O(n log n)" misstates the specialty x vet nested filter in  entryFor .
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (only callers are in the vet package)
+> - **test-quality · proof 1** — SpecialtyControllerTests ...ShouldListEverySpecialtyWithTheVeterinariansHoldingIt uses one specialty and checks containsString("radiology") and containsString("Helen Leary") separately
+> - **test-quality · gaps 2** — Unproven: .thenComparing(Vet::getId), .thenComparing(Specialty::getId), findSpecialties() returning unheld specialties, template row pairing
+> - **test-quality · independent 1** — private InMemoryRepositories.Store store; (mutable singleton bean shared by both controller tests and never reset)
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and .sorted(Comparator.comparing(Specialty::getName)...) in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — .andExpect(content().string(containsString("specialty1\<")))
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowTheSeededSpecialtiesWithTheirVeterinarians repeats the controller test's check for "radiology" and "Helen Leary"
+> - **doc-fit · missing 1** — "in a stable order": no document records the chosen order, veterinarians by last name, then first name
+> - **doc-fit · contradiction 2** — "one grouping pass with per-group sorting; worst-case O(n log n) time" versus entryFor filtering all orderedVets for each specialty
+> - **doc-fit · noise 1** — "a veterinarian holding no specialty appears nowhere on it" is repeated in a Done-when item and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "Two full reads and one grouping pass with per-group sorting; worst-case O(n log n) time and O(n) space, n being specialties plus veterinarian–specialty pairs"
+> - **doc-writing · concise 1** — "The veterinarian directory answers which specialties a veterinarian holds; staff also ask the inverse."
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" (copied seed counts in the design overview)
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

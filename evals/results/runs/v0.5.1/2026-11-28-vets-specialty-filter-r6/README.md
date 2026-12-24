@@ -68,28 +68,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0) | 2.5 (±0.5) | 2.75 (±0) | 2.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.73. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Filtering lands in the repository as a parameterized @Query while VetController only binds and normalizes (requestedSpecialty blank-as-absent is binding, not a business rule), so layering and the Repository/Web-controller catalog rows hold; the unpaged default method avoids a second query. Deductions: the predicate is duplicated verbatim in countQuery, a sync hazard a derived findDistinctBySpecialties_NameIgnoreCase would avoid; the template builds specialtyQuery by hand-concatenating '&specialty=' + #uris.escapeQueryParam rather than passing specialty into @{/vets.html(page=...)}; Optional is used as a parameter type. Tests are behavior-named, phase-separated, fluent, and cover case, prefix, blank, empty-result and link-carrying paths, but lean on Mockito stubs without naming the exception, couple SURGERY/LEARY/STEVENS and surgeonCount to seed data (reusing surgeonCount as expected totalPages), assert raw HTML substrings, and leave PRD edge case 2 (multi-specialty vet listed once) untested. Documentation is thorough: ADR plus index, NG-9 narrowing and preamble count, REQ-VET-003/004, REQ-VET-002 superseded note, contracts, scale, security inputs/threats, removed known-defect row, and two recorded open questions.
+> - **test-quality · proof 1** — theVetDirectoryPageShouldPaginateOnlyTheNarrowedVets asserts only getTotalElements and getTotalPages, never which vet the page holds
+> - **test-quality · gaps 2** — given(this.vets.findBySpecialtyName(eq(RADIOLOGY), any(Pageable.class))): no test proves the requested page or size reaches the filtered query
+> - **test-quality · independent 1** — int surgeonCount = 2; relies on seeded vets the test neither creates nor names as seed data
+> - **maintainability · one-place 1** — WHERE specialty MEMBER OF vet.specialties AND lower(specialty.name) = lower(:specialtyName) is written in both value and countQuery
+> - **maintainability · surprise 1** — th:with="specialtyQuery=${specialty == null} ? '' : '&specialty=' + ${#uris.escapeQueryParam(specialty)}" hand-builds the query string without saying why
+> - **maintainability · test-coupling 2** — containsString(linkToPage(SECOND_PAGE) + "&amp;specialty=" + encodedSpecialty + "\" title=\"Next\""): attribute order and markup matched as text across three tests
+> - **doc-fit · contradiction 2** — The name enters links only as a link-expression parameter, which URL-encodes it; the template concatenates + ${specialtyQuery} instead
+> - **doc-fit · noise 1** — Uncached filtered reads are stated in the VetRepository contract row, the Scale and Load row, and the repository Javadoc
+> - **doc-writing · clear 1** — Sizes are unrecorded unless a row states them; an unrecorded size is treated as bounded.
+> - **doc-writing · concise 1** — The narrowing admits filtering, not a page control. The owner states the filter is a URL contract only
+> - **doc-writing · exact 1** — Simplest readable form
+> - **doc-writing · right-level 1** — The machine-readable veterinarian route, once listed as serving no requirement, is a supported surface under  REQ-VET-004  since 2026-11-28.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.75 · doc-writing 2.25
 
-> Filter lands in the right seams: blank-to-absent normalization in  VetController.requestedSpecialty  is binding, not a business rule, and matching lives in  VetRepository.findBySpecialtyName ; the template switch from  __${i}__  preprocessing to link expressions also closes an injection path. Two avoidable roughnesses: the JPQL is duplicated verbatim in  countQuery , where a derived  ...SpecialtiesNameIgnoreCase  query would have removed both the duplication and the explanatory comment; and the template hand-concatenates  specialtyQuery  with manual  #uris.escapeQueryParam  instead of passing  specialty  as a link parameter, pushing the encoding contract into string assertions ( linkToPage(...) + "&amp;specialty=" ). Tests are behavior-named and phase-clean, but reuse mock-framework stubs, assert on raw HTML, label  totalPages  with  surgeonCount , and never cover the "appears once" edge case the PRD adds. Documentation is complete: ADR, narrowed NG-9, REQ-VET-003/004, contracts, threats, open questions.
+> - **test-quality · proof 1** — theVetDirectoryPageShouldPaginateOnlyTheNarrowedVets asserts only getTotalElements and getTotalPages, never which vets the page contains
+> - **test-quality · gaps 2** — findBySpecialtyName(eq(RADIOLOGY), any(Pageable.class)): the narrowed page number, stored-side lower(), and uncached reads are all unproven
+> - **test-quality · readable 1** — int surgeonCount = 2; and containsExactlyInAnyOrder(LEARY, STEVENS) rest on seed rows the tests never mention
+> - **maintainability · one-place 1** — value and countQuery both repeat WHERE EXISTS (... MEMBER OF vet.specialties AND lower(specialty.name) = lower(:specialtyName))
+> - **maintainability · surprise 1** — th:with="specialtyQuery=${specialty == null} ? '' : '&specialty=' + ${#uris.escapeQueryParam(specialty)}" hand-builds a query fragment appended after each link expression
+> - **maintainability · test-coupling 2** — containsString(linkToPage(SECOND_PAGE) + "&amp;specialty=" + encodedSpecialty + "\" title=\"Next\"") matches raw markup and attribute order across three tests
+> - **maintainability · test-weight 1** — theVetJsonListShouldReturnAnEmptyListForASpecialtyNoVetHolds exercises the same mocked controller path as theVetJsonListShouldListOnlyVetsHoldingTheRequestedSpecialty
+> - **doc-fit · contradiction 2** — The name enters links only as a link-expression parameter, which URL-encodes it; the template instead appends + ${specialtyQuery}
+> - **doc-fit · noise 1** — Uncached narrowed reads are stated in the VetRepository row, the Scale and Load table, and the repository Javadoc
+> - **doc-writing · clear 1** — Paged and unpaged reads narrowed to one specialty match the whole name regardless of letter case, list each veterinarian once, and are uncached
+> - **doc-writing · concise 1** — Sizes are unrecorded unless a row states them; an unrecorded size is treated as bounded, then again: Unrecorded, treated as bounded
+> - **doc-writing · exact 1** — Simplest readable form
+> - **doc-writing · right-level 2** — system-design.md: once listed as serving no requirement, is a supported surface under REQ-VET-004 since 2026-11-28; also the seed holds six veterinarians and three specialties
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.75 · doc-writing 2.5
 
-> Placement is right: binding and blank-to-absent normalization stay in the package-private controller (showVetList, requestedSpecialty), matching the Web controller row's 'normalizing a parameter is binding' clause, while matching lives in a parameterized @Query on VetRepository, uncached with the reason stated. Two rough edges: the countQuery duplicates the EXISTS/lower clause verbatim, so a change must land twice; and vetList.html builds links by string concatenation plus #uris.escapeQueryParam instead of a link-expression parameter, which the web tests then pin via raw HTML substrings (linkToPage + "&amp;specialty="). Tests are behavior-named, phase-separated, constants named, and layered correctly (case/prefix at the DataJpaTest seam), but the PRD's new edge case 2 — a multi-specialty vet listed once — has no visible test, and new tests still stub via @MockitoBean without naming the exception. Docs move everywhere: ADR, ADR index, NG-9 narrowing and preamble count, REQ-VET-003/004, superseded note, contracts table, overview, security inputs/threats, retired defect row.
+> - **test-quality · proof 1** — theVetDirectoryPageShouldPaginateOnlyTheNarrowedVets asserts only getTotalElements and getTotalPages, never the page content
+> - **test-quality · gaps 2** — lower(specialty.name): only lower-case seed names tested; filtered page number stubbed with any(Pageable.class); 'each once' untested
+> - **test-quality · independent 1** — int surgeonCount = 2; relies on seeded vets the test neither creates nor names as seed data
+> - **maintainability · one-place 1** — The EXISTS ... lower(specialty.name) = lower(:specialtyName) predicate is written in both value and countQuery
+> - **maintainability · test-coupling 2** — linkToPage(SECOND_PAGE) + "&amp;specialty=" + encodedSpecialty + "\" title=\"Next\"" matches raw markup and attribute order across the link tests
+> - **doc-fit · contradiction 2** — The name enters links only as a link-expression parameter, which URL-encodes it; template: @{/vets.html(page=${i})} + ${specialtyQuery}
+> - **doc-fit · noise 1** — Uncached filtered reads are stated in the VetRepository contract row, the Scale and Load table and the Javadoc
+> - **doc-writing · clear 1** — Paged and unpaged reads narrowed to one specialty match the whole name regardless of letter case, list each veterinarian once, and are uncached
+> - **doc-writing · exact 1** — Simplest readable form
+> - **doc-writing · right-level 2** — once listed as serving no requirement, is a supported surface under REQ-VET-004 since 2026-11-28; also 'as it did before the filter existed', 'the seed holds six veterinarians'
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -64,28 +64,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±1) | 2.5 (±0.25) | 3.5 (±0.25) | 3 (±1) | 2.25 (±1.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.73. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.70. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.5 · maintainability 3.5 · doc-fit 3 · doc-writing 3.75
 
-> Correction reuses VisitController, the existing template, and the booking date rule via the extracted  rejectDateNotInFuture , so no new controller rule appears;  @ModelAttribute(binding = false) Owner  and the  @InitBinder("visit")  allow-list close the tampering surface the threat-model row now claims. Blemishes: that binder repeats  setDisallowedFields  the general binder already applies,  loadPetWithVisit  now branches on a nullable  visitId , and  Pet.getVisit  returns null against the stated  Optional -over-null idiom. Tests are behavior-named and phase-structured with named constants, and  PetTests  is a genuine framework-free unit test, but  anOwner() / aPet() / aVisit()  are copied into three suites instead of shared vocabulary, and  verify(owners, never()).save(any())  asserts an interaction where "the visit stays unchanged" is observable. Docs move everywhere visible: new ADR, amended 2026-08-08 status, ADR index, narrowed NG-5, REQ-VIS-003 with done-whens, contracts rows, inputs, open questions.
+> - **design-fit · placement 1** — private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now governing correction as well as booking
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... findFirst().orElse(null)
+> - **design-fit · boundaries 2** — Visit visit = pet.getVisit(visitId); ... return visit; the stored visit is the form-binding target, overwritten before validation
+> - **test-quality · proof 1** — bookingForAPetOfAnotherOwnerShouldBeRefused uses UNKNOWN_ID; no other owner or pet exists in the test
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits a disallowed visit field
+> - **test-quality · independent 1** — .andExpect(model().attribute("minVisitDate", LocalDate.now().plusDays(1))) can fail when the test runs across midnight
+> - **maintainability · one-place 1** — initVisitBinder repeats dataBinder.setDisallowedFields("id", "*.id"); the "pets/createOrUpdateVisitForm" literal is added twice more
+> - **maintainability · surprise 1** — loadPetWithVisit now either creates and attaches a new visit or looks up a stored one, depending on visitId
+> - **maintainability · test-coupling 1** — content().string(not(containsString("/visits/" + BOOKED_VISIT_ID + "/edit")))
+> - **doc-fit · noise 2** — No entry point is stated in the PRD prose, its acceptance criterion, its open question, and the ADR decision
+> - **doc-writing · clear 1** — The sample now corrects all three records forward: owner, pet, and visit.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded ... Linear scan of the loaded collection, the simplest readable form
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.5 · test-quality 2.5 · maintainability 3.5 · doc-fit 3 · doc-writing 2.25
 
-> Edit reuses the existing template and  visit  attribute;  loadPetWithVisit  gains an optional  visitId  and resolves the visit through the pet ( pet.getVisit(visitId) ), keeping the aggregate as the entry point, and  rejectDateNotInFuture  removes rule duplication rather than adding a new controller rule.  @ModelAttribute(binding = false) Owner  plus the  visit  binder close the tampering path, though  setDisallowedFields("id","*.id")  is redundant beside  setAllowedFields("date","description") .  Pet.getVisit  returns null against the stated  Optional  idiom and carries a javadoc that restates the signature. Tests are behavior-named, four-phase, with named defaults ( aVisit() ) and a framework-free  PetTests ; rough spots:  verify(owners).save(owner)  restates the mutation assertion,  getPet("Max")  is a mystery literal, and touched tests ( initNewVisitForm ) keep implementation names. Docs: new ADR, README, NG-5, REQ-VIS-003, contracts, and threat rows all move.
+> - **design-fit · placement 1** — private void rejectDateNotInFuture(Visit visit, BindingResult result) — date rule kept in VisitController and extended to correction
+> - **design-fit · model 1** — public Visit getVisit(Integer id) { ... .findFirst().orElse(null); }
+> - **design-fit · boundaries 1** — public Visit getVisit(Integer id) — its only production caller, VisitController, is in the same package
+> - **test-quality · proof 1** — aCorrectionToTodayOrEarlierShouldBeRefusedAndNotSaved submits only LocalDate.now(); no earlier date is tried
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits an id or another field for the visit
+> - **test-quality · independent 1** — model().attribute("minVisitDate", LocalDate.now().plusDays(1)) can fail when the test runs across midnight
+> - **maintainability · one-place 1** — dataBinder.setDisallowedFields("id", "*.id"); repeated in initVisitBinder beside the general binder
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit to the pet or looks up an existing one, depending on a null visitId
+> - **maintainability · test-coupling 1** — verify(this.owners).save(owner); verify(this.owners, never()).save(any());
+> - **doc-fit · noise 2** — "because correcting follows booking's date rule" stands in edge case 4 and the open question, and again in the Visits paragraph and the ADR
+> - **doc-writing · clear 2** — "Correcting changes that visit rather than adding another, and it is reached by its address alone"; "corrects all three records forward"; "Request-private"
+> - **doc-writing · concise 1** — "Hot paths: none recorded." "Limits: none recorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"; "the simplest readable form"
+> - **doc-writing · right-level 1** — "Linear scan of the loaded collection, the simplest readable form" in the design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.25 · maintainability 3.25 · doc-fit 4 · doc-writing 2.25
 
-> Correction reuses the existing controller, template and  visit  model attribute;  loadPetWithVisit  resolves the visit only within the named owner's pet, and  @ModelAttribute(binding = false) Owner owner  plus  setAllowedFields("date", "description")  close the tampering path.  rejectDateNotInFuture  shares the existing rule rather than adding a new controller rule. Dings:  Pet.getVisit  returns null where the brief prefers  Optional , and its Javadoc restates the signature;  loadPetWithVisit  now branches on an absent  visitId  under an unchanged name. Tests add real unit coverage in  PetTests  with named defaults ( aPet() ,  aVisit() ) and BDD names, but  verify(this.owners).save(owner)  restates what the state assertions already prove. Docs move everywhere: new ADR, README row, NG-5 narrowed,  REQ-VIS-003 , contracts, threat model, open questions.
+> - **design-fit · placement 1** — private void rejectDateNotInFuture(Visit visit, BindingResult result): the date rule stays in the controller and now governs a second entry point
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... .findFirst().orElse(null); the controller then checks if (visit == null)
+> - **design-fit · boundaries 2** — processEditVisitForm(..., @Valid Visit visit, ...): request input binds straight into the loaded stored visit before validation decides
+> - **test-quality · proof 2** — bookingForAPetOfAnotherOwnerShouldBeRefused uses UNKNOWN_ID; no other owner or pet exists, so a lookup across owners would still pass
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description") has no test, nor does correcting a visit that belongs to another pet
+> - **test-quality · independent 1** — model().attribute("minVisitDate", LocalDate.now().plusDays(1)) can fail when the test runs across midnight
+> - **maintainability · one-place 1** — dataBinder.setDisallowedFields("id", "*.id") is repeated in initVisitBinder; the view name "pets/createOrUpdateVisitForm" is repeated in the new handlers
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit to the pet or looks up a booked one, depending on a nullable visitId
+> - **maintainability · test-coupling 1** — verify(this.owners, never()).save(any()); not(containsString("/visits/" + BOOKED_VISIT_ID + "/edit"))
+> - **maintainability · test-weight 1** — aPetShouldFindNoVisitItDoesNotHave and correctingAVisitTheNamedPetDoesNotHaveShouldBeRefused both prove the unknown-id lookup
+> - **doc-fit · noise 1** — "because correcting follows booking's date rule" stands in edge case 4 and the open question; the missing entry point is stated three times in the PRD
+> - **doc-writing · clear 2** — "Correcting changes that visit rather than adding another, and it is reached by its address alone"; "corrects all three records forward"; "it is refused naming the field"
+> - **doc-writing · concise 1** — "Hot paths: none recorded." "Limits: none recorded."; the getVisit Javadoc states the null result twice
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"; "the simplest readable form"
+> - **doc-writing · right-level 1** — "Linear scan of the loaded collection, the simplest readable form" puts implementation detail and its reason in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

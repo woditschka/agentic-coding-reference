@@ -63,28 +63,54 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.25) | 3.75 (±0.25) | 3.75 (±0) | 3.75 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.49. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 2.75
 
-> Placement is mostly right: immutable record with List.copyOf, static pure fromVets (SpecialtyHolders.java:46), package-private handler holding no rule (VetController.java:69). But the specialty surface bolts onto VetController instead of a specialty-prefixed controller, and SpecialtyRepository is a repository for a non-aggregate-root lookup. Unit tests read as specifications, four-phase, whole-object containsExactly, with a hand-written lambda double rather than a mock. Dings: the controller test re-asserts the unit's case table (dentistry held by no vet), matches raw HTML substrings, and not(containsString("/specialties.html")) is fragile; HELEN/RADIOLOGY constants are duplicated across both suites. Template uses #{specialties} with no bundle entry, which REQ-LANG-002's key-comparison test would flag. PRD, contracts table, invariants note and open questions all move.
+> - **design-fit · boundaries 1** — public record SpecialtyHolders(String specialtyName, List\<String> veterinarianNames) with public static fromVets, called only by the same-package VetController
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage checks containsString for two specialties, so a page size of two or more would still pass
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is never run; the only test use is the double  return () -> List.of(radiology(), dentistry())
+> - **maintainability · test-coupling 1** — VET_LIST_NAVIGATION_ENTRY = "href=\"/vets.html\""
+> - **doc-fit · contradiction 1** — " REQ-VET-003  states no order, and no test asserts one" against the test ending in "InTheOrderGiven", which uses containsExactly
+> - **doc-fit · noise 1** — Matching by identifier because entities lack value equality is explained in system-design.md, the fromVets Javadoc and the test comment
+> - **doc-writing · clear 1** — Time and space linear in specialties plus held specialties, worst-case
+> - **doc-writing · right-level 2** — " BaseEntity  defines no value equality" and "a map keyed by specialty identifier" in the design overview; "no test asserts one" in the PRD
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> Placement is right:  SpecialtyHolders.fromVets  keeps the inversion out of the controller (VetController.java:68-72 only binds and delegates), the record is immutable with  List.copyOf , and  SpecialtyRepository  is read-only in the  vet  feature package. Gaps: specialtyList.html references  #{specialties}  but no message bundle moves, which the REQ-LANG-002 claim shown as diff context says a build test checks;  ${veterinarianName + ' '}  is a spacing hack; the record is named plural yet models one entry. Tests are the strength — behavior names, whole-record  containsExactly , a hand-written lambda double rather than a mock — but that double silently depends on the interface staying single-method, and the web test re-asserts the mapper's cases (full name, empty dentistry) while  not(containsString("/specialties.html"))  is a weak proxy for "any page".
+> - **design-fit · boundaries 1** — public record SpecialtyHolders(...) and public static fromVets, used only by the package-private VetController in the same package
+> - **test-quality · gaps 2** — SELECT specialty FROM Specialty specialty ORDER BY specialty.name; tests replace it with return () -> List.of(radiology(), dentistry())
+> - **maintainability · test-coupling 1** — VET_LIST_NAVIGATION_ENTRY = "href=\"/vets.html\"" matched as text in the rendered page
+> - **maintainability · test-weight 1** — The single-vet full-name test is subsumed by theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian, which asserts the same radiology entry
+> - **doc-fit · contradiction 1** — "REQ-VET-003 states no order, and no test asserts one" versus test "...HoldingTheSameSpecialtyInTheOrderGiven"
+> - **doc-fit · noise 1** — Matching by identifier because entities lack value equality stands in system-design.md, the fromVets Javadoc and the test comment
+> - **doc-writing · clear 1** — Each row names a path that scales with stored data, the form chosen for it, and that form's bound.
+> - **doc-writing · right-level 1** — Single pass over each veterinarian's specialties into a map keyed by specialty identifier
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> Placement is idiomatic:  SpecialtyRepository  is a read-only Spring Data repository in the  vet  feature package, inversion lives in the immutable record  SpecialtyHolders.fromVets  (static, pure,  from{Source} ), and  VetController.showSpecialtyDirectory  only binds and selects a view — no new controller rule. Making the repository a single-method interface lets the web test supply a hand-written lambda double instead of a mock, matching the mocking policy. Two gaps:  specialtyList.html  references  #{specialties}  but no message bundle entry is added, so the documented REQ-LANG-002 bundle/template parity guarantee is at risk, and  th:text="${veterinarianName + ' '}"  is a fragile spacing hack. The controller test re-walks the mapper's case table (held  radiology  plus unheld  dentistry ) rather than one representative path, and asserting  not(containsString("/specialties.html"))  on the page itself only weakly covers "any page".
+> - **design-fit · boundaries 1** — public record SpecialtyHolders(String specialtyName, List\<String> veterinarianNames) with public static fromVets; only the package-private VetController in the same package calls it
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage uses only two specialties, so a paged list would still pass
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is replaced by a lambda double; no test proves the read, its order, or the name separator
+> - **maintainability · test-coupling 1** — VET_LIST_NAVIGATION_ENTRY = "href=\"/vets.html\"" matches rendered markup as text
+> - **maintainability · test-weight 1** — The first SpecialtyHoldersTests test asserts the same result as theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty, which catches the same defects
+> - **doc-fit · contradiction 1** — Time and space linear in specialties plus held specialties, worst-case
+> - **doc-fit · noise 1** — Matching by identifier because entities define no value equality stands in system-design.md, the fromVets Javadoc, and the test comment
+> - **doc-writing · clear 1** — Each row names a path that scales with stored data, the form chosen for it, and that form's bound.
+> - **doc-writing · right-level 1** — REQ-VET-003  states no order, and no test asserts one.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -63,28 +63,60 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 2.5 (±0.5) | 4 (±0.25) | 3.75 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.62. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 3.5
 
-> Placement is right: the inversion lives in the immutable  SpecialtyDirectory  record, leaving  SpecialtyController.showSpecialtyDirectory  to bind, delegate, and select a view, so no rule lands in the controller;  SpecialtyRepository  follows the existing repository idiom. Formatting holders into display strings ( getFirstName() + " " + getLastName() ) pushes response shaping below the web layer, a minor layering smudge.  specialtyList.html  references  #{none}  (and  #{specialties} ) with no messages bundle addition in the patch, and the tests only assert  contains(RADIOLOGY, ...) , so a missing key would ship unnoticed across eleven locales. Tests are exemplary in naming, factories, and hand-written stubs, but the stub beans are shared mutable state reset in  emptyTheClinic() . Docs (PRD REQ-VET-003, contracts table, package line, open questions) are fully current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<SpecialtyListing> listings) and public interface SpecialtyRepository, both used only inside the vet package
+> - **design-fit · fit-for-purpose 1** — ORDER BY specialty.name; "The name ordering is a convenience for reading the query's result directly", though SpecialtyDirectory always sorts again
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders only asserts assertThat(page).contains(RADIOLOGY, SURGERY, ...), so a holder beside the wrong specialty passes
+> - **test-quality · gaps 2** — SpecialtyRepository.findAll query is only stubbed; th:if="${listing.holderNames.empty}", the identity tie-break and a vet with several specialties are also unproven
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName is subsumed by theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder, which asserts the exact stored names
+> - **doc-fit · missing 1** — " SpecialtyDirectory  applies the render order" never states the order: specialty name, then holder last name and first name
+> - **doc-fit · noise 1** — Render order applied by SpecialtyDirectory rather than the query is explained in system-design.md, the SpecialtyDirectory comment and the SpecialtyRepository Javadoc
+> - **doc-writing · clear 1** — "so a veterinarian holding no specialty appears on it nowhere"
+> - **doc-writing · concise 1** — "Every specialty appears together on one page rather than a page at a time."
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.75
 
-> Inversion, ordering and full-name formatting live in the immutable SpecialtyDirectory record (defensive List.copyOf in both compact constructors), leaving SpecialtyController.showSpecialtyDirectory a bind-delegate-select method with no rule — the catalog's Web controller bar. SpecialtyRepository mirrors VetRepository's style; naming and the design-doc contract rows match. Tests are behavior-named (theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian), phase-separated, factory-built, hand-stubbed rather than mock-framework, and push logic into unit tests. Weaknesses: the factory helpers createASpecialty/createAVeterinarian are duplicated verbatim across both test classes instead of a shared vocabulary, and the singleton stub beans are shared mutable fixtures reset by emptyTheClinic. specialtyList.html adds #{none} with no messages entry, and SpecialtyRepository's ORDER BY duplicates BY_STORED_NAME. Docs updated fully.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<SpecialtyListing> listings) and public interface SpecialtyRepository, used only inside the vet package
+> - **design-fit · fit-for-purpose 1** — ORDER BY specialty.name; "The name ordering is a convenience for reading the query's result directly", while SpecialtyDirectory sorts again
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders: assertThat(page).contains(RADIOLOGY, SURGERY, ...) never ties the holder to its specialty
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") is only stubbed; the 'none' label, multi-specialty holders and identity tie-break are untested
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentTheHoldersOfASpecialtyInAStableOrder does not say the order is last name, then first name
+> - **maintainability · test-weight 1** — .doesNotContain(SOME_FIRST_NAME + " " + SOME_LAST_NAME) proves again at page level what theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty proves
+> - **doc-fit · missing 1** — "SpecialtyDirectory applies the render order" never states the order: specialty name, then holder last name and first name
+> - **doc-fit · noise 1** — Render order applied by SpecialtyDirectory, not the query, is explained in system-design.md, the SpecialtyDirectory comment and the SpecialtyRepository Javadoc
+> - **doc-writing · clear 1** — "so a veterinarian holding no specialty appears on it nowhere"
+> - **doc-writing · concise 1** — "Every specialty appears together on one page rather than a page at a time."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> Inversion logic sits in an immutable  SpecialtyDirectory  record with defensive copies, leaving  SpecialtyController.showSpecialtyDirectory  to bind, delegate, and select a view — no new rule in the controller, and naming matches the catalog. The repository's  ORDER BY specialty.name  is immediately re-sorted by  BY_STORED_NAME , redundancy the javadoc excuses rather than removes, and display-name concatenation in the value object is arguably response shaping. Tests are behavior-named, factory-built, hand-written stubs over a mock framework, and cover empty/unheld/no-specialty edges; but the  createASpecialty / createAVeterinarian  factories are duplicated verbatim across both test classes, and assertions construct  new SpecialtyListing(...)  directly.  specialtyList.html  references  #{specialties} ,  #{vets} ,  #{none}  with no message keys added and no test catching that. Docs are fully current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>; no caller outside the vet package needs it
+> - **test-quality · proof 2** — HoldersOfASpecialtyInAStableOrder expects Ada Leary, Helen Leary, Rafael Ortega: sorting by first name alone also passes
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") runs in no test; the "none" label and multi-specialty holders are also unproven
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentTheHoldersOfASpecialtyInAStableOrder does not say which order is expected
+> - **maintainability · one-place 1** — ORDER BY specialty.name in the query repeats Comparator.comparing(Specialty::getName) in SpecialtyDirectory
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName is subsumed by theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder
+> - **doc-fit · missing 1** — SpecialtyDirectory  applies the render order; the design never says that order is specialty name, then holder last name
+> - **doc-fit · noise 1** — Render order applied by SpecialtyDirectory, not the database, is explained in system-design.md, the SpecialtyDirectory comment and the SpecialtyRepository Javadoc
+> - **doc-writing · clear 1** — so a veterinarian holding no specialty appears on it nowhere
+> - **doc-writing · concise 1** — The name ordering is a convenience for reading the query's result directly
+> - **doc-writing · exact 1** — are presented in a stable order rather than an arbitrary one
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

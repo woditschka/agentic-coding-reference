@@ -67,28 +67,63 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0) | 2.75 (±0.25) | 2.25 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.79. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.74. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Filter lands in the right layers: a derived repository query (findDistinctBySpecialtiesNameIgnoreCase, cached only for unfiltered reads) with the controller doing binding-level normalization (toSpecialtyName), which the Web controller row permits. Debt: vetList.html repeats the same  ${specialty != null} ? ... : ...  ternary five times, where a single link expression would omit a null parameter; PAGE_SIZE is widened to package-private solely for tests. Tests are behavior-named, real-repository, three-tier-named, and cover case folding, prefix rejection, blank values, paging, and link carry. Weaker spots: several tests hold two act/assert cycles (theSpecialtyFilterShouldMatchUpperCase...), containsExactly(SECOND_PAGE_LINK x3) encodes seed counts, the vendor test is duplicated verbatim, and @Cacheable("vets") survives @Transactional rollback, risking order-dependent pollution. Docs are thorough: ADR, PRD rows, superseded note, contracts, security, defect removal, open questions.
+> - **test-quality · proof 1** — theVetDirectoryShouldPageEveryVetWithUnchangedLinksWhenNoSpecialtyIsNamed asserts only pageLinksIn(directory), never the listed vets
+> - **test-quality · gaps 2** — .map(String::strip) on padded names, link encoding of special characters, and full specialties of filtered vets have no test
+> - **test-quality · readable 1** — SPECIALTY_OF_SEEDED_VETS = "acupuncture" is test-created, while other SEEDED_ constants name data from the database seed script
+> - **maintainability · one-place 2** — th:href="${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" repeated in five links
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"") with containsExactly fixes parameter order and link order
+> - **doc-fit · missing 1** — "A padded non-empty name is unspecified." No document states that the code strips the padding and matches
+> - **doc-fit · contradiction 1** — "one query pair per page view" beside "the unfiltered page is cached"
+> - **doc-fit · noise 2** — "Only the unfiltered reads are cached" recurs in the data section, both Scale and Load rows, and both repository Javadocs
+> - **doc-writing · clear 1** — "A size nobody has measured is written as unrecorded and treated as bounded."
+> - **doc-writing · concise 1** — "No control on the page offers the narrowing; it exists only in the address."
+> - **doc-writing · exact 1** — "Simplest readable form" stands in both Scale and Load rows as an unsupported judgment
+> - **doc-writing · right-level 1** — "both forms of the list behave exactly as they did before the narrowing existed" is change history in a requirement
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.25 · doc-writing 3.5
 
-> Filtering lands in the right layers:  toSpecialtyName  treats blanking as request binding (the Web controller row sanctions it), both surfaces share it, and the derived  findDistinctBySpecialtiesNameIgnoreCase  keeps data access in the repository with the filtered reads deliberately uncached. Debt: the  ${specialty != null} ? @{...} : @{...}  ternary is repeated five times in vetList.html where a single  @{/vets.html(page=...,specialty=...)}  drops a null parameter anyway;  Optional\<String>  as a  findPaginated  parameter and  PAGE_SIZE  widened for the test are minor surface costs. Tests are behavior-named, mock-free over real seeded data, with derived expectations ( PAGE_SIZE + 1 ), but the regex over  href="...&amp;specialty="  couples assertions to markup,  LAST_PAGE_OF_TWO / MIDDLE_PAGE_OF_THREE  duplicate a value, and the vendor constants are copied into three files. Docs move everywhere the change touches: ADR, index, NG-9, REQ-VET-003/004, superseded note, contracts, threat rows, and the retired defect row.
+> - **test-quality · proof 1** — MySQL and PostgreSQL tests:  contains(SEEDED_RADIOLOGIST, OTHER_SEEDED_RADIOLOGIST)  also passes when the filter is ignored; the H2 tests catch that
+> - **test-quality · gaps 2** — .map(String::strip)  makes a padded name match, untested; link encoding of special characters and full specialties on filtered vets are also unproven
+> - **test-quality · readable 1** — SPECIALTY_OF_SEEDED_VETS = "acupuncture"  means test-created vets, while  SEEDED_SPECIALTY  means database seed data
+> - **maintainability · one-place 2** — ${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}  is repeated in all five pagination links
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"")  fixes attribute text, parameter order and  &amp;  escaping
+> - **doc-fit · missing 1** — "A blank specialty binds as absent" is stated, but nowhere that surrounding spaces are stripped from a non-empty name
+> - **doc-fit · contradiction 2** — ADR option 3: "by an attribute it already shows is in scope"; ADR Decision and NG-9: "by a specialty it already shows is in scope"
+> - **doc-fit · noise 2** — The uncached filtered read is stated in the VetRepository row, a design paragraph, both Scale and Load rows, and two Javadocs
+> - **doc-writing · clear 1** — "Simplest readable form" closes both Scale and Load rows without saying what it means
+> - **doc-writing · concise 1** — "The filtered vet lookups are uncached. The vet cache holds only the unfiltered reads"
+> - **doc-writing · right-level 1** — "both forms of the list behave exactly as they did before the narrowing existed" puts change history in a requirement
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3 · doc-fit 2.25 · doc-writing 3.25
 
-> Filtering lands as derived repository finders ( findDistinctBySpecialtiesNameIgnoreCase , both overloads) with blank-to-absent normalization kept in the controller, which the Web controller row explicitly calls binding, not a rule; no new type or layer is invented. Debt: the Thymeleaf ternary  ${specialty != null} ? @{...} : @{...}  is copy-pasted five times in vetList.html, and  PAGE_SIZE  is widened to package-visible chiefly for assertions. Tests drop the Mockito stubs for the real seeded repository, use BDD names and named data, but several combine two act/assert cycles ( theSpecialtyFilterShouldMatchUpperCaseRadiologyOnTheDirectoryAndTheJsonList ), the regex  PAGE_LINK  parses rendered HTML, and  LAST_PAGE_OF_TWO / MIDDLE_PAGE_OF_THREE  duplicate "2". Docs are complete: ADR, NG-9 narrowing, REQ-VET-003/004, superseded note, contracts, security, and the retired defect row.
+> - **test-quality · proof 1** — theVetDirectoryShouldPageEveryVetWithUnchangedLinksWhenNoSpecialtyIsNamed asserts only three page links, never the listed vets
+> - **test-quality · gaps 2** — .map(String::strip) — no test sends a padded name; link encoding and a filtered vet's full specialties are also unproven
+> - **test-quality · readable 1** — SPECIALTY_OF_SEEDED_VETS = "acupuncture" names test-created vets, while SEEDED_ elsewhere means the seed script's data
+> - **maintainability · one-place 2** — th:href="${specialty != null} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)}" — same conditional repeated in five links
+> - **doc-fit · missing 1** — "A padded non-empty name is unspecified." — no document states that the code strips surrounding spaces and matches
+> - **doc-fit · contradiction 2** — "Filtering the directory by an attribute it already shows is in scope" versus "Filtering the veterinarian directory by a specialty it already shows is in scope"
+> - **doc-fit · noise 2** — "Only the unfiltered reads are cached" — repeated in the filtered-lookups paragraph, both Scale and Load rows, and two Javadocs
+> - **doc-writing · clear 1** — "NG-9 leaves the open provenance consultation; the Non-Goals preamble names it decided."
+> - **doc-writing · concise 1** — "No control on the page offers the narrowing; it exists only in the address."
+> - **doc-writing · exact 1** — "Simplest readable form" — a judgment with nothing behind it, in both Scale and Load rows
+> - **doc-writing · right-level 1** — "both forms of the list behave exactly as they did before the narrowing existed" — change history in a requirement
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

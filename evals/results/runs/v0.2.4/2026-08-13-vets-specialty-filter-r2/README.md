@@ -68,28 +68,76 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0.25) | 2.75 (±0.25) | 2.25 (±0) | 2.25 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.25 · doc-writing 3.25
 
-> Reuses the Repository pattern via derived queries ( findBySpecialtiesNameIgnoreCase ), keeps the controller thin, and records the cache decision in an ADR; the one soft spot is  namedSpecialty()  in  VetController , a normalization rule the catalog's Web-controller row places lower. Tests are strong — encoding, paging-carry, empty-result, blank-value and JSON cases all covered — but the five new  ClinicServiceTests  methods ( shouldFindVetsHoldingASpecialty ,  shouldPageVetsHoldingASpecialty ) use  should…  rather than the mandated  the{Subject}Should{Outcome} , and new stubs extend the mock framework rather than a hand-written double. In  vetList.html  the  ${narrowed} ? … : …  ternary is repeated five times though Thymeleaf already omits null link parameters — avoidable duplication. Documentation is complete: PRD non-goal narrowed, REQ-VET-003 minted, defect row and open questions updated.
+> - **design-fit · placement 1** — private static String namedSpecialty(String specialty) in VetController decides that a blank specialty means no filter
+> - **design-fit · model 2** — @return the specialty to filter by, or null to list every vet
+> - **test-quality · proof 1** — shouldPageVetsHoldingASpecialty: assertThat(firstOfTwoSurgeons.getContent()).hasSize(1) checks a count, never which vet is returned
+> - **test-quality · gaps 2** — containsString("/vets.html?page=2&amp;specialty=radiology") is met by any one link; first/previous links, page number forwarding and stripping of padded names are untested
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null branch repeated in both handlers
+> - **maintainability · surprise 1** — String named = namedSpecialty(specialty); the name does not say it strips input and maps blank to null
+> - **maintainability · test-coupling 1** — content().string(containsString("Helen Leary")) matches rendered markup where the listVets model attribute was available
+> - **maintainability · test-weight 1** — shouldFindNoVetsForASpecialtyNoneHolds catches nothing beyond shouldNotFindVetsFromTextThatOnlyBeginsASpecialtyName
+> - **doc-fit · stale 1** — A human has confirmed it as canonical.
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); no document states that a padded specialty name is trimmed before matching
+> - **doc-fit · contradiction 1** — The same request reopened  REQ-VET-002  /  REQ-VET-002  stays withdrawn and its id is never reused
+> - **doc-fit · noise 2** — A blank or whitespace-only specialty behaves as an absent one: repeated in PRD criterion, PRD edge case, system design and Javadoc
+> - **doc-writing · clear 1** — A specialty that is missing, empty, or only whitespace names no filter, the way an empty owner search names no last name.
+> - **doc-writing · concise 1** — A specialty that no veterinarian holds is answered normally with an empty list, not as a failure.
+> - **doc-writing · exact 1** — The clinic employs few veterinarians, so the repeated query is cheap.
+> - **doc-writing · right-level 1** — Case is folded in the query rather than in the column collation.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Repository-level derived queries (findBySpecialtiesNameIgnoreCase) keep matching out of the controller, and the deliberate no-cache choice is argued in an ADR; the controller only normalizes binding via namedSpecialty, though the blank-equals-absent rule and the duplicated null ternaries in findPaginated and showResourcesVetList sit a layer higher than the catalog prefers, and paging over a collection join risks duplicate rows. Tests cover case folding, non-prefix, empty, blank, paging and URL encoding well, but the five new ClinicServiceTests (shouldFindVetsHoldingASpecialty, shouldPageVetsHoldingASpecialty) ignore the the{Subject}Should{Outcome} school and factory rule, and assert bare "Leary"/"Stevens" and sizes. Docs are thorough: NG-9 narrowed, REQ-VET-003 minted, superseded note, defect row and cache question corrected.
+> - **design-fit · placement 1** — private static String namedSpecialty(String specialty) — the blank-means-no-filter rule sits in VetController
+> - **design-fit · model 2** — @return the specialty to filter by, or null to list every vet
+> - **test-quality · proof 1** — shouldPageVetsHoldingASpecialty: assertThat(firstOfTwoSurgeons.getContent()).hasSize(1) — counts only, never checks which vet is returned
+> - **test-quality · gaps 2** — First and previous links are never rendered filtered; one containsString "page=2&amp;specialty=radiology" covers numbered, next and last; stripping " radiology " is untested
+> - **test-quality · readable 1** — containsExactlyInAnyOrder("Leary", "Stevens") — depends on seed rows not shown or explained in the test
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null branch repeated in two controller methods
+> - **maintainability · surprise 1** — String named = namedSpecialty(specialty); — the name hides that it strips input and returns null for no filter
+> - **maintainability · test-coupling 1** — content().string(not(containsString("James Carter"))) — matches rendered markup although the listVets model attribute was available
+> - **maintainability · test-weight 1** — shouldFindNoVetsForASpecialtyNoneHolds adds little beyond shouldNotFindVetsFromTextThatOnlyBeginsASpecialtyName; both assert empty for a non-matching name
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); — no document says surrounding spaces are ignored on a non-blank specialty
+> - **doc-fit · contradiction 1** — "The same request reopened  REQ-VET-002 " against " REQ-VET-002  stays withdrawn and its id is never reused"
+> - **doc-fit · noise 2** — "A blank or whitespace-only specialty behaves as an absent one" stands in the PRD criterion, edge case 4, system design and Javadoc
+> - **doc-writing · clear 1** — The request could not settle the row by implication, so it needed an owner decision first.
+> - **doc-writing · concise 1** — A specialty that no veterinarian holds is answered normally with an empty list, not as a failure.
+> - **doc-writing · exact 1** — The clinic employs few veterinarians, so the repeated query is cheap.
+> - **doc-writing · right-level 1** — **Veterinarian directory** (added 2026-08-12) — change history in the glossary; "Case is folded in the query rather than in the column collation"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.25 · doc-writing 3.25
 
-> Repository-level derived finders ( findBySpecialtiesNameIgnoreCase ) keep matching out of the controller, and  namedSpecialty  is request normalization rather than a new controller rule, so layering holds; the uncached-filtered-read choice is reasoned in an ADR. Tests cover case folding, prefix non-match, empty result, blank value, paging carry-over, and URL encoding on both surfaces, and reuse the existing  james() / helen()  factories; but the ClinicServiceTests additions ( shouldFindVetsHoldingASpecialty ,  shouldPageVetsHoldingASpecialty ) miss the  the{Subject}Should{Outcome}  school required from 2026-07-31, and  isEqualTo(2) / hasSize(1)  are undocumented seed-data literals. vetList.html repeats the same  ${narrowed} ? ... : ...  ternary five times, though Thymeleaf omits null link params anyway. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 kept withdrawn, defect row and open questions reconciled.
+> - **design-fit · placement 2** — private static String namedSpecialty(String specialty) in VetController decides that a blank specialty means no filter
+> - **design-fit · model 2** — @return the specialty to filter by, or null to list every vet
+> - **test-quality · proof 1** — shouldPageVetsHoldingASpecialty: assertThat(firstOfTwoSurgeons.getContent()).hasSize(1) checks counts, never which vet
+> - **test-quality · gaps 2** — Only page 1 of 2 is rendered with a specialty; first/previous links, stripping of surrounding spaces, and uncached reads have no test
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null check repeated in both handlers
+> - **maintainability · surprise 1** — String named = namedSpecialty(specialty); the name hides that it strips the value and may return null
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology")) depends on parameter order and escaping
+> - **maintainability · test-weight 1** — shouldFindVetsHoldingASpecialty asserts the same result as shouldFindVetsHoldingASpecialtyNamedInAnotherCase
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); no document says surrounding spaces are ignored on a non-blank specialty
+> - **doc-fit · contradiction 2** — No caller-supplied value enters a cache key while the  vets  region is unbounded.
+> - **doc-fit · noise 2** — A blank or whitespace-only specialty behaves as an absent one: PRD criterion, PRD edge case 4, system design and Javadoc
+> - **doc-writing · clear 1** — The request could not settle the row by implication, so it needed an owner decision first.
+> - **doc-writing · concise 1** — The cache-key surface stays closed to request text. A later filtered read follows the same rule.
+> - **doc-writing · exact 1** — The clinic employs few veterinarians, so the repeated query is cheap.
+> - **doc-writing · right-level 1** — NG-9 row: Narrowed 2026-08-12: free-text veterinarian search stays out, while filtering the directory
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

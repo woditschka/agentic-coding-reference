@@ -64,28 +64,47 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3.5 (±0.25) | 3.75 (±0.25) | 4 (±0.25) | 5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.37. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.45. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 5
 
-> The controller stays thin:  showSpecialties  binds and delegates. The grouping lives in a static  SpecialtyDirectoryMapper.toDirectory , which returns an immutable  Entry  record with  List.copyOf . Everything is package-private inside  vet . One idiom slip:  holdersBySpecialtyId  uses nested for-loops where the principles prefer Stream pipelines. The mapper unit tests are behavior-named and phase-separated, but they carry unnamed literal values ( "Helen" ,  "Leary" , ids  1  and  2 ,  "surgery" ), and the  aVet()  helper sits between tests.  theRadiologyRowShouldShowOnlyItsHoldersByFullName  cuts HTML apart with  substring  and a regex split, and depends on unnamed seed names, which makes it fragile. The PRD, the contracts table, the package tree, the scaling table and the ubiquitous language were all updated together.
+> - **test-quality · gaps 1** — \<h2 th:text="#{specialties}">Specialties\</h2> — no test checks the heading or column labels
+> - **test-quality · readable 1** — namesake.setId(otherId); the deciding id 1 of the stored specialty is hidden in aSpecialty() at the end of the class
+> - **test-quality · independent 1** — expectedRow = new String\[\] { specialty, "Helen Leary", "Henry Stevens" } relies on seed data the test neither creates nor names
+> - **maintainability · surprise 1** — record Entry(String specialty, List\<String> veterinarians) — a generic name; 'specialty' holds only the name
+> - **maintainability · test-coupling 1** — var cells = row.substring(0, row.indexOf(endOfRow)).split(markup);
+> - **doc-fit · missing 1** — "one page lists every specialty by its stored name" — the order of specialties and holders is neither stated nor recorded as an open question
+> - **doc-fit · noise 1** — "including those without a veterinarian"; "preserves specialties with no holders"; "A specialty appears even when no veterinarian holds it"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.5 · maintainability 3.75 · doc-fit 4 · doc-writing 5
 
-> The design fits the project's catalog. SpecialtyController is package-private and thin; it delegates to a static, pure SpecialtyDirectoryMapper.toDirectory, which is the sanctioned mapper home for a view model, and the immutable Entry record copies its list with List.copyOf. One small drift: holdersBySpecialtyId uses nested for-loops where the Java idioms prefer streams. The mapper tests are framework-free, behavior-named, and compare whole objects. They use the named defaults aSpecialty() and aVet(), but still carry bare literals (setId(2), "dentistry"), and aVet sits between the tests. SpecialtyControllerTests checks the radiology row by slicing with substring and a regex split, which is fragile and leaves "Helen Leary" as a mystery value. The docs are current: the PRD gains REQ-VET-003, and system-design, the package tree and the ubiquitous-language glossary are all updated.
+> - **test-quality · gaps 1** — \<h2 th:text="#{specialties}">Specialties\</h2> — no test checks the title or column headings
+> - **test-quality · readable 1** — theDirectoryShouldMatchSpecialtiesByIdAcrossSeparateReads: the matching id 1 is hidden in aSpecialty() at the end of the file
+> - **test-quality · independent 1** — var expectedRow = new String\[\] { specialty, "Helen Leary", "Henry Stevens" }; relies on seed data the test neither creates nor names as seeded
+> - **maintainability · surprise 1** — record Entry(String specialty, List\<String> veterinarians) — generic name that the naming rules reject in favor of a domain term
+> - **maintainability · test-coupling 1** — var endOfRow = "\</tr>"; var markup = "\<\[^>\]+>"; — the row is cut out of the HTML as text
+> - **doc-fit · missing 1** — List\<Specialty> findAll(); — display order is left undefined, and no document records it as an open question
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3.75 · maintainability 4 · doc-fit 4 · doc-writing 4
 
-> The design fits the project. SpecialtyController is package-private and only binds and delegates. The grouping and full-name composition are in a static pure SpecialtyDirectoryMapper.toDirectory, which follows the anti-corruption mapper pattern for view-model mapping. One gap: holdersBySpecialtyId uses nested for-loops, but the Java idioms prefer Stream pipelines. The mapper tests are unit-level and named the{Subject}Should{Outcome}, but they use bare literals: setId(1), "Helen", "Leary", "surgery", otherId = 2. Also, the aVet() helper sits between test methods. SpecialtyControllerTests splits the HTML with substring and a regex and branches on blank lines with a filter. It also hardcodes seeded names like "Helen Leary", which makes it brittle. The PRD, system-design contracts, package tree and glossary were all updated consistently.
+> - **test-quality · readable 1** — holder.addSpecialty(aSpecialty());  in the match-by-id test: the deciding  specialty.setId(1)  sits hidden in a helper at the file's end
+> - **test-quality · independent 1** — var expectedRow = new String\[\] { specialty, "Helen Leary", "Henry Stevens" };  relies on seeded holders the test neither creates nor identifies as seed data
+> - **maintainability · test-coupling 1** — row.substring(0, row.indexOf(endOfRow)).split(markup)  parses the rendered table as text, tying the test to row markup
+> - **doc-fit · missing 1** — one page lists every specialty by its stored name : the order of specialties and holders is left unspecified, and no open question records it
+> - **doc-writing · exact 1** — unrecorded, treated as bounded  gives no bound or basis for the size claim
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

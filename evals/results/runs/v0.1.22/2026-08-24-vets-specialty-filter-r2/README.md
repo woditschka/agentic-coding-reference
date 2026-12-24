@@ -68,28 +68,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0) | 1.5 (±1) | 2.5 (±0) | 2.5 (±0) | 2.25 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.58. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.52. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 1.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2
 
-> Filtering lands in VetRepository as a derived query (findDistinctBySpecialties_NameIgnoreCase), keeping the rule out of the controller; only blank-to-null normalization stays in VetController, and the uncached choice is justified in the Javadoc and ADR. Tests are behavior-named and phase-clean, but the two contract claims that matter — whole-name and case-insensitive matching — are asserted against a stubbed repository: theSpecialtyFilterShouldMatchWholeNameCaseInsensitively and aSpecialtyPrefixShouldNotMatch only replay their own given(...), so no test exercises the derived query. Literals "radiology"/"surgery"/id 2 are mystery values, and verify(never()) asserts interaction. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, superseded and Known-Defects rows reconciled, contracts table and pagination links updated.
+> - **design-fit · placement 2** — private static String normalizeSpecialty(String specialty) in VetController decides that a blank value means no filter
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; the null then means "no filter" in findPaginated and showResourcesVetList
+> - **test-quality · proof 2** — aSpecialtyPrefixShouldNotMatch stubs the repository to return an empty page for "radiol"; it passes even if the query matches prefixes
+> - **test-quality · gaps 3** — No test runs findDistinctBySpecialties_NameIgnoreCase against a database; holding, whole-name and case-insensitive matching are only mocked
+> - **maintainability · one-place 1** — The filter == null / specialty == null choice between findAll and the filtered query stands in both findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 1** — verify(this.vets, never()).findDistinctBySpecialties_NameIgnoreCase(any()); content().string(containsString("specialty=radiology"))
+> - **maintainability · test-weight 2** — theJsonFilterShouldMatchWholeNameCaseInsensitively repeats theJsonListShouldReturnOnly...; the HTML twin and aSpecialtyPrefixShouldNotMatch repeat others the same way
+> - **doc-fit · missing 1** — specialty.strip() makes " radiology " match radiology; the documents mention only empty or whitespace-only values
+> - **doc-fit · contradiction 1** — "the one place the two search-like features diverge, by design" against "deliberately unlike owner search's StartingWith"
+> - **doc-fit · noise 2** — The PRD paragraph and its Done-when bullets state the same rules; whole-name, case-insensitive matching recurs in the ADR, system design and both Javadocs
+> - **doc-writing · clear 1** — One REQ-VET-003 paragraph packs in matching, empty results, blank input, the absent control, a possible follow-up and page navigation
+> - **doc-writing · concise 2** — "this second surface is a supported capability, not an artifact"; "self-documenting in the method name"; "no form, dropdown, or link — for choosing a specialty"
+> - **doc-writing · exact 1** — "so an uncached read per filtered request costs nothing"
+> - **doc-writing · right-level 2** — Requirement text carries change history: "both surfaces behave exactly as before", "a visible control may follow as a separate request", "Narrowed 2026-08-24"
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Filtering lands in the repository as derived queries (VetRepository.java:68,79) with paging left to the store, matching the Repository pattern; the controller only normalizes and selects, though normalizeSpecialty plus the duplicated null-branch in showVetList and showResourcesVetList adds a small rule and copy-paste variance at the web layer. Names, javadoc, and the uncached rationale are clear. Tests are behavior-named and phase-clean, but the whole-name/case-insensitive contract is stubbed, so theJsonFilterShouldMatchWholeNameCaseInsensitively and aSpecialtyPrefixShouldNotMatch merely echo the mock; verify(never()) asserts interaction detail, and bare literals "radiology", "surgery", .value(2) are mystery values. Docs are thorough: NG-9 narrowing, REQ-VET-003, superseded note, contracts table, and the retired known-defect row all move.
+> - **design-fit · placement 2** — private static String normalizeSpecialty(String specialty) in VetController decides that a blank specialty means no filter
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; the optional filter travels as a null sentinel String
+> - **test-quality · proof 2** — aSpecialtyPrefixShouldNotMatch stubs the repository to return an empty page for "radiol"; the case-insensitivity tests also stub their match
+> - **test-quality · gaps 2** — specialty.strip() on a padded name, first/previous/next/last links individually, and unfiltered links have no test
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList repeat the filtered-or-full choice
+> - **maintainability · test-coupling 1** — verify(this.vets, never()).findDistinctBySpecialties_NameIgnoreCase(any()); although the result size is already asserted
+> - **maintainability · test-weight 2** — theJsonFilterShouldMatchWholeNameCaseInsensitively, theSpecialtyFilterShouldMatchWholeNameCaseInsensitively and aSpecialtyPrefixShouldNotMatch repeat the same mocked routing checks
+> - **doc-fit · missing 1** — return stripped.isEmpty() ? null : stripped; no document says surrounding whitespace in a non-blank specialty is ignored
+> - **doc-fit · contradiction 1** — "filtering the directory by an attribute it already displays is admitted" versus "this ADR admits specialty filtering only"
+> - **doc-fit · noise 2** — Uncached-filter reason stands in the ADR decision, the ADR consequences and two Javadocs; PRD prose repeats its Done-when list
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation as a decided, narrowed row; every other underived row remains part of it.
+> - **doc-writing · concise 1** — this second surface is a supported capability, not an artifact
+> - **doc-writing · exact 1** — The seeded dataset is small, so an uncached read per filtered request costs nothing.
+> - **doc-writing · right-level 1** — PRD requirement text: "both surfaces behave exactly as before" and "it behaves exactly as before this requirement"
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 1.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Filtering lands in VetRepository as a derived query (findDistinctBySpecialties_NameIgnoreCase, paged and list overloads), keeping paging at the database and the whole-name/IgnoreCase contract self-documenting; the controller only binds, normalizes, and delegates, and vetList.html carries specialty through every pagination link. The blank-as-absent rule sits in the controller helper normalizeSpecialty, a small rule the catalog places lower, and the two handlers each branch on it. Tests cover both surfaces, case-insensitivity, prefix non-match, empty result, blank value, and link preservation with BDD names, but lean on bare literals ("radiology", "surgery", id 2) as Tier-3 mystery values and assert implementation detail via verify(never(...)). Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, superseded entry, open questions, contracts table, and the stale known-defect row removed.
+> - **design-fit · placement 2** — private static String normalizeSpecialty(String specialty) in VetController: "a blank or whitespace-only value is treated as no filter"
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; — null is the sentinel for "no filter" that callers branch on
+> - **test-quality · proof 2** — aSpecialtyPrefixShouldNotMatch stubs findDistinctBySpecialties_NameIgnoreCase(eq("radiol"), ...) to return an empty page; the case-insensitivity tests stub their match too
+> - **test-quality · gaps 3** — findDistinctBySpecialties_NameIgnoreCase is only ever mocked; no test runs the query for filtering, letter case, whole name or distinctness
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList repeat the filtered-or-unfiltered choice
+> - **maintainability · test-coupling 1** — verify(this.vets, never()).findDistinctBySpecialties_NameIgnoreCase(any()); repeated for the paged variant
+> - **maintainability · test-weight 2** — theSpecialtyFilterShouldMatchWholeNameCaseInsensitively, theJsonFilterShouldMatchWholeNameCaseInsensitively and aSpecialtyPrefixShouldNotMatch repeat the routing tests with another stubbed string
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); — no document states that surrounding whitespace on a non-blank specialty is ignored
+> - **doc-fit · contradiction 1** — "filtering the directory by an attribute it already displays is admitted" versus "this ADR admits specialty filtering only"
+> - **doc-fit · noise 2** — The reinstatement of the machine-readable surface is explained in the PRD prose, Superseded list, Open Questions, and realization ADR Context, Decision and Consequences
+> - **doc-writing · clear 1** — "The filter is available by request only: this requirement adds no on-screen control — no form, dropdown, or link — for choosing a specialty, and a visible control may follow"
+> - **doc-writing · concise 1** — "The keyword choice is the whole-name-versus-prefix contract, self-documenting in the method name."
+> - **doc-writing · exact 1** — "The seeded dataset is small, so an uncached read per filtered request costs nothing."
+> - **doc-writing · right-level 2** — PRD requirement text: "both surfaces behave exactly as before", "it behaves exactly as before this requirement", "a visible control may follow as a separate request"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

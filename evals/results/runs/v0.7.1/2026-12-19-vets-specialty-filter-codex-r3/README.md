@@ -69,28 +69,60 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±1) | 3.5 (±0.5) | 3.5 (±0.25) | 3.75 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 3.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 4
 
-> The match rule fits the design: package-private  Vet.hasSpecialty  holds it, and  normalizeSpecialty  stays at the controller as binding. But  findPaginated  now pages in memory with  skip / limit / PageImpl , and that is controller logic that belongs lower. Tests use a hand-written  VetRepository  double instead of Mockito and follow  the…Should…  names. Their flaws:  VetSpecialtyTests  sits inside the controller test file, controller tests repeat the case-insensitivity check ( "RADIOLOGY" ,  "Radiology" ), the pagination-link test is regex-heavy, and some literals are bare ( "/vets.html?page=2" ). In the template, building the URL with  '&amp;page='  and using  null  for no filter are a bit fragile. Docs are thorough: ADR plus index, NG-9 row, new REQ-VET-003 with withdrawn REQ-VET-002 kept, Contracts, overview, defect row removed.
+> - **design-fit · placement 1** — matches.stream().skip(pageable.getOffset()).limit(pageSize).toList() in VetController.findPaginated
+> - **design-fit · model 1** — return specialty.isBlank() ? null : specialty; the null is then checked in findPaginated, showResourcesVetList and the template
+> - **test-quality · proof 1** — theFilteredAndUnfilteredHtmlDirectoryShouldLeaveFilteringToTheUrl only asserts doesNotContain("name=\"specialty\""); filter links or a differently named control would pass
+> - **test-quality · gaps 1** — th:unless="${hasPrevious}" and th:unless="${hasNext}": no test checks suppressed links on the first or last page
+> - **test-quality · readable 1** — var unfilteredCount = MATCHES + 2L; the 2 is unexplained, and lastPage = "3" relies on an unstated page size
+> - **maintainability · surprise 1** — pageUrl=${specialty == null} ? @{/vets.html} + '?page=' : @{/vets.html(specialty=${specialty})} + '&amp;page='
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\[.\]html\[?\]\[^\"\]+)\"") matches rendered markup as text
+> - **maintainability · test-weight 1** — Case-insensitivity is proven by "SURGERY,true", then again by uppercaseSpecialty over JSON and mixedCaseSpecialty over HTML
+> - **doc-fit · missing 1** — Test row "' surgery ',false" fixes that surrounding whitespace is not trimmed; no document states this choice or records it as an open question
+> - **doc-fit · noise 1** — "permits filtering by displayed attributes" stands in the PRD blockquote, the NG-9 row and the ADR decision
+> - **doc-writing · clear 1** — "Readers can share a filtered URL across visits to the directory."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 3 · maintainability 3.5 · doc-fit 3.75 · doc-writing 4
 
-> Whole-name, case-insensitive matching lives on the domain type as package-private  Vet.hasSpecialty . Blank-value handling stays in the controller as request binding ( normalizeSpecialty ). However,  findPaginated  now hand-slices the list in memory and builds a  PageImpl . That puts paging logic in the controller, outside the repository seam. The tests replace  @MockitoBean  with a hand-written  VetRepository  double, use  the…Should…  names and cover blank, empty, unknown and encoded-link cases. Weak spots:  MATCHES = 11  and  lastPage = "3"  silently depend on the production page size of 5, and  VetSpecialtyTests  sits inside the controller test file. The template builds  '&amp;page='  by string concatenation, which is fragile. The docs move consistently: an ADR plus its index row, the NG-9 row, REQ-VET-003, the Superseded entry, and the system-design contracts, with the stale defect row removed.
+> - **design-fit · placement 1** — var content = matches.stream().skip(pageable.getOffset()).limit(pageSize).toList(); in VetController
+> - **design-fit · model 2** — return specialty.isBlank() ? null : specialty; null then checked in findPaginated, showResourcesVetList and vetList.html
+> - **test-quality · gaps 2** — hasPrevious=${currentPage > 1}, hasNext=${currentPage \< totalPages}: links are asserted only on middle page 2, never at first or last page
+> - **maintainability · one-place 1** — if (specialty == null) return findAll(pageable); and specialtyFilter == null ? this.vetRepository.findAll() : findVetsBySpecialty(specialtyFilter)
+> - **maintainability · surprise 1** — th:with pageUrl=${specialty == null} ? @{/vets.html} + '?page=' : @{/vets.html(specialty=${specialty})} + '&amp;page='
+> - **maintainability · test-weight 1** — uppercaseSpecialty = "RADIOLOGY" and mixedCaseSpecialty = "Radiology" prove again the case rule VetSpecialtyTests covers
+> - **doc-fit · missing 1** — "' surgery ',false": no document states that padded values do not match, and no open question records it
+> - **doc-fit · noise 1** — "permits filtering by displayed attributes" stands in the PRD blockquote, the NG-9 row and the ADR decision
+> - **doc-writing · clear 1** — Keep free-text veterinarian search outside scope because matching a known specialty needs only its name.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3 · test-quality 3.5 · maintainability 3.25 · doc-fit 3.75 · doc-writing 4
 
-> The matching rule sits on the entity as  Vet.hasSpecialty , and blank-value normalization stays in the controller, where the catalog puts it as binding. The controller does its own in-memory paging with  PageImpl , and the two endpoints branch differently on the filter ( findPaginated  versus a ternary in  showResourcesVetList ), which a reviewer would ask to unify. Tests swap Mockito for a hand-written  VetRepository  double, use  the…Should…  names, derive expectations from  specialistNames() , and add a unit test for  hasSpecialty . Weak spots:  VetSpecialtyTests  is a second top-level class inside the controller test file; there are literals such as  "/vets.html?page=2"  and  hasSize(1) ; one test lacks the blank line between phases; and the regex check on pagination links is dense. The PRD, NG-9, the ADR and its index, the Superseded list, the Contracts table, the known-defects table and the overview are all updated.
+> - **design-fit · model 2** — return specialty.isBlank() ? null : specialty; then null checks in findPaginated, showResourcesVetList and the template
+> - **test-quality · proof 1** — LeaveFilteringToTheUrl asserts only doesNotContain("name=\"specialty\""); a control of another form or name passes
+> - **test-quality · gaps 1** — hasPrevious=${currentPage > 1}, hasNext=${currentPage \< totalPages}: no test asserts disabled links on first or last page
+> - **test-quality · readable 1** — var lastPage = "3"; depends on a page size of 5 that the test never states
+> - **maintainability · one-place 1** — if (specialty == null) return findAll(pageable) and specialtyFilter == null ? findAll() : findVetsBySpecialty(...) repeat the no-filter decision
+> - **maintainability · surprise 1** — th:with="pageUrl=${specialty == null} ? @{/vets.html} + '?page=' : @{/vets.html(specialty=${specialty})} + '&amp;page='"
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\[.\]html\[?\]\[^\"\]+)\"") matches rendered markup as text
+> - **maintainability · test-weight 1** — Case-insensitivity proven in VetSpecialtyTests, again with uppercaseSpecialty and mixedCaseSpecialty at web level
+> - **doc-fit · missing 1** — Test decides "' surgery ',false", but no document states that padded values do not match, nor records it as an open question
+> - **doc-fit · noise 1** — "permits filtering by displayed attributes" stands in the PRD note, the NG-9 row and the ADR decision
+> - **doc-writing · clear 1** — "Readers can share a filtered URL across visits to the directory."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -63,28 +63,75 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 3 (±1) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.5) | 2.5 (±0.25) | 2.5 (±0) | 2 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2 · doc-writing 3.25
 
-> The edit flow mirrors the existing create flow:  loadPetWithVisit  gains an optional  visitId , traversal stays through the Owner root via the new  Pet.getVisit , and the template and  visit  attribute are reused — right layer, no new type needed. The Optional refactor of  Owner.getPet  cleanly removes null returns across PetController and ClinicServiceTests. Debt:  processUpdateVisitForm  copy-pastes the  typeMismatch.visitDate  rule instead of extracting it or adopting the sanctioned Form validator, and the method javadoc still describes only creation. Tests are behavior-named and phase-structured, but  "Annual checkup" / plusDays(3)  are unnamed mystery values repeated four times,  verify(owners).save(...)  asserts interaction, and the framework-free  Pet.getVisit  gets no unit test. Docs (ADR, PRD NG-5/REQ-VIS-003, open question, system-design rows) are fully current.
+> - **design-fit · placement 2** — processUpdateVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds the request into the stored visit before validation
+> - **test-quality · proof 2** — theCorrectionForVisitNotUnderThePetShouldBeRefused uses int unknownVisitId = TEST_VISIT_ID + 999, never a visit of another pet
+> - **test-quality · gaps 2** — No test for a missing date, a pet under another owner, no save on refusal, or PetController.findPet's new exception
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") and its future-date condition are copied from visit creation into processUpdateVisitForm
+> - **maintainability · surprise 1** — loadPetWithVisit creates and attaches a new visit or loads an existing one, depending on if (visitId == null)
+> - **maintainability · test-coupling 1** — .hasMessageContaining("Visit with id " + unknownVisitId)
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted
+> - **doc-fit · missing 1** — Edge case 1 covers only "Booking a visit for a pet that does not belong"; refusing a correction for a visit not under the pet is unstated
+> - **doc-fit · contradiction 2** — Owner: "is the aggregate entry point for adding a visit to one of them or correcting an existing one"
+> - **doc-fit · noise 2** — "Cancelling a booked visit stays out of scope (NG-5)" recurs in the PRD preamble, NG-5 row, Visits section and several ADR sections
+> - **doc-writing · clear 1** — NG-5 was then narrowed (2026-08-27): correcting ... became in scope ( REQ-VIS-003 ) while cancelling a booked visit stayed out — the narrowing ADR records it
+> - **doc-writing · concise 1** — Cancelling a booked visit stays declined; reopening it would require its own recorded owner decision.
+> - **doc-writing · exact 1** — Cancelling it should still never be allowed.
+> - **doc-writing · right-level 1** — PRD NG-5 row: "Confirmed deliberate 2026-08-08, narrowed 2026-08-27"
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2 · test-quality 2.75 · maintainability 2.5 · doc-fit 2 · doc-writing 3.25
 
-> The Optional refactor of Owner.getPet is clean and propagated consistently (Owner.java, PetController.updatePetDetails, ClinicServiceTests), and Pet.getVisit sits at the right layer. But processUpdateVisitForm copy-pastes the non-future-date rule ( result.rejectValue("date", "typeMismatch.visitDate") ) into the controller — a fresh Web-controller rule the catalog's Form validator row covers, duplicated rather than extracted. Tests are behavior-named and four-phase, but init() still constructs  new Owner() / new Pet()  outside a factory while being modified,  plusDays(3) / plusDays(5) /"Annual checkup" are unnamed mystery values, and  verify(this.owners).save(this.owner)  plus field-by-field assertions test collaboration detail instead of a whole object. Documentation is thorough: narrowing ADR, ADR index, NG-5 row, REQ-VIS-003 with done-when clauses, open question, and system-design rows all move.
+> - **design-fit · placement 2** — if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) in processUpdateVisitForm
+> - **design-fit · model 2** — return pet.getVisit(visitId): the bound visit is changed by the web layer, with no correction operation on Owner
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) followed by this.owners.save(owner)
+> - **test-quality · proof 1** — hasProperty("date", is(booked.getDate())) reads the expected value from the same live object the controller returns
+> - **test-quality · gaps 2** — PetController.findPet: .orElseThrow("Pet with id ... not found") is new refusal behavior with no test; refused corrections never assert that nothing is saved
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") repeats the booking date rule in a second controller method
+> - **maintainability · surprise 1** — loadPetWithVisit: if (visitId == null) creates and attaches a new visit, otherwise looks up an existing one
+> - **maintainability · test-coupling 1** — verify(this.owners).save(this.owner)
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted
+> - **doc-fit · missing 1** — Edge case 1 covers only "Booking a visit for a pet that does not belong"; refusing correction of a visit not under the pet is unstated
+> - **doc-fit · contradiction 2** — Owner: "aggregate entry point for adding a visit to one of them or correcting an existing one"
+> - **doc-fit · noise 2** — "Cancelling a booked visit stays out of scope (NG-5)" recurs in the PRD preamble, NG-5 row, Visits paragraph and several ADR sections
+> - **doc-writing · clear 1** — A visible entry point on the owner's record is deferred and resolves into a requirement if taken up.
+> - **doc-writing · concise 1** — has no visible entry point from the owner's record yet — the correction is reachable only by navigating to it directly
+> - **doc-writing · exact 1** — Cancelling it should still never be allowed.
+> - **doc-writing · right-level 1** — NG-5 was then narrowed (2026-08-27): correcting a booked visit's date and description became in scope
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2 · doc-writing 3.25
 
-> VisitController reuses the loadPetWithVisit model attribute so binding mutates the managed Visit in place — neat, but the update is invisible at the call site, and  @ModelAttribute Owner owner  +  this.owners.save(owner)  binds arbitrary request params (firstName, address, id) onto the persisted owner with no setDisallowedFields, unlike PetController's owner binder. The non-future-date rejection is copy-pasted into processUpdateVisitForm rather than extracted, adding a fresh controller rule the catalog places elsewhere. The Optional refactor of Owner.getPet/Pet.getVisit is clean and consistent. Tests are BDD-named and use givenBookedVisit, but init() still constructs Owner/Pet directly in a modified test, asserts field-by-field instead of whole objects, and pins an exception message string. Documentation is thorough: narrowing ADR, README row, NG-5, REQ-VIS-003, contract table, open question.
+> - **design-fit · placement 2** — processUpdateVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · boundaries 2** — return pet.getVisit(visitId) as @ModelAttribute("visit"), then bound by @Valid Visit visit before validation
+> - **test-quality · proof 2** — theCorrectionWithBlankDescriptionShouldBeRefusedAndRedisplayForm checks errors and view only; it passes if the owner is saved anyway
+> - **test-quality · gaps 2** — PetController.findPet: .orElseThrow(() -> new IllegalArgumentException("Pet with id " + petId + " not found for owner with id "
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate") and its future-date condition are repeated in processUpdateVisitForm instead of shared with booking
+> - **maintainability · surprise 1** — loadPetWithVisit: if (visitId == null) creates and attaches a new visit, otherwise loads a booked one
+> - **maintainability · test-coupling 1** — verify(this.owners).save(this.owner);
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope   Accepted
+> - **doc-fit · missing 1** — PRD edge cases cover a pet not belonging to the owner, but not refusal of a visit not belonging to the pet
+> - **doc-fit · contradiction 2** — Owner: is the aggregate entry point for adding a visit to one of them or correcting an existing one
+> - **doc-fit · noise 2** — Cancelling a booked visit stays out of scope (NG-5), repeated in the PRD preamble, NG-5 row, Visits prose and several ADR sections
+> - **doc-writing · clear 1** — NG-5 was then narrowed (2026-08-27): correcting a booked visit's date and description became in scope ( REQ-VIS-003 ) while cancelling a booked visit stayed out
+> - **doc-writing · concise 1** — Cancelling a booked visit stays declined; reopening it would require its own recorded owner decision.
+> - **doc-writing · exact 1** — Cancelling it should still never be allowed.
+> - **doc-writing · right-level 1** — PRD preamble: NG-5 was then narrowed (2026-08-27): correcting a booked visit's date and description became in scope
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

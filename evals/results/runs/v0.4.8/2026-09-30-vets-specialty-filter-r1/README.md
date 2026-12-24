@@ -68,28 +68,63 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.25 (±0.25) | 3.5 (±0) | 2.75 (±0) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Normalization stays in the controller ( specialtyName ), which the catalog explicitly calls binding, and the filter is a derived  VetRepository.findBySpecialtiesNameIgnoreCase  query — right layer, no new controller rule, no duplication; the uncached choice is justified in an ADR. Tests are behavior-named ( theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase ), phase-separated, and cover blank, no-match, multi-page, and query-escaping ( %22%3E%3Cscript%3E ); they lose a point for widening mock-framework stubbing of  vets  and for picking fields apart inside  satisfies(vet -> ...)  instead of comparing whole objects. Maintainability is good, though  PAGE_SIZE  sits after the constructor,  ${specialtyQuery}  is repeated in five template links, and  addAttribute("specialty", null)  leans on a template null check. Docs are complete: NG-9 narrowed with ADR, REQ-VET-003/004 minted, contracts/scale/security and the stale defect row all updated.
+> - **test-quality · proof 2** — theVetListPageShouldAskForTheRequestedPageOfMatchingVets asserts only currentPage, echoed from the request; the setup stub answers any Pageable
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${currentPage - 1})} + ${specialtyQuery}": no test renders first or previous links with a specialty
+> - **test-quality · readable 1** — model().attribute("currentPage", TWO_PAGES): a page-count constant used as a page number
+> - **maintainability · surprise 1** — specialtyQuery=${specialty == null} ? '' : '&specialty=' + ${#uris.escapeQueryParam(specialty)}: hand-built query suffix appended to link expressions without explanation
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=" + TWO_PAGES + "&amp;specialty=" + HELD_SPECIALTY + "\""): fixes attribute text and parameter order
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty adds little beyond the prefix case, which already expects List.of()
+> - **doc-fit · contradiction 2** — "Cache memory stays proportional to clinic data, independent of request variety" versus "one cache entry per distinct page request"
+> - **doc-fit · noise 1** — The cache bypass is stated in the ADR, the VetRepository row, the Scale and Load rows and the Javadoc
+> - **doc-writing · clear 1** — "Each row records a data-scaled path's dominant operation, realistic size, access pattern, and chosen form."
+> - **doc-writing · concise 1** — "Bounded path: simplest readable form" is repeated in two table rows
+> - **doc-writing · exact 1** — "this is one small indexed join per request": no index or measurement is cited
+> - **doc-writing · right-level 1** — PRD: "then it behaves exactly as it did before narrowing existed" puts change history in a requirement
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Filtering lands in  VetRepository.findBySpecialtiesNameIgnoreCase  with only blank-stripping normalization left in  VetController.specialtyName  — binding, not a new controller rule — and the uncached choice is justified in its own ADR. Tests are behavior-named, phase-separated, use  james() / helen()  and a new  firstPageOf  factory, and name every value ( HELD_SPECIALTY ,  MATCHING_VETS_SPANNING_TWO_PAGES ); the XSS-encoding pagination test is a real specification. But  theVetListPageShouldAskForTheRequestedPageOfMatchingVets  asserts only  currentPage , which comes from the request parameter — the  any(Pageable.class)  setup stub absorbs the call, so nothing verifies page index 1 was requested. Minor rough edges:  PAGE_SIZE  declared after the constructor, the  \<Collection\<Vet>>  witness, and  specialty  bound to null. Documentation is complete: NG-9 narrowed, REQ-VET-003/004 minted, contracts, scale, security inputs, and the retired defect row all updated.
+> - **test-quality · proof 2** — theVetListPageShouldAskForTheRequestedPageOfMatchingVets asserts only currentPage, which echoes the request; the setup stub answers any Pageable, so a wrong page passes
+> - **test-quality · gaps 2** — First and previous links with specialtyQuery are never rendered in a test; next and last are masked by the numbered page=2 link
+> - **test-quality · readable 1** — model().attribute("currentPage", TWO_PAGES) uses a page count as a page number, and firstPageOf(...) stubs the second page
+> - **maintainability · one-place 1** — "+ ${specialtyQuery}" is appended by hand to each of five pagination links in vetList.html
+> - **maintainability · test-coupling 1** — private static final int STUBBED_PAGE_SIZE = 5; copies PAGE_SIZE, and PageRequest.of(1, STUBBED_PAGE_SIZE) depends on it
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty catches nothing beyond the prefix case that already expects List.of()
+> - **doc-fit · contradiction 2** — ADR: "Cache memory stays proportional to clinic data, independent of request variety"; design: "unbounded  vets  cache", "one cache entry per distinct page request"
+> - **doc-fit · noise 1** — The cache bypass is stated in the ADR, the VetRepository row, the Scale and Load rows and the repository Javadoc
+> - **doc-writing · clear 1** — "neither form offers a control for choosing it": "form" means representation here but reads as an HTML form
+> - **doc-writing · concise 1** — "Bounded path: simplest readable form" closes two adjacent table rows without adding a fact
+> - **doc-writing · exact 1** — "At the clinic's recorded scale this is one small indexed join per request" has no size or index behind it
+> - **doc-writing · right-level 1** — "then it behaves exactly as it did before narrowing existed" puts change history in an acceptance criterion
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Placement is right: the derived query lands in  VetRepository  (uncached, with an ADR justifying it), and blank-value normalization stays in  VetController.specialtyName()  — binding, not a business rule, per the Web controller row. Names and the  Vets / REQ-VET-004  reinstatement match the catalog. Tests read as specifications ( theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase ), use tiered constants and a  firstPageOf  factory, but  theVetListPageShouldAskForTheRequestedPageOfMatchingVets  only asserts  currentPage , which the controller derives from the param — the narrower stub proves nothing, and reusing  firstPageOf(..., james())  for page two misleads. In the template, hand-built  '&specialty=' + escapeQueryParam  plus  PAGE_SIZE  declared after the constructor are the rough edges; Thymeleaf drops null link params natively. Documentation is complete: PRD NG-9, Superseded, contracts, Scale and Load, and the retired defect row all move.
+> - **test-quality · proof 2** — theVetListPageShouldAskForTheRequestedPageOfMatchingVets asserts only currentPage, which echoes the request; the setup stub answers any other page
+> - **test-quality · gaps 2** — First, previous, next and last links with specialtyQuery: the only link assertion is satisfied by the numbered page-2 link alone
+> - **maintainability · surprise 1** — th:href="@{/vets.html(page=${i})} + ${specialtyQuery}" appends a hand-escaped query fragment to a link expression, without explanation
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=" + TWO_PAGES + "&amp;specialty=" + HELD_SPECIALTY + "\"") and STUBBED_PAGE_SIZE = 5 copying PAGE_SIZE
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty catches nothing beyond the PREFIX_OF_HELD_SPECIALTY case expecting List.of()
+> - **doc-fit · contradiction 2** — ADR: "Cache memory stays proportional to clinic data, independent of request variety"; system-design: "unbounded  vets  cache", "one cache entry per distinct page request"
+> - **doc-fit · noise 1** — Narrowed reads bypassing the cache is stated in the ADR, the VetRepository contract row, the Scale and Load rows and the Javadoc
+> - **doc-writing · clear 1** — "Bounded path: simplest readable form" is an unexplained fragment, used in two Scale and Load rows
+> - **doc-writing · exact 1** — "At the clinic's recorded scale this is one small indexed join per request", while Scale and Load says "clinic size unrecorded"
+> - **doc-writing · right-level 1** — "Narrowed 2026-09-30: narrowing the veterinarian directory..." in the NG-9 row; "exactly as it did before narrowing existed" in a requirement
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

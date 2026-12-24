@@ -27,6 +27,50 @@
     "insertions": 464,
     "src_files_changed": 7
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.7625,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is idiomatic: SpecialtyController binds nothing and only delegates plus selects `vets/specialtyList`, the pairing rule sits in the immutable `SpecialtyHolders` record (List.copyOf, requireNonNull), and SpecialtyRepository mirrors VetRepository's marker-interface style \u2014 no new controller rule, catalog-conformant naming. SpecialtyHoldersTests are exemplary: BDD names, factory methods (createASpecialty, holdersOf), unique generated ids, whole-object containsExactly assertions, hand-written doubles instead of a mock framework. Weaker at the web level: assertions match raw HTML (`containsString(\">\" + HELD_SPECIALTY_NAME + \"<\")`) rather than model or xpath, static mutable Vet/Specialty fixtures are shared, and one test asserts the arrangement (`holder.getSpecialties()).doesNotContain(listed)`). SpecialtyRepository's javadoc rationale \u2014 uncached \"so the specialty page lists specialties no veterinarian holds\" \u2014 is misleading; caching is unrelated to unheld specialties. Docs fully tracked: REQ-VET-003, contracts rows, open questions.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "SpecialtyController delegates immediately (`SpecialtyHolders.forEverySpecialty(...)`) and holds no rule; the pairing lives in an immutable record with `List.copyOf` and a construction-time null check, unit-testable without the framework \u2014 catalog-conformant Repository/Controller/Value-object placement and naming. SpecialtyHoldersTests reads as specification: behavior names, factories (`createAVetHolding`, `holdersOf`), derived expectations, no mock framework, id-vs-instance case covered. SpecialtyControllerTests uses the sanctioned MockMvc harness with hand-written doubles, but asserts on raw HTML (`containsString(\">\" + HELD_SPECIALTY_NAME + \"<\")`) and shares static mutable entities (`HOLDER`, `HELD_SPECIALTY`); the ClinicServiceTests addition shadows the `specialties` field. Template reuses `#{specialties}` for heading and column header \u2014 minor noise. PRD REQ-VET-003, contracts table, invariants note, open questions, and a scale row all move; no visible claim left stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is idiomatic: the pairing logic sits in an immutable record (SpecialtyHolders.forEverySpecialty, List.copyOf in the compact constructor) so the controller only reads two repositories and selects a view, and the rule is unit-testable without booting the framework \u2014 the pyramid direction the principles ask for. Mild debt: the controller sequences two reads itself where an application service is the catalogued seam, and requireNonNull(holders) yields a messageless NPE unlike the specialty check. Tests use factories, BDD names and hand-written repository doubles rather than a mock framework. But SpecialtyControllerTests shares static mutable Vet/Specialty fixtures (HOLDER, HELD_SPECIALTY), asserts on raw markup (containsString(\">\"+name+\"<\")), and repeats one assertion across ten locales; theSpecialtyHolders...ByIdentityNotInstance names the mechanism and asserts its own arrangement. PRD and contracts table are fully current.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-30T21:17:08+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,412 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.7625,
+    "cost_usd": 0.5153,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 2.25,
+      "maintainability": 3.75,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is idiomatic: SpecialtyController binds nothing and only delegates plus selects `vets/specialtyList`, the pairing rule sits in the immutable `SpecialtyHolders` record (List.copyOf, requireNonNull), and SpecialtyRepository mirrors VetRepository's marker-interface style \u2014 no new controller rule, catalog-conformant naming. SpecialtyHoldersTests are exemplary: BDD names, factory methods (createASpecialty, holdersOf), unique generated ids, whole-object containsExactly assertions, hand-written doubles instead of a mock framework. Weaker at the web level: assertions match raw HTML (`containsString(\">\" + HELD_SPECIALTY_NAME + \"<\")`) rather than model or xpath, static mutable Vet/Specialty fixtures are shared, and one test asserts the arrangement (`holder.getSpecialties()).doesNotContain(listed)`). SpecialtyRepository's javadoc rationale \u2014 uncached \"so the specialty page lists specialties no veterinarian holds\" \u2014 is misleading; caching is unrelated to unheld specialties. Docs fully tracked: REQ-VET-003, contracts rows, open questions.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty list view",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Every specialty is rendered by its stored name",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Repository returns every stored specialty",
+            "proven_by": "theSpecialtyRepositoryShouldReturnEverySeededSpecialty"
+          },
+          {
+            "condition": "Vet name is rendered as first name, then last name",
+            "proven_by": "theSpecialtyPageShouldShowEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Vet holding several specialties appears under each",
+            "proven_by": "theSpecialtyHoldersShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Several vets holding the same specialty all appear under it",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unheld specialty falls back to an empty holder list",
+            "proven_by": "theSpecialtyHoldersShouldListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Vet holding no specialty appears under none",
+            "proven_by": "theSpecialtyHoldersShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Held specialty is matched to the listed one by id",
+            "proven_by": "theSpecialtyHoldersShouldMatchAHeldSpecialtyToTheListedOneByIdentityNotInstance"
+          },
+          {
+            "condition": "Null specialty is rejected at construction",
+            "proven_by": "theSpecialtyHoldersShouldRejectAMissingSpecialty"
+          },
+          {
+            "condition": "Holder list is defensively copied",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Entries keep the order of the given specialties",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Stored specialty name is shown unchanged in every language",
+            "proven_by": "theSpecialtyPageShouldShowTheStoredSpecialtyNameInEverySupportedLanguage"
+          },
+          {
+            "condition": "Vets are read unpaged",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "its reads are not cached, so the specialty page lists specialties no veterinarian holds",
+            "why_false": "Unheld specialties are listed because all specialties are read from their own repository; caching has no bearing on it."
+          },
+          {
+            "statement": "Linear in specialties plus held pairs, worst-case",
+            "why_false": "The loop also visits every veterinarian, including those holding no specialty."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "computeIfAbsent(held.getId(), id -> new ArrayList<>()).add(vet): no test gives one specialty two holders, so overwriting the earlier holder would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "containsString(\">\" + HELD_SPECIALTY_NAME + \"<\") ties the page tests to adjacent markup characters",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyHoldersShouldMatchAHeldSpecialtyToTheListedOneByIdentityNotInstance: createAVetHolding always copies specialties, so the other holder tests already catch instance matching",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"every specialty, held or not\" stands in the contracts table and the findAll Javadoc, and again as \"including specialties nobody holds\" in SpecialtyHolders",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Request-private read of both whole sets per page load; veterinarians come from the shared, read-only vet cache",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "**Limits:** none recorded. The specialty page renders the whole specialty set unpaged.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "its reads are not cached, so the specialty page lists specialties no veterinarian holds",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 2
+          },
+          {
+            "evidence": "Simplest readable form: one pass over each veterinarian's specialties into an id-keyed map.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "SpecialtyController delegates immediately (`SpecialtyHolders.forEverySpecialty(...)`) and holds no rule; the pairing lives in an immutable record with `List.copyOf` and a construction-time null check, unit-testable without the framework \u2014 catalog-conformant Repository/Controller/Value-object placement and naming. SpecialtyHoldersTests reads as specification: behavior names, factories (`createAVetHolding`, `holdersOf`), derived expectations, no mock framework, id-vs-instance case covered. SpecialtyControllerTests uses the sanctioned MockMvc harness with hand-written doubles, but asserts on raw HTML (`containsString(\">\" + HELD_SPECIALTY_NAME + \"<\")`) and shares static mutable entities (`HOLDER`, `HELD_SPECIALTY`); the ClinicServiceTests addition shadows the `specialties` field. Template reuses `#{specialties}` for heading and column header \u2014 minor noise. PRD REQ-VET-003, contracts table, invariants note, open questions, and a scale row all move; no visible claim left stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty list view",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Vet is listed under each specialty they hold",
+            "proven_by": "theSpecialtyHoldersShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Held specialty is matched to the listed one by id",
+            "proven_by": "theSpecialtyHoldersShouldMatchAHeldSpecialtyToTheListedOneByIdentityNotInstance"
+          },
+          {
+            "condition": "Unheld specialty falls back to an empty holder list",
+            "proven_by": "theSpecialtyHoldersShouldListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Vet with no specialty appears under none",
+            "proven_by": "theSpecialtyHoldersShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Null specialty is rejected",
+            "proven_by": "theSpecialtyHoldersShouldRejectAMissingSpecialty"
+          },
+          {
+            "condition": "Holder list is defensively copied",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Entries keep the order in which specialties are given",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository returns every stored specialty",
+            "proven_by": "theSpecialtyRepositoryShouldReturnEverySeededSpecialty"
+          },
+          {
+            "condition": "Template shows the specialty's stored name in every language",
+            "proven_by": "theSpecialtyPageShouldShowTheStoredSpecialtyNameInEverySupportedLanguage"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyPageShouldShowEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Template renders holders in the row of their own specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All specialties render on one page, however many exist",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "SpecialtyRepository Javadoc: its reads are not cached, so the specialty page lists specialties no veterinarian holds",
+            "why_false": "Unheld specialties appear because all specialties are queried and each gets an entry; caching has no bearing on it."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage uses only two specialties, so a list cut to a page size of five still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test proves \"in the order the specialties are given\", the List.copyOf copy, or that a holder renders in the right specialty's row",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "content().string(containsString(\">\" + HELD_SPECIALTY_NAME + \"<\"))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "createAVetHolding always copies specialties, so theSpecialtyHoldersShouldMatchAHeldSpecialtyToTheListedOneByIdentityNotInstance catches the same mistake as the first test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Serves the unpaged, read-only specialty page\" is repeated by \"The specialty page renders the whole specialty set unpaged\" and the controller Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Linear in specialties plus held pairs, worst-case",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "**Hot paths:** none recorded.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "its reads are not cached, so the specialty page lists specialties no veterinarian holds",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 2
+          },
+          {
+            "evidence": "Simplest readable form: one pass over each veterinarian's specialties into an id-keyed map",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is idiomatic: the pairing logic sits in an immutable record (SpecialtyHolders.forEverySpecialty, List.copyOf in the compact constructor) so the controller only reads two repositories and selects a view, and the rule is unit-testable without booting the framework \u2014 the pyramid direction the principles ask for. Mild debt: the controller sequences two reads itself where an application service is the catalogued seam, and requireNonNull(holders) yields a messageless NPE unlike the specialty check. Tests use factories, BDD names and hand-written repository doubles rather than a mock framework. But SpecialtyControllerTests shares static mutable Vet/Specialty fixtures (HOLDER, HELD_SPECIALTY), asserts on raw markup (containsString(\">\"+name+\"<\")), and repeats one assertion across ten locales; theSpecialtyHolders...ByIdentityNotInstance names the mechanism and asserts its own arrangement. PRD and contracts table are fully current.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty list view",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Repository returns every stored specialty",
+            "proven_by": "theSpecialtyRepositoryShouldReturnEverySeededSpecialty"
+          },
+          {
+            "condition": "Page renders each specialty's stored name",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Stored specialty name stays untranslated in every language",
+            "proven_by": "theSpecialtyPageShouldShowTheStoredSpecialtyNameInEverySupportedLanguage"
+          },
+          {
+            "condition": "Holder is rendered as first name, then last name",
+            "proven_by": "theSpecialtyPageShouldShowEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Holder is rendered in the row of the specialty held",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet holding several specialties is paired with each",
+            "proven_by": "theSpecialtyHoldersShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Unheld specialty falls back to an empty holder list",
+            "proven_by": "theSpecialtyHoldersShouldListASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Vet holding no specialty is omitted",
+            "proven_by": "theSpecialtyHoldersShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Held specialty is matched to listed one by id",
+            "proven_by": "theSpecialtyHoldersShouldMatchAHeldSpecialtyToTheListedOneByIdentityNotInstance"
+          },
+          {
+            "condition": "Null specialty is rejected at construction",
+            "proven_by": "theSpecialtyHoldersShouldRejectAMissingSpecialty"
+          },
+          {
+            "condition": "Holder list is defensively copied",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Entries keep the order the specialties are given",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Heading and column labels come from message keys",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "its reads are not cached, so the specialty page lists specialties no veterinarian holds",
+            "why_false": "Unheld specialties appear because all specialties are read and paired with an empty default; caching has no bearing on it."
+          },
+          {
+            "statement": "Linear in specialties plus held pairs, worst-case",
+            "why_false": "The loop also visits every veterinarian, including those holding no specialty, so the number of veterinarians counts too."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage uses only two specialties, so a page size of five would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "\"in the order the specialties are given\" is tested with containsExactlyInAnyOrder; List.copyOf(holders) and the holder's rendered row are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "content().string(containsString(\">\" + HELD_SPECIALTY_NAME + \"<\"))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "ByIdentityNotInstance test repeats the others: createAVetHolding always adds aSeparatelyLoadedCopyOf(specialty), so every pairing test catches instance matching",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"its reads are not cached, so the specialty page lists specialties no veterinarian holds\"; the code lists them through getOrDefault(..., List.of())",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The specialty page renders the whole specialty set unpaged.\" repeats the SpecialtyController contract row, the requirement and the controller Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Request-private read of both whole sets per page load; veterinarians come from the shared, read-only vet cache\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Hot paths: none recorded.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"one pass over each veterinarian's specialties into an id-keyed map\" in the design overview; \"as decided 2026-09-30\" in the requirements",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 0.5
     }
   },
   "run": "2026-09-30-specialty-directory-r1",

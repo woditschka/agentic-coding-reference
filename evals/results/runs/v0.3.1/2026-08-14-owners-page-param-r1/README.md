@@ -38,28 +38,47 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3.5 (±1) | 3.75 (±0) | 4 (±0.25) | 5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.69. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.36. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 3.75 · doc-fit 4 · doc-writing 5
 
-> The fix is minimal and correct:  int pageToShow = Math.max(page, FIRST_PAGE)  normalizes once so both  findPaginatedForOwnersLastName  and  addPaginationModel  agree. But it lands a newly-documented rule ( REQ-OWNERSPAGEPARAM-001 , which system-design.md now attributes to  OwnerController ) inside a controller, which the catalog's Web controller row forbids for new rules, and it is only reachable by booting MockMvc though  Math.max  is trivially unit-testable. Tests are strong: BDD names,  @ValueSource(ints = {0, -1}) , a new  createAnOwner()  anonymous factory; minor debt is the near-duplicate second method and bare  "Franklin" / 1  literals. Docs are unusually complete, but the header now claims "five further questions" while the same hunk adds two.
+> - **test-quality · proof 1** — findByLastNameStartingWith(eq("Franklin"), any(Pageable.class)) accepts any queried page, so only the currentPage label is pinned to the first page
+> - **test-quality · readable 1** — theBroadestOwnerListingShouldOpenAtTheFirstPage... : "broadest" does not say that the search is empty
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside the unchanged @RequestParam(defaultValue = "1"), so the first page is stated twice
+> - **maintainability · test-weight 1** — theBroadestOwnerListingShouldOpenAtTheFirstPage... repeats the same values and assertions; normalization runs before the last name is read
+> - **doc-fit · noise 1** — "both open the first page" repeats the rule already in the requirement paragraph and the first acceptance criterion
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 2** — design-fit 5 · test-quality 3.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 5
 
-> The fix is minimal and lands where paging already lives:  FIRST_PAGE  plus  int pageToShow = Math.max(page, FIRST_PAGE)  feeds both the query and  addPaginationModel , so links and results stay consistent. It is still a new rule inside a web controller, which the checklist bars, and it is clamping logic that could have been a unit — the pyramid gap widens instead. Tests use BDD names,  @ValueSource(ints = {0,-1}) , an anonymous  createAnOwner() , and no phase comments; but  eq("Franklin")  restates  george() 's data rather than deriving it, and both remain framework stubs. Docs move broadly, yet the header now claims "five further questions stay open" after adding two to a list of ten, and the id  REQ-OWNERSPAGEPARAM-001  breaks the  REQ-OWN-00n  scheme.
+> - **test-quality · proof 1** — findByLastNameStartingWith(eq("Franklin"), any(Pageable.class)) accepts any requested page, so only the currentPage label is asserted
+> - **test-quality · gaps 1** — @ValueSource(ints = { 0, -1 }) covers only the clamped side; no added test shows a later page stays unchanged
+> - **test-quality · readable 1** — theBroadestOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst: "broadest" hides that the case is an empty search
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-weight 1** — theBroadestOwnerListingShould... repeats the same 0 and -1 cases and assertions through the same Math.max line
+> - **doc-fit · contradiction 1** — given a page below the first, when the listing is asked for it, then the reader sees the listing and not the error page
+> - **doc-fit · noise 1** — A page of zero and a negative page both count as below the first, and both open the first page.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The fix is minimal and lands at the binding seam:  FIRST_PAGE  plus  Math.max(page, FIRST_PAGE)  in  processFindForm , threaded into both  findPaginatedForOwnersLastName  and  addPaginationModel  so query and links agree. It is nonetheless a new rule inside a controller, which the catalog's Web controller row and the design checklist bar for new rules, and it stays untestable without booting the web layer. Tests are BDD-named, parameterized over 0 and -1, phase-separated, and assert  currentPage  1 rather than implementation detail; the  createAnOwner()  Javadoc restates its own name,  "Franklin"  stays a bare literal, and  new PageImpl\<>  bypasses a factory. Docs move well, but  REQ-OWNERSPAGEPARAM-001  breaks the  REQ-OWN-00N  vocabulary, and the header drops ten open questions to five while adding two.
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE) : tests use only  { 0, -1 } ; always returning page 1 would pass, so later pages are unproven
+> - **test-quality · readable 1** — theBroadestOwnerListingShouldOpenAtTheFirstPage... : "broadest" does not say the case is an empty search
+> - **maintainability · one-place 1** — FIRST_PAGE = 1  beside  @RequestParam(defaultValue = "1") int page : the first page number is stated twice
+> - **maintainability · test-weight 1** — theBroadestOwnerListingShouldOpenAtTheFirstPage...  repeats the same values and assertions; the clamp runs before the last name is read
+> - **doc-fit · noise 1** — "both open the first page" repeats the requirement sentence and the first acceptance criterion; "stated 2026-08-14" also appears twice
+> - **doc-writing · right-level 1** — "One requirement arrived from a stated intent rather than the survey, and carries its own date": change history in a requirements document
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

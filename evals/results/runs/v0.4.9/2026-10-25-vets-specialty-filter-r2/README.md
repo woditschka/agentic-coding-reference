@@ -68,28 +68,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 2.75 (±0.5) | 2.25 (±1) | 3.75 (±1.25) | 2.25 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.69. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.66. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.75 · doc-writing 2.25
 
-> Matching lives in VetRepository JPQL (equality + lower + DISTINCT, shared SPECIALTY_FROM fragment), leaving VetController to normalize blank to null via presentOrNull — binding, not a new controller rule, so the catalog's Web controller row holds. Minor drift: the shared query fragments are implicitly public interface constants (minimal surface), and vetList.html hand-concatenates '&specialty=' five times instead of passing the parameter inside @{...}. Tests are behavior-named and use real objects behind createAVet/createASpecialty factories with unique data; theSpecialtyFilterShouldMatchOnlyTheWholeNameIgnoringCase and the wildcard test bundle four acts and six assertions into one body, breaking the four-phase shape. Docs move everywhere the change touches: new non-goal ADR, narrowed NG-9, fresh REQ-VET-003 with REQ-VET-002 left withdrawn, contracts table, scale table, security inputs, defect row retired, vocabulary entries, and three open questions recorded.
+> - **design-fit · model 1** — private static String presentOrNull(String specialty); the Specialty filter travels as a nullable String through findPaginated and findVets
+> - **design-fit · boundaries 1** — SPECIALTY_FROM, SPECIALTY_MATCH and SPECIALTY_COUNT are public constants on the public VetRepository interface, used only by its own annotations
+> - **test-quality · proof 2** — theVetDirectoryPaginationLinksShouldCarryTheSpecialty: one containsString for page=2 passes if next, last, first or previous links drop the specialty
+> - **test-quality · gaps 2** — eq(REQUESTED_SPECIALTY), any(Pageable.class): no test proves the filtered page number, the ORDER BY vet.id, or untrimmed surrounding spaces
+> - **maintainability · one-place 1** — if (specialty == null) return vetRepository.findAll... is repeated in findPaginated and findVets; " ORDER BY vet.id" is repeated in both queries
+> - **maintainability · surprise 1** — th:href="@{/vets.html(page=${i})} + ${specialtyFilter}" appends a hand-escaped query fragment instead of a link parameter, with no explanation
+> - **maintainability · test-coupling 1** — SECOND_PAGE_LINK = "href=\"/vets.html?page=2" is matched as raw markup, including "&amp;" and parameter order
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldYieldAnEmptyVetListWhenNoVetHoldsTheSpecialty catches little beyond the prefix and only-holders tests
+> - **doc-fit · contradiction 1** — "Specialty-filtered reads run one parameterized query each" versus countQuery = SPECIALTY_COUNT on the paged read
+> - **doc-fit · noise 2** — "filtering the directory by an attribute it already shows is in" recurs in ADR Context, Options, Decision and the PRD NG-9 row
+> - **doc-writing · clear 1** — "Unfiltered: whole-list and per-page reads from the vet cache. Filtered: one parameterized join query per request, distinct vets, paged on the HTML surface; uncached"
+> - **doc-writing · concise 1** — "a supported surface in its own right"; "NG-9 is narrowed, not removed."
+> - **doc-writing · exact 1** — "Some rows have since been decided."; "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 2** — PRD: "Resolved 2026-10-24. The machine-readable list, once an unconsumed route, is now a supported surface"; "Narrowed 2026-10-24"; "list every veterinarian as before"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.5 · test-quality 2.75 · maintainability 2.25 · doc-fit 3.75 · doc-writing 2.25
 
-> Matching lives in  VetRepository  JPQL ( SPECIALTY_MATCH , DISTINCT + lower()), with  VetController.presentOrNull  doing only blank-to-absent normalization — binding, not a new controller rule, so the Web controller row holds. Roughness: the shared query strings are implicitly public interface constants (minimal surface), and pagination links build query strings by concatenating  @{/vets.html(page=...)} + ${specialtyFilter}  rather than passing the parameter, which the escaping test then has to defend. Tests are BDD-named, use factories with unique suffixes in  VetRepositoryTests , and derive expectations ( PAGE_SIZE + 1 ); but  theSpecialtyFilterShouldMatchOnlyTheWholeNameIgnoringCase  bundles four acts and six assertions, and new controller tests reach for Mockito stubs without stating the exception. Docs move widely (ADR, NG-9, REQ-VET-003, contracts, vocabulary), though system-design still calls /vets "a second vet route".
+> - **design-fit · placement 1** — /** The one home of the specialty matching rule; both queries compose from it. */ (in VetRepository)
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty;
+> - **design-fit · boundaries 1** — String SPECIALTY_FROM, SPECIALTY_MATCH, SPECIALTY_COUNT are public constants on the public VetRepository interface
+> - **test-quality · proof 2** — theVetDirectoryPaginationLinksShouldCarryTheSpecialty: one containsString on a page=2 link passes if next, last, first or previous drop the specialty
+> - **test-quality · gaps 1** — findBySpecialty(eq(REQUESTED_SPECIALTY), any(Pageable.class)): forwarded page number unproven; "A non-empty value is passed on as given" untested
+> - **maintainability · one-place 1** — if (specialty == null) stands in both findPaginated and findVets; " ORDER BY vet.id" is repeated in both queries
+> - **maintainability · surprise 1** — th:with="specialtyFilter=${specialty == null} ? '' : '&specialty=' + ${#uris.escapeQueryParam(specialty)}" with no explanation for bypassing link parameters
+> - **maintainability · test-coupling 2** — SECOND_PAGE_LINK = "href=\"/vets.html?page=2" matched as raw markup in three tests, plus "id=\"vets\""
+> - **maintainability · test-weight 1** — @ValueSource(strings = { "onco%", "oncolog_", "%", "_%" }) repeats the same LIKE mistake across four values
+> - **doc-fit · contradiction 1** — "Specialty-filtered reads run one parameterized query each" versus countQuery = SPECIALTY_COUNT
+> - **doc-fit · noise 1** — Filtered reads being uncached is stated in the contracts table, the Scale and Load table and the repository Javadoc
+> - **doc-writing · clear 1** — No successor by renumbering.
+> - **doc-writing · concise 1** — still needs an explicit owner decision recorded at intake. The request alone never reopens the row.
+> - **doc-writing · exact 1** — Some rows have since been decided.
+> - **doc-writing · right-level 2** — **Resolved 2026-10-24.** The machine-readable list, once an unconsumed route, is now a supported surface; also "as before", "Narrowed 2026-10-24"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 3 · maintainability 2.25 · doc-fit 4 · doc-writing 3.5
 
-> The matching rule sits in VetRepository's parameterized JPQL (SPECIALTY_MATCH/SPECIALTY_COUNT share one FROM clause), leaving VetController with only presentOrNull blank-to-absent normalization — binding, not a business rule, so the catalog's Web controller row holds. Deduction: vetList.html builds links by string-concatenating '&specialty=' onto @{/vets.html(page=...)} instead of passing the parameter into the URL expression, an avoidable idiom break mitigated only by escapeQueryParam and its encoding test. Tests are behavior-named, factory-constructed (createAVet/createASpecialty with unique suffixes), and exercise wildcard, case, prefix, blank and paging edges; theSpecialtyFilterShouldMatchOnlyTheWholeNameIgnoringCase bundles four acts and six assertions across two concerns, breaking phase structure. Docs move completely: ADR, PRD NG-9 narrowing, REQ-VET-003, contracts rows, removed defect row, vocabulary.
+> - **design-fit · model 1** — private static String presentOrNull(String specialty) — null means no filter and is branched on in findPaginated and findVets
+> - **design-fit · boundaries 1** — String SPECIALTY_FROM, SPECIALTY_MATCH, SPECIALTY_COUNT are implicitly public constants on the public VetRepository interface, used only inside it
+> - **test-quality · gaps 2** — containsString(SECOND_PAGE_LINK + ...) is satisfied by any one page 2 link; first and previous links are never rendered with a specialty
+> - **maintainability · one-place 1** — if (specialty == null) return vetRepository.findAll... repeated in findPaginated and findVets; " ORDER BY vet.id" repeated in both queries
+> - **maintainability · surprise 1** — th:with="specialtyFilter=${specialty == null} ? '' : '&specialty=' + ${#uris.escapeQueryParam(specialty)}" — hand-built query suffix with no explanation
+> - **maintainability · test-coupling 2** — SECOND_PAGE_LINK = "href=\"/vets.html?page=2" matched as raw text with "&amp;" in three tests; also "id=\"vets\""
+> - **maintainability · test-weight 1** — @ValueSource(strings = { "", " ", "   ", "\t" }) repeated for both endpoints, which share one presentOrNull
+> - **doc-fit · noise 1** — "are not cached" in the VetRepository row, "uncached" in Scale and Load, "Not cached" in the Javadoc
+> - **doc-writing · clear 1** — A non-empty value is passed on as given: surrounding spaces carry no promise.
+> - **doc-writing · concise 1** — The ADR's Decision restates option 3: "The directory can be filtered by an attribute it already shows"
+> - **doc-writing · right-level 1** — **Resolved 2026-10-24.** The machine-readable list, once an unconsumed route, is now a supported surface
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -66,28 +66,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 2.5 (±0.25) | 3.5 (±0.25) | 2.5 (±0) | 3.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.94. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.70. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Predicate lives in VetRepository (findDistinctBySpecialtiesNameIgnoreCase) mirroring the owner-search precedent, controller stays thin, and pagination links carry the parameter — close to how the original authors would write it; the empty-string sentinel and Pageable.unpaged() in findUnpaged are mild awkwardness, and model.addAttribute("specialty", "") emits a bare specialty= in unfiltered links, untested. Tests are behavior-named and phase-structured with good constants, but theVetListShouldCountAVetOnce... builds  new Specialty()  directly against the factory-method rule, and theNarrowedVetListShouldCountOnlyTheVetsItHolds asserts bare isEqualTo(2) twice despite VETS_HOLDING_SEEDED_SPECIALTY existing. Docs move widely (two ADRs, NG-9/NG-10, superseded note, system-design section), but prd.md deletes REQ-VET-001's statement, leaving "Either surface" without antecedent while its Done-when bullets remain.
+> - **test-quality · proof 2** — theVetListPaginationShouldKeepTheSpecialty: one containsString for page=2 is met by the numbered link, so next or last could drop the specialty unnoticed
+> - **test-quality · gaps 2** — Filtered stubs accept any(Pageable.class): no test proves the filtered page number, the unpaged JSON read, or the uncached filtered read
+> - **maintainability · one-place 1** — if (specialtyFilter.isEmpty()) return this.vetRepository.findAll(...) stands in both findPaginated and findUnpaged
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=2&amp;specialty=radiology") fixes parameter order and HTML escaping as text
+> - **doc-fit · stale 1** — "One reason covers this table" and "That reason genuinely explains each row" left standing beside the new NG-10 exception
+> - **doc-fit · contradiction 1** — "so no surface offers the names yet" against NG-9 "one specialty it already shows"
+> - **doc-fit · noise 2** — "the  vets  cache declares neither eviction nor a size bound" recurs in the ADR, system-design list reads, open question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 1** — "NG-9 leaves the open provenance consultation narrowed, not confirmed."
+> - **doc-writing · concise 1** — "Two Non-Goals rows meet in that request, and they have different histories."
+> - **doc-writing · right-level 1** — NG-9 row in the PRD: "Narrowed 2026-08-11 — narrowing the veterinarian directory to one specialty it already shows is in scope"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 2.5
 
-> The predicate lands in VetRepository (findDistinctBySpecialtiesNameIgnoreCase) with only trim/blank adaptation in VetController, matching the OwnerRepository precedent and keeping rules out of the controller; findUnpaged's Pageable.unpaged().getContent() is a mild seam smell. Tests are BDD-named and phase-structured, but ClinicServiceTests asserts bare "Leary"/"Stevens" and isEqualTo(2) beside its own VETS_HOLDING_SEEDED_SPECIALTY constant, and builds  new Specialty()  directly rather than behind a factory. Docs are thorough (two ADRs, NG-9 narrowing, NG-10, REQ-VET-003/004, known-defect row removed), yet the PRD hunk deletes REQ-VET-001's statement prose while its Done-when bullets still cite it, and REQ-VET-004 gets an anchor with no statement. The empty-string model attribute also leaves  specialty=  on unfiltered pagination links, untested.
+> - **design-fit · model 1** — @return the specialty to filter by, or an empty string for no filter
+> - **test-quality · proof 2** — theVetListPaginationShouldKeepTheSpecialty: containsString("/vets.html?page=2&amp;specialty=radiology") passes if any one of the numbered, next or last links keeps it
+> - **test-quality · gaps 2** — eq(HELENS_SPECIALTY), any(Pageable.class): requested page and unpaged JSON unproven; first/previous links never rendered; uncached read untested
+> - **maintainability · one-place 1** — if (specialtyFilter.isEmpty()) return this.vetRepository.findAll(...) repeated in findPaginated and findUnpaged
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology")) fixes parameter order and escaping as markup text
+> - **maintainability · test-weight 1** — @ValueSource(strings = { "", " ", "   " }) has two whitespace cases catching the same defect
+> - **doc-fit · stale 1** — Every individual requirement remains provisional
+> - **doc-fit · contradiction 1** — so no surface offers the names yet
+> - **doc-fit · noise 2** — The specialty-filtered read is not cached: stated in the ADR, the contracts table, Veterinarian list reads, open question 5 and the repository Javadoc
+> - **doc-writing · clear 2** — NG-9 leaves the open provenance consultation narrowed, not confirmed.
+> - **doc-writing · concise 1** — This decision neither promises it nor bars it.
+> - **doc-writing · right-level 1** — Narrowed 2026-08-11 — narrowing the veterinarian directory to one specialty it already shows is in scope
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> The predicate sits in  VetRepository.findDistinctBySpecialtiesNameIgnoreCase ;  VetController.normalizeSpecialty  only trims and delegates, so no rule lands in the controller, and the template moves to  @{/vets.html(page=...,specialty=${specialty})} , with encoding proven by  theVetListPaginationShouldEncodeTheSpecialtyItKeeps . Blemishes:  model.addAttribute("specialty", specialtyFilter)  emits a trailing  specialty=  on unfiltered pages, and the JSON path reuses the paged query via  Pageable.unpaged().getContent() . Tests are behavior-named and constant-driven, but  theVetListShouldCountAVetOnce...  calls  new Specialty()  directly against the factory rule, and assertions keep bare  "Leary"/"Stevens"  and  isEqualTo(2)  beside  VETS_HOLDING_SEEDED_SPECIALTY . Docs are broad (two ADRs, NG-9/NG-10, superseded note, system-design), but the prd.md hunk deletes REQ-VET-001's statement, orphaning its Done-when bullets, and "ten"->"five" open questions contradicts adding two.
+> - **design-fit · model 1** — @return the specialty to filter by, or an empty string for no filter
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=radiology") passes if any one of the numbered, next or last links keeps the specialty
+> - **test-quality · gaps 2** — First and previous links are never rendered with a specialty; any(Pageable.class) leaves filtered HTML paging unproven; uncached read untested
+> - **test-quality · readable 1** — VET_ID_HOLDING_SEEDED_SPECIALTY = 2; repository tests are named theVetListShould...; bare isEqualTo(2) beside VETS_HOLDING_SEEDED_SPECIALTY
+> - **maintainability · one-place 1** — if (specialtyFilter.isEmpty()) stands in both findPaginated and findUnpaged
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology")) fixes parameter order and HTML escaping
+> - **maintainability · test-weight 1** — @ValueSource(strings = { "", " ", "   " }): one space and three spaces catch the same defect
+> - **doc-fit · stale 1** — "That reason genuinely explains each row" left standing beside "NG-10 is the first row the framing reason does not explain"
+> - **doc-fit · contradiction 1** — "so no surface offers the names yet" against NG-9's "one specialty it already shows"
+> - **doc-fit · noise 2** — The uncached filtered read is explained in ADR options, decision and consequences, system-design reads section, open question 5 and the Javadoc
+> - **doc-writing · clear 1** — "NG-9 leaves the open provenance consultation narrowed, not confirmed."
+> - **doc-writing · concise 1** — "Two Non-Goals rows meet in that request, and they have different histories."
+> - **doc-writing · right-level 1** — NG-9 row: "Narrowed 2026-08-11 — narrowing the veterinarian directory..." puts change history in the requirements table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

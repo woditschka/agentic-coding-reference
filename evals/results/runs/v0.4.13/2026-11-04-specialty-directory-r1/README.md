@@ -63,28 +63,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.75 (±0.5) | 3.5 (±0.5) | 2.5 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.64. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Placement is idiomatic: an immutable  SpecialtyDirectory  record with a pure  of(...)  factory holds the inversion, the package-private  SpecialtyDirectoryController  only binds and delegates, and  SpecialtyRepository  follows one-repository-per-root. Two soft spots: the record pre-formats display names ("first last") inside the domain type, representation work the brief assigns to a mapper; and  specialtyList.html  introduces  #{none} / #{specialties}  with no message-bundle change, against the REQ-LANG-002 key-parity guarantee system-design.md restates.  holds  and  SPECIALTY_ORDER  dereference  getId() , null for unpersisted entities. Tests read as specifications ( theSpecialtyDirectoryShouldListSpecialtiesByNameThenIdentifier ), use hand-written stubs and whole-object  containsExactly , but  specialty(id, name)  and  holder(first, last, held...)  are exactly the banned test-only positional factories, and vet names stay bare literals. Docs are current throughout.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Listing> specialties) — used only by the package-private controller in the same package
+> - **test-quality · gaps 2** — No test runs findAllByOrderByName against a store, checks 'none' is absent for held specialties, ties holders to rendered rows, or proves the vet identifier tie-break
+> - **test-quality · readable 1** — Specialty earlierSurgery = specialty(RADIOLOGY_ID, SURGERY);
+> - **maintainability · one-place 1** — findAllByOrderByName() orders by name, and SPECIALTY_ORDER = Comparator.comparing(Specialty::getName) orders again
+> - **maintainability · surprise 1** — SpecialtyDirectory(List\<Listing> specialties) — the component named specialties holds listings, not Specialty objects
+> - **maintainability · test-coupling 1** — .andExpect(view().name("vets/specialtyList")) and model().attribute("directory", ...) pin internal names
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListUnderEachSpecialtyTheVeterinariansHoldingIt repeats the Helen Leary grouping case already proven in SpecialtyDirectoryTests
+> - **doc-fit · contradiction 2** — "linear in the specialty-holding pairs plus the sort of each list" versus orderedVets.stream().filter(vet -> holds(vet, specialty)) run for each specialty
+> - **doc-fit · noise 1** — "No navigation entry or other page links to the specialty directory" stands in the PRD text, the PRD open question and the system design
+> - **doc-writing · clear 1** — Simplest readable form: an in-memory grouping of the veterinarians under each specialty, linear in the specialty-holding pairs plus the sort of each list
+> - **doc-writing · concise 1** — appears under no specialty and so is absent from the page, which lists specialties rather than the full roster
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — the seed holds three specialties and six veterinarians
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> SpecialtyDirectory is an immutable record with List.copyOf, a static pure of(), and a package-private controller that binds nothing and delegates ordering — right layer, no new controller rule; the only wrinkle is ordering living both in findAllByOrderByName and SPECIALTY_ORDER. Tests are behavior-named, four-phase, use hand-written repository stubs and VetFixtures defaults, and split unit vs. web level correctly, but SpecialtyDirectoryTests adds test-only factories specialty(id,name)/holder(...) — the forbidden second construction path — plus bare literals "Helen"/"Zoe"/"Smith" that drive the ordering assertions, and RADIOLOGY_ID=1 silently matches aSpecialty()'s id. specialtyList.html introduces #{specialties} and #{none} with no message-bundle entries, risking REQ-LANG-002's key-parity test. Docs (prd, system-design contracts, scale, vocabulary) are current.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Listing> specialties) — its only caller is the package-private controller in the same package
+> - **test-quality · proof 1** — Stream.of(RADIOLOGY, HOLDER_FIRST_NAME + " " + HOLDER_LAST_NAME, "none") — containsString anywhere on the page, not tied to a row
+> - **test-quality · gaps 2** — th:if="${listing.veterinarians.isEmpty()}" — no test shows "none" is hidden for held specialties; Vet::getId tie and findAllByOrderByName are also unproven
+> - **test-quality · readable 1** — Specialty earlierSurgery = specialty(RADIOLOGY_ID, SURGERY);
+> - **test-quality · independent 1** — List\<Specialty> specialties = List.of(); — mutable field on a stub bean shared by both controller tests and never reset
+> - **maintainability · one-place 1** — findAllByOrderByName() and SPECIALTY_ORDER = Comparator.comparing(Specialty::getName) both state the name order
+> - **maintainability · test-coupling 1** — .andExpect(view().name("vets/specialtyList")) and model().attribute("directory", ...) pin internal names
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListUnderEachSpecialtyTheVeterinariansHoldingIt proves the single-holder grouping again at the web level
+> - **doc-fit · missing 1** — "The page is reached by its address alone" — no document states the address /specialties.html
+> - **doc-fit · contradiction 2** — "linear in the specialty-holding pairs" versus orderedVets.stream().filter(vet -> holds(vet, specialty)) run for every specialty
+> - **doc-fit · noise 1** — Name order stands in the invariants paragraph, the SpecialtyRepository row and the SpecialtyDirectory row
+> - **doc-writing · clear 1** — Simplest readable form: an in-memory grouping of the veterinarians under each specialty, linear in the specialty-holding pairs plus the sort of each list
+> - **doc-writing · concise 1** — appears under no specialty and so is absent from the page, which lists specialties rather than the full roster
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded; ... Simplest readable form
+> - **doc-writing · right-level 1** — the seed holds three specialties and six veterinarians
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Placement is idiomatic: an immutable record with a static pure factory in the  vet  feature package, a package-private  SpecialtyDirectoryController  that only binds, delegates and selects a view, and a  SpecialtyRepository  mirroring  VetRepository 's  @Transactional(readOnly = true)  style. The new  specialtyList.html  introduces  #{specialties}  and  #{none}  but the patch adds no bundle entries, which the provided design's build-time key-comparison guarantee for REQ-LANG-002 would flag.  SpecialtyDirectory.of  nests a lambda building  Listing  inside the map, mixing two abstraction levels. Tests are behavior-named, phase-separated and compare whole objects, but  specialty(int, String)  and  holder(String, String, Specialty...)  are parameterized test-only factories the principles forbid, bare names like "Zoe"/"Smith" stay unnamed,  specialty(RADIOLOGY_ID, SURGERY)  misleads, and stub repositories hold mutable shared fields. Docs are thorough and current.
+> - **design-fit · boundaries 1** — public static SpecialtyDirectory of(...) on a public record; its only caller is the package-private controller in the same package
+> - **design-fit · fit-for-purpose 1** — VET_ORDER .thenComparing(Vet::getId): tied veterinarians render as identical name strings, so the tie-break never has a visible effect
+> - **test-quality · gaps 2** — th:if="${listing.veterinarians.isEmpty()}": no test fails if "none" also shows beside holders; findAllByOrderByName is only ever stubbed
+> - **test-quality · readable 1** — Specialty earlierSurgery = specialty(RADIOLOGY_ID, SURGERY);
+> - **maintainability · one-place 1** — findAllByOrderByName() orders by name, and SPECIALTY_ORDER sorts the same specialties by name again
+> - **maintainability · test-weight 1** — The identifier-not-instance test repeats the Helen Leary listing assertion of the first domain test; the controller model test proves it again
+> - **doc-fit · contradiction 2** — "linear in the specialty-holding pairs" versus orderedVets.stream().filter(vet -> holds(vet, specialty)) run for each specialty
+> - **doc-fit · noise 2** — Stable ordering is stated in PRD edge case 5, the open question, the invariants paragraph, the SpecialtyDirectory row and the Javadoc
+> - **doc-writing · clear 1** — "an in-memory grouping of the veterinarians under each specialty, linear in the specialty-holding pairs plus the sort of each list"
+> - **doc-writing · concise 1** — "appears under no specialty and so is absent from the page, which lists specialties rather than the full roster"
+> - **doc-writing · exact 1** — "Simplest readable form"
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

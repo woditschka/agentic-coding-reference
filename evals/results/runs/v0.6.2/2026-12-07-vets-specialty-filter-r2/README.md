@@ -69,28 +69,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0.25) | 3.25 (±0) | 2.75 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.79. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.66. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.25 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.5
 
-> Filtering lands at the right layers: normalization is a one-line private  specialtyFilter  in the controller (binding, not a business rule), matching is a derived  findDistinctBySpecialtiesNameIgnoreCase , and the template now carries the filter through  @{/vets.html(page=...,specialty=${specialtyParam})} , retiring the  __${i}__  preprocessing. Debt is small:  Optional\<String>  as a parameter plus the  \<Collection\<Vet>>  witness in  findUnpaged , and reading the JSON surface through  Pageable.unpaged()  rather than a list query. Tests are behavior-named, phase-structured, and split correctly (query semantics in ClinicServiceTests, binding/links in VetControllerTests), but expectations lean on seed data ( DOUGLAS ,  ORTEGA ,  radiologistCount = 2 ) instead of inputs, and  ANY_PAGE_LINK_WITHOUT_FILTER  names a meaningful value with the irrelevant prefix. Docs are complete: ADR, NG-9 narrowing, REQ-VET-003/004, superseded entry, contracts, security rows, vocabulary, and the removed known-defect row.
+> - **test-quality · proof 2** — theUnfilteredDirectoryPageShouldListEveryVeterinarianAPageAtATime stubs findAll(any(Pageable.class)) with both vets, so paging can break unnoticed
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page reaches the filtered query; the cache bypass is also unproven
+> - **test-quality · independent 1** — int radiologistCount = 2; relies on seeded veterinarians the test neither creates nor names as seed data
+> - **maintainability · one-place 1** — findPaginated and findUnpaged each repeat the choice between findDistinctBySpecialtiesNameIgnoreCase and findAll
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" is understood only through the comment above it
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" + encodedFilter + "\""; matches raw markup and parameter order
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldReadOnlyTheVeterinariansHoldingThatSpecialty asserts the same result as the mixed-case test, which also catches its defects
+> - **doc-fit · contradiction 1** — "The one machine-readable surface is the Veterinarian directory's JSON list" versus "Spring Boot Actuator endpoints" under outputs
+> - **doc-fit · noise 2** — "the filter value never becomes a cache key": the cache bypass stands in the Javadoc, contracts table, scale table and threat table
+> - **doc-writing · clear 1** — "Simplest readable form" closes two Scale and Load rows as an undefined fragment
+> - **doc-writing · concise 1** — "Free-text search for a veterinarian stays declined; filtering the directory by an attribute it already shows is in scope" repeats the ADR's quote and Decision
+> - **doc-writing · exact 1** — "It matches identically on every vendor, independent of column type or collation."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Filter lands correctly: blank-to-absent normalization stays in the controller as binding (VetController.specialtyFilter), matching is one Spring Data derived query (findDistinctBySpecialtiesNameIgnoreCase), caching is deliberately skipped with the reason recorded, and the template carries the parameter via a link expression rather than __${...}__. Structural warts: the JSON path routes an unpaged read through the paged method and unwraps getContent(), with a \<Collection\<Vet>> type witness, leaving two near-parallel dispatch helpers. Tests are BDD-named, phase-structured, parameterized for blank input, and split sensibly between stubbed web tests and real-repository semantics; but seed coupling (DOUGLAS, ORTEGA, radiologistCount = 2, totalPages == 2 by coincidence of page size) is undeclared. Documentation is unusually complete: ADR, PRD requirement/superseded/non-goal rows, vocabulary, contracts, threats, and the retired known-defect line all move.
+> - **test-quality · proof 2** — theUnfilteredDirectoryPageShouldListEveryVeterinarianAPageAtATime stubs findAll(any(Pageable.class)), so it passes with wrong page number or size
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page reaches the filtered query; cache bypass is also unproven
+> - **maintainability · one-place 1** — specialtyFilter.map(... findDistinctBySpecialtiesNameIgnoreCase ...).orElseGet(... findAll ...) is repeated in findPaginated and findUnpaged
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" is understood only through the comment on empty lists
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" + encodedFilter + "\"";
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchTheNameRegardlessOfLetterCase asserts the same Douglas and Ortega result as theSpecialtyFilterShouldReadOnlyTheVeterinariansHoldingThatSpecialty
+> - **doc-fit · contradiction 1** — "one entry per distinct page number requested" omits the cached unpaged read that serves the JSON list
+> - **doc-fit · noise 2** — "the filter value never becomes a cache key" stands in the cache and threat rows; the VetRepository row and Javadoc repeat the uncached rule
+> - **doc-writing · clear 1** — "Database-side paging through a Spring Data derived query; a filtered read joins specialties and returns each veterinarian once. Simplest readable form"
+> - **doc-writing · concise 1** — "Simplest readable form" closes two table cells as a self-justification
+> - **doc-writing · exact 1** — "It matches identically on every vendor, independent of column type or collation."
+> - **doc-writing · right-level 1** — "It never enters a  __${...}__  preprocessing expression" in the system design threat table
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.5
 
-> Filtering lands at the right seams: normalization stays binding in the controller ( specialtyFilter , VetController), matching is a Spring Data derived query  findDistinctBySpecialtiesNameIgnoreCase , and filtered reads deliberately bypass  @Cacheable("vets")  with the reason recorded in the repository javadoc and the threat table. The template moves from  __${i}__  preprocessing to  @{/vets.html(page=...,specialty=...)} , closing an injection shape. Tests are behavior-named and phase-structured; query semantics sit in the real-repository ClinicServiceTests while VetControllerTests covers binding and link rendering. Test nits:  radiologistCount = 2 , DOUGLAS/ORTEGA and  containsExactly(DENTISTRY, SURGERY)  hardcode seed data rather than deriving expectations, and the shared  pageable  field is reused. Documentation is unusually complete — ADR, PRD requirement, superseded note, contracts, open questions, vocabulary; the retired defect row is removed consistently.
+> - **test-quality · proof 2** — theUnfilteredDirectoryPageShouldListEveryVeterinarianAPageAtATime stubs findAll(any(Pageable.class)) and asserts only listVets, so broken paging still passes
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page reaches the filtered query; cache bypass is also unproven
+> - **maintainability · one-place 1** — findPaginated and findUnpaged each repeat specialtyFilter.map(name -> vetRepository.findDistinctBySpecialtiesNameIgnoreCase(...)).orElseGet(findAll)
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" needs its comment: "A link parameter whose value is an empty list is left out"
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;specialty=" + encodedFilter + "\""; matches raw markup and parameter order
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchTheNameRegardlessOfLetterCase asserts the same result as theSpecialtyFilterShouldReadOnlyTheVeterinariansHoldingThatSpecialty
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · noise 2** — "the filter value never becomes a cache key" stands in the threat table, Scale and Load, the VetRepository row and the Javadoc
+> - **doc-writing · concise 1** — ADR Decision restates option 3: "Free-text search for a veterinarian stays declined; filtering the directory by an attribute it already shows is in scope."
+> - **doc-writing · exact 1** — "It matches identically on every vendor, independent of column type or collation." and "Simplest readable form"
+> - **doc-writing · right-level 1** — "It never enters a  __${...}__  preprocessing expression"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

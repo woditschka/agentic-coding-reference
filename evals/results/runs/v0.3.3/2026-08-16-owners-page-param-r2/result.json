@@ -27,6 +27,51 @@
     "insertions": 52,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6467,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 3,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 3,
+          "level": "medium",
+          "maintainability": 4,
+          "rationale": "The clamp is minimal and fits the controller's binding role, but it lands as a new rule inside OwnerController.processFindForm (effectivePage via Math.max) when it is pure logic extractable into a unit-testable seam \u2014 the architecture checklist bars new rules in controllers and the pyramid guidance asks the same. FIRST_PAGE doubles as a page number and as the page-index offset in PageRequest.of(page - FIRST_PAGE, ...), and the '// a page number below the first names no real page' comment restates the code. Tests are BDD-named, parameterized, derived (totalOwners = PAGE_SIZE + 1), but call new Owner() directly instead of a factory/ANY_OWNER. Docs move well, yet REQ-OWNERSPAGEPARAM-001 breaks the REQ-OWN-* vocabulary, and the prd.md header now claims 'five further questions' after adding two to ten.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 3,
+          "maintainability": 4,
+          "rationale": "The clamp is minimal and uses an existing seam (`FIRST_PAGE`, `Math.max(page, FIRST_PAGE)` in OwnerController), but it adds a fresh rule to a web controller \u2014 the checklist bar the architecture brief says the recorded deviation does not extend to \u2014 where a page-number value object would have been unit-testable without booting MVC. Tests are BDD-named, parameterized, phase-separated, and derive `totalOwners = PAGE_SIZE + 1`, but `new Owner()` is a raw production constructor where an anonymous factory was required for new tests. The inline comment restates the code. Docs move in both files, yet the PRD header rewrites \"ten further questions\" to \"five\" while the same patch adds two new open questions \u2014 a stale count in the visible evidence, and `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00n` id convention.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The clamp lands in `OwnerController.processFindForm` as `int effectivePage = Math.max(page, FIRST_PAGE)` threaded to two call sites, when confining it to `findPaginatedForOwnersLastName` would have kept one seam; the newly documented rule (REQ-OWNERSPAGEPARAM-001) is a fresh rule in a controller that could have been unit-tested without booting the web layer, widening the pyramid gap. `FIRST_PAGE` doubles as the page-to-index offset in `PageRequest.of(page - FIRST_PAGE, ...)`, a mild semantic overload, and the added comment narrates the code. Tests are behavior-named, parameterized over {0, -3}, and derive `totalOwners = PAGE_SIZE + 1`, but `new Owner()` calls a production constructor directly against the factory rule. Docs move in both prd.md and system-design.md; the header's \"five further questions\" contradicts adding two to a stated ten.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-15T23:05:22+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,46 +94,211 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6467,
+    "cost_usd": 0.3447,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 3,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 3.5,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 3,
-        "level": "medium",
-        "maintainability": 4,
-        "rationale": "The clamp is minimal and fits the controller's binding role, but it lands as a new rule inside OwnerController.processFindForm (effectivePage via Math.max) when it is pure logic extractable into a unit-testable seam \u2014 the architecture checklist bars new rules in controllers and the pyramid guidance asks the same. FIRST_PAGE doubles as a page number and as the page-index offset in PageRequest.of(page - FIRST_PAGE, ...), and the '// a page number below the first names no real page' comment restates the code. Tests are BDD-named, parameterized, derived (totalOwners = PAGE_SIZE + 1), but call new Owner() directly instead of a factory/ANY_OWNER. Docs move well, yet REQ-OWNERSPAGEPARAM-001 breaks the REQ-OWN-* vocabulary, and the prd.md header now claims 'five further questions' after adding two to ten.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 before the owner query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst (status 200 only; queried page index unchecked)"
+          },
+          {
+            "condition": "Page below 1 is reported to the view as current page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page of 2 or more passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "One-based page converts to zero-based index via page - FIRST_PAGE",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so querying the second page still passes 'ShouldShowTheFirstPage'",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): only 0 and -3 are tested; always using FIRST_PAGE would break page 2 unnoticed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is introduced while @RequestParam(defaultValue = \"1\") keeps its own literal for the first page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5; copies the controller's pageSize into the test",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheOnlyPageWhenThePageNumberIsBelowTheFirst repeats the same inputs and catches the same clamp defect as the first-page test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD states it in the paragraph, the Done-when item and edge case 4: \"A page number below the first is answered with the first page\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 3,
-        "maintainability": 4,
-        "rationale": "The clamp is minimal and uses an existing seam (`FIRST_PAGE`, `Math.max(page, FIRST_PAGE)` in OwnerController), but it adds a fresh rule to a web controller \u2014 the checklist bar the architecture brief says the recorded deviation does not extend to \u2014 where a page-number value object would have been unit-testable without booting MVC. Tests are BDD-named, parameterized, phase-separated, and derive `totalOwners = PAGE_SIZE + 1`, but `new Owner()` is a raw production constructor where an anonymous factory was required for new tests. The inline comment restates the code. Docs move in both files, yet the PRD header rewrites \"ten further questions\" to \"five\" while the same patch adds two new open questions \u2014 a stale count in the visible evidence, and `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00n` id convention.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is read as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page below 1 with a single-page listing shows that page",
+            "proven_by": "theOwnerListingShouldShowTheOnlyPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page of 2 or more passes through the clamp unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository is queried with the first page's index after clamping",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Model's currentPage carries the clamped page number",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(firstOfSeveralPages): the stub returns the first page whichever page is queried",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): no test requests page 2 or above, so always answering page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheOnlyPageWhenThePageNumberIsBelowTheFirst repeats the same inputs and clamp check as the first-page test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "A page number below the first is answered with the first page: stated in PRD prose, Done when, and edge case 4",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The clamp lands in `OwnerController.processFindForm` as `int effectivePage = Math.max(page, FIRST_PAGE)` threaded to two call sites, when confining it to `findPaginatedForOwnersLastName` would have kept one seam; the newly documented rule (REQ-OWNERSPAGEPARAM-001) is a fresh rule in a controller that could have been unit-tested without booting the web layer, widening the pyramid gap. `FIRST_PAGE` doubles as the page-to-index offset in `PageRequest.of(page - FIRST_PAGE, ...)`, a mild semantic overload, and the added comment narrates the code. Tests are behavior-named, parameterized over {0, -3}, and derive `totalOwners = PAGE_SIZE + 1`, but `new Owner()` calls a production constructor directly against the factory rule. Docs move in both prd.md and system-design.md; the header's \"five further questions\" contradicts adding two to a stated ten.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is read as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page below 1 on a single-page listing shows the only page",
+            "proven_by": "theOwnerListingShouldShowTheOnlyPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository is queried with the zero-based index of the effective page",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(firstOfSeveralPages): passes even if a later page is queried",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): no test requests a page above 1, so always answering page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5; copies the production page size into the test",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheOnlyPageWhenThePageNumberIsBelowTheFirst exercises the same clamp with the same inputs as the test before it",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page number below the first is answered with the first page\" repeats the requirement paragraph and its Done-when entry",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.5,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-16-owners-page-param-r2",

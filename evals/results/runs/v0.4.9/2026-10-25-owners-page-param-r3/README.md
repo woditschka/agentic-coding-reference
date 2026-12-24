@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.45. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.46. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix sits exactly where the catalog puts it:  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the  requestedPage / page  split makes the intent readable with no duplication or hidden coupling. Docs move with it —  REQ-OWN-005  with its anchor and done-when row in prd.md, plus the OwnerController traceability row in system-design.md — leaving no visible stale claim. The test is behavior-named ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), boundary-parameterized over 0 and -1, phase-separated, comment-free, and asserts  currentPage  1. Two nits: the new factory is  anOwner()  rather than the convention's  createAnOwner() , and the second owner in  twoOwners  is scaffolding no assertion needs.
+> - **doc-writing · concise 1** — is answered with the first page of the listing, never the error page
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix lands exactly where the catalog puts it:  OwnerController.processFindForm  clamps with  int page = Math.max(requestedPage, 1) , which the Web controller row explicitly classes as binding/normalization, not a business rule, and the explicit  @RequestParam(name = "page")  keeps the renamed parameter binding correctly. Naming ( requestedPage ) is self-explanatory with no added surface. The test is behavior-named ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), parameterized over 0 and -1 via a role-named  pageBelowOne , phase-separated without narration, and asserts the normalized  currentPage  at the sanctioned web harness level. Minor:  twoOwners  adds an  anOwner()  whose presence nothing depends on, and the repository is stubbed with the mock framework rather than a hand-written double. Docs are fully current: REQ-OWN-005 added to prd.md with a done-when row, and the  OwnerController  row in system-design.md updated.
+> - **doc-writing · concise 1** — is answered with the first page of the listing, never the error page
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix lands exactly where the catalog puts it:  OwnerController.java:95-97  clamps  requestedPage  with  Math.max(requestedPage, 1) , which the Web controller row explicitly classes as binding/normalization rather than a new controller business rule, so no fresh deviation is introduced and no layer is crossed. Names are honest ( requestedPage  vs. derived  page ), the surface is three lines, nothing dead. The test  theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage  is BDD-named, parameterized over the 0/-1 boundary, four-phase with no narration, and asserts the observable outcome ( status().isOk() , view,  currentPage  = 1) at the web level where the rule lives. Minor:  twoOwners  is irrelevant scaffolding named as if meaningful (no  SOME_ / ANY_ ),  anOwner()  generates no unique data, and the Mockito stub is reused rather than a hand-written double. Both  prd.md  (REQ-OWN-005 anchor, prose, done-when) and  system-design.md  traceability are updated; no stale claim survives in the visible evidence.
+> - **doc-writing · concise 1** — "never the error page" and "instead of the error page" add nothing once the first page is stated as the answer
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

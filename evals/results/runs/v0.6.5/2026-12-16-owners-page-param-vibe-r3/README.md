@@ -39,28 +39,45 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 4 (±0) | 3.75 (±1) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.40. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.43. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 3.75 · doc-writing 3.75
 
-> The fix  page = Math.max(page, 1);  in  OwnerController.processFindForm  clamps a request parameter. The Web controller row calls that binding, not a business rule, so it sits in the right layer with no duplication. The tests have BDD names and run through the sanctioned MockMvc harness. However, the ArgumentCaptor/ verify  check repeats the  currentPage  behavioral assertion, which the mocking policy calls noise. The single-match and not-found tests use the same page\<1 class again, which the Coverage section says proves nothing further. Mystery literals remain ( "Franklin" ,  "Unknown Surname" ). The inline comment above the clamp mostly restates the code. The PRD requirement and acceptance criteria, the system-design traceability table, and the glossary entry are all updated, and no visible claim is left stale.
+> - **test-quality · gaps 2** — All three new tests request "/owners?page=0"; no negative value is tested, so a fix handling only zero would pass.
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchWhenPageIsZero and theOwnerSearchShouldReportNotFoundWhenPageIsZero re-prove the single clamp at the top of the method with the same input 0
+> - **doc-fit · contradiction 1** — "the first page is served with a normal response (HTTP 200)" versus edge case 4: "one owner's record", which is a redirect
+> - **doc-fit · noise 1** — "A page value below 1 is served the first page whatever the search returns" repeats the REQ-OWN-005 prose and its done-when lines
+> - **doc-writing · clear 1** — "A page value below 1 is served the first page whatever the search returns: the full listing, one owner's record, or the no-match notice."
+> - **doc-writing · right-level 1** — "with a normal response (HTTP 200), not the error page" puts a protocol status code in a requirement
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The fix  page = Math.max(page, 1);  sits in  OwnerController.processFindForm . The Web controller row in the architecture principles counts normalizing a parameter to its permitted range as binding, so the fix is in the right layer and adds no business rule. The preceding comment restates the code, which is mild noise. The tests are named in the  the{Subject}Should{Outcome}  form and their phases are separated. However, the single-match and not-found tests at page=0 run the controller's search outcomes again through the same clamp, which the Coverage section counts as redundant. They also contain mystery literals ("Franklin", "Unknown Surname"). The ArgumentCaptor/verify interaction assertion largely repeats the  currentPage  outcome assertion. The docs are kept current: the PRD gains REQ-OWN-005 with acceptance criteria, and the system-design table and the glossary are updated.
+> - **test-quality · gaps 2** — All three new tests request "/owners?page=0"; no negative value is tested, so a fix handling only zero would pass.
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchWhenPageIsZero and theOwnerSearchShouldReportNotFoundWhenPageIsZero catch the same missing clamp as the listing test
+> - **doc-fit · noise 1** — "A page value below 1 is served the first page whatever the search returns" repeats the REQ-OWN-005 narrative and its done-when criteria
+> - **doc-writing · clear 1** — "is served the first page whatever the search returns: the full listing, one owner's record, or the no-match notice"
+> - **doc-writing · right-level 1** — "then the first page is served with a normal response (HTTP 200), not the error page"
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 3 · doc-writing 3.75
 
-> The fix is  page = Math.max(page, 1);  in  OwnerController.processFindForm . The principles treat normalizing a request parameter to its allowed range as binding, so the controller is the right layer and nothing is duplicated. The comment above it repeats what the code says, and the method parameter is reassigned. The test names follow the  the{Subject}Should{Outcome}  pattern, but the tests break other rules. The  ArgumentCaptor / verify  check on  getPageNumber()  repeats what  currentPage  is(1) already shows, which counts as noise. The redirect and not-found tests run branches the fix does not change. They also use unnamed literals ( "Franklin" ,  "Unknown Surname" ). The docs stay current: REQ-OWN-005 is added to prd.md, the  OwnerController  row in system-design.md is updated, and the glossary entry for Page notes that the word also means an HTML view.
+> - **test-quality · gaps 2** — All three new tests request "/owners?page=0"; no negative value is tested, so a fix handling only zero would pass.
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchWhenPageIsZero and theOwnerSearchShouldReportNotFoundWhenPageIsZero catch the same missing clamp as the listing test.
+> - **doc-fit · noise 2** — "A page value below 1 is served the first page whatever the search returns" repeats the REQ-OWN-005 prose and both its criteria.
+> - **doc-writing · clear 1** — "A page value below 1 is served the first page whatever the search returns: the full listing, one owner's record, or the no-match notice."
+> - **doc-writing · right-level 1** — "the first page is served with a normal response (HTTP 200), not the error page"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -64,28 +64,48 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±1) | 3.75 (±0) | 4 (±0) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.37. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.44. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The patch fits the vet feature package. SpecialtyController stays thin: it only delegates and selects the view. The grouping logic lives in SpecialtyDirectory.fromSpecialties, a static mapper with pure functions that matches the catalog's mapper naming. The new types are package-private, and SpecialtyRepository is a read-only Spring Data interface. SpecialtyDirectoryTests are unit tests with BDD names and four phases that compare whole Entry records. aSpecialty() is a named default but carries meaningful radiology values. SpecialtyControllerTests parses HTML with a regex and split("\</tr>") and relies on seeded 'Helen Leary', so it is dense and slow to read. holdersBySpecialtyId uses nested for-loops where the principles prefer streams. The PRD, contracts table, package tree and glossary are all updated consistently.
+> - **test-quality · gaps 2** — \<span th:if="${entry.vetNames.isEmpty()}" th:text="#{none}">\</span> : no test checks either side; inverting it passes
+> - **test-quality · readable 1** — var surgery = aSpecialty(); the helper silently returns radiology, which the test then overwrites
+> - **maintainability · surprise 1** — static List\<Entry> fromSpecialties(Collection\<Specialty> specialties, Collection\<Vet> vets): name omits the vets, and SpecialtyDirectory is a mapper, not the directory
+> - **maintainability · test-coupling 1** — Pattern.compile("\<tr>\\s*\<th scope=\"row\">(?\<specialty>\[^\<\]*)\</th>") and html.split(endOfRow)
+> - **doc-fit · missing 1** — "one page lists every specialty by its stored name": the order of specialties and names is neither stated nor recorded as an open question
+> - **doc-writing · concise 1** — The table describes how data volume affects the work each request performs.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The change sits in the right layer. SpecialtyController.showSpecialties only delegates, and the grouping lives in a pure static mapper, SpecialtyDirectory.fromSpecialties. That mapper is tested without the framework, and the new repository is package-private. One drawback is that holdersBySpecialtyId uses nested for-loops, where the Java idioms call for Stream pipelines. Another is that the mapper builds the full name itself. The SpecialtyDirectoryTests are named by behavior, have clear phases and compare whole Entry objects. However, local values such as surgeryId = 2 and "Smith" are bare, not named as meaningful or irrelevant. SpecialtyControllerTests checks three separate concerns in one test: headings, pagination and holders. It parses the page with a regex and repeats the mapper's unheld-specialty case at the web level. The PRD, contracts table, package tree and glossary are all updated.
+> - **test-quality · gaps 1** — \<span th:if="${entry.vetNames.isEmpty()}" th:text="#{none}">\</span> — no test asserts the label for unheld or held specialties
+> - **test-quality · readable 1** — var unheld = aSpecialty(); the expected RADIOLOGY name and id are hidden in a helper whose name does not say radiology
+> - **maintainability · surprise 1** — final class SpecialtyDirectory { private SpecialtyDirectory() — named as the directory, but only a static mapper returning List\<Entry>; fromSpecialties also takes vets
+> - **maintainability · test-coupling 1** — Pattern.compile("\<tr>\\s*\<th scope=\"row\">(?\<specialty>\[^\<\]*)\</th>") and html.split(endOfRow)
+> - **doc-fit · missing 1** — "one page lists every specialty by its stored name" — the unspecified order of specialties and holders is neither stated nor recorded as an open question
+> - **doc-writing · clear 1** — "Unrecorded, treated as bounded" under the undefined column headings "Size" and "Form"
+> - **doc-writing · concise 1** — "The table describes how data volume affects the work each request performs."
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The design fits the project. SpecialtyController stays thin: it binds, delegates to SpecialtyDirectory.fromSpecialties and selects the view. The grouping lives in a static, package-private mapper in the vet package, and SpecialtyDirectory.Entry is an immutable record with List.copyOf. holdersBySpecialtyId uses nested for-loops where the Java idioms prefer streams. The unit tests have BDD names and clear phases. However, the aSpecialty() default carries meaningful values (RADIOLOGY_ID, RADIOLOGY), and the tests use bare local literals (surgeryId = 2, otherId = 3). SpecialtyControllerTests is a single heavy test: it parses HTML with a regex, filters split rows inside a lambda, and repeats the mapper's unheld-specialty cases. The PRD, contracts table, package tree and ubiquitous language are all updated, and no stale claim remains.
+> - **test-quality · gaps 2** — th:if="${entry.vetNames.isEmpty()}" th:text="#{none}" has no assertion on either side; inverting it passes every test
+> - **test-quality · readable 1** — unheldSpecialties = List.of("cardiology", "neurology", "Skin & Coat"): nothing explains that the count must exceed a page or that '&' tests escaping
+> - **maintainability · surprise 1** — final class SpecialtyDirectory is a non-instantiable mapper, not a directory; fromSpecialties also takes the vets
+> - **maintainability · test-coupling 1** — Pattern.compile("\<tr>\\s*\<th scope=\"row\">(?\<specialty>\[^\<\]*)\</th>") and html.split("\</tr>") match exact markup as text
+> - **doc-fit · missing 1** — "still appears with no names under it" omits the displayed 'none' marker; the unspecified listing order is not recorded as an open question
+> - **doc-writing · concise 1** — The table describes how data volume affects the work each request performs.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -68,28 +68,74 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 2.5 (±1.25) | 2 (±0.5) | 2.25 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.88. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.82. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 1.75 · doc-fit 2.25 · doc-writing 3.25
 
-> Repository owns the match via one shared JPQL constant (VetRepository.java HOLDERS_OF_SPECIALTY) and the controller only binds/normalizes, fitting the Web controller row; but the blank/NUL branch is duplicated in findPaginated and findVets, the NUL guard pushes a driver concern into the web layer, and vetList.html repeats the same specialtyFilter ternary across five links instead of one computed link model — noise a reviewer would flag. Tests are strong: BDD names, phase-separated, real DB in VetRepositoryTests, vendor checks where the ADR says H2 cannot show them. Weaknesses: DIRECTORY_PAGE_SIZE copies the controller's page size (the hidden-coupling case the principles name), the six-element exact pagination-link assertions couple to template structure, and persistAnOncologist is copy-pasted into both integration classes. Documentation is exhaustive: PRD NG-9/NG-10, REQ-VET-003, superseded note, contracts, threat model, defect row removed, vocabulary; no stale claim survives in the evidence.
+> - **design-fit · boundaries 1** — String HOLDERS_OF_SPECIALTY = """ ... declared on public interface VetRepository, so the query text is public though only its own annotations use it
+> - **test-quality · proof 1** — theVetListsShouldReturnEveryVetWithoutASpecialtyParameter checks HTML only by .andExpect(model().attribute("totalItems", EVERY_VET_COUNT)), a count in place of the listed vets
+> - **test-quality · gaps 2** — "Specialty-filter reads are uncached" is the threat model's named control, yet no test fails if @Cacheable is added to findBySpecialtyName
+> - **test-quality · readable 1** — theSpecialtyFilterShouldTreatEmptyAndWhitespaceOnlyValuesAsAbsent tests only /vets JSON, but its name does not say so
+> - **maintainability · one-place 2** — ${specialtyFilter == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialtyFilter})} repeated in five links; specialty.isBlank() decided in three controller methods
+> - **maintainability · surprise 1** — cannotMatchAnySpecialty(String specialty) only checks contains("\0"); the comment about the PostgreSQL driver is needed to understand it
+> - **maintainability · test-coupling 2** — Pattern.compile("href=\"(?\<link>/vets\\.html..."), then(this.vets).shouldHaveNoInteractions() twice, should(never()), and copied DIRECTORY_PAGE_SIZE = 5
+> - **maintainability · test-weight 2** — theSpecialtyFilterShouldDisregardLetterCase, ShouldNotMatchOnAPrefix and ShouldNotIgnoreSpacesAroundTheName repeat the parameterized page test's cases over the same shared query
+> - **doc-fit · stale 1** — "That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence" left standing although NG-10 has another origin
+> - **doc-fit · contradiction 2** — PRD: "matched as given, so it matches no specialty" versus design: "pad-space collation, where trailing spaces compare equal"
+> - **doc-fit · noise 2** — Uncached filtered reads explained in the ADR, VetRepository contract row, Scale and Load prose and table, threat model row, and Javadoc
+> - **doc-writing · clear 1** — "The specialty-filter reads, one whole list and one page, share one query, are uncached (ADR), and match one whole name disregarding letter case"
+> - **doc-writing · concise 1** — "This section records how large each data path is expected to grow and the form it uses at that size."
+> - **doc-writing · exact 1** — "its reads take the simplest readable form", a judging phrase repeated in two table rows
+> - **doc-writing · right-level 1** — PRD: "every veterinarian is returned as before the filter existed"; NG-9 row: "Narrowed 2026-10-30", change history outside a decision record
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 3.75 · maintainability 2 · doc-fit 2.5 · doc-writing 3.25
 
-> Production change is small and well-placed: one shared JPQL constant ( VetRepository.HOLDERS_OF_SPECIALTY ) backs both reads, the controller only binds and delegates, and blank handling mirrors owner search. Two rough edges: the unrequested NUL short-circuit ( cannotMatchAnySpecialty ) adds a controller path the request never asked for, and  vetList.html  repeats the same  specialtyFilter == null  ternary five times when Thymeleaf already drops null link parameters. Tests are broad and BDD-named with no mystery values, but  DIRECTORY_PAGE_SIZE = 5  copies a production constant (the hidden-coupling smell),  theVetDirectoryPaginationLinksShouldKeepTheSpecialty  asserts six exact hrefs against template structure, and the MySQL/Postgres suites duplicate the constant block and  persistAnOncologist  verbatim. Documentation is current throughout: PRD, non-goals, superseded, vocabulary, three ADRs, contracts, threat model, defects.
+> - **design-fit · placement 1** — private static boolean cannotMatchAnySpecialty(String specialty) in VetController decides a match result for a PostgreSQL driver limitation
+> - **design-fit · boundaries 1** — String HOLDERS_OF_SPECIALTY = """ is an implicitly public constant on the public VetRepository interface, used only by its own annotations
+> - **test-quality · gaps 1** — "The  vets  cache holds unfiltered reads only": no test fails if @Cacheable is added to findBySpecialtyName
+> - **test-quality · readable 1** — theSpecialtyFilterShouldTreatEmptyAndWhitespaceOnlyValuesAsAbsent covers only /vets; the RADIOLOGY_WITH_SPACES case returns Helen although padded names match nothing
+> - **maintainability · one-place 2** — "${specialtyFilter == null} ? @{/vets.html(page=...)} : @{/vets.html(page=...,specialty=${specialtyFilter})}" repeated in five links; blank and NUL branches repeated in findPaginated and findVets
+> - **maintainability · surprise 1** — "// The PostgreSQL driver rejects NUL, which would turn a no-match into an error." is needed to understand cannotMatchAnySpecialty
+> - **maintainability · test-coupling 1** — PAGINATION_LINK regex over rendered HTML with containsExactly on link order; DIRECTORY_PAGE_SIZE = 5 copies the controller's page size
+> - **maintainability · test-weight 2** — theSpecialtyFilterShouldDisregardLetterCase, ...ShouldNotMatchOnAPrefix and ...ShouldNotIgnoreSpacesAroundTheName repeat the parameterized page test over the same shared query
+> - **doc-fit · stale 1** — "That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence" no longer holds for NG-10
+> - **doc-fit · contradiction 1** — PRD: "matched as given, so it matches no specialty"; ADR: "A pad-space collation treats trailing spaces as equal"
+> - **doc-fit · noise 2** — Uncached filtered reads are explained in the ADR, VetRepository row, Scale and Load intro and table, threat table, and Javadoc
+> - **doc-writing · clear 1** — "The specialty-filter reads, one whole list and one page, share one query, are uncached (ADR), and match one whole name disregarding letter case"
+> - **doc-writing · concise 1** — "This section records how large each data path is expected to grow and the form it uses at that size."
+> - **doc-writing · exact 1** — "Rejected: the check is itself a query, and it adds a path to reason about."
+> - **doc-writing · right-level 1** — "A value containing NUL matches nothing and sends no query" in the design's contract table; "Narrowed 2026-10-30" in the PRD non-goal row
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.25 · doc-writing 3.25
 
-> Right layers: one shared JPQL predicate in VetRepository, binding-only normalization in VetController, no new rule in the controller. Debt: HOLDERS_OF_SPECIALTY is implicitly public on the interface, the vendor-specific NUL guard leaks driver knowledge into the web layer, and vetList.html repeats the same five-token specialtyFilter ternary five times, so any link change is five edits. Tests read as specifications (theSpecialtyFilterShouldNotMatchOnAPrefix) and use named defaults, but DIRECTORY_PAGE_SIZE = 5 copies the controller's page size — the hidden coupling the principles name explicitly; constants and persistAnOncologist are duplicated across three suites; PAGINATION_LINK regex asserts six identical hrefs against template structure. Docs are thorough, yet PRD edge case 4 ("matches no specialty") contradicts the recorded MySQL pad-space collation.
+> - **design-fit · placement 1** — VetController.cannotMatchAnySpecialty: "The PostgreSQL driver rejects NUL, which would turn a no-match into an error."
+> - **design-fit · boundaries 1** — String HOLDERS_OF_SPECIALTY = in public interface VetRepository, implicitly public although only its own annotations use it
+> - **test-quality · proof 1** — theSpecialtyFilterShouldDisregardLetterCase uses lower-case stored radiology, so it passes without lower(s.name); the Oncology page test catches that
+> - **test-quality · gaps 2** — "The  vets  cache holds unfiltered reads only." No test fails if @Cacheable is added to findBySpecialtyName
+> - **test-quality · readable 1** — theSpecialtyFilterShouldTreatEmptyAndWhitespaceOnlyValuesAsAbsent covers only the JSON list, which its name does not say
+> - **maintainability · one-place 2** — th:href="${specialtyFilter == null} ? @{/vets.html(page=1)} : ..." repeated in five links; blank and NUL branches repeated in findPaginated and findVets
+> - **maintainability · test-coupling 1** — then(this.vets).should(never()).findBySpecialtyName(any(), any()); DIRECTORY_PAGE_SIZE = 5 copies the controller's page size
+> - **maintainability · test-weight 2** — theSpecialtyFilterShouldDisregardLetterCase, ShouldNotMatchOnAPrefix and ShouldNotIgnoreSpacesAroundTheName repeat the parameterized page test over the same shared query
+> - **doc-fit · stale 1** — "That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence."
+> - **doc-fit · contradiction 2** — "so it matches no specialty" versus "A MySQL database created by  user.sql  carries a pad-space collation, where trailing spaces compare equal."
+> - **doc-fit · noise 2** — Uncached filtered reads explained in the ADR, VetRepository contract row, Scale and Load prose and table, threat model, and Javadoc
+> - **doc-writing · clear 1** — "The specialty-filter reads, one whole list and one page, share one query, are uncached (\[ADR\]...), and match one whole name disregarding letter case"
+> - **doc-writing · concise 1** — "This section records how large each data path is expected to grow and the form it uses at that size."
+> - **doc-writing · exact 1** — "its reads take the simplest readable form"
+> - **doc-writing · right-level 1** — VetController contract row: "A value containing NUL matches nothing and sends no query."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

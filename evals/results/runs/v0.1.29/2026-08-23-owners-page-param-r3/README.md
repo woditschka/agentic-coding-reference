@@ -38,28 +38,49 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±2) | 5 (±0) | 2.5 (±0) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.42. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 2.5 · doc-writing 2.25
 
-> The fix is minimal and sits beside the existing lastName normalization in processFindForm ( int currentPage = Math.max(page, 1); ), threading one derived value through both call sites rather than mutating the parameter — right seam, no duplication, though clamping is one more rule landing in a controller the catalog says holds none. The comment above it restates the code the principles say to omit. The test is behavior-named and parameterized over 0/-1 and asserts the observable  currentPage  model attribute, but it calls  new Owner()  directly instead of a factory (the suite already has  george() ), keeps the copy-pasted misnomer  tasks  for a page of owners, and stubs via the mock framework where a hand-written double was the stated first choice. Documentation is thorough: PRD done-when rows, two edge cases, Constants, and two Known Defects rows including the untouched VetController.
+> - **doc-fit · contradiction 2** — "Page numbers within a plausible range are unaffected" versus code: "if (ownersResults.isEmpty()) { // no owners found result.rejectValue("lastName", "notFound""
+> - **doc-fit · noise 2** — "What an above-range page should list is unsettled" stands in owner edge case 5, vet edge case 4, Open Questions and Known Defects
+> - **doc-writing · clear 1** — "The requested page number is handled independently too: owner search normalizes a page number below the first to the first page at the handler boundary, beside its..."
+> - **doc-writing · concise 1** — "The requirement is the bar." repeated across owner edge case 5 and vet edge cases 3 and 4
+> - **doc-writing · exact 1** — "Page numbers within a plausible range are unaffected."
+> - **doc-writing · right-level 2** — "This is the same defect class fixed for owner search"; "so the fix did not carry over"; "the last two added 2026-08-23"
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 2.5 · doc-writing 2.25
 
-> The fix normalizes at the handler boundary ( int currentPage = Math.max(page, 1) ) beside the existing lastName normalization, threading it into both  findPaginatedForOwnersLastName  and  addPaginationModel  — minimal, right layer, no new type; the redundant comment above it restates the code, which the principles forbid broadly. The test is parameterized, behavior-named ( theFindFormShouldClampPageBelowFirstToFirstPage ), and asserts status, view, and  currentPage , but it calls  new Owner()  and  new PageImpl\<>  directly instead of a factory, names the fixture  tasks  for a page of owners, and reaches for a Mockito stub — all mirroring pre-existing suite debt the 2026-07-31 rules say new tests should not repeat. Documentation is thorough: REQ-OWN-002 and REQ-VET-001 done-when rows, new edge cases, two Known Defects rows for the unfixed above-range and VetController cases, and the Constants note on independent page handling.
+> - **test-quality · proof 2** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(tasks); fetching the second page would still pass
+> - **doc-fit · contradiction 2** — "Page numbers within a plausible range are unaffected" versus code: if (ownersResults.isEmpty()) result.rejectValue("lastName", "notFound", "not found")
+> - **doc-fit · noise 2** — "What an above-range page should list is unsettled" stands in owner edge case 5, vet edge case 4, Open Questions and Known Defects
+> - **doc-writing · clear 1** — The lower bound is met; the upper bound is not, and the requirement is the bar.
+> - **doc-writing · concise 1** — "The requirement is the bar." repeated in owner edge case 5 and vet edge cases 3 and 4
+> - **doc-writing · exact 2** — "A page number in the billions"; "Page numbers within a plausible range are unaffected"; "Page numbers in a plausible range are unaffected"
+> - **doc-writing · right-level 1** — "This is the same defect class fixed for owner search"; "so the fix did not carry over"
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 2.5 · doc-writing 2
 
-> The fix is a two-line boundary normalization ( int currentPage = Math.max(page, 1) ) placed beside the existing lastName normalization in  OwnerController.processFindForm  — request adaptation, not a new business rule, so the Web controller row holds; the identical VetController bug is left unfixed but is honestly recorded as a defect. The trailing comment restates  Math.max  and the raw  page  stays in scope as a shadowing trap. The test is parameterized over 0 and -1, behavior-named ( theFindFormShouldClampPageBelowFirstToFirstPage ), phase-separated without narration, but reuses the copy-pasted  Page\<Owner> tasks  misnomer, constructs  new Owner()  directly instead of via a factory, and stubs with the mock framework. Docs are thorough: REQ-OWN-002/REQ-VET-001, edge cases, two new Known Defects rows, Constants, and a recounted open-questions total.
+> - **test-quality · gaps 2** — @ValueSource(strings = { "0", "-1" }) with any(Pageable.class): no test shows page 2 stays 2 or which page is queried
+> - **doc-fit · contradiction 2** — "Page numbers within a plausible range are unaffected" versus code: if (ownersResults.isEmpty()) { // no owners found result.rejectValue(...)
+> - **doc-fit · noise 2** — "What an above-range page should list is unsettled" stands in owner edge case 5, vet edge case 4, Open Questions and Known Defects
+> - **doc-writing · clear 1** — "The lower bound is met; the upper bound is not, and the requirement is the bar."
+> - **doc-writing · concise 1** — "The directory corrects no page number outside its range, in either direction" repeats edge case 3 directly above it
+> - **doc-writing · exact 2** — "Page numbers within a plausible range are unaffected"; "a page number in the billions"; "the two read very differently"
+> - **doc-writing · right-level 2** — "This is the same defect class fixed for owner search"; "the last two added 2026-08-23"; "so the fix did not carry over"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

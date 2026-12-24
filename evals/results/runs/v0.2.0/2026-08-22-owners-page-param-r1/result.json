@@ -27,6 +27,50 @@
     "insertions": 69,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4226,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp is minimal and well-placed for a fix that must affect both the query and the `currentPage` model attribute, and `page - FIRST_PAGE` removes the old magic offset \u2014 but the one-line rule still lands in `OwnerController.processFindForm`, the layer the catalog's *Web controller* row reserves for adaptation, with no seam pushed lower. Tests are exemplary in naming (`theOwnerListingShouldTreatPageZeroAsTheFirstPage`) and phase structure, yet break stated principles: `new Owner()` constructs a production type directly four times instead of behind an anonymous factory, `model().attribute(\"currentPage\", is(1))` is a bare Tier-3 literal where `SECOND_PAGE` was named, and the Javadoc on `SECOND_PAGE` plus the `// pages are one-based` comment restate the code. PRD updates cover requirement text, done-when, edge case, and open questions; nothing visible is left stale.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp `int requestedPage = Math.max(page, FIRST_PAGE)` lands directly in OwnerController.processFindForm, adding a rule the PRD now states as REQ-OWN-002 to a controller \u2014 the checklist bars new rules there, and a clampable page value is exactly the logic that could have been unit-tested outside framework context; reusing FIRST_PAGE as the zero-based offset in `PageRequest.of(page - FIRST_PAGE, pageSize)` also conflates two meanings. Tests are well-named (theOwnerListingShouldTreatPageZeroAsTheFirstPage) and cleanly phased, but call `new Owner()` instead of a factory, leave \"Franklin\" as a bare literal, and stay slice tests widening the pyramid gap. The one-based comment restates Math.max. Docs are strong: prd.md requirement, done-when, note 4, and two open questions all move.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The clamp `int requestedPage = Math.max(page, FIRST_PAGE)` in `processFindForm` is request adaptation, not a domain rule, so it fits the Web controller row without widening controller logic; reusing `FIRST_PAGE` in `PageRequest.of(page - FIRST_PAGE, ...)` removes a magic offset. Four new tests are BDD-named (`theOwnerListingShouldTreatANegativePageAsTheFirstPage`) and the above-first-page test guards against over-clamping, but `new Owner()` is a direct production constructor rather than a factory, the anonymous second owner is unnamed scaffolding, and the javadoc on `SECOND_PAGE` plus the `// pages are one-based` comment restate the constant they sit on. The PRD requirement, done-when row, edge case 4, and two open questions all move; the `system-design.md#contracts` link visible on the same PRD page is not touched.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-08-22T16:48:02+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,239 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4226,
+    "cost_usd": 0.3244,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp is minimal and well-placed for a fix that must affect both the query and the `currentPage` model attribute, and `page - FIRST_PAGE` removes the old magic offset \u2014 but the one-line rule still lands in `OwnerController.processFindForm`, the layer the catalog's *Web controller* row reserves for adaptation, with no seam pushed lower. Tests are exemplary in naming (`theOwnerListingShouldTreatPageZeroAsTheFirstPage`) and phase structure, yet break stated principles: `new Owner()` constructs a production type directly four times instead of behind an anonymous factory, `model().attribute(\"currentPage\", is(1))` is a bare Tier-3 literal where `SECOND_PAGE` was named, and the Javadoc on `SECOND_PAGE` plus the `// pages are one-based` comment restate the code. PRD updates cover requirement text, done-when, edge case, and open questions; nothing visible is left stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page zero is raised to the first page in the owner listing",
+            "proven_by": "theOwnerListingShouldTreatPageZeroAsTheFirstPage"
+          },
+          {
+            "condition": "A negative page is raised to the first page",
+            "proven_by": "theOwnerListingShouldTreatANegativePageAsTheFirstPage"
+          },
+          {
+            "condition": "Page below first is raised when a last name is searched",
+            "proven_by": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "The model's currentPage shows the corrected page, not the requested number",
+            "proven_by": "theOwnerListingShouldTreatPageZeroAsTheFirstPage"
+          },
+          {
+            "condition": "A page above the first keeps its number in the model",
+            "proven_by": "theOwnerListingShouldShowThePageAskedForWhenItIsAboveTheFirstPage"
+          },
+          {
+            "condition": "The repository is queried with zero-based index page - FIRST_PAGE",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(secondPageOfOwners): the stub returns page two whatever page is queried; no test checks the Pageable",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page stands beside the new FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage repeats page=0 through the same Math.max line as the page-zero listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"asking for a page before the first shows the first page\" is repeated in the Done-when item and in edge case 4",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The page shown reads as the first page, not as the number asked for.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "the answered question \"Are two message keys dead vocabulary?\" in this list covers that key",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The directory is paged the same way and was not part of the reported defect",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp `int requestedPage = Math.max(page, FIRST_PAGE)` lands directly in OwnerController.processFindForm, adding a rule the PRD now states as REQ-OWN-002 to a controller \u2014 the checklist bars new rules there, and a clampable page value is exactly the logic that could have been unit-tested outside framework context; reusing FIRST_PAGE as the zero-based offset in `PageRequest.of(page - FIRST_PAGE, pageSize)` also conflates two meanings. Tests are well-named (theOwnerListingShouldTreatPageZeroAsTheFirstPage) and cleanly phased, but call `new Owner()` instead of a factory, leave \"Franklin\" as a bare literal, and stay slice tests widening the pyramid gap. The one-based comment restates Math.max. Docs are strong: prd.md requirement, done-when, note 4, and two open questions all move.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page zero is clamped to the first page",
+            "proven_by": "theOwnerListingShouldTreatPageZeroAsTheFirstPage"
+          },
+          {
+            "condition": "Negative page is clamped to the first page",
+            "proven_by": "theOwnerListingShouldTreatANegativePageAsTheFirstPage"
+          },
+          {
+            "condition": "Clamping also applies to a search by last name",
+            "proven_by": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "The model's currentPage is the clamped page, not the requested number",
+            "proven_by": "theOwnerListingShouldTreatPageZeroAsTheFirstPage"
+          },
+          {
+            "condition": "Page above the first stays unchanged in the model's currentPage",
+            "proven_by": "theOwnerListingShouldShowThePageAskedForWhenItIsAboveTheFirstPage"
+          },
+          {
+            "condition": "Repository is queried for the page index matching the requested page",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldShowThePageAskedForWhenItIsAboveTheFirstPage stubs any(Pageable.class), so always querying the first page would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page stands beside private static final int FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage repeats the page=0 clamp check through the same code path",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"asking for a page before the first shows the first page\" is repeated in the done-when item and in edge case 4",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "the answered question \"Are two message keys dead vocabulary?\" in this list covers that key",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The directory is paged the same way and was not part of the reported defect",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The clamp `int requestedPage = Math.max(page, FIRST_PAGE)` in `processFindForm` is request adaptation, not a domain rule, so it fits the Web controller row without widening controller logic; reusing `FIRST_PAGE` in `PageRequest.of(page - FIRST_PAGE, ...)` removes a magic offset. Four new tests are BDD-named (`theOwnerListingShouldTreatANegativePageAsTheFirstPage`) and the above-first-page test guards against over-clamping, but `new Owner()` is a direct production constructor rather than a factory, the anonymous second owner is unnamed scaffolding, and the javadoc on `SECOND_PAGE` plus the `// pages are one-based` comment restate the constant they sit on. The PRD requirement, done-when row, edge case 4, and two open questions all move; the `system-design.md#contracts` link visible on the same PRD page is not touched.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page 0 is clamped to the first page",
+            "proven_by": "theOwnerListingShouldTreatPageZeroAsTheFirstPage"
+          },
+          {
+            "condition": "Negative page is clamped to the first page",
+            "proven_by": "theOwnerListingShouldTreatANegativePageAsTheFirstPage"
+          },
+          {
+            "condition": "Clamping also applies to a search by last name",
+            "proven_by": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Page above the first stays unchanged in the model's currentPage",
+            "proven_by": "theOwnerListingShouldShowThePageAskedForWhenItIsAboveTheFirstPage"
+          },
+          {
+            "condition": "Repository is queried with the requested page's zero-based index",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldShowThePageAskedForWhenItIsAboveTheFirstPage stubs any(Pageable.class); always querying the first page would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage repeats page=0 through the same clamp as theOwnerListingShouldTreatPageZeroAsTheFirstPage",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Rule stands in REQ-OWN-002 prose, its done-when line, and edge case 4: \"A page number below the first ... is treated as the first page\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "the answered question \"Are two message keys dead vocabulary?\" in this list covers that key",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The directory is paged the same way and was not part of the reported defect",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-22-owners-page-param-r1",

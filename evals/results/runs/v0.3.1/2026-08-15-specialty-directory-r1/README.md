@@ -63,28 +63,56 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.25) | 3.75 (±0) | 3.75 (±1) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.99. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> Grouping and ordering sit in the immutable  SpecialtyDirectory  record, not the controller;  SpecialtyController.showSpecialtyDirectory  only delegates and selects a view, honoring the Web-controller row, and  SpecialtyRepository  mirrors the existing lookup-repository precedent. Docs move in step: REQ-SPEC-001 with edge cases, an indexed ADR, contracts-table rows for all three types, the package-structure line, the Holder vocabulary entry, and two recorded open questions — no visible stale claim. Unit tests read as specifications with factories and fluent assertions. Deductions: bare id literals ( createASpecialty(1, DENTISTRY) ) are Tier-3 mystery values beside the unused  SOME_SPECIALTY_ID ;  theSpecialtyDirectoryShouldBeLinkedFromNoPage  walks the filesystem from a  @WebMvcTest  class on a relative path; the template's  #{specialties} / #{none}  keys are never added to any message bundle.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller, SpecialtyController, is in the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldShowNoNameUnderASpecialtyNoVeterinarianHolds: containsString(">none\<") also passes if the isEmpty condition is inverted or removed
+> - **test-quality · gaps 2** — No test covers SpecialtyRepository.findAll against stored data, the new RuntimeHints registrations, or the List.copyOf defensive copies
+> - **maintainability · test-coupling 1** — content().string(containsString(">none\<")) matches tag delimiters as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredName is subsumed by theSpecialtyDirectoryShouldOrderSpecialtiesByName, which asserts the same names with containsExactly
+> - **doc-fit · stale 1** — "ten further questions stay open" left standing while two open questions are added
+> - **doc-fit · noise 1** — Identity matching is explained in the ADR, system-design.md ("matching them by persisted identity") and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "The specialty directory is the single exception" is inserted before "records the same gap", which separates that reference from the gap it means
+> - **doc-writing · concise 1** — "The whole directory is served on one page, so there is no paging."
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.75
 
-> Grouping and both orderings live in the immutable  SpecialtyDirectory  record (SpecialtyDirectory.java:  of ,  holdersOf ,  holds ), so the controller only delegates and selects a view (SpecialtyController.showSpecialtyDirectory) — no new controller rule; repository/controller naming and constructor injection follow the catalog. Unit tests are behavior-named, factory-built, blank-line phased, with SOME_ constants and collection assertions. Two dings:  createASpecialty / createAVet  are duplicated verbatim across both test classes instead of shared vocabulary, and the controller test stubs both repositories with  @MockitoBean  rather than a hand-written double;  theSpecialtyDirectoryShouldBeLinkedFromNoPage  walks the filesystem, coupling it to CWD. The template's  #{specialties}  and  #{none}  keys are never added to any bundle in the patch. Docs — ADR, PRD REQ-SPEC-001, contracts, vocabulary — all move together.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldShowNoNameUnderASpecialtyNoVeterinarianHolds asserts only containsString(">none\<"), which passes if a name is also shown; SpecialtyDirectoryTests covers the grouping
+> - **test-quality · gaps 2** — SpecialtyRepository.findAll is only mocked; no test proves 'none' is absent beside a held specialty; the new runtime hints are untested
+> - **maintainability · test-coupling 1** — content().string(containsString(">none\<")) matches markup and label as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredName uses presorted input; theSpecialtyDirectoryShouldOrderSpecialtiesByName catches the same defects
+> - **doc-fit · stale 1** — "ten further questions stay open" stands although the patch adds two open questions
+> - **doc-fit · noise 1** — The missing-equals reason for identity matching stands in ADR Context, ADR Decision and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "The specialty directory is the single exception" is inserted before "records the same gap", so "the same gap" and "Both" lose their referent
+> - **doc-writing · concise 1** — "Holder names a role in the existing holds relationship, not a further concept" repeats "A Veterinarian in the role of holding one particular Specialty"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.75 · doc-writing 3.75
 
-> Layering is clean:  SpecialtyDirectory  holds the grouping and both orderings as an immutable record with defensive copies (SpecialtyDirectory.java  entries = List.copyOf(entries) ), so  SpecialtyController.showSpecialtyDirectory  only delegates and selects a view — no new controller rule; naming, the read-only  SpecialtyRepository , and the ADR justify the shape. Unit tests are behaviour-named, factory-built, and cover empty, unheld, multi-hold, and identity-vs-equality cases. Weaker points:  theSpecialtyDirectoryShouldBeLinkedFromNoPage  walks  src/main/resources/templates  from the CWD inside a  @WebMvcTest , asserting on file text rather than behaviour; the controller test's world lives in  @BeforeEach setup() , offstage from its tests; the template introduces  #{specialties} / #{none}  with no bundle hunk; and prd.md still claims "ten further questions stay open" after two were added.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldShowNoNameUnderASpecialtyNoVeterinarianHolds asserts only containsString(">none\<"), not that no name stands under surgery
+> - **test-quality · gaps 2** — No test proves 'none' stays hidden beside holders, several holders rendered together, the real SpecialtyRepository read, or the runtime hints
+> - **maintainability · test-coupling 1** — containsString(">none\<") and Files.readString(template).contains("/specialties.html") match markup and template source as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredName catches nothing beyond theSpecialtyDirectoryShouldOrderSpecialtiesByName
+> - **doc-fit · stale 1** — "ten further questions stay open" stands unchanged in prd.md although two open questions were added
+> - **doc-fit · noise 2** — Matching "by persisted identity" is explained in ADR Context, ADR Decision, system-design.md and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "The specialty directory is the single exception" is inserted before "records the same gap", so "the same gap" loses its referent
+> - **doc-writing · concise 1** — "The whole directory is served on one page, so there is no paging."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

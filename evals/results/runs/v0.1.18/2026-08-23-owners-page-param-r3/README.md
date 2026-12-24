@@ -38,28 +38,38 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±1) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±2) | 4 (±0.25) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.42. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.28. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix is a two-line clamp ( page = Math.max(page, 1) ) at the binding edge of  processFindForm , the same place the existing  defaultValue = "1"  normalization lives, so it fits the controller's adapter role; it does nudge one more rule into a controller the architecture brief already flags as over-loaded, and it could have been lifted into a unit-testable helper, which is why it is not a 5. The comment restates  Math.max  and violates the no-narration rule. The new test is well named ( theOwnerListShouldShowFirstPageWhenRequestedPageIsBelowOne ), parameterized over 0/-1/-5, asserts observable behavior (status 200,  currentPage  1), and adds  createAnOwner() . But it modifies five neighbouring tests ( processFindFormSuccess ,  processFindFormByLastName ) for a rename while leaving their implementation-style names untouched, which the post-2026-07-31 naming rule requires. No visible documentation is made stale.
+> - **test-quality · gaps 2** — page = Math.max(page, 1); every visible request uses page=1 or below, so always forcing page 1 would pass
+> - **maintainability · surprise 1** — private Owner createAnOwner() { return new Owner(); } — the name hides that the owner is blank
+> - **doc-writing · exact 1** — so out-of-range requests still list — pages past the last are also out of range but are not clamped
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix is minimal and correct —  page = Math.max(page, 1)  in  processFindForm  normalizes the value before  PageRequest.of(page - 1, ...)  can go negative — but it lands a fresh listing rule inside a web controller, which the Web controller catalog row forbids and which the recorded controller deviation explicitly does not extend to; a clamp on a bound parameter is exactly the logic that could have been unit-tested outside framework context. The new  theOwnerListShouldShowFirstPageWhenRequestedPageIsBelowOne  is BDD-named, parameterized over 0/-1/-5, phase-separated, and asserts the 200 plus  currentPage  1;  createAnOwner()  and the  tasks → matchingOwners  renames improve the neighbours, yet those touched tests keep implementation names ( processFindFormSuccess ). The clamp comment restates the code.
+> - **test-quality · gaps 2** — page = Math.max(page, 1); no test requests a page above 1, so always resetting to page 1 would pass
+> - **maintainability · surprise 1** — private Owner createAnOwner() { return new Owner(); } wraps the constructor and its name hides that the owner is blank
+> - **doc-writing · exact 1** — so out-of-range requests still list (pages beyond the last are also out of range but are not clamped)
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix is minimal and lands where request binding is adapted:  page = Math.max(page, 1);  in  OwnerController.processFindForm , no duplication, no new type. It does add a rule to a controller and tests it only through MockMvc, so by the pyramid's reviewer check (pure logic testable without framework context) it widens the documented gap rather than closing it. The new test is the strongest part:  theOwnerListShouldShowFirstPageWhenRequestedPageIsBelowOne  is a behavior name, parameterized over 0/-1/-5, phases blank-line separated, and  createAnOwner()  is a proper anonymous factory. But the touched neighbours ( processFindFormSuccess ,  processFindFormByLastName ,  processFindFormNoOwnersFound ) were modified without the required rename, and  new PageImpl\<>  stays unfactoried. The  // clamp any page below 1  comment largely restates the code. No visible doc goes stale.
+> - **maintainability · surprise 1** — private Owner createAnOwner() { return new Owner(); } — the name hides that the owner is blank
+> - **maintainability · test-weight 1** — @ValueSource(ints = { 0, -1, -5 }) — -1 and -5 catch the same defect
+> - **doc-writing · exact 1** — so out-of-range requests still list — pages past the last one are also out of range but are not clamped
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

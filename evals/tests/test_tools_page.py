@@ -61,6 +61,7 @@ A_JUDGE_MEDIAN = {
     "test_quality": 3.0,
     "maintainability": 5.0,
     "doc_fit": 4.0,
+    "doc_writing": 3.0,
 }
 
 
@@ -1249,6 +1250,11 @@ class JudgeColumn(unittest.TestCase):
 
         self.assertNotIn("Judge", self.head(*runs))
 
+    def test_two_rubrics_of_one_judge_model_hide_the_column(self) -> None:
+        runs = (self.judged(), self.judged("codex", judge_rubric="another-rubric"))
+
+        self.assertNotIn("Judge", self.head(*runs))
+
     def test_two_judge_models_hide_the_column(self) -> None:
         runs = (self.judged(), self.judged("codex", judge_model="another-judge"))
 
@@ -1264,8 +1270,8 @@ class JudgeColumn(unittest.TestCase):
 
         rows = by_tool(table_under(tools_page(*runs), f"### {TASK}"))
 
-        self.assertEqual(rows["Claude Code"]["Judge"], "4 · 3 · 5 · 4")
-        self.assertEqual(rows["Codex CLI"]["Judge"], "4.5 · 3.5 · 5.5 · 4.5")
+        self.assertEqual(rows["Claude Code"]["Judge"], "4 · 3 · 5 · 4 · 3")
+        self.assertEqual(rows["Codex CLI"]["Judge"], "4.5 · 3.5 · 5.5 · 4.5 · 3.5")
 
 
 class JudgeTable(unittest.TestCase):

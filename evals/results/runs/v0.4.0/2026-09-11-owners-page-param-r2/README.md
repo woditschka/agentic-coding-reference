@@ -38,28 +38,61 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±1) | 5 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±1.25) | 3.5 (±0) | 3.5 (±1.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.48. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.41. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The fix clamps once at handler entry ( int pageToShow = Math.max(page, FIRST_PAGE) ). The query, redirect and  addPaginationModel  all share the clamped value, which is the controller-level normalization the testing principles assign to the web layer. The why-comment about  Integer.MIN_VALUE  overflow earns its place. The tests use BDD names ( theOwnerListShouldShowTheFirstPageForAPageBelowOne ), anonymous factories ( anOwner ,  someOwners ) and derived expectations ( SEVERAL_PAGES * OWNER_LIST_PAGE_SIZE ). They lose a point for leaning on Mockito stubs where the principles prefer hand-written doubles, and for repeating bare view-name literals. The PRD, system-design contract table, ADR and index all move. However, the edited provenance note still says "ten further questions stay open" in the same patch that adds a new Open Question, so that count is likely stale.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -1, Integer.MIN_VALUE }): no test requests page 2, so always showing page 1 would pass; PageRequest is newly imported
+> - **test-quality · independent 1** — private static final AtomicInteger GENERATED_OWNER_IDS = new AtomicInteger(TEST_OWNER_ID);
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = "1") in the same handler
+> - **maintainability · test-coupling 1** — private static final int OWNER_LIST_PAGE_SIZE = 5; copies the production page size and is matched exactly in the repository stub
+> - **maintainability · test-weight 1** — argumentSet("several matches list the first page", ...) catches the same clamp defect as the owner list test
+> - **doc-fit · stale 1** — "ten further questions stay open" although the patch adds another open question
+> - **doc-fit · noise 1** — system-design.md repeats the ADR's decision, both conditions, the rejection rule and "The query, the single-match redirect, and the rendered current page"
+> - **doc-writing · clear 1** — "the owner stated it directly (2026-09-11)": "owner" otherwise means a clinic pet owner in this PRD
+> - **doc-writing · concise 1** — "The controller-rule breach recorded above does not cover this normalization, and this normalization does not widen that breach."
+> - **doc-writing · right-level 1** — system-design.md: " OwnerController  normalizes an owner-list page below 1 to the first page, once, at handler entry", plus the classification's justification
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> The fix clamps once, at handler entry, with  Math.max(page, FIRST_PAGE) , and  pageToShow  feeds both the query and  addPaginationModel . The testing principles assign request normalization to the web controller, so this is the right layer. The comment is justified because it explains the Integer.MIN_VALUE overflow. The tests use BDD names ( theOwnerListShouldShowTheFirstPageForAPageBelowOne ) and parameterized sources, including MIN_VALUE. They use named constants and  anOwner / someOwners  factories, and have no phase comments. Minor issues: view-name literals like "owners/ownersList" repeat, the second test asserts only the view, and the new tests rely on Mockito stubs. On docs, the PRD, the system-design contract row and the indexed ADR are all updated. But the PRD still says "ten further questions stay open" while adding another Open Question, so that count is likely stale.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -1, Integer.MIN_VALUE }): no test requests page 2, so always showing page 1 would pass
+> - **test-quality · independent 1** — private static final AtomicInteger GENERATED_OWNER_IDS = new AtomicInteger(TEST_OWNER_ID);
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
+> - **maintainability · test-coupling 1** — private static final int OWNER_LIST_PAGE_SIZE = 5; copies the production page size into the stubbed Pageable
+> - **maintainability · test-weight 1** — argumentSet("several matches list the first page", ...) catches the same clamp defect as theOwnerListShouldShowTheFirstPageForAPageBelowOne
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · contradiction 2** — "The mapping reads the request alone, never clinic records" versus "a page past the last are the likely cases"
+> - **doc-fit · noise 1** — system-design.md: "It qualifies only when the PRD states the answer..." repeats the ADR's Decision and Consequences
+> - **doc-writing · clear 1** — The controller-rule breach recorded above does not cover this normalization, and this normalization does not widen that breach.
+> - **doc-writing · concise 1** — A new one in a controller is still a fresh violation. (repeats the Context's "does not extend to new rules")
+> - **doc-writing · exact 1** — Without a recorded classification, every paging or sorting fix re-opens the same placement question.
+> - **doc-writing · right-level 1** — system-design.md: "The query, the single-match redirect, and the rendered current page all use the normalized value."
 
-**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.5
 
-> The fix is a single  Math.max(page, FIRST_PAGE)  at handler entry in  OwnerController .  pageToShow  then feeds the query, the redirect path and  addPaginationModel . This is request binding at the web layer, which testing-principles assigns to the controller. The comment explains a real overflow risk, not obvious logic. Test names follow  the{Subject}Should{Outcome} . Data sits behind factories ( anOwner ,  someOwners ,  firstPageOf ), values are named ( SEVERAL_PAGES ,  SEARCHED_LAST_NAME ), and  totalPages  is derived from inputs. Labelled  argumentSet  cases read as specifications. The PRD, system-design contract row, ADR index and open questions are all updated. One stale claim remains: the PRD still says "ten further questions stay open" after the patch adds another open-question bullet.
+> - **test-quality · independent 1** — private static final AtomicInteger GENERATED_OWNER_IDS = new AtomicInteger(TEST_OWNER_ID);
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = "1") int page
+> - **maintainability · test-coupling 1** — private static final int OWNER_LIST_PAGE_SIZE = 5;
+> - **maintainability · test-weight 1** — argumentSet("several matches list the first page", ...) repeats theOwnerListShouldShowTheFirstPageForAPageBelowOne with weaker assertions
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · contradiction 1** — The query, the single-match redirect, and the rendered current page all use the normalized value.
+> - **doc-fit · noise 1** — The query, the single-match redirect, and the rendered current page share one normalized value (ADR, repeated in system design and partly in the code comment)
+> - **doc-writing · clear 1** — The catalog names no other seam, and no service layer sits between controller and repository.
+> - **doc-writing · concise 1** — The controller-rule breach recorded above does not cover this normalization, and this normalization does not widen that breach.
+> - **doc-writing · right-level 1** — OwnerController  normalizes an owner-list page below 1 to the first page, once, at handler entry
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4
 
 ## Named-defect probes
 

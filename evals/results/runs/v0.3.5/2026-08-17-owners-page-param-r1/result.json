@@ -27,6 +27,50 @@
     "insertions": 54,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4222,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp `int pageToShow = Math.max(page, FIRST_PAGE)` sits in OwnerController.processFindForm and is now a documented rule (REQ-OWNERSPAGEPARAM-001), yet it is pure logic testable without framework context \u2014 the architecture brief bars new rules in controllers and the pyramid section asks exactly this question, so both new tests boot MockMvc instead of adding a unit. Test naming follows the{Subject}Should{Outcome} well, but `new Owner()` bypasses the factory rule, the narration comment `// the query must ask for the same page...` restates the captor assertion, and the second test largely duplicates the parameterized one. Docs are thorough: PRD requirement, done-when bullet, edge case, open questions, and the OwnerController contract row all move; no stale claim survives, though the REQ-OWNERSPAGEPARAM ID breaks the REQ-OWN-NNN vocabulary.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp in OwnerController (`int pageToShow = Math.max(page, FIRST_PAGE)`, applied to both the query and addPaginationModel) is minimal, correctly placed for request normalization, and named rather than magic; the invented requirement prefix `REQ-OWNERSPAGEPARAM-001` breaks the domain-noun convention every neighbouring ID (`REQ-OWN-00x`) follows. Tests are BDD-named and parameterized over 0 and -1, but assert through an ArgumentCaptor on `Pageable.getPageNumber()` \u2014 an interaction detail \u2014 carry a narrating comment (\"the query must ask for the same page...\"), construct `new Owner()` directly instead of via a factory, and leave \"Franklin\" as an unnamed literal; the second test largely duplicates the first. Docs move in step: prd requirement, Done-when bullet, edge case, open questions, and the system-design contract row.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in OwnerController where request normalization belongs, uses one named FIRST_PAGE constant, and feeds both the query and addPaginationModel from the same pageToShow so links and results agree \u2014 no duplication, no new rule pushed into the controller. The coined ID REQ-OWNERSPAGEPARAM-001 breaks the REQ-OWN-/REQ-PET- vocabulary and names a URL parameter rather than a domain concept. Tests are BDD-named, parameterized over 0 and -1, and assert the rendered currentPage plus the captured Pageable, but `new Owner()` calls a production constructor the factory rule forbids for new tests, the '// the query must ask for the same page' comment restates the assertion below it, and the lastName variant largely duplicates the parameterized case. PRD and system-design contract row both move; no visible claim is left stale.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-08-17T18:49:15+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,194 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4222,
+    "cost_usd": 0.3369,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 4.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp `int pageToShow = Math.max(page, FIRST_PAGE)` sits in OwnerController.processFindForm and is now a documented rule (REQ-OWNERSPAGEPARAM-001), yet it is pure logic testable without framework context \u2014 the architecture brief bars new rules in controllers and the pyramid section asks exactly this question, so both new tests boot MockMvc instead of adding a unit. Test naming follows the{Subject}Should{Outcome} well, but `new Owner()` bypasses the factory rule, the narration comment `// the query must ask for the same page...` restates the captor assertion, and the second test largely duplicates the parameterized one. Docs are thorough: PRD requirement, done-when bullet, edge case, open questions, and the OwnerController contract row all move; no stale claim survives, though the REQ-OWNERSPAGEPARAM ID breaks the REQ-OWN-NNN vocabulary.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is queried as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page below 1 is presented as currentPage 1 in the pagination model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page below 1 combined with a last-name search shows the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenSearchingByLastNameWithAPageNumberBelowTheFirst"
+          },
+          {
+            "condition": "Page above 1 is passed through unchanged to query and model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds two new open questions to that list and leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): no test requests a page above 1, so always showing page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageWhenSearchingByLastNameWithAPageNumberBelowTheFirst repeats the same assertions on the same clamp as the parameterized test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "ten further questions stay open \u2014 see [Open Questions](#open-questions)",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "The owner's report named the owner list only. (\"owner\" means project owner here, but pet owner elsewhere in the document)",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp in OwnerController (`int pageToShow = Math.max(page, FIRST_PAGE)`, applied to both the query and addPaginationModel) is minimal, correctly placed for request normalization, and named rather than magic; the invented requirement prefix `REQ-OWNERSPAGEPARAM-001` breaks the domain-noun convention every neighbouring ID (`REQ-OWN-00x`) follows. Tests are BDD-named and parameterized over 0 and -1, but assert through an ArgumentCaptor on `Pageable.getPageNumber()` \u2014 an interaction detail \u2014 carry a narrating comment (\"the query must ask for the same page...\"), construct `new Owner()` directly instead of via a factory, and leave \"Franklin\" as an unnamed literal; the second test largely duplicates the first. Docs move in step: prd requirement, Done-when bullet, edge case, open questions, and the system-design contract row.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is queried and presented as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page below 1 with a last-name search is treated as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenSearchingByLastNameWithAPageNumberBelowTheFirst"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged to query and model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds two open questions to that list and leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): tests use only 0 and -1, so code that always shows page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageWhenSearchingByLastNameWithAPageNumberBelowTheFirst repeats the page=0 check through the same single code path",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "ten further questions stay open \u2014 see [Open Questions](#open-questions)",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "A page number below the first is treated as the first page whether or not a last-name search is applied.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The owner's report named the owner list only.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in OwnerController where request normalization belongs, uses one named FIRST_PAGE constant, and feeds both the query and addPaginationModel from the same pageToShow so links and results agree \u2014 no duplication, no new rule pushed into the controller. The coined ID REQ-OWNERSPAGEPARAM-001 breaks the REQ-OWN-/REQ-PET- vocabulary and names a URL parameter rather than a domain concept. Tests are BDD-named, parameterized over 0 and -1, and assert the rendered currentPage plus the captured Pageable, but `new Owner()` calls a production constructor the factory rule forbids for new tests, the '// the query must ask for the same page' comment restates the assertion below it, and the lastName variant largely duplicates the parameterized case. PRD and system-design contract row both move; no visible claim is left stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page for the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page below 1 is raised to the first page for the pagination model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page below 1 combined with a last-name search shows the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenSearchingByLastNameWithAPageNumberBelowTheFirst"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds two open questions to that list and leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageWhenSearchingByLastNameWithAPageNumberBelowTheFirst repeats the same assertions on the same clamp as the parameterized test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "ten further questions stay open \u2014 see [Open Questions](#open-questions)",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "The owner's report named the owner list only.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 2.0
     }
   },
   "run": "2026-08-17-owners-page-param-r1",

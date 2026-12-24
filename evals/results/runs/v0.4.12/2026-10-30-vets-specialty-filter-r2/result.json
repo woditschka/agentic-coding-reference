@@ -27,6 +27,50 @@
     "insertions": 490,
     "src_files_changed": 7
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.7916,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Matching lives in `VetRepository.findDistinctBySpecialtiesNameIgnoreCase`, with only blank-value normalization in `VetController.specialtyFilter` \u2014 the sanctioned binding role, no new controller rule. Deduction: `vetList.html` hand-builds `'&amp;specialty=' + #uris.escapeQueryParam(specialty)` instead of Thymeleaf's `@{...(page=..,specialty=..)}` parameter form, and `Pageable.unpaged(BY_ID)` + `.getContent()` is a roundabout seam for the unpaged JSON route. Tests are behavior-named and use `aVet()` plus named constants, but `VETS_PER_PAGE = 5` copies the production page size (the hidden-coupling case the principles name), `TOTAL_PAGES = 3` is undeduced, HTML is scraped by regex (`VET_ROW`, `PAGINATION_LINK`), and `theVetListPageShouldPaginateTheFilteredList...` bundles three act/assert cycles. Docs are complete: REQ-VET-003, NG-9/NG-10, two ADRs, contracts, threat model, retired defect row.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Matching lives in VetRepository.findDistinctBySpecialtiesNameIgnoreCase with the controller holding only blank normalization, which the Web controller row sanctions; both surfaces share one query, no duplication. Minor friction: Optional as a method parameter in findPaginated, and BY_ID sorting applied only on the filtered path, so paging order silently diverges from findAll(pageable). Tests are behavior-named and use aVet()/SOME_ constants, but VETS_PER_PAGE = 5 copies the controller's pageSize (hidden coupling), TOTAL_HOLDERS/TOTAL_PAGES are stated rather than derived, and three tests bundle unrelated scenarios (paginate + past-the-end + unfiltered) against the one-concern rule. The template builds links by concatenating '&amp;specialty=' instead of @{...(specialty=...)}. Documentation is thorough: NG-9/NG-10, REQ-VET-003, superseded note, contracts, threat model, vocabulary, defect row removed.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The matching rule lands in `VetRepository.findDistinctBySpecialtiesNameIgnoreCase`, leaving `VetController` only the blank-value normalization the catalog calls binding; one query serves both surfaces, no new type or layer appears, and the uncached choice is reasoned in an ADR. Documentation is unusually complete: NG-9 narrowed and NG-10 added with an ADR, REQ-VET-003 minted while REQ-VET-002 stays withdrawn, contracts table, persistence, threat model, Scale and Load, vocabulary, and the now-false known-defect row removed. Tests cover case folding, prefix rejection, blanks, pagination carry-through, and three vendors, but several violate structure: `theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEnd...` runs three act/assert cycles, and `VETS_PER_PAGE = 5`/`TOTAL_PAGES = 3` copy the production page size \u2014 the hidden coupling the principles name. Regex HTML scraping adds upkeep.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-10-30T22:54:50+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,494 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.7916,
+    "cost_usd": 0.7144,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 2.25,
+      "doc_writing": 2.5,
+      "maintainability": 3.5,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Matching lives in `VetRepository.findDistinctBySpecialtiesNameIgnoreCase`, with only blank-value normalization in `VetController.specialtyFilter` \u2014 the sanctioned binding role, no new controller rule. Deduction: `vetList.html` hand-builds `'&amp;specialty=' + #uris.escapeQueryParam(specialty)` instead of Thymeleaf's `@{...(page=..,specialty=..)}` parameter form, and `Pageable.unpaged(BY_ID)` + `.getContent()` is a roundabout seam for the unpaged JSON route. Tests are behavior-named and use `aVet()` plus named constants, but `VETS_PER_PAGE = 5` copies the production page size (the hidden-coupling case the principles name), `TOTAL_PAGES = 3` is undeduced, HTML is scraped by regex (`VET_ROW`, `PAGINATION_LINK`), and `theVetListPageShouldPaginateTheFilteredList...` bundles three act/assert cycles. Docs are complete: REQ-VET-003, NG-9/NG-10, two ADRs, contracts, threat model, retired defect row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Non-blank specialty on /vets.html uses the filtered, paged query",
+            "proven_by": "theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory"
+          },
+          {
+            "condition": "Blank specialty on /vets.html is treated as absent",
+            "proven_by": "theVetListPageShouldTreatAnEmptyOrWhitespaceSpecialtyAsAbsentAndOmitItFromPaginationLinks"
+          },
+          {
+            "condition": "Non-blank specialty on /vets returns all holders unpaged",
+            "proven_by": "theVetListJsonShouldReturnEveryHolderOfTheSpecialtyWithoutPagingAndAnEmptyListForAnUnknownName"
+          },
+          {
+            "condition": "Blank specialty on /vets is treated as absent",
+            "proven_by": "theVetListJsonShouldTreatAnEmptyOrWhitespaceSpecialtyAsAbsent"
+          },
+          {
+            "condition": "Query matches the specialty name regardless of letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchAWholeNameInAnyCaseAndRejectAPrefixOrUnknownNameOnEveryDatabase"
+          },
+          {
+            "condition": "Query rejects prefixes, wildcards and unknown names",
+            "proven_by": "theSpecialtyFilterShouldMatchAWholeNameInAnyCaseAndRejectAPrefixOrUnknownNameOnEveryDatabase"
+          },
+          {
+            "condition": "Surrounding spaces of a non-blank value are not stripped",
+            "proven_by": "theSpecialtyFilterShouldNotStripSpacesAroundTheValue"
+          },
+          {
+            "condition": "Filtered HTML pages are sorted by id",
+            "proven_by": "theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory"
+          },
+          {
+            "condition": "Filtered JSON list is sorted by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered query is never cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered query returns each vet only once (Distinct)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links carry the URL-encoded specialty when filtered",
+            "proven_by": "theVetListPaginationLinksShouldCarryTheSpecialtyWithSpacesAndReservedCharactersAsPlainText"
+          },
+          {
+            "condition": "Pagination links omit specialty when no filter applies",
+            "proven_by": "theVetListPageShouldTreatAnEmptyOrWhitespaceSpecialtyAsAbsentAndOmitItFromPaginationLinks"
+          },
+          {
+            "condition": "Filtered page offers no form or control",
+            "proven_by": "theVetListPageShouldOfferNoFilterControl"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.0,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "The filter query is uncached, so the unbounded `vets` cache never holds a request-supplied key",
+            "why_false": "Unfiltered findAll(Pageable) is cached under the page number, which comes from the request's page parameter."
+          },
+          {
+            "statement": "Unfiltered directory reads: one entry per page requested, growth bounded by the directory size",
+            "why_false": "Page numbers past the end are accepted and cached too, so entries are not bounded by directory size."
+          },
+          {
+            "statement": "Template expression injection mitigation cites the specialty-filter ADR",
+            "why_false": "That ADR says nothing about pagination links, URL encoding or Thymeleaf preprocessing."
+          },
+          {
+            "statement": "That reason genuinely explains each row, but it was supplied after the rows were derived from absence",
+            "why_false": "NG-10 was added by owner decision on 2026-10-30, not derived from absence."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "findDistinctBySpecialtiesNameIgnoreCase: the whole-name, case-insensitive matching rule lives only in a repository query, leaving accent handling to the vendor",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Deliberately uncached\" has no test; Pageable.unpaged(BY_ID) ordering is unproven because stubs check only Pageable::isUnpaged; Distinct is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory joins several behaviors and three requests in one test",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "specialtyQuery=${specialty == null ? '' : '&amp;specialty=' + #uris.escapeQueryParam(specialty)}: hand-built query fragment concatenated into link expressions instead of link parameters",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "VET_ROW = Pattern.compile(\"<tr>\\\\s*<td>([^<]*)</td>\") reads vet names by matching table markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "UNKNOWN_SPECIALTY empty result is proven in specialtyFilterMatches, again over HTTP for the page, and again in the stubbed JSON test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"it was supplied *after* the rows were derived from absence\" still covers every row, although NG-10 was added by decision",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "Sort.by(\"id\") orders filtered results only; no changed document states this ordering or its difference from the unfiltered list",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the unbounded `vets` cache never holds a request-supplied key\", yet cached findAll(Pageable) is keyed by the request's page number",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "The uncached-because-unbounded-cache explanation stands in the ADR, the Limits bullet, the Threat Model row and the VetRepository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"paging by hand departs from the repository paging owner search demonstrates, and a library already offers it\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The withdrawal stands and this ID is not reused.\" follows an entry already marked withdrawn",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Seeded small; production figure unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then each behaves as it did before the filter existed\" puts change history in an acceptance criterion",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Matching lives in VetRepository.findDistinctBySpecialtiesNameIgnoreCase with the controller holding only blank normalization, which the Web controller row sanctions; both surfaces share one query, no duplication. Minor friction: Optional as a method parameter in findPaginated, and BY_ID sorting applied only on the filtered path, so paging order silently diverges from findAll(pageable). Tests are behavior-named and use aVet()/SOME_ constants, but VETS_PER_PAGE = 5 copies the controller's pageSize (hidden coupling), TOTAL_HOLDERS/TOTAL_PAGES are stated rather than derived, and three tests bundle unrelated scenarios (paginate + past-the-end + unfiltered) against the one-concern rule. The template builds links by concatenating '&amp;specialty=' instead of @{...(specialty=...)}. Documentation is thorough: NG-9/NG-10, REQ-VET-003, superseded note, contracts, threat model, vocabulary, defect row removed.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Filtered query matches the whole specialty name, ignoring letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchAWholeNameInAnyCaseAndRejectAPrefixOrUnknownNameOnEveryDatabase"
+          },
+          {
+            "condition": "Prefix, wildcard or unknown name matches no vet",
+            "proven_by": "theSpecialtyFilterShouldMatchAWholeNameInAnyCaseAndRejectAPrefixOrUnknownNameOnEveryDatabase"
+          },
+          {
+            "condition": "HTML page uses the filtered query and pages the filtered list",
+            "proven_by": "theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory"
+          },
+          {
+            "condition": "JSON endpoint uses the filtered query without paging",
+            "proven_by": "theVetListJsonShouldReturnEveryHolderOfTheSpecialtyWithoutPagingAndAnEmptyListForAnUnknownName"
+          },
+          {
+            "condition": "Blank value treated as absent on the HTML page",
+            "proven_by": "theVetListPageShouldTreatAnEmptyOrWhitespaceSpecialtyAsAbsentAndOmitItFromPaginationLinks"
+          },
+          {
+            "condition": "Blank value treated as absent on the JSON endpoint",
+            "proven_by": "theVetListJsonShouldTreatAnEmptyOrWhitespaceSpecialtyAsAbsent"
+          },
+          {
+            "condition": "Non-blank value is passed on with surrounding spaces kept",
+            "proven_by": "theSpecialtyFilterShouldNotStripSpacesAroundTheValue"
+          },
+          {
+            "condition": "Pagination links carry the URL-encoded specialty",
+            "proven_by": "theVetListPaginationLinksShouldCarryTheSpecialtyWithSpacesAndReservedCharactersAsPlainText"
+          },
+          {
+            "condition": "Pagination links omit the parameter when no filter applies",
+            "proven_by": "theVetListPageShouldTreatAnEmptyOrWhitespaceSpecialtyAsAbsentAndOmitItFromPaginationLinks"
+          },
+          {
+            "condition": "Filtered HTML page is sorted by id",
+            "proven_by": "theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory"
+          },
+          {
+            "condition": "Filtered JSON list is sorted by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered query returns each vet once (Distinct)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered query is never cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered directory page offers no filter control",
+            "proven_by": "theVetListPageShouldOfferNoFilterControl"
+          },
+          {
+            "condition": "Unfiltered directory page offers no filter control",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.25,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "Threat model: link value never passes through Thymeleaf preprocessing, citing the specialty-filter ADR as the record",
+            "why_false": "The cited ADR says nothing about templates, link encoding or preprocessing; it covers only the query and the cache."
+          },
+          {
+            "statement": "Non-Goals preamble: the one reason explains each row, supplied after the rows were derived from absence",
+            "why_false": "NG-10 was declared by the owner on 2026-10-30 with its own rationale, not derived from absence."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theVetListPageShouldOfferNoFilterControl stubs a single page, so the pagination block never renders, and it checks only \"<form\", \"<select\", \"<input\"",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Deliberately uncached\", Pageable.unpaged(BY_ID) ordering, Distinct, and the unfiltered page without a control have no failing test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory joins two behaviors; \"OnEveryDatabase\" names a test that runs on one database",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "pageable.withSort(BY_ID) applies only to the filtered path, while findAll(pageable) stays unsorted, with no explanation",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "PageRequest.of(SECOND_PAGE - 1, VETS_PER_PAGE, BY_ID) copies the controller's page size and sort into exact stub arguments",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetListPageShouldListOnlyHoldersOfTheSpecialtyAndAnEmptyListForAnUnknownName proves case folding and unknown names again over HTTP",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence.\"",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "Sort.by(\"id\") fixes the order of filtered results on both surfaces; no requirement, ADR or design row states it",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"never through Thymeleaf preprocessing or as expression text ([ADR](adr/2026-10-30-specialty-filter-as-uncached-case-folding-query.md))\" cites an ADR that never mentions it",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so no request-supplied text is a cache key\" is explained again in the ADR, the threat model, the Limits bullet and the repository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Rejected: paging by hand departs from the repository paging owner search demonstrates, and a library already offers it.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"This table holds the sizes and access patterns the Veterinarian directory is designed against.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Seeded small; production figure unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then each behaves as it did before the filter existed\" puts change history in a requirement",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The matching rule lands in `VetRepository.findDistinctBySpecialtiesNameIgnoreCase`, leaving `VetController` only the blank-value normalization the catalog calls binding; one query serves both surfaces, no new type or layer appears, and the uncached choice is reasoned in an ADR. Documentation is unusually complete: NG-9 narrowed and NG-10 added with an ADR, REQ-VET-003 minted while REQ-VET-002 stays withdrawn, contracts table, persistence, threat model, Scale and Load, vocabulary, and the now-false known-defect row removed. Tests cover case folding, prefix rejection, blanks, pagination carry-through, and three vendors, but several violate structure: `theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEnd...` runs three act/assert cycles, and `VETS_PER_PAGE = 5`/`TOTAL_PAGES = 3` copy the production page size \u2014 the hidden coupling the principles name. Regex HTML scraping adds upkeep.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Blank or whitespace specialty treated as absent on HTML page",
+            "proven_by": "theVetListPageShouldTreatAnEmptyOrWhitespaceSpecialtyAsAbsentAndOmitItFromPaginationLinks"
+          },
+          {
+            "condition": "Blank or whitespace specialty treated as absent on JSON endpoint",
+            "proven_by": "theVetListJsonShouldTreatAnEmptyOrWhitespaceSpecialtyAsAbsent"
+          },
+          {
+            "condition": "Non-blank specialty filters the HTML page",
+            "proven_by": "theVetListPageShouldListOnlyHoldersOfTheSpecialtyAndAnEmptyListForAnUnknownName"
+          },
+          {
+            "condition": "Filtered HTML list is paged, five per page, sorted by id",
+            "proven_by": "theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory"
+          },
+          {
+            "condition": "Non-blank specialty filters the JSON list without paging",
+            "proven_by": "theVetListJsonShouldReturnEveryHolderOfTheSpecialtyWithoutPagingAndAnEmptyListForAnUnknownName"
+          },
+          {
+            "condition": "Filtered JSON list is sorted by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Whole-name, case-insensitive match; prefix and wildcard match nothing",
+            "proven_by": "theSpecialtyFilterShouldMatchAWholeNameInAnyCaseAndRejectAPrefixOrUnknownNameOnEveryDatabase"
+          },
+          {
+            "condition": "Surrounding spaces are not stripped from a non-blank value",
+            "proven_by": "theSpecialtyFilterShouldNotStripSpacesAroundTheValue"
+          },
+          {
+            "condition": "Filtered query is never cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links carry the URL-encoded specialty when a filter is present",
+            "proven_by": "theVetListPaginationLinksShouldCarryTheSpecialtyWithSpacesAndReservedCharactersAsPlainText"
+          },
+          {
+            "condition": "Pagination links omit the specialty when no filter applies",
+            "proven_by": "theVetListPageShouldTreatAnEmptyOrWhitespaceSpecialtyAsAbsentAndOmitItFromPaginationLinks"
+          },
+          {
+            "condition": "Matching vet keeps all other specialties",
+            "proven_by": "theSpecialtyFilterShouldKeepEveryOtherSpecialtyOfAMatchingVeterinarian"
+          },
+          {
+            "condition": "Page offers no filter control",
+            "proven_by": "theVetListPageShouldOfferNoFilterControl"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "That reason genuinely explains each row, but it was supplied after the rows were derived from absence.",
+            "why_false": "NG-10 was added by an explicit owner decision, not derived from absence; a later sentence in the preamble corrects this."
+          },
+          {
+            "statement": "Threat Model: value enters a link only URL-encoded, never through Thymeleaf preprocessing (ADR).",
+            "why_false": "The cited ADR says nothing about pagination links, URL encoding or template preprocessing."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "\"Deliberately uncached: the name is free text from the request\" \u2014 no test fails if @Cacheable is added; JSON ordering by id is also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theVetListPageShouldPaginateTheFilteredListAndBehavePastTheEndAsTheUnfilteredDirectory bundles several behaviors in one name and test",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "VETS_PER_PAGE = 5 and BY_ID = Sort.by(\"id\") copy production values; VET_ROW = Pattern.compile(\"<tr>\\\\s*<td>([^<]*)</td>\") matches markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "UNKNOWN_SPECIALTY yielding an empty list is proven in specialtyFilterMatches, again over HTTP, and again with a stubbed repository",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"That reason genuinely explains each row, but it was supplied *after* the rows were derived from absence.\"",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"private static final Sort BY_ID\" \u2014 ordering of filtered results by id is stated in no requirement, design row or ADR",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the unbounded `vets` cache never holds a request-supplied key\" \u2014 same explanation in the ADR, repository Javadoc, Scale and Load limits, and Threat Model",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"paging by hand departs from the repository paging owner search demonstrates, and a library already offers it\"; \"Proof needs a real store, on each vendor for letter case.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"never through Thymeleaf preprocessing or as expression text ([ADR]...)\" \u2014 the cited ADR does not cover this claim",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then each behaves as it did before the filter existed\" \u2014 change history inside a requirement",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 1.0,
+      "doc_fit": 0.5,
+      "doc_writing": 1.0,
+      "maintainability": 0.75,
+      "test_quality": 0.25
     }
   },
   "run": "2026-10-30-vets-specialty-filter-r2",

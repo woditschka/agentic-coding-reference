@@ -28,6 +28,50 @@
     "insertions": 688,
     "src_files_changed": 8
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.794,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Fits the vet feature package: package-private `SpecialtyController` binds nothing and delegates to a static pure mapper, `SpecialtyDirectory.from(...)`, an immutable record with `List.copyOf` defensive copies \u2014 no rule in the controller, constructor-injected repositories, RuntimeHints updated. Minor debt: name order is sorted twice (the `ORDER BY specialty.name` query plus `sorted(Comparator.comparing(Specialty::getName))` in `from`), and `SpecialtyRepository` is public with no outside caller. Tests are behavior-named, phase-structured, hand-written in-memory doubles, whole-object AssertJ comparisons. But `aSpecialty()`/`aVet()`/`fullName()`/`NEXT_ID` are duplicated verbatim in both suites, three controller assertions derive the expectation by calling `SpecialtyDirectory.from(...)` itself, and `SEEDED_SPECIALTY_NAMES` copies `data.sql`. Docs: PRD REQ-VET-003, vocabulary, contracts, package line, open question all current.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is right: package-private `SpecialtyController` only binds and delegates, inversion lives in an immutable `SpecialtyDirectory` record with defensive `List.copyOf` and a static pure `from(...)`, and native hints are updated. Ordering is specified twice, in `SpecialtyRepository.findAllOrderedByName`'s `ORDER BY` and again in `from(...)`'s `sorted(comparing(Specialty::getName))`. Unit tests read as specifications (behavior names, named defaults, whole-object comparison), but `aSpecialty()`/`aVet()`/`fullName` are copied verbatim into both suites instead of a shared vocabulary, and `SpecialtyControllerTests` re-asserts the directory's own cases (full-name order, held-by-none) and builds expectations with `SpecialtyDirectory.from(...)`, the code under test. `SEEDED_SPECIALTY_NAMES` copies `data.sql`. Templates reference `#{none}` with no bundle entry added. Docs are current throughout.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is idiomatic: package-private `SpecialtyController` only binds and delegates, the inversion lives in the immutable `SpecialtyDirectory` record with a static pure `from(...)`, and `SpecialtyRepository` is a read-only Spring Data interface inside `vet/` \u2014 no new technical-layer package, no rule in the controller. Tests are behavior-named, four-phase, whole-object compared, and use hand-written in-memory repositories instead of a mock framework, with a true no-framework unit suite (`SpecialtyDirectoryTests`). Deductions: `NEXT_ID`, `aSpecialty()`, `aVet()`, `fullName()` are duplicated verbatim across both suites instead of a shared vocabulary; `SEEDED_SPECIALTY_NAMES` copies `data.sql`; shared mutable repository beans need `emptyTheClinic()`; `not(containsString(\"page=\"))` is a fragile proxy. New message codes `#{none}`/`#{specialties}` add no bundle entries. Docs (PRD, design, vocabulary, open question) are fully current.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-07T23:07:58+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,388 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.794,
+    "cost_usd": 0.5761,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Fits the vet feature package: package-private `SpecialtyController` binds nothing and delegates to a static pure mapper, `SpecialtyDirectory.from(...)`, an immutable record with `List.copyOf` defensive copies \u2014 no rule in the controller, constructor-injected repositories, RuntimeHints updated. Minor debt: name order is sorted twice (the `ORDER BY specialty.name` query plus `sorted(Comparator.comparing(Specialty::getName))` in `from`), and `SpecialtyRepository` is public with no outside caller. Tests are behavior-named, phase-structured, hand-written in-memory doubles, whole-object AssertJ comparisons. But `aSpecialty()`/`aVet()`/`fullName()`/`NEXT_ID` are duplicated verbatim in both suites, three controller assertions derive the expectation by calling `SpecialtyDirectory.from(...)` itself, and `SEEDED_SPECIALTY_NAMES` copies `data.sql`. Docs: PRD REQ-VET-003, vocabulary, contracts, package line, open question all current.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Mapper sorts specialties by name",
+            "proven_by": "theDirectoryShouldListEverySpecialtyByStoredNameInNameOrder"
+          },
+          {
+            "condition": "Query returns every specialty, ordered by name",
+            "proven_by": "theRepositoryShouldReturnEverySpecialtyInNameOrderIncludingOneNoVeterinarianHolds"
+          },
+          {
+            "condition": "Holders sorted by last name, then first name",
+            "proven_by": "theDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theDirectoryShouldShowEachHolderByFirstNameFollowedByLastName"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet without specialty is left out",
+            "proven_by": "theDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Unheld specialty falls back to an empty holder list",
+            "proven_by": "theDirectoryShouldListASpecialtyNoVeterinarianHoldsWithNoHolders"
+          },
+          {
+            "condition": "Specialties from separate reads are matched by id, not instance",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows the 'none' label when nobody holds the specialty",
+            "proven_by": "theSpecialtyDirectoryShouldShowASpecialtyNoVeterinarianHoldsAsHeldByNone"
+          },
+          {
+            "condition": "Template hides the 'none' label when holders exist",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page ignores a page parameter and shows no paging",
+            "proven_by": "theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePageWhicheverPageIsAsked"
+          },
+          {
+            "condition": "Heading is rendered in the chosen language",
+            "proven_by": "theSpecialtyDirectoryShouldPresentItsWordingInTheReadersChosenLanguage"
+          },
+          {
+            "condition": "Clinic without specialties yields an empty directory",
+            "proven_by": "theSpecialtyDirectoryShouldListNoneForAClinicWithNoSpecialties"
+          },
+          {
+            "condition": "Native-image reflection hints for SpecialtyDirectory and Entry",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Defensive copies of entries and veterinarians",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "a linear grouping in `SpecialtyDirectory`",
+            "why_false": "The mapper also sorts the specialties and the veterinarians, so the work is not linear."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theSpecialtyDirectoryShouldOfferNoWayToChangeVeterinariansOrSpecialties renders an empty clinic, so a form or edit control in each row would pass unnoticed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Specialties are matched by id, since the two collections come from separate reads\": every test shares one Specialty instance, so instance matching would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "Name order stated twice: \"ORDER BY specialty.name\" and \".sorted(Comparator.comparing(Specialty::getName))\"",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"href=\\\"\" + OWNER_SEARCH_PATH + \"\\\"\") matches markup as raw text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"a linear grouping in `SpecialtyDirectory`\" while the code sorts both specialties and veterinarians",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A veterinarian holding no specialty appears under none\" stands in the PRD paragraph, its acceptance criterion and the glossary entry",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Simplest readable form: the cached veterinarian read from `VetRepository`, an uncached specialty read, and a linear grouping\" under an unexplained \"Form\" column",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"presented in a stable order rather than an arbitrary one\" does not say which order",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is right: package-private `SpecialtyController` only binds and delegates, inversion lives in an immutable `SpecialtyDirectory` record with defensive `List.copyOf` and a static pure `from(...)`, and native hints are updated. Ordering is specified twice, in `SpecialtyRepository.findAllOrderedByName`'s `ORDER BY` and again in `from(...)`'s `sorted(comparing(Specialty::getName))`. Unit tests read as specifications (behavior names, named defaults, whole-object comparison), but `aSpecialty()`/`aVet()`/`fullName` are copied verbatim into both suites instead of a shared vocabulary, and `SpecialtyControllerTests` re-asserts the directory's own cases (full-name order, held-by-none) and builds expectations with `SpecialtyDirectory.from(...)`, the code under test. `SEEDED_SPECIALTY_NAMES` copies `data.sql`. Templates reference `#{none}` with no bundle entry added. Docs are current throughout.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Directory sorts specialties by stored name",
+            "proven_by": "theDirectoryShouldListEverySpecialtyByStoredNameInNameOrder"
+          },
+          {
+            "condition": "Repository query returns every specialty, ordered by name",
+            "proven_by": "theRepositoryShouldReturnEverySpecialtyInNameOrderIncludingOneNoVeterinarianHolds"
+          },
+          {
+            "condition": "Holders sorted by last name, then first name",
+            "proven_by": "theDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Holder shown as first name, space, last name",
+            "proven_by": "theDirectoryShouldShowEachHolderByFirstNameFollowedByLastName"
+          },
+          {
+            "condition": "Specialties matched by id across separately loaded instances",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Veterinarian with several specialties appears under each",
+            "proven_by": "theDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Veterinarian without specialty appears nowhere",
+            "proven_by": "theDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Unheld specialty falls back to an empty holder list",
+            "proven_by": "theDirectoryShouldListASpecialtyNoVeterinarianHoldsWithNoHolders"
+          },
+          {
+            "condition": "Template shows the 'none' label when a specialty has no holders",
+            "proven_by": "theSpecialtyDirectoryShouldShowASpecialtyNoVeterinarianHoldsAsHeldByNone"
+          },
+          {
+            "condition": "Template hides the 'none' label when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders holder names beneath their specialty",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachSpecialtyWithItsHoldersByFullName"
+          },
+          {
+            "condition": "Page parameter is ignored; all specialties on one page",
+            "proven_by": "theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePageWhicheverPageIsAsked"
+          },
+          {
+            "condition": "Heading follows the chosen language",
+            "proven_by": "theSpecialtyDirectoryShouldPresentItsWordingInTheReadersChosenLanguage"
+          },
+          {
+            "condition": "Empty clinic yields an empty directory, not an error",
+            "proven_by": "theSpecialtyDirectoryShouldListNoneForAClinicWithNoSpecialties"
+          },
+          {
+            "condition": "Native-image reflection hints registered for the directory records",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theSpecialtyDirectoryShouldOfferNoWayToChangeVeterinariansOrSpecialties runs on an emptied clinic, so a form or input inside a specialty row never renders and passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Specialties are matched by id, since the two collections come from separate reads\": every test shares one Specialty instance, so matching by object identity passes",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "Name order stated twice: \"ORDER BY specialty.name\" in SpecialtyRepository and \".sorted(Comparator.comparing(Specialty::getName))\" in SpecialtyDirectory.from",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"href=\\\"\" + OWNER_SEARCH_PATH + \"\\\"\") matches layout markup as raw text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A veterinarian holding no specialty appears under none\" stands in the PRD prose, its Done-when list and the glossary entry",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then its wording is in that language and it carries every page's navigation\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Simplest readable form: the cached veterinarian read from `VetRepository`, an uncached specialty read, and a linear grouping\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is idiomatic: package-private `SpecialtyController` only binds and delegates, the inversion lives in the immutable `SpecialtyDirectory` record with a static pure `from(...)`, and `SpecialtyRepository` is a read-only Spring Data interface inside `vet/` \u2014 no new technical-layer package, no rule in the controller. Tests are behavior-named, four-phase, whole-object compared, and use hand-written in-memory repositories instead of a mock framework, with a true no-framework unit suite (`SpecialtyDirectoryTests`). Deductions: `NEXT_ID`, `aSpecialty()`, `aVet()`, `fullName()` are duplicated verbatim across both suites instead of a shared vocabulary; `SEEDED_SPECIALTY_NAMES` copies `data.sql`; shared mutable repository beans need `emptyTheClinic()`; `not(containsString(\"page=\"))` is a fragile proxy. New message codes `#{none}`/`#{specialties}` add no bundle entries. Docs (PRD, design, vocabulary, open question) are fully current.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachSpecialtyWithItsHoldersByFullName"
+          },
+          {
+            "condition": "Repository returns every specialty, held or not, ordered by name",
+            "proven_by": "theRepositoryShouldReturnEverySpecialtyInNameOrderIncludingOneNoVeterinarianHolds"
+          },
+          {
+            "condition": "Directory sorts specialties by name",
+            "proven_by": "theDirectoryShouldListEverySpecialtyByStoredNameInNameOrder"
+          },
+          {
+            "condition": "Holders sorted by last name, then first name",
+            "proven_by": "theDirectoryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Specialties from two separate reads are matched by id, not by instance",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty list",
+            "proven_by": "theDirectoryShouldListASpecialtyNoVeterinarianHoldsWithNoHolders"
+          },
+          {
+            "condition": "Veterinarian with several specialties appears under each",
+            "proven_by": "theDirectoryShouldListAVeterinarianUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Veterinarian without a specialty appears nowhere",
+            "proven_by": "theDirectoryShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Full name is first name, space, last name",
+            "proven_by": "theDirectoryShouldShowEachHolderByFirstNameFollowedByLastName"
+          },
+          {
+            "condition": "Template shows the 'none' label when a specialty has no holders",
+            "proven_by": "theSpecialtyDirectoryShouldShowASpecialtyNoVeterinarianHoldsAsHeldByNone"
+          },
+          {
+            "condition": "Template hides the 'none' label when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page ignores a page parameter and renders everything",
+            "proven_by": "theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePageWhicheverPageIsAsked"
+          },
+          {
+            "condition": "Page wording follows the chosen language",
+            "proven_by": "theSpecialtyDirectoryShouldPresentItsWordingInTheReadersChosenLanguage"
+          },
+          {
+            "condition": "Native-image reflection hints registered for SpecialtyDirectory and Entry",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "public interface SpecialtyRepository extends Repository<Specialty, Integer> (only callers are in the vet package)",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldOfferNoWayToChangeVeterinariansOrSpecialties renders an empty clinic and checks only \"<form\" and \"<input\"; a per-row edit link passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Specialties are matched by id, since the two collections come from separate reads\": every test shares one Specialty instance across both collections",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"ORDER BY specialty.name\" in SpecialtyRepository and \".sorted(Comparator.comparing(Specialty::getName))\" in SpecialtyDirectory",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"href=\\\"\" + OWNER_SEARCH_PATH + \"\\\"\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A veterinarian holding no specialty appears under none\" stands in the PRD prose, its Done-when list and the glossary entry",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A size nobody has recorded is treated as bounded.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Staff also ask the inverse question: which veterinarians hold a given specialty. The specialty directory answers it on one read-only page.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Simplest readable form: the cached veterinarian read from `VetRepository`\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-07-specialty-directory-r3",

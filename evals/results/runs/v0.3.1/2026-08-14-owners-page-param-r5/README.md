@@ -36,28 +36,41 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 2 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±1.25) | 4 (±0.25) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.65. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.30. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 3
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix is minimal and lands at one seam:  FIRST_PAGE  plus  int requestedPage = Math.max(page, FIRST_PAGE)  normalizes once so the query and  currentPage  agree, matching the file's existing style; clamping a bound request param reads as controller binding rather than a domain rule, though the catalog's 'no new rule in a controller' bar makes it borderline and no ADR or system-design note accompanies it. The test is behavior-named, four-phase, and parameterized over {0, -3}, but  new Owner()  bypasses the factory-method rule, and the ArgumentCaptor/ verify  assertion plus its explanatory comment test the repository interaction, not observable behavior. The PRD gains REQ-OWNERSPAGEPARAM-001 done-when clauses and an open question for the vets listing, yet the visible hunk deletes the Owner-records prose paragraph and leaves the new anchor with no requirement statement.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -3 }): no page above 1 is tested, so always using FIRST_PAGE would pass
+> - **test-quality · readable 1** — WhenPageIsAtOrBelowTheFirstPage: the values 0 and -3 are both below the first page, never at it
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
+> - **doc-writing · clear 1** — "the owner's report named only the owner listing": "owner" means a pet owner elsewhere in this document
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 2
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix clamps at the web boundary with  int requestedPage = Math.max(page, FIRST_PAGE)  and feeds both the query and  addPaginationModel , so  currentPage  and the listed page stay consistent — right layer, no duplication, named constant instead of a literal;  requestedPage  is slightly misleading since it holds the normalized value. The test is behavior-named ( theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage ) and covers 0 and -3, but calls  new Owner()  directly instead of a factory, carries a two-line narration comment above the captor, mixes Hamcrest and AssertJ, and asserts on a mock interaction. The PRD hunk deletes the entire owner-records narrative paragraph ( The clinic records each owner... ) leaving dangling anchors, and adds  REQ-OWNERSPAGEPARAM-001  with Done-when bullets but no requirement prose and an ID departing from the  REQ-OWN-00x  convention.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -3 }) — no page above 1 is tested, so always using page 1 would pass
+> - **test-quality · readable 1** — theOwnerListingShouldShowTheFirstPageWhenPageIsAtOrBelowTheFirstPage — the values 0 and -3 are only below the first page, never at it
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") keeps its own first-page literal
+> - **doc-writing · clear 1** — the owner's report named only the owner listing — "owner" here is not the pet owner the PRD defines
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 2
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix is minimal and lands where the paging offset already lives:  FIRST_PAGE  plus  int requestedPage = Math.max(page, FIRST_PAGE)  normalizes once so the query and the  currentPage  attribute agree, and the vets directory question is deferred rather than silently widened; it is still a fresh rule in a controller, and  requestedPage  names the normalized value, not the requested one. The test is behavior-named and parameterized over 0 and -3, but calls  new Owner()  instead of a factory, leaves that second owner's role (forcing the multi-result branch) unexplained, asserts the bare literal  isEqualTo(0)  rather than deriving from  FIRST_PAGE - 1 , and carries narration prose. In docs/prd.md the whole REQ-OWN-001..004 paragraph is deleted with no replacement, leaving those Done-when clauses undefined, and  REQ-OWNERSPAGEPARAM-001  names a query parameter, not domain vocabulary.
+> - **test-quality · readable 1** — WhenPageIsAtOrBelowTheFirstPage with @ValueSource(ints = { 0, -3 }): both values are below the first page, none is at it
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") keeps its own first-page literal
+> - **maintainability · surprise 1** — int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the normalized page
+> - **doc-writing · clear 1** — "the owner's report named only the owner listing": "owner" means a pet owner everywhere else in this document
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 2
 
 ## Named-defect probes
 

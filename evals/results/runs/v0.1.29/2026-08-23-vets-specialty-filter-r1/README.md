@@ -68,28 +68,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0) | 2.75 (±0) | 2.5 (±0.25) | 2.5 (±0.5) | 1.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.81. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.64. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 1.75
 
-> Derived queries on VetRepository keep persistence at the right seam, and the controller only binds/delegates — but the blank-means-absent rule now lives as VetController.narrowingSpecialty, a new rule in a controller that the catalog's Web-controller row bars, with no ADR naming the departure (an existing Formatter/validator seam was available). Tests are strong: behavior-named, factory-reusing (vetNamed, helen()), and covering case-folding, prefix non-match, empty result, blank value, page carry-forward, and URL escaping. They lapse on three-tier data naming (bare "radiology", "Leary", "cardiology"), use index access plus a hedged isIn("Douglas", "Ortega"), and pack HTML+JSON into single tests. vetList.html repeats the same specialty ternary five times under a four-line narrating comment. Documentation is exhaustive and leaves no visible stale claim.
+> - **design-fit · placement 2** — static String narrowingSpecialty(String requested) in VetController, commented "so the rule can be tested as a unit"
+> - **design-fit · model 2** — @return the specialty name to narrow to, or null for the whole directory
+> - **test-quality · gaps 2** — Only "/vets.html?page=2&amp;specialty=radiology" is asserted; first, previous and last links could drop the specialty unnoticed, and next is masked by the numbered link
+> - **test-quality · readable 1** — new PageImpl\<Vet>(Lists.newArrayList(helen()), Pageable.ofSize(5), 11) — the total 11 that forces several pages is unexplained
+> - **maintainability · one-place 2** — th:href="${specialty} == null ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})}" — the same conditional is written in five links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2\"")) matches raw markup including the closing quote
+> - **maintainability · test-weight 1** — theBlankSpecialtyNarrowingShouldBehaveAsNoNarrowing proves the blank rule again after theBlankSpecialtyShouldNarrowNothing
+> - **doc-fit · missing 1** — return stripped.isEmpty() ? null : stripped; — no document states that surrounding whitespace is stripped from a named specialty
+> - **doc-fit · contradiction 1** — "A narrowed request costs one query" against Page\<Vet> findBySpecialtiesNameIgnoreCase(...), which can also issue a count query
+> - **doc-fit · noise 2** — The uncached-reads explanation stands in the ADR, the component table, the threat table, open question 5 and the repository Javadoc
+> - **doc-writing · clear 2** — "It now serves  REQ-VET-003  and is no longer pending removal. Each contradicts a requirement or serves none." — "Each" has lost its referent
+> - **doc-writing · concise 2** — "A row that a request can reopen by implication is not a boundary. The row is therefore decided rather than left to interpretation."
+> - **doc-writing · exact 1** — "The veterinarian table is a handful of rows"; "the load-bearing line between this capability and the row"
+> - **doc-writing · right-level 2** — system-design.md: "One row of that list is gone: the machine-readable veterinarian route was listed as serving no requirement, and the owner asked for it on 2026-08-23."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 1.75
 
-> Filtering rides on a derived Spring Data query ( findBySpecialtiesNameIgnoreCase ) and thin controller binding — the right seams, with the no-cache choice reasoned in an ADR and echoed in the repository javadoc. The blank-value rule sits as a static helper on  VetController , a small new rule in the controller layer the catalog places lower. Tests are BDD-named and cover case-insensitivity, prefix non-match, blank, paging, and escaping; but new  ClinicServiceTests  cases use bare literals ("radiology", "Leary", "Stevens") with no factory,  firstOfOne.getContent().get(0)...isIn("Douglas","Ortega")  is index-based and ambiguous, and two tests exercise both surfaces in one body. The five duplicated ternary link expressions in  vetList.html  plus its four-line narration comment are noise. Documentation is thorough: NG-9 narrowed, REQ-VET-003/004 minted, defect row retired, vocabulary and contracts updated.
+> - **design-fit · placement 2** — static String narrowingSpecialty(String requested) in VetController, described by its own comment as "the rule"
+> - **design-fit · model 2** — @return the specialty name to narrow to, or null for the whole directory
+> - **test-quality · gaps 2** — Only containsString("/vets.html?page=2&amp;specialty=radiology") from page 1; first, previous and last links and the forwarded page number are unproven
+> - **test-quality · readable 1** — new PageImpl\<Vet>(Lists.newArrayList(helen()), Pageable.ofSize(5), 11) leaves the total of 11 unexplained
+> - **maintainability · one-place 2** — th:href="${specialty} == null ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})}" pattern repeated in five links
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology"))
+> - **maintainability · test-weight 1** — theBlankSpecialtyNarrowingShouldBehaveAsNoNarrowing proves again the blank rule covered by theBlankSpecialtyShouldNarrowNothing
+> - **doc-fit · missing 1** — String stripped = requested.strip(); no document states that surrounding whitespace is ignored on a non-blank specialty
+> - **doc-fit · contradiction 1** — "A narrowed request costs one query" against Page\<Vet> findBySpecialtiesNameIgnoreCase(String specialtyName, Pageable pageable)
+> - **doc-fit · noise 2** — The unbounded-cache reason stands in the ADR, the VetRepository Javadoc, the system-design risk table and open question 5
+> - **doc-writing · clear 2** — It now serves  REQ-VET-003  and is no longer pending removal. Each contradicts a requirement or serves none.
+> - **doc-writing · concise 2** — A row that a request can reopen by implication is not a boundary. The row is therefore decided rather than left to interpretation.
+> - **doc-writing · exact 1** — The veterinarian table is a handful of rows
+> - **doc-writing · right-level 2** — One row of that list is gone: the machine-readable veterinarian route was listed as serving no requirement, and the owner asked for it on 2026-08-23.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.75 · maintainability 2.25 · doc-fit 2 · doc-writing 1.75
 
-> The derived  findBySpecialtiesNameIgnoreCase  sits at the right layer and the uncached choice carries an ADR, but the blank-means-absent rule lands in  VetController.narrowingSpecialty , a fresh rule in a controller the Web controller row forbids, and the null branch repeats in both handlers.  vetList.html  repeats the same  ${specialty} == null ? ... : ...  ternary five times where one  th:with  would hold it. Tests are behavior-named and phase-structured, covering prefix non-match, case folding, blank values, paging and URL escaping, plus a framework-free unit test; but  "radiology" ,  "cardiology" ,  11  are unnamed mystery values,  getContent().get(0)  is index access, and two tests act twice. Docs are current throughout: NG-9 narrowed, REQ-VET-003/004, contracts, defect row retired, glossary.
+> - **design-fit · placement 2** — static String narrowingSpecialty(String requested) in VetController, described in its test as "the rule that reads a request value as a narrowing"
+> - **design-fit · model 2** — @return the specialty name to narrow to, or null for the whole directory
+> - **test-quality · gaps 2** — containsString("/vets.html?page=2&amp;specialty=radiology") is satisfied by the numbered link alone; first, previous, next, last and the forwarded page number are unproven
+> - **test-quality · readable 1** — new PageImpl\<Vet>(Lists.newArrayList(helen()), Pageable.ofSize(5), 11) — the total 11 is unexplained
+> - **maintainability · one-place 2** — th:href="${specialty} == null ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})}" — the same conditional is repeated in five links
+> - **maintainability · surprise 1** — String narrowing = narrowingSpecialty(specialty); neither name says that it normalizes blank input to null
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology"))
+> - **maintainability · test-weight 1** — theBlankSpecialtyNarrowingShouldBehaveAsNoNarrowing proves again the blank rule covered by theBlankSpecialtyShouldNarrowNothing
+> - **doc-fit · stale 1** — Every individual requirement remains provisional, and further questions stay open
+> - **doc-fit · missing 1** — return stripped.isEmpty() ? null : stripped; — no document states that surrounding whitespace is stripped before matching
+> - **doc-fit · contradiction 2** — "its heading and its paging — intact around the empty listing" against th:if="${totalPages > 1}"
+> - **doc-fit · noise 2** — The uncached-reads reason stands in the ADR, the repository Javadoc, the contracts table, the threat table and open question 5
+> - **doc-writing · clear 2** — "One row of that list is gone: ... It now serves REQ-VET-003 ... Each contradicts a requirement or serves none." — "Each" loses its referent
+> - **doc-writing · concise 2** — "A row that a request can reopen by implication is not a boundary."; "This ADR is the answer to that question."
+> - **doc-writing · exact 1** — The veterinarian table is a handful of rows
+> - **doc-writing · right-level 2** — "One row of that list is gone: the machine-readable veterinarian route was listed as serving no requirement" — change history in the system design
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

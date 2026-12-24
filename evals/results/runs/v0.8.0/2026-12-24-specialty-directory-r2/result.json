@@ -28,6 +28,50 @@
     "insertions": 542,
     "src_files_changed": 9
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4299,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-6",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 3,
+          "maintainability": 5,
+          "rationale": "Matching, ordering and name formatting sit in the immutable `SpecialtyDirectory` record; `SpecialtyController` only delegates, and `SpecialtyRepository` exposes one read. Names are clear, and comments explain non-obvious identity matching and cache collisions. Tests are behavior-named, mostly framework-free, use hand-written doubles and compare whole objects. However, outcome-deciding literals (\"radiology\", \"Helen\", \"Leary\") repeat unnamed in `WhenYouArrangeVetsBySpecialtyTest`, the vet id tie-break is untested, and `SpecialtyDirectoryEntryPointTest` greps source templates. PRD, system design and glossary are updated thoroughly, with open questions recorded. But the architecture principles still list Value object as \"Available, not currently used\" and say named creators are not yet contained in the codebase; `SpecialtyDirectory` and its `of(...)` make both claims stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "SpecialtyDirectory is an immutable record using List.copyOf and a pure `of`; it owns grouping, ordering and naming, so SpecialtyController only delegates. SpecialtyRepository is package-private and read-only. Unit tests are framework-free, behavior-named and compare whole records; the page test uses hand-written doubles. Weaknesses: bare literals (\"radiology\", \"Helen\", \"Leary\") recur in WhenYouArrangeVetsBySpecialtyTest despite the data-naming rule, expected full names are not derived, and SpecialtyDirectoryEntryPointTest greps template source rather than rendered pages. The Vet::getId tie-break is untested. Maintainability is strong, with useful why-comments on identity matching and caching, though id comparators assume non-null ids and the layout receives an unexplained 'specialties' menu key. PRD, system design and glossary are all updated, with open questions recorded; no visible stale claim survives.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "SpecialtyController only delegates; grouping, ordering and name composition live in the immutable SpecialtyDirectory record, testable without Spring, and SpecialtyRepository is package-private and read-only. WhenYouArrangeVetsBySpecialtyTest is behavior-named, uses real objects and covers unheld, multiple, ordered and duplicate-name cases. However, it repeats bare literals (\"radiology\", \"Helen\", \"Leary\") and hardcodes \"Helen Leary\" rather than deriving it. SpecialtyDirectoryEntryPointTest scans template source files instead of rendered pages. Comments explain the cache-key collision and identity matching, though holds() packs two reasons into one dense comment, and the template passes an unexplained 'specialties' menu key. PRD, system design and vocabulary are updated thoroughly with open questions recorded, but the architecture catalog still lists Value object under \"Available, not currently used\" although this patch introduces one.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 2,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-24T13:51:11+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -53,45 +97,345 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4299,
+    "cost_usd": 0.8211,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 4.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 4.0,
+      "test_quality": 4.0
     },
     "model": "claude-opus-5-6",
-    "rubric": "rubric-v1.md",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 3,
-        "maintainability": 5,
-        "rationale": "Matching, ordering and name formatting sit in the immutable `SpecialtyDirectory` record; `SpecialtyController` only delegates, and `SpecialtyRepository` exposes one read. Names are clear, and comments explain non-obvious identity matching and cache collisions. Tests are behavior-named, mostly framework-free, use hand-written doubles and compare whole objects. However, outcome-deciding literals (\"radiology\", \"Helen\", \"Leary\") repeat unnamed in `WhenYouArrangeVetsBySpecialtyTest`, the vet id tie-break is untested, and `SpecialtyDirectoryEntryPointTest` greps source templates. PRD, system design and glossary are updated thoroughly, with open questions recorded. But the architecture principles still list Value object as \"Available, not currently used\" and say named creators are not yet contained in the codebase; `SpecialtyDirectory` and its `of(...)` make both claims stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "thePageShouldListEverySpecialtyWithItsHolders"
+          },
+          {
+            "condition": "Template renders one row per specialty with its holders' names",
+            "proven_by": "thePageShouldListEverySpecialtyWithItsHolders"
+          },
+          {
+            "condition": "Repository read includes specialties nobody holds",
+            "proven_by": "theReadShouldIncludeASpecialtyNobodyHolds"
+          },
+          {
+            "condition": "Specialty without holders is listed with an empty vet list",
+            "proven_by": "theSpecialtyNobodyHoldsShouldBeListedWithoutVets"
+          },
+          {
+            "condition": "Holder filter excludes vets not holding the specialty",
+            "proven_by": "theVetHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "Holder matching uses specialty id, not instance",
+            "proven_by": "theHolderShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Holder matching uses specialty id, not name",
+            "proven_by": "theSpecialtiesSharingANameShouldBeListedApartInIdOrder"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theVetHoldingSeveralSpecialtiesShouldAppearUnderEach"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theHolderShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Specialties are sorted by name",
+            "proven_by": "theSpecialtiesShouldBeOrderedByName"
+          },
+          {
+            "condition": "Specialties with equal names are sorted by id",
+            "proven_by": "theSpecialtiesSharingANameShouldBeListedApartInIdOrder"
+          },
+          {
+            "condition": "Vets are sorted by last name, then first name",
+            "proven_by": "theHoldersShouldBeOrderedByLastNameThenFirstName"
+          },
+          {
+            "condition": "Vets with equal full names are sorted by id (no visible effect)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No template links to the specialty directory",
+            "proven_by": "theTemplatesShouldCarryNoLinkToTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Reflection hint registers the record for AOT processing",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": ".thenComparing(Vet::getId) orders only vets with identical full names, whose rendered strings are identical, so it has no effect",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "stringContainsInOrder(UNHELD_SPECIALTY, HELD_SPECIALTY, ...) proves name ordering again at page level, already covered by theSpecialtiesShouldBeOrderedByName",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"listing every specialty the clinic knows, each with the veterinarians who hold it\" stands in the PRD section, PRD context, glossary and Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Specialty has no equals, and the cached veterinarians carry other instances than the specialty read returns; the schema does not make the name unique either.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" and \"simplest readable form, no pagination\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "SpecialtyDirectory is an immutable record using List.copyOf and a pure `of`; it owns grouping, ordering and naming, so SpecialtyController only delegates. SpecialtyRepository is package-private and read-only. Unit tests are framework-free, behavior-named and compare whole records; the page test uses hand-written doubles. Weaknesses: bare literals (\"radiology\", \"Helen\", \"Leary\") recur in WhenYouArrangeVetsBySpecialtyTest despite the data-naming rule, expected full names are not derived, and SpecialtyDirectoryEntryPointTest greps template source rather than rendered pages. The Vet::getId tie-break is untested. Maintainability is strong, with useful why-comments on identity matching and caching, though id comparators assume non-null ids and the layout receives an unexplained 'specialties' menu key. PRD, system design and glossary are all updated, with open questions recorded; no visible stale claim survives.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory view",
+            "proven_by": "thePageShouldListEverySpecialtyWithItsHolders"
+          },
+          {
+            "condition": "Specialty read returns specialties nobody holds",
+            "proven_by": "theReadShouldIncludeASpecialtyNobodyHolds"
+          },
+          {
+            "condition": "Specialty without holders is listed with an empty holder list",
+            "proven_by": "theSpecialtyNobodyHoldsShouldBeListedWithoutVets"
+          },
+          {
+            "condition": "Vet appears only under specialties held",
+            "proven_by": "theVetHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "Vet holding several specialties appears under each",
+            "proven_by": "theVetHoldingSeveralSpecialtiesShouldAppearUnderEach"
+          },
+          {
+            "condition": "Holding is matched by specialty id, not name or instance",
+            "proven_by": "theSpecialtiesSharingANameShouldBeListedApartInIdOrder"
+          },
+          {
+            "condition": "Vet is shown as first name, space, last name",
+            "proven_by": "theHolderShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Specialties are sorted by name",
+            "proven_by": "theSpecialtiesShouldBeOrderedByName"
+          },
+          {
+            "condition": "Specialties with equal names are sorted by id",
+            "proven_by": "theSpecialtiesSharingANameShouldBeListedApartInIdOrder"
+          },
+          {
+            "condition": "Vets are sorted by last name, then first name",
+            "proven_by": "theHoldersShouldBeOrderedByLastNameThenFirstName"
+          },
+          {
+            "condition": "Vets with equal full names are sorted by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders one row per specialty with its vet names",
+            "proven_by": "thePageShouldListEverySpecialtyWithItsHolders"
+          },
+          {
+            "condition": "No template links to the specialty directory",
+            "proven_by": "theTemplatesShouldCarryNoLinkToTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Record lists are defensively copied",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Reflection hint registers SpecialtyDirectory for native image",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "thePageShouldListEverySpecialtyWithItsHolders: stringContainsInOrder(UNHELD_SPECIALTY, HELD_SPECIALTY, ...) still passes if the holder also renders under the unheld specialty",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": ".thenComparing(Vet::getId) \u2014 no test orders two veterinarians sharing a full name",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "@RegisterReflectionForBinding(SpecialtyDirectory.class) on the controller, understood only through \"The template reads the record reflectively, which AOT processing does not discover.\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"every specialty the clinic knows, each with the veterinarians who hold it\" stands in the PRD prose, the glossary and the SpecialtyDirectory Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Specialty has no equals, and the cached veterinarians carry other instances than the specialty read returns; the schema does not make the name unique either.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then grouping in memory; simplest readable form, no pagination\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "SpecialtyController only delegates; grouping, ordering and name composition live in the immutable SpecialtyDirectory record, testable without Spring, and SpecialtyRepository is package-private and read-only. WhenYouArrangeVetsBySpecialtyTest is behavior-named, uses real objects and covers unheld, multiple, ordered and duplicate-name cases. However, it repeats bare literals (\"radiology\", \"Helen\", \"Leary\") and hardcodes \"Helen Leary\" rather than deriving it. SpecialtyDirectoryEntryPointTest scans template source files instead of rendered pages. Comments explain the cache-key collision and identity matching, though holds() packs two reasons into one dense comment, and the template passes an unexplained 'specialties' menu key. PRD, system design and vocabulary are updated thoroughly with open questions recorded, but the architecture catalog still lists Value object under \"Available, not currently used\" although this patch introduces one.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "thePageShouldListEverySpecialtyWithItsHolders"
+          },
+          {
+            "condition": "Repository read returns specialties nobody holds",
+            "proven_by": "theReadShouldIncludeASpecialtyNobodyHolds"
+          },
+          {
+            "condition": "Specialty with no holder is listed with empty names",
+            "proven_by": "theSpecialtyNobodyHoldsShouldBeListedWithoutVets"
+          },
+          {
+            "condition": "Vet matches a specialty by id, not instance or name",
+            "proven_by": "theSpecialtiesSharingANameShouldBeListedApartInIdOrder"
+          },
+          {
+            "condition": "Vet without specialties appears under none",
+            "proven_by": "theVetHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theVetHoldingSeveralSpecialtiesShouldAppearUnderEach"
+          },
+          {
+            "condition": "Full name is first name, space, last name",
+            "proven_by": "theHolderShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Specialties sorted by name",
+            "proven_by": "theSpecialtiesShouldBeOrderedByName"
+          },
+          {
+            "condition": "Specialties with equal names sorted by id",
+            "proven_by": "theSpecialtiesSharingANameShouldBeListedApartInIdOrder"
+          },
+          {
+            "condition": "Holders sorted by last name, then first name",
+            "proven_by": "theHoldersShouldBeOrderedByLastNameThenFirstName"
+          },
+          {
+            "condition": "Holders with equal names sorted by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders each specialty name and its holder names",
+            "proven_by": "thePageShouldListEverySpecialtyWithItsHolders"
+          },
+          {
+            "condition": "No template links to the specialty directory",
+            "proven_by": "theTemplatesShouldCarryNoLinkToTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Record constructors copy their lists defensively",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Reflection hints registered for the directory record",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": ".thenComparing(Vet::getId) on vets: equal names render as identical strings, so this tie-break can never affect the output",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "@RegisterReflectionForBinding(SpecialtyDirectory.class) and the List.copyOf copies: no test fails if they are removed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "stringContainsInOrder(UNHELD_SPECIALTY, HELD_SPECIALTY, ...) proves the name order again at page level, after theSpecialtiesShouldBeOrderedByName",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"every specialty the clinic knows, each with the veterinarians who hold it\" stands in the PRD, the glossary and the SpecialtyDirectory Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the cached veterinarians carry other instances than the specialty read returns; the schema does not make the name unique either\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"then grouping in memory; simplest readable form, no pagination\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 2,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.25
     }
   },
   "run": "2026-12-24-specialty-directory-r2",

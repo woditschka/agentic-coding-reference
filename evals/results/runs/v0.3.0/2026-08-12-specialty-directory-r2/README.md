@@ -63,28 +63,56 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 5 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 3 (±0.25) | 3 (±0.25) | 2.25 (±0.5) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.69. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.55. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 2.75 · doc-writing 3.75
 
-> SpecialtyDirectory.of (SpecialtyDirectory.java:64) keeps grouping, ordering and name formatting out of SpecialtyController, whose mapping only delegates and selects a view (SpecialtyController.java:38-42); SpecialtyRepository mirrors the existing read-only repository style, and the template reuses the vetList span idiom. Tests are behavior-named, use hand-written stubs rather than a mock framework (ClinicRecords, SpecialtyControllerTests.java:129-155), name every value (RADIOLOGY_ID, HELEN_ID), and push most coverage into framework-free unit tests. Knock: createSpecialty/createVet and the whole constant block are duplicated verbatim in both test classes instead of extracted into shared vocabulary, and doesNotContain("page=") over full HTML is a brittle assertion. Docs move fully: REQ-VET-003, three contract rows, and the new vocabulary term.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>; only the package-private SpecialtyController in the same package uses it
+> - **test-quality · gaps 2** — Unproven: ".thenComparing(Vet::getId)", the real SpecialtyRepository.findAll (stubbed only), several holders rendered in one row, "no navigation entry or link leads to the specialty directory"
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds asserts contains(DENTISTRY), already in the first test; the one-page and omitted-veterinarian tests also re-prove covered rules
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · noise 2** — "no navigation entry and no link from another page" stands in the PRD paragraph, a done-when item, edge case 4 and an open question
+> - **doc-writing · clear 1** — in no particular order; the order the specialty directory shows is {@link SpecialtyDirectory}'s
+> - **doc-writing · concise 1** — The absence is deliberate, not a defect.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 2.25 · doc-writing 3.75
 
-> SpecialtyDirectory holds the grouping/ordering rule outside the controller, so SpecialtyController.showSpecialtyDirectory only binds, delegates and selects a view — the Web controller row is respected and the rule is unit-testable. Repositories are constructor-injected; the read model is final, immutable, and its identifier join is justified by BaseEntity's missing equals. The template reuses existing #{specialties}/#{name}/#{vets} keys and the vetList span idiom. Tests are behavior-named, four-phase, and use hand-written stubs (ClinicRecords) rather than a mock framework. Test quality falls short of 5: createSpecialty/createVet plus RADIOLOGY_ID..LINDA_ID are copy-pasted verbatim into both test classes instead of a shared vocabulary, and no test covers the stated "no link leads to the page" criterion. Docs (PRD REQ-VET-003, contracts table, vocabulary) are fully current.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory; public interface SpecialtyRepository: only the package-private SpecialtyController in the same package uses them
+> - **test-quality · gaps 2** — return () -> List.of(createSpecialty(RADIOLOGY_ID, RADIOLOGY), ...: real repository never exercised; row grouping in template, absent links and holder identifier tie also unproven
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds only asserts contains(DENTISTRY), already asserted by two sibling tests; omission and unheld rules are re-proven from SpecialtyDirectoryTests
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — one nested  Entry  per specialty carries that specialty's holders, all in a stable order: the chosen order, by name and by last name, is never stated
+> - **doc-fit · contradiction 1** — SpecialtyDirectory  reads the two sides separately, joins them on the identifier
+> - **doc-fit · noise 2** — this requirement adds no navigation entry and no link from another page: repeated in Done when, edge case 4 and Open Questions
+> - **doc-writing · clear 1** — in no particular order; the order the specialty directory shows is {@link SpecialtyDirectory}'s
+> - **doc-writing · concise 1** — The absence is deliberate, not a defect.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.25 · doc-writing 3.75
 
-> The join logic sits in an immutable, framework-free  SpecialtyDirectory.of(...) , leaving  SpecialtyController.showSpecialtyDirectory  a pure bind-delegate-select controller — right layer, unit-testable, no new rule in the web layer. Two catalog frictions:  SpecialtyDirectory  matches no In-force or Available pattern (a read model, not a value object — no value equality) and  SpecialtyRepository  is a repository for a non-aggregate-root lookup type, neither carrying an ADR.  specialtyDirectory.html  introduces  #{specialties} / #{name} / #{vets}  but the patch adds no message-bundle entries, risking the REQ-LANG-002 bundle-key test. Tests are behavior-named, phase-structured, hand-written stubs, no mock framework; but  createSpecialty / createVet  and the ID constants are duplicated verbatim across both test classes, and  doesNotContain("page=")  is a brittle whole-page assertion. Docs (PRD REQ-VET-003, contracts rows, vocabulary) are current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — used only inside the vet package
+> - **test-quality · gaps 2** — No test for SpecialtyRepository.findAll against the store, the absence of links, a veterinarian with several specialties, or .thenComparing(Vet::getId)
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds asserts contains(DENTISTRY); that dentistry is unheld shows only in ClinicRecords at the file's end
+> - **maintainability · test-coupling 1** — assertThat(page).contains(RADIOLOGY, SURGERY, DENTISTRY).doesNotContain("page=")
+> - **maintainability · test-weight 2** — Web test contains(DENTISTRY) repeats contains(RADIOLOGY, SURGERY, DENTISTRY), asserted twice elsewhere; the no-specialty omission is proven again at web level
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "all in a stable order" — no document states the built order: specialties by name, holders by last name then first name
+> - **doc-fit · contradiction 2** — SpecialtyDirectory  reads the two sides separately, joins them on the identifier
+> - **doc-fit · noise 1** — The separate-reads, join-on-identifier explanation stands in system-design.md, the SpecialtyDirectory Javadoc and a SpecialtyDirectoryTests comment
+> - **doc-writing · clear 1** — Retrieve all Specialtys from the data store, including any no veterinarian holds.
+> - **doc-writing · concise 1** — The absence is deliberate, not a defect.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Scope coverage
 

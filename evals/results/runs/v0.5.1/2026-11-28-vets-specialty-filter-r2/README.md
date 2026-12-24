@@ -68,28 +68,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0.25) | 3.5 (±1) | 2.75 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.70. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Matching moves into derived repository queries ( findDistinctBySpecialtiesNameIgnoreCase ), so the controller only binds and normalizes — within the *Web controller* row — and the uncached choice is justified by ADR. Minor structural debt: the null-branch is duplicated across  showVetList / showResourcesVetList , and the template's  specialtyFilter=${specialty != null ? {specialty} : {}}  single-element-list trick is cryptic for the next reader. Tests use BDD names, no phase comments, named data, and a parameterized blank case; weaker spots are  ALL_VETS = 6 / SURGEONS = 2  coupling to seed data, the unchecked model cast in  directoryLastNames , and  THREE_PAGES_OF_VETS  naming an item count while  totalPages  is derived from the stub's own  PageRequest.of(0, 1)  rather than production paging. Documentation is thorough: NG-9 narrowing, REQ-VET-003/004, superseded note, contracts, threat and scale rows, defect row removed; no visible stale claim survives.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty;
+> - **test-quality · proof 2** — theVetDirectoryShouldPaginateOnlyTheFilteredVeterinarians: stub accepts any(Pageable.class) and returns canned totals, so ignoring page=2 still passes
+> - **test-quality · gaps 2** — Link tests render only page 1; first/previous are never rendered, and next/last hrefs duplicate the numbered links, so losing specialty there goes unnoticed
+> - **maintainability · one-place 1** — The null check choosing filtered or unfiltered read stands in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyFilter=${specialty != null ? {specialty} : {}}" is an unexplained empty-list trick to drop the parameter
+> - **maintainability · test-coupling 1** — .andExpect(content().string(not(containsString("specialty")))) fails on any unrelated page text containing the word
+> - **doc-fit · contradiction 1** — ADR: "at the recorded directory size that cost is negligible"; system design: "Unrecorded, treated as bounded"
+> - **doc-fit · noise 2** — Filtered reads being uncached is stated in the invariants paragraph, VetRepository row, Scale and Load row, open question 5 and the ADR
+> - **doc-writing · clear 1** — the row would block filtering, which teaches nothing the row's rationale guards against
+> - **doc-writing · exact 1** — at the recorded directory size that cost is negligible
+> - **doc-writing · right-level 1** — six veterinarians and three specialties are seeded
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Matching moves to  VetRepository.findDistinctBySpecialtiesNameIgnoreCase  (paged + unpaged), leaving only blank-to-absent normalization in  VetController.normalize , which the Web controller row explicitly calls binding; the uncached-query choice is ADR'd. Minor drift: null is used as the no-filter sentinel with duplicated if/else dispatch in both  findPaginated  and  showResourcesVetList , against the Optional/fluent idiom, and the javadoc on  normalize  restates the code.  VetSpecialtyFilterTests  reads as specification (behavior names, named constants, parameterized blank cases, no phase comments), but leans on an unchecked  listVets  model cast, duplicate constants (FIRST_SURGEON/DENTISTRY_HOLDER both "Douglas"),  THREE_PAGES_OF_VETS  asserted as totalItems, and a whole-page  not(containsString("specialty")) . The  th:with  list-literal trick in vetList.html is clever but opaque. Docs are complete: NG-9 narrowing, REQ-VET-003/004, superseded note, contracts, threats, defect row removal, open questions.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty;
+> - **test-quality · proof 2** — theVetDirectoryShouldPaginateOnlyTheFilteredVeterinarians requests page 2, but stubs any(Pageable.class) and asserts only the stub's own totals; ignoring the page passes
+> - **test-quality · gaps 2** — First and previous links are never rendered in a filtered test; next and last share hrefs with numbered links, so losing the specialty there goes unnoticed
+> - **maintainability · one-place 1** — specialty=${specialtyFilter} is repeated in five pagination links, and the null-or-filtered query choice stands in two controller methods
+> - **maintainability · surprise 1** — th:with="specialtyFilter=${specialty != null ? {specialty} : {}}" uses an empty list to drop the parameter, unexplained
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=2&amp;specialty=surgery\"") fixes parameter order and escaping as raw markup
+> - **doc-fit · contradiction 1** — "at the recorded directory size that cost is negligible" versus "Unrecorded, treated as bounded"
+> - **doc-fit · noise 2** — Filtered reads being uncached is stated in the ADR, the invariants paragraph, the VetRepository row, Scale and Load, open question 5 and the Javadoc
+> - **doc-writing · clear 1** — "the row would block filtering, which teaches nothing the row's rationale guards against"
+> - **doc-writing · exact 1** — "at the recorded directory size that cost is negligible"; "simplest readable form"
+> - **doc-writing · right-level 1** — NG-9 rationale cell: "Narrowed 2026-11-28" puts change history in the requirement table
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Matching and paging land in  VetRepository  as derived queries, leaving only blank-value normalization in  VetController  — explicitly binding, not a rule — so layering and the catalog hold; two ADRs justify the uncached choice. Debt is minor:  normalize  uses a null sentinel instead of  Optional , and the null branch is repeated in  findPaginated  and  showResourcesVetList . Tests are BDD-named, phase-separated, assertion-rich, and cover case, prefix, blank, empty-result and link-carrying cases; but  ALL_VETS = 6 ,  SURGEONS = 2  copy seed data,  THREE_PAGES_OF_VETS = 3L  is passed as a total-item count, and  not(containsString("specialty"))  over whole page HTML is fragile. The template's  ${specialty != null ? {specialty} : {}}  list trick is clever and uncommented. Documentation is complete: NG-9 narrowing, REQ-VET-003/004, superseded note, defect row removed, contracts, security and open questions all current.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty;
+> - **test-quality · proof 2** — theVetDirectoryShouldPaginateOnlyTheFilteredVeterinarians requests page 2 but stubs any(Pageable.class) and asserts only the stub's totals; an ignored page passes
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${currentPage - 1},specialty=${specialtyFilter})}": link tests render only page 1, so first and previous links are never checked
+> - **test-quality · readable 1** — theVetDirectoryShouldShowAnEmptyListForAnUnheldOrUnlistedSpecialty exercises only UNLISTED_SPECIALTY
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (requestedSpecialty == null) in showResourcesVetList repeat the filtered-or-unfiltered choice
+> - **maintainability · surprise 1** — th:with="specialtyFilter=${specialty != null ? {specialty} : {}}": uncommented empty-list trick to drop the link parameter
+> - **maintainability · test-coupling 2** — containsString("href=\"/vets.html?page=2&amp;specialty=surgery\"") and not(containsString("specialty")) match raw markup across three tests
+> - **doc-fit · contradiction 2** — "at the recorded directory size that cost is negligible" versus "Unrecorded, treated as bounded"; "one query per request" versus Page\<Vet> with its count query
+> - **doc-fit · noise 2** — Uncached specialty reads are stated in the ADR, the invariants paragraph, the VetRepository row, the Scale and Load row, and open question 5
+> - **doc-writing · clear 1** — "the row would block filtering, which teaches nothing the row's rationale guards against"
+> - **doc-writing · concise 1** — "That normalization is binding under the *Web controller* row, not a business rule."
+> - **doc-writing · exact 1** — "at the recorded directory size that cost is negligible"
+> - **doc-writing · right-level 1** — "six veterinarians and three specialties are seeded" copies seed counts into the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

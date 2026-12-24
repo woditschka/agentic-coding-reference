@@ -180,6 +180,7 @@ A test is marked after repeated runs beside the others pass. A test that fails o
 |---|---|
 | `evals/run_eval.py` | Run version × task × repetition cells against the fixed system under test; persist one run folder per cell |
 | `evals/summarize.py` | Regenerate every derived view from the run folders and the operator notes; `--check` fails on drift |
+| `evals/judge_verdict.py` | Turn the blind judge's defect ratings into a score per facet, and refuse an incomplete answer |
 | `evals/java_patch.py` | Read a recorded Java patch by pattern: files, methods, request mappings, added tests and the counts of the fixture's testing rules |
 | `evals/progress.py` | Report a sweep while it runs: each cell on the bench's bar beside a recorded version, and what its ledger shows; writes nothing |
 | `evals/compare_tools.py` | Run one tagged version on every tool through the runners, only the cells still missing, then the judge and the pages; commits nothing |

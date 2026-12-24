@@ -68,28 +68,49 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.5) | 4 (±0.25) | 4 (±1) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.80. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.68. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 4 · doc-fit 3 · doc-writing 3.75
 
-> Matching lands in  VetRepository  as a derived query while  VetController.presentSpecialty  keeps only blank-to-absent binding, exactly what the Web controller row permits; the extracted  vets/pageLink  fragment removes five duplicated hrefs and replaces  __${i}__  preprocessing with encoded link parameters. Tests are BDD-named, four-phase, no narration, and cover whole-name, case, prefix, unheld, blank, and pagination classes at the layer owning each rule. But  ANY_PAGE_SIZE = 5  copies the production page size the principles name as hidden coupling, and is mistiered as  ANY_ ; the six-element  containsExactly  over regexed hrefs couples to link order.  presentSpecialty 's name reads as rendering and its Javadoc restates the code. Documentation is thorough: ADR, NG-9 narrowing, REQ-VET-003, withdrawn-id note, contracts, threat rows, and the retired defect row all move.
+> - **test-quality · proof 2** — theVetPageShouldPaginateTheNarrowedListOnly: containsEntry("totalPages", ONE_PAGE); two radiologists fit one page, so ignoring the page request still passes
+> - **test-quality · gaps 2** — arguments(UNHELD_SPECIALTY, List.of()) runs only on the repository; no test requests either endpoint with an unmatched specialty and checks HTTP 200
+> - **maintainability · surprise 1** — th:fragment="pageLink(target, label, titleKey, icon)" reads specialty implicitly from the model, not from its declared parameters
+> - **doc-fit · noise 2** — "Narrowed reads bypass the  vets  cache" also stands in the VetRepository row, the Limits bullet and the repository Javadoc
+> - **doc-writing · clear 1** — The narrowing is its derived query's predicate: whole name, ignoring case, each veterinarian once.
+> - **doc-writing · right-level 1** — Six veterinarians and three specialties seeded ... The page reads five at a time
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Matching lives in  VetRepository.findDistinctBySpecialtiesNameIgnoreCase , a derived query, while the controller only binds ( presentSpecialty  filtering blank text) and selects the response — no new rule in the web layer, and the vet feature package keeps its shape. The pagination link is factored into  vets/pageLink.html  rather than repeated five times. Tests are behavior-named and use real seeded data, with a proper decision table (whole/upper-case/prefix/unheld/'none') in  VetRepositoryIntegrationTests . Rough edges:  theVetPagePaginationLinksShouldCarryTheSpecialty  asserts six hrefs in exact template order via a regex, coupling the test to markup;  ANY_PAGE_SIZE = 5  copies the controller's  pageSize ; SURGERY/DOUGLAS/ORTEGA duplicate across both integration classes instead of shared vocabulary;  th:block  wrappers and  null, null  fragment arguments add template noise. Documentation is current throughout — ADR, NG-9, REQ-VET-003, superseded entry, contracts, threats, and the retired defect row.
+> - **test-quality · proof 1** — theVetPageShouldPaginateTheNarrowedListOnly: containsEntry("totalPages", ONE_PAGE) checks totals of a single-page result; no second narrowed page is ever read
+> - **test-quality · gaps 2** — UNHELD_SPECIALTY is tested only on the unpaged repository method; no endpoint test proves HTTP 200 with an empty list, nor case-insensitive or prefix matching on /vets.html
+> - **maintainability · surprise 1** — th:fragment="pageLink(target, label, titleKey, icon)" reads specialty implicitly from the model, takes positional nulls, and uses #{__${titleKey}__}
+> - **maintainability · test-coupling 1** — PAGINATION_LINK = Pattern.compile("href=\"(/vets\\.html\\?\[^\"\]*)\"") with containsExactly on six links in markup order
+> - **doc-fit · noise 1** — "a request-chosen Specialty value adds no entry"; repeated in "Narrowed reads bypass the  vets  cache", the VetRepository row and its Javadoc
+> - **doc-writing · clear 1** — "Database-side query joining the Specialty in the predicate only; each veterinarian keeps all its specialties. The page reads five at a time"
+> - **doc-writing · concise 1** — ADR Decision restates option 3: "Narrowing the veterinarian directory by an attribute the directory already shows is in scope."
+> - **doc-writing · right-level 1** — PRD criterion: "then every veterinarian is listed as before"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 3.5
 
-> Placement is right: matching lives in  VetRepository.findDistinctBySpecialtiesNameIgnoreCase , while  VetController.presentSpecialty  only treats a blank value as absent — binding, not a new controller rule — and the  vets/pageLink.html  fragment replaces the preprocessed  @{'/vets.html?page=__${i}__'}  concatenation with a real link expression. Tests read as specifications and the repository's parameterized table covers whole/case/prefix/unheld/"none" once each. Nits:  ANY_PAGE_SIZE = 5  mirrors the production page size the principles call hidden coupling;  theVetPagePaginationLinksShouldCarryTheSpecialty  asserts six regex-extracted hrefs in template order, so reordering links breaks it;  listedOnVetPage  reaches model internals behind  @SuppressWarnings("unchecked") ; the new file's static imports are unsorted. Docs leave nothing stale: ADR, NG-9, REQ-VET-003, superseded entry, contracts, threat rows, and the retired defect row all move.
+> - **test-quality · gaps 2** — Narrowed paging is tested only with totalPages ONE_PAGE or a stub accepting any(Pageable.class); no test reads page two or an empty HTML result
+> - **maintainability · surprise 1** — th:fragment="pageLink(target, label, titleKey, icon)" reads specialty from the ambient model, not from its parameters
+> - **doc-fit · noise 1** — "Narrowed reads bypass the  vets  cache" is also stated in the VetRepository row, the Limits bullet and the Javadoc
+> - **doc-writing · clear 1** — "The narrowing is its derived query's predicate: whole name, ignoring case, each veterinarian once."
+> - **doc-writing · concise 1** — "A narrowed list is never padded with veterinarians who do not hold the Specialty." repeats "only veterinarians holding it are listed"
+> - **doc-writing · right-level 1** — "The page reads five at a time; the machine-readable list reads whole" copies the page-size constant into the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

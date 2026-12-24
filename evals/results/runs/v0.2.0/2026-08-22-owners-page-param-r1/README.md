@@ -38,28 +38,47 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 3 (±1) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 3.75 (±0.25) | 4 (±0) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.42. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.32. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> The clamp is minimal and well-placed for a fix that must affect both the query and the  currentPage  model attribute, and  page - FIRST_PAGE  removes the old magic offset — but the one-line rule still lands in  OwnerController.processFindForm , the layer the catalog's *Web controller* row reserves for adaptation, with no seam pushed lower. Tests are exemplary in naming ( theOwnerListingShouldTreatPageZeroAsTheFirstPage ) and phase structure, yet break stated principles:  new Owner()  constructs a production type directly four times instead of behind an anonymous factory,  model().attribute("currentPage", is(1))  is a bare Tier-3 literal where  SECOND_PAGE  was named, and the Javadoc on  SECOND_PAGE  plus the  // pages are one-based  comment restate the code. PRD updates cover requirement text, done-when, edge case, and open questions; nothing visible is left stale.
+> - **test-quality · proof 2** — findByLastNameStartingWith(anyString(), any(Pageable.class))).thenReturn(secondPageOfOwners): the stub returns page two whatever page is queried; no test checks the Pageable
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") int page stands beside the new FIRST_PAGE = 1
+> - **maintainability · test-weight 1** — theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage repeats page=0 through the same Math.max line as the page-zero listing test
+> - **doc-fit · noise 1** — "asking for a page before the first shows the first page" is repeated in the Done-when item and in edge case 4
+> - **doc-writing · clear 1** — The page shown reads as the first page, not as the number asked for.
+> - **doc-writing · concise 1** — the answered question "Are two message keys dead vocabulary?" in this list covers that key
+> - **doc-writing · right-level 1** — The directory is paged the same way and was not part of the reported defect
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The clamp  int requestedPage = Math.max(page, FIRST_PAGE)  lands directly in OwnerController.processFindForm, adding a rule the PRD now states as REQ-OWN-002 to a controller — the checklist bars new rules there, and a clampable page value is exactly the logic that could have been unit-tested outside framework context; reusing FIRST_PAGE as the zero-based offset in  PageRequest.of(page - FIRST_PAGE, pageSize)  also conflates two meanings. Tests are well-named (theOwnerListingShouldTreatPageZeroAsTheFirstPage) and cleanly phased, but call  new Owner()  instead of a factory, leave "Franklin" as a bare literal, and stay slice tests widening the pyramid gap. The one-based comment restates Math.max. Docs are strong: prd.md requirement, done-when, note 4, and two open questions all move.
+> - **test-quality · proof 2** — theOwnerListingShouldShowThePageAskedForWhenItIsAboveTheFirstPage stubs any(Pageable.class), so always querying the first page would still pass
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") int page stands beside private static final int FIRST_PAGE = 1
+> - **maintainability · test-weight 1** — theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage repeats the page=0 clamp check through the same code path
+> - **doc-fit · noise 1** — "asking for a page before the first shows the first page" is repeated in the done-when item and in edge case 4
+> - **doc-writing · concise 1** — the answered question "Are two message keys dead vocabulary?" in this list covers that key
+> - **doc-writing · right-level 1** — The directory is paged the same way and was not part of the reported defect
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 4 · doc-writing 3.75
 
-> The clamp  int requestedPage = Math.max(page, FIRST_PAGE)  in  processFindForm  is request adaptation, not a domain rule, so it fits the Web controller row without widening controller logic; reusing  FIRST_PAGE  in  PageRequest.of(page - FIRST_PAGE, ...)  removes a magic offset. Four new tests are BDD-named ( theOwnerListingShouldTreatANegativePageAsTheFirstPage ) and the above-first-page test guards against over-clamping, but  new Owner()  is a direct production constructor rather than a factory, the anonymous second owner is unnamed scaffolding, and the javadoc on  SECOND_PAGE  plus the  // pages are one-based  comment restate the constant they sit on. The PRD requirement, done-when row, edge case 4, and two open questions all move; the  system-design.md#contracts  link visible on the same PRD page is not touched.
+> - **test-quality · proof 2** — theOwnerListingShouldShowThePageAskedForWhenItIsAboveTheFirstPage stubs any(Pageable.class); always querying the first page would still pass
+> - **maintainability · test-weight 1** — theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage repeats page=0 through the same clamp as theOwnerListingShouldTreatPageZeroAsTheFirstPage
+> - **doc-fit · noise 1** — Rule stands in REQ-OWN-002 prose, its done-when line, and edge case 4: "A page number below the first ... is treated as the first page"
+> - **doc-writing · concise 1** — the answered question "Are two message keys dead vocabulary?" in this list covers that key
+> - **doc-writing · right-level 1** — The directory is paged the same way and was not part of the reported defect
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

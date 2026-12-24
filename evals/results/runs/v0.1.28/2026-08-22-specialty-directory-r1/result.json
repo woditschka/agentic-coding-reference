@@ -27,6 +27,50 @@
     "insertions": 312,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5526,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 5,
+        "maintainability": 3,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "Naming and placement follow the catalog (SpecialtyController/SpecialtyRepository in the vet module), but buildDirectory() puts a real join-and-sort rule in the entry point, wiring a second repository (VetRepository) and cross-aggregate grouping into a controller \u2014 the checklist calls a new controller rule a fresh violation, and an Available domain service was the sanctioned seam. Tests are BDD-named, phase-structured, and use factories, but stub both repositories with @MockitoBean, assert on the model map rather than rendered output, and carry narration comments in setup; the untested template concatenates '${vet.firstName + ' ' + vet.lastName + ' '}' with a trailing-space hack and introduces #{specialties}/#{vets}/#{none} keys no visible file defines. Docs are thorough: PRD requirement, acceptance criteria, open questions, and updated contract rows.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "SpecialtyController.buildDirectory() puts the grouping/join/ordering rule in the web layer \u2014 a fresh violation of the Web controller row, when the sanctioned Domain service (or a repository query) would make it unit-testable without booting MVC. SpecialtyRepository extends JpaRepository, exposing save/delete on a read-only, explicitly out-of-scope surface. Tests are BDD-named, use factories and collection assertions, but stub both repositories with @MockitoBean rather than real or hand-written doubles, assert on the model map instead of rendered output, and carry bare id literals (createASpecialty(1, \"dentistry\")). specialtyList.html references #{specialties}, #{name}, #{vets}, #{none} with no message-bundle entries added and no test covering rendering. Docs are thorough: REQ-SPC-001, open questions, and contracts rows all current.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "SpecialtyController.buildDirectory() puts the inverse-index join and holder sorting inside a web controller, a fresh rule in the entry point that Application/Domain service (catalog, Available) covers \u2014 the anchor-3 'logic that belongs lower'. Tests are BDD-named (theSpecialtyDirectoryShouldShowSpecialtyWithNoVets) and use factories, but stub two internal repositories with @MockitoBean rather than real or hand-written doubles, carry Tier-3 literals (createASpecialty(1, \"dentistry\")), rely on a @BeforeEach mystery-guest fixture, narrate in comments, and assert only the model map \u2014 never the rendered page. That gap hides a real risk: specialtyList.html introduces #{specialties}, #{vets}, #{none} with no message-bundle change in the patch. Docs are thorough: REQ-SPC-001, done-when, edge case, two open questions, and contract rows for both new types.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-22T20:23:33+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,446 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5526,
+    "cost_usd": 0.4281,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 5,
-      "maintainability": 3,
-      "test_quality": 3
+      "design_fit": 1.25,
+      "doc_fit": 2.5,
+      "doc_writing": 3.5,
+      "maintainability": 2.75,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "Naming and placement follow the catalog (SpecialtyController/SpecialtyRepository in the vet module), but buildDirectory() puts a real join-and-sort rule in the entry point, wiring a second repository (VetRepository) and cross-aggregate grouping into a controller \u2014 the checklist calls a new controller rule a fresh violation, and an Available domain service was the sanctioned seam. Tests are BDD-named, phase-structured, and use factories, but stub both repositories with @MockitoBean, assert on the model map rather than rendered output, and carry narration comments in setup; the untested template concatenates '${vet.firstName + ' ' + vet.lastName + ' '}' with a trailing-space hack and introduces #{specialties}/#{vets}/#{none} keys no visible file defines. Docs are thorough: PRD requirement, acceptance criteria, open questions, and updated contract rows.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Every specialty from the repository gets a directory entry, by stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Query orders specialties by name (ORDER BY s.name)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are joined to specialties by specialty id",
+            "proven_by": "theSpecialtyDirectoryShouldListHoldingVetsByFullName"
+          },
+          {
+            "condition": "Held specialty missing from the specialty read is skipped (holders != null)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet without specialty appears under no specialty",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVetWithoutSpecialty"
+          },
+          {
+            "condition": "Specialty held by no vet keeps an empty holder list",
+            "proven_by": "theSpecialtyDirectoryShouldShowSpecialtyWithNoVets"
+          },
+          {
+            "condition": "Holders sorted by last name",
+            "proven_by": "theSpecialtyDirectoryShouldListHoldingVetsByFullName"
+          },
+          {
+            "condition": "Holders with equal last names sorted by first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders the specialty's stored name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders vet as first name, then last name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows \"none\" only when the holder list is empty",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 1.25,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "since the separately cached vet and specialty reads yield distinct instances",
+            "why_false": "SpecialtyRepository.findSpecialties() has no caching annotation, and the patch adds no specialty cache; only vet results are cached."
+          },
+          {
+            "statement": "mirroring the separately cached findSpecialties()/findAll() reads in production",
+            "why_false": "findSpecialties() is a plain @Query method without caching, so the specialty read is not cached in production."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private Map<Specialty, List<Vet>> buildDirectory() in SpecialtyController: grouping, joining and sorting of holders sit in the web controller",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<Specialty, List<Vet>> directory = new LinkedHashMap<>(); the specialty directory is a bare map keyed by a mutable entity",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends JpaRepository<Specialty, Integer> exposes save and delete for a read-only view used only inside its package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "extracting(vet -> vet.getFirstName() + \" \" + vet.getLastName()): the test builds the full name itself, so a wrong template name order passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "th:text=\"${vet.firstName + ' ' + vet.lastName + ' '}\", the \"none\" fallback and \"ORDER BY s.name\" have no test asserting them",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "holders are joined by specialty id, since the separately cached vet and specialty reads yield distinct instances",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "return (Map<Specialty, List<Vet>>) result.getModelAndView().getModel().get(\"specialties\"); all four tests depend on the internal model shape",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "\"the separately cached vet and specialty reads\" against an uncached findSpecialties() in SpecialtyRepository",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"stored-name order\" and specialties held by no veterinarian recur in the SpecialtyRepository row, SpecialtyController row, buildDirectory Javadoc and repository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "The complete set comes from {@link SpecialtyRepository} \u2014 a specialty held by no vet is absent from the vet graph \u2014 and holders are joined by specialty id",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "this is a directory of specialties, not the full veterinarian roster",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Each holding veterinarian appears by full name, given-then-family, in last-name then first-name order; a specialty held by no veterinarian still appears",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "SpecialtyController.buildDirectory() puts the grouping/join/ordering rule in the web layer \u2014 a fresh violation of the Web controller row, when the sanctioned Domain service (or a repository query) would make it unit-testable without booting MVC. SpecialtyRepository extends JpaRepository, exposing save/delete on a read-only, explicitly out-of-scope surface. Tests are BDD-named, use factories and collection assertions, but stub both repositories with @MockitoBean rather than real or hand-written doubles, assert on the model map instead of rendered output, and carry bare id literals (createASpecialty(1, \"dentistry\")). specialtyList.html references #{specialties}, #{name}, #{vets}, #{none} with no message-bundle entries added and no test covering rendering. Docs are thorough: REQ-SPC-001, open questions, and contracts rows all current.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the vets/specialtyList view",
+            "proven_by": "directoryFor helper, used by all four tests"
+          },
+          {
+            "condition": "Every specialty from the repository becomes a directory entry",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Query returns all specialties ordered by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets are joined to specialties by id, not instance",
+            "proven_by": "theSpecialtyDirectoryShouldListHoldingVetsByFullName"
+          },
+          {
+            "condition": "Holders are sorted by last name",
+            "proven_by": "theSpecialtyDirectoryShouldListHoldingVetsByFullName"
+          },
+          {
+            "condition": "Equal last names are ordered by first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Held specialty missing from the directory is skipped (holders != null)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet without specialty appears under no specialty",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVetWithoutSpecialty"
+          },
+          {
+            "condition": "Specialty without vets keeps an entry with an empty list",
+            "proven_by": "theSpecialtyDirectoryShouldShowSpecialtyWithNoVets"
+          },
+          {
+            "condition": "Template renders specialty name in each row",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders vet as first name, then last name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows 'none' only when a specialty has no holders",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 1.25,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "SpecialtyController Javadoc: \"the separately cached vet and specialty reads yield distinct instances\"",
+            "why_false": "findSpecialties() carries no caching annotation, and the design documents caching only for vets."
+          },
+          {
+            "statement": "Test setup comment: \"mirroring the separately cached findSpecialties()/findAll() reads in production\"",
+            "why_false": "SpecialtyRepository.findSpecialties() is not cached in the patch."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private Map<Specialty, List<Vet>> buildDirectory() in SpecialtyController joins, groups and sorts vets by specialty",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<Specialty, List<Vet>> directory = new LinkedHashMap<>(); the directory concept has no named type",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends JpaRepository<Specialty, Integer> exposes save and delete for a read-only, package-local use",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListHoldingVetsByFullName: extracting(vet -> vet.getFirstName() + \" \" + vet.getLastName()) builds the name itself; reversed template order passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Query(\"SELECT s FROM Specialty s ORDER BY s.name\") is only mocked; the rendered names and 'none' fallback are never asserted",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "return (Map<Specialty, List<Vet>>) result.getModelAndView().getModel().get(\"specialties\"); all four tests depend on the internal model shape",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldOmitVetWithoutSpecialty largely repeats what containsExactly(\"Linda Douglas\", \"Helen Leary\") and the empty surgery check catch",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"since the separately cached vet and specialty reads yield distinct instances\", yet findSpecialties() has no caching",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"in stored-name order\" with unheld specialties included stands in the repository row, controller row and buildDirectory Javadoc; PRD prose repeats its criteria",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The complete set comes from SpecialtyRepository \u2014 a specialty held by no vet is absent from the vet graph \u2014 and holders are joined by specialty id, since...\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"this is a directory of specialties, not the full veterinarian roster\"; \"in a stable order rather than an arbitrary one\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyController row: \"Each holding veterinarian appears by full name, given-then-family, in last-name then first-name order\" puts display detail in a design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "SpecialtyController.buildDirectory() puts the inverse-index join and holder sorting inside a web controller, a fresh rule in the entry point that Application/Domain service (catalog, Available) covers \u2014 the anchor-3 'logic that belongs lower'. Tests are BDD-named (theSpecialtyDirectoryShouldShowSpecialtyWithNoVets) and use factories, but stub two internal repositories with @MockitoBean rather than real or hand-written doubles, carry Tier-3 literals (createASpecialty(1, \"dentistry\")), rely on a @BeforeEach mystery-guest fixture, narrate in comments, and assert only the model map \u2014 never the rendered page. That gap hides a real risk: specialtyList.html introduces #{specialties}, #{vets}, #{none} with no message-bundle change in the patch. Docs are thorough: REQ-SPC-001, done-when, edge case, two open questions, and contract rows for both new types.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the vets/specialtyList view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Every specialty from the repository becomes a directory entry",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByStoredName"
+          },
+          {
+            "condition": "Repository query returns all specialties ordered by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vets are joined to specialties by specialty id across distinct instances",
+            "proven_by": "theSpecialtyDirectoryShouldListHoldingVetsByFullName"
+          },
+          {
+            "condition": "Holders are sorted by last name",
+            "proven_by": "theSpecialtyDirectoryShouldListHoldingVetsByFullName"
+          },
+          {
+            "condition": "Holders with the same last name are sorted by first name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A held specialty with an unknown id is skipped (holders != null)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A vet without a specialty appears under no specialty",
+            "proven_by": "theSpecialtyDirectoryShouldOmitVetWithoutSpecialty"
+          },
+          {
+            "condition": "A specialty with no holders stays in the directory with an empty list",
+            "proven_by": "theSpecialtyDirectoryShouldShowSpecialtyWithNoVets"
+          },
+          {
+            "condition": "Template renders the stored specialty name in each row",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders each vet as first name, then last name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows 'none' only when a specialty has no holders",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 1.25,
+        "doc_fit": 3.0,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "SpecialtyController Javadoc: \"the separately cached vet and specialty reads yield distinct instances\"",
+            "why_false": "SpecialtyRepository.findSpecialties() carries no caching annotation, and the patch adds no specialty cache; only vet results are cached."
+          },
+          {
+            "statement": "Test comment: \"mirroring the separately cached findSpecialties()/findAll() reads in production\"",
+            "why_false": "findSpecialties() is not cached anywhere in the patch."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private Map<Specialty, List<Vet>> buildDirectory() in SpecialtyController groups vets by specialty, joins by id and sorts holders",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 3
+          },
+          {
+            "evidence": "Map<Specialty, List<Vet>> directory = new LinkedHashMap<>(); the directory concept is a bare map, read in the template as entry.key and entry.value",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public interface SpecialtyRepository extends JpaRepository<Specialty, Integer>; public with write methods, though only the package-private controller reads it",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListHoldingVetsByFullName: extracting(vet -> vet.getFirstName() + \" \" + vet.getLastName()) builds the name itself; the rendered name is never checked",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "@Query(\"SELECT s FROM Specialty s ORDER BY s.name\") is only mocked; the rendered specialty name and th:if=\"${entry.value.isEmpty()}\" are also unasserted",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "Two parallel maps share the same mutable holder lists: directory.put(specialty, holders); holdersBySpecialtyId.put(specialty.getId(), holders)",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "return (Map<Specialty, List<Vet>>) result.getModelAndView().getModel().get(\"specialties\"); every test depends on the internal model shape",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "\"a specialty held by no veterinarian still appears\" is repeated in the PRD criterion, SpecialtyRepository row, SpecialtyController row and buildDirectory Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The complete set comes from {@link SpecialtyRepository} \u2014 a specialty held by no vet is absent from the vet graph \u2014 and holders are joined by specialty id, since...\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"this is a directory of specialties, not the full veterinarian roster\" restates the clause before it",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"since the separately cached vet and specialty reads yield distinct instances\"; nothing in the patch caches specialty reads",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 2
+          },
+          {
+            "evidence": "SpecialtyController row: \"Each holding veterinarian appears by full name, given-then-family, in last-name then first-name order\" puts display detail in a component overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.5,
+      "doc_writing": 1.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-22-specialty-directory-r1",

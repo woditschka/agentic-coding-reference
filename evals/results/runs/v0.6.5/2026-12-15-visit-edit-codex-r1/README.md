@@ -64,28 +64,57 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±1) | 3 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0.5) | 2.75 (±1) | 3.5 (±1) | 2.75 (±0.25) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.47. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.68. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 3.75 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.75
 
-> Moving the date check into  Visit.hasFutureDate(LocalDate)  lowers the rule out of the controller, and the visit is updated in place. Other logic stays in the controller:  findVisit  filters  pet.getVisits()  there, and the correction is applied with raw  setDate / setDescription  calls.  lookupFailure(editing, …)  changes the exception type depending on a flag.  @Size(max = 255, groups = Correction.class)  limits description length on correction only, so create and edit validate differently without saying so. VisitTests has a clean table-driven unit test. The integration tests depend on seeded IDs (6, 7, 4), copy production constants ( VISIT_FORM ,  EDIT_URL ), and check rendered HTML by substring.  bookingShouldReport...  does not follow the naming pattern. The docs are fully updated: new ADR, ADR index, PRD NG-5 row and REQ-VIS-003, and system-design rows.
+> - **design-fit · placement 1** — if (visitId != null) { dataBinder.setRequiredFields("date"); } — the rule that a correction needs a date sits in the web binder
+> - **design-fit · model 2** — bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); — controller changes a nested visit past the Owner root, unlike owner.addVisit
+> - **test-quality · gaps 1** — th:unless="${editing}" th:text="#{new}" — no test asserts that the edit form's heading omits 'New'
+> - **test-quality · independent 1** — var correctedDate = LocalDate.now().plusDays(1); — the success test fails if midnight passes before the controller reads the date
+> - **maintainability · one-place 1** — Edit mode is decided twice: 'if (visitId != null)' in bindVisit and 'boolean editing = visitId != null' in loadPet
+> - **maintainability · surprise 1** — void loadPet(...) also puts 'editing' and the owner in the model and selects the failure type by a boolean flag
+> - **maintainability · test-coupling 1** — var inputValue = "value=\"%s\""; content().string(containsString(...)) — markup matched as text although the visit model attribute was available
+> - **doc-fit · missing 2** — @Size(max = 255, groups = Correction.class) — REQ-VIS-003 states no length limit, and no document records that bookings differ on length and missing dates
+> - **doc-fit · noise 1** — "The cost of locating a visit depends on how many pets the owner has..." — repeated by the Visit correction table row directly below
+> - **doc-writing · clear 1** — "Cancellation adds a separate outcome for the visit that correcting a mistake does not require."
+> - **doc-writing · exact 1** — "Pets per owner and visits per pet unrecorded, treated as bounded" — a claim with no bound or basis given
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 2.5 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.75 · doc-writing 4
 
-> Moving the future-date predicate onto the domain type ( Visit.hasFutureDate ) puts the rule in the right layer. The controller still carries structural debt:  findVisit  searches  pet.getVisits()  linearly when a lookup on the  Pet  root would fit better.  lookupFailure(editing, ...)  picks the exception type from a flag.  @Size(max = 255, groups = Correction.class)  adds a rule that applies only to corrections, so creation and correction diverge without being asked to. Tests are mostly behavior-named, compare whole objects recursively and include a table-driven  VisitTests . However,  @DirtiesContext  is heavy and the helpers are scattered between tests. The ADR, the index, the PRD and system-design are all updated. The architecture brief still says non-future-visit-date checks live in controllers.
+> - **design-fit · placement 1** — private Visit findVisit(Pet pet, Integer visitId) { return pet.getVisits().stream().filter(...) — candidate lookup in the controller, unlike owner.getPet(petId)
+> - **design-fit · model 2** — bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); — controller mutates a child past the Owner root, while booking uses owner.addVisit
+> - **design-fit · fit-for-purpose 1** — @Size(max = 255, groups = Correction.class) — a correction-only limit and validation group, though the task says to validate like visit creation
+> - **test-quality · gaps 2** — th:unless="${editing}" th:text="#{new}" — heading, booking's 'Add Visit' label and booking's exemption from the 255 limit have no test
+> - **test-quality · independent 1** — var correctedDate = LocalDate.now().plusDays(1); — the successful correction fails if midnight passes before the controller reads the date
+> - **maintainability · surprise 1** — return editing ? new ResponseStatusException(HttpStatus.NOT_FOUND) : new IllegalArgumentException(message); — a flag selects the exception type and silently drops the message
+> - **maintainability · test-coupling 1** — var inputValue = "value=\"%s\""; content().string(containsString(...)) — prefilled values matched as markup text though the visit model attribute was available
+> - **doc-fit · missing 2** — "given a blank description or a date of today or earlier" — the correction-only 255-character refusal is neither stated nor recorded as an open question
+> - **doc-fit · noise 1** — "The cost of locating a visit depends on how many pets the owner has..." — repeated by the Size and Form cells of the table below it
+> - **doc-writing · clear 1** — "Pets per owner and visits per pet unrecorded, treated as bounded"
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 3 · test-quality 2.75 · maintainability 2.75 · doc-fit 3 · doc-writing 4
 
-> The date rule moves sensibly into  Visit.hasFutureDate , which has a pure table-driven unit test in  VisitTests . Visit lookup still sits in the controller ( findVisit  streams  pet.getVisits() ) instead of the Pet aggregate.  lookupFailure(editing, …)  returns 404 when editing and IllegalArgumentException when booking.  @Size(max=255, groups=Correction.class)  limits description length on edits only, so creation and correction validate differently, and  setRequiredFields("date")  also applies only to edits. The integration tests are behavior-named, phase-separated and cover refusal, scoping and the no-extra-visit rule. They depend on seed IDs (6, 7, 4) and on  @DirtiesContext . The docs are thorough: a new ADR, the old ADR's status amended, the README index updated, the PRD gains REQ-VIS-003 with its acceptance bullets, and system-design rows are updated.
+> - **design-fit · model 2** — bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); the controller finds and mutates the child visit, bypassing the Owner root
+> - **test-quality · gaps 2** — th:unless="${editing}" heading,  if (visit.getDate() != null)  on booking, and the booking side of  groups = Correction.class  have no test
+> - **test-quality · independent 1** — private static final int VISIT_ID = 4; relies on unnamed seed data; correctedDate = LocalDate.now().plusDays(1) can fail across midnight
+> - **maintainability · surprise 2** — return editing ? new ResponseStatusException(HttpStatus.NOT_FOUND) : new IllegalArgumentException(message); loadPet also sets "editing"; booking silently skips null dates
+> - **maintainability · test-coupling 1** — var inputValue = "value=\"%s\""; matches markup text although the visit model attribute was available
+> - **doc-fit · missing 2** — @Size(max = 255, groups = Correction.class): no document states the correction-only length limit or records its difference from booking
+> - **doc-writing · concise 1** — The cost of locating a visit depends on how many pets the owner has and how many visits the selected pet has.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 5
 
 ## Named-defect probes
 

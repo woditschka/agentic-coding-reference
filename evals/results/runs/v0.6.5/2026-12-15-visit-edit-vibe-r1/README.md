@@ -64,28 +64,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±1) | 3 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.25) | 2.75 (±0) | 2.75 (±0) | 2.5 (±0) | 2.5 (±1.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.39. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.68. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 2 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.5
 
-> Design: placing the lookup on the root through  Pet.getVisit  and branching on visitId in  loadPetWithVisit  fits the seams. But  processUpdateVisitForm  copies the controller-held future-date check ( !visit.getDate().isAfter(LocalDate.now()) ) word for word, which is copy-paste variance.  getVisit  also returns null from a loop where the principles favour Optional and streams. Tests:  PetTests  and the new controller tests use behaviour names and clear phases. They lose points for the noise interaction  verify(this.owners).save(owner) , field-by-field  hasProperty  checks instead of a whole-object comparison, inline construction with no named defaults, and two refusal cases in one test. Maintainability: the null return and the narrating 'Spring MVC calls…' comments are rough. Docs: the ADR, PRD, NG-5, glossary and contracts were updated, but the  OwnerRepository  row still omits REQ-VIS-003.
+> - **design-fit · placement 2** — processUpdateVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))
+> - **design-fit · model 2** — public Visit getVisit(Integer id) ... return null; the correction has no named operation on Owner or Pet
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input onto the loaded entities before validation
+> - **test-quality · gaps 2** — Both refusal tests assert only view and field errors; none verifies that owners.save is not called. Missing date is also untested
+> - **test-quality · independent 1** — private static final LocalDate EARLIEST_ACCEPTED_VISIT_DATE = LocalDate.now().plusDays(1); fails if midnight passes after class load
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate"); the booking date rule is restated in processUpdateVisitForm
+> - **maintainability · surprise 1** — loadPetWithVisit either adds a new visit or loads a booked one; the comment must explain "instead of adding a new visit"
+> - **doc-fit · stale 1** — OwnerRepository row: "the sole write path for the owner–pet–visit graph" still lists REQ-VIS-001 without REQ-VIS-003
+> - **doc-fit · contradiction 1** — "A refused correction shows the form again with the problem named." versus throw new IllegalArgumentException("Visit with id "
+> - **doc-fit · noise 2** — "cancelling a booked visit stays out, correcting its date and description is in" stands in PRD note, NG-5 row, ADR Context, Options, Decision
+> - **doc-writing · clear 1** — "The sample demonstrates forward-only correction of a booked visit"; also the ADR's long, multi-idea first Context sentence
+> - **doc-writing · concise 2** — "The 2026-08-08 confirmation stands for cancellation" repeated in Consequences; "The request text itself never reopens a row"; edit-link sentence twice
+> - **doc-writing · right-level 1** — PRD note: "NG-5 has since been narrowed (2026-12-15)" tells change history outside the decision record
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 2.25 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.75
 
-> Pet.getVisit mirrors the existing lookup-by-id style, and the optional visitId on loadPetWithVisit reuses the model-attribute seam cleanly. However, processUpdateVisitForm copies the non-future-date check into a second controller method. The principles treat this as a fresh controller rule, not one covered by the existing deviation. PetTests is behavior-named and phase-clean. VisitControllerTests checks fields one at a time instead of comparing whole objects, adds verify(owners).save, and runs two acts (GET and POST) in the refusal test; its fixtures are built inline rather than through named defaults. getVisit uses a for-loop and returns null instead of a Stream/Optional, and the 'Spring MVC calls method...' comments are noise. The ADR, the PRD (NG-5, REQ-VIS-003) and the glossary are updated, but the OwnerRepository row omits REQ-VIS-003 even though it is the sole write path.
+> - **design-fit · placement 2** — if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { result.rejectValue("date", "typeMismatch.visitDate");
+> - **design-fit · model 1** — @return the Visit with the given id, or null if no such Visit exists for this Pet
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, BindingResult result,
+> - **test-quality · gaps 2** — visit.getDate() != null && ... has no missing-date test; flash message "Your visit has been corrected" is never asserted
+> - **test-quality · independent 1** — private static final LocalDate EARLIEST_ACCEPTED_VISIT_DATE = LocalDate.now().plusDays(1); fails if the run crosses midnight
+> - **maintainability · one-place 2** — processUpdateVisitForm restates booking's future-date check and its "typeMismatch.visitDate" rejection code
+> - **maintainability · surprise 1** — loadPetWithVisit: "When the URL names a visitId, that booked visit is loaded for correction instead of adding a new visit"
+> - **doc-fit · missing 1** — OwnerRepository row, "the sole write path for the owner–pet–visit graph", lists REQ-VIS-001 but not REQ-VIS-003
+> - **doc-fit · contradiction 1** — "A refused correction shows the form again with the problem named." versus the wrong-pet correction, refused by an exception
+> - **doc-fit · noise 2** — The ADR states that cancellation stays out and correction is in under Context, Options, Decision and Consequences
+> - **doc-writing · clear 1** — The sample demonstrates forward-only correction of a booked visit — amended in place, never cancelled or deleted
+> - **doc-writing · concise 1** — The 2026-08-08 confirmation stands for cancellation. / the 2026-08-08 ADR's confirmation stands for that half.
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 2.25 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.5
 
-> Pet.getVisit(Integer)  follows the root-lookup style, and reusing  loadPetWithVisit  with an optional  visitId  fits the existing seams. However,  processUpdateVisitForm  copies the non-future-date check from  processNewVisitForm . That repeats a controller business rule the principles say must not spread. Lookup failure returns null, and the controller turns it into an  IllegalArgumentException .  PetTests  gives the lookup behavior-named unit tests. Controller tests use  the{Subject}Should{Outcome}  names, but they compare field by field, not whole objects. They add a  verify(owners).save  interaction assertion, and one test packs two  assertThatThrownBy  concerns. The "Spring MVC calls…" comments are noise. The ADR, PRD NG-5 row, REQ-VIS-003, ubiquitous language and the system-design rows are updated. The  OwnerRepository  row, the sole write path used for correction, does not list REQ-VIS-003.
+> - **design-fit · placement 2** — if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) in processUpdateVisitForm
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null;
+> - **design-fit · boundaries 2** — processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds the request into the loaded booked visit before validation
+> - **test-quality · gaps 2** — Refusal tests assert only view and field errors; none verifies owners.save is not called, and no test submits a missing date
+> - **test-quality · independent 1** — private static final LocalDate EARLIEST_ACCEPTED_VISIT_DATE = LocalDate.now().plusDays(1); fails if the run crosses midnight
+> - **maintainability · one-place 2** — result.rejectValue("date", "typeMismatch.visitDate"); the future-date rule is copied from booking into processUpdateVisitForm
+> - **maintainability · surprise 1** — loadPetWithVisit: "When the URL names a visitId, that booked visit is loaded for correction instead of adding a new visit"
+> - **doc-fit · missing 1** — OwnerRepository row, "the sole write path for the owner–pet–visit graph", lists REQ-VIS-001 but not REQ-VIS-003
+> - **doc-fit · contradiction 1** — "A refused correction shows the form again with the problem named" versus edge case 3, where the code throws
+> - **doc-fit · noise 2** — "cancelling a booked visit stays out, correcting its date and description is in" repeated in PRD note, NG-5 row, ADR Context, Options, Decision, Consequences
+> - **doc-writing · clear 1** — "sat out of scope, recorded in \[the 2026-08-08 non-goal ADR\], which anticipated that any later narrowing would be a recorded owner decision with its own non-goal ADR"
+> - **doc-writing · concise 2** — "The request text itself never reopens a row; this narrowing rests on the owner's recorded intake decision."
+> - **doc-writing · right-level 1** — PRD: "NG-5 has since been narrowed (2026-12-15)"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
 
 ## Named-defect probes
 

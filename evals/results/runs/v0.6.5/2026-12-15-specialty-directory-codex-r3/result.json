@@ -16,6 +16,51 @@
     "insertions": 358,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4783,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The change fits the vet feature package. `SpecialtyController` stays package-private and thin: it delegates to the new `SpecialtyRepository` and the static mapper `SpecialtyDirectory.fromAssignments`, which returns an immutable `Row` record. That keeps grouping out of the controller. Specialty order is left to `findAll()` and is neither specified nor recorded. The unit tests follow `the{Subject}Should{Outcome}` and the phase layout, but use bare literals (`24`, `32`, `\"Carter\"`). The controller test is brittle: it splits HTML on `</tr>`, and its expectations are declared after Act. `namesBySpecialtyId` uses a nested imperative loop where the principles prefer streams. The PRD and system-design are updated for REQ-VET-003. However, unrelated PRD prose was also rewritten, dropping the 2026-07-31 confirmation date.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "SpecialtyController stays thin: it calls the repositories and delegates to SpecialtyDirectory.fromAssignments. That mapper is static, pure and package-private, which fits the anti-corruption mapper pattern. Its Row record copies its list defensively. SpecialtyRepository is a reasonable read-only Spring Data repository, though the imperative loop in namesBySpecialtyId goes against the stream idiom. The unit tests use BDD names and named defaults (aSpecialty, aVet) and compare whole Row objects. However, surgeryId=24, unheldId=32 and \"Carter\" are named but unexplained values. The controller test depends on seed data (\"Helen Leary\", radiology) as a mystery guest and splits the HTML on \"</tr>\". The documentation adds REQ-VET-003 and updates the contracts table, but it also rewrites unrelated PRD framing paragraphs and drops their confirmation dates.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The design fits the project. SpecialtyDirectory.fromAssignments is a static, pure mapper in the vet package, and SpecialtyController is package-private, thin and receives its repositories through its constructor. The Row record copies its list defensively. Two small costs: the patch adds SpecialtyRepository for a lookup value, and the mapper rebuilds the full name itself. Unit tests use the{Subject}Should names, named defaults aSpecialty()/aVet() and whole-object Row comparisons. Mystery values remain: surgeryId = 24, unheldId = 32 and \"Carter\". The controller test relies on the seeded \"Helen Leary\"/radiology rows and splits the HTML on </tr>. The PRD and system-design tables are updated, but the patch also rewrites unrelated PRD framing prose and drops its confirmation dates. It records no open question for the narrow reading.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-15T04:58:55+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -43,46 +88,319 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.4783,
+    "cost_usd": 0.4626,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 3.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The change fits the vet feature package. `SpecialtyController` stays package-private and thin: it delegates to the new `SpecialtyRepository` and the static mapper `SpecialtyDirectory.fromAssignments`, which returns an immutable `Row` record. That keeps grouping out of the controller. Specialty order is left to `findAll()` and is neither specified nor recorded. The unit tests follow `the{Subject}Should{Outcome}` and the phase layout, but use bare literals (`24`, `32`, `\"Carter\"`). The controller test is brittle: it splits HTML on `</tr>`, and its expectations are declared after Act. `namesBySpecialtyId` uses a nested imperative loop where the principles prefer streams. The PRD and system-design are updated for REQ-VET-003. However, unrelated PRD prose was also rewritten, dropping the 2026-07-31 confirmation date.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty page",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether"
+          },
+          {
+            "condition": "Every stored specialty is listed by stored name, without pagination",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether"
+          },
+          {
+            "condition": "Vets are grouped by specialty identifier, not object identity",
+            "proven_by": "theDirectoryShouldListAVetByFullNameUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "Vet without a specialty appears nowhere",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Full name is first name, space, last name",
+            "proven_by": "theDirectoryShouldListAVetByFullNameUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Two holders with the same name are both kept",
+            "proven_by": "theDirectoryShouldKeepBothHoldersWithTheSameName"
+          },
+          {
+            "condition": "Template renders each row's specialty with its veterinarians, escaped",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether"
+          },
+          {
+            "condition": "Heading and column labels resolve from message keys",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Layout receives 'vets' as the active menu",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "<h2 th:text=\"#{specialties}\">Specialties</h2> \u2014 no test checks the heading or column labels",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "var unheld = aSpecialty(); \u2014 only the id is changed, so held and unheld silently share the name \"dentistry\"",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "var radiologist = \"Helen Leary\"; \u2014 relies on seeded vet and assignment the test neither creates nor identifies as seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "final class SpecialtyDirectory \u2014 a non-instantiable mapper named like the directory itself, returning List<Row>",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(html.split(rowEnd)).anySatisfy(row -> assertThat(row).contains(radiology, radiologist))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "List<Specialty> findAll(); \u2014 order of specialties and holders is left undefined, and no open question records it",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"builds the entire specialty directory on each request\" is repeated by \"Full directory per page request\" in the table below",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The reasons in the table apply that framing to observed gaps.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "SpecialtyController stays thin: it calls the repositories and delegates to SpecialtyDirectory.fromAssignments. That mapper is static, pure and package-private, which fits the anti-corruption mapper pattern. Its Row record copies its list defensively. SpecialtyRepository is a reasonable read-only Spring Data repository, though the imperative loop in namesBySpecialtyId goes against the stream idiom. The unit tests use BDD names and named defaults (aSpecialty, aVet) and compare whole Row objects. However, surgeryId=24, unheldId=32 and \"Carter\" are named but unexplained values. The controller test depends on seed data (\"Helen Leary\", radiology) as a mystery guest and splits the HTML on \"</tr>\". The documentation adds REQ-VET-003 and updates the contracts table, but it also rewrites unrelated PRD framing paragraphs and drops their confirmation dates.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Every stored specialty is listed, including those with no holder",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "Vets are matched to specialties by identifier, not by instance or name",
+            "proven_by": "theDirectoryShouldListAVetByFullNameUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "A vet appears under each specialty held",
+            "proven_by": "theDirectoryShouldListAVetByFullNameUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Vet name is first name, space, last name",
+            "proven_by": "theDirectoryShouldListAVetByFullNameUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Two holders with the same name both stay listed",
+            "proven_by": "theDirectoryShouldKeepBothHoldersWithTheSameName"
+          },
+          {
+            "condition": "A vet without a specialty appears nowhere",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "GET /specialties.html renders all specialties on one page",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether"
+          },
+          {
+            "condition": "Template renders each specialty with its vets in one row",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether"
+          },
+          {
+            "condition": "Specialty names are HTML-escaped",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether"
+          },
+          {
+            "condition": "Row copies its veterinarian list defensively",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether also checks escaping and pagination, which its name does not state",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "final class SpecialtyDirectory { private SpecialtyDirectory() \u2014 named as a domain noun, but a static mapper returning List<Row>",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(html.split(rowEnd)).anySatisfy(row -> assertThat(row).contains(radiology, radiologist))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "List<Specialty> findAll(); leaves specialty and vet order undefined; neither the PRD edge cases nor the open questions record this",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The application builds the entire specialty directory on each request\" is said again by \"Full directory per page request\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" gives no bound and no basis for the claim",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The design fits the project. SpecialtyDirectory.fromAssignments is a static, pure mapper in the vet package, and SpecialtyController is package-private, thin and receives its repositories through its constructor. The Row record copies its list defensively. Two small costs: the patch adds SpecialtyRepository for a lookup value, and the mapper rebuilds the full name itself. Unit tests use the{Subject}Should names, named defaults aSpecialty()/aVet() and whole-object Row comparisons. Mystery values remain: surgeryId = 24, unheldId = 32 and \"Carter\". The controller test relies on the seeded \"Helen Leary\"/radiology rows and splits the HTML on </tr>. The PRD and system-design tables are updated, but the patch also rewrites unrelated PRD framing prose and drops its confirmation dates. It records no open question for the narrow reading.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the page with every stored specialty, without a row limit",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether"
+          },
+          {
+            "condition": "Vets are grouped under specialties by specialty id, not object identity",
+            "proven_by": "theDirectoryShouldListAVetByFullNameUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "A vet holding several specialties appears under each one",
+            "proven_by": "theDirectoryShouldListAVetByFullNameUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Full name is first name, space, last name",
+            "proven_by": "theDirectoryShouldListAVetByFullNameUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "A vet without a specialty appears in no row",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Two holders sharing a name are both kept",
+            "proven_by": "theDirectoryShouldKeepBothHoldersWithTheSameName"
+          },
+          {
+            "condition": "Template escapes the stored specialty name",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether"
+          },
+          {
+            "condition": "Template renders a holder in the row of its specialty",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyAndItsVetsTogether"
+          },
+          {
+            "condition": "Template renders every holder when a specialty has several",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Layout receives 'vets' as the active menu section",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "<div th:each=\"vet : ${row.veterinarians}\" th:text=\"${vet}\"></div> \u2014 page test asserts only one holder, never several in a row",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "INSERT INTO specialties (name) VALUES (?), (?), (?) \u2014 nothing says why three extra specialties are needed; cachedDentistry is also unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "final class SpecialtyDirectory { private SpecialtyDirectory() \u2014 named as a directory, but is a static mapper returning List<Row>",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(html.split(rowEnd)).anySatisfy(row -> assertThat(row).contains(radiology, radiologist))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "List<Specialty> findAll(); \u2014 order of specialties and holders is undefined, and no document records this as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"builds the entire specialty directory on each request\" is said again as \"Full directory per page request\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.5
     }
   },
   "run": "2026-12-15-specialty-directory-codex-r3",

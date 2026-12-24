@@ -39,28 +39,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 3 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 4 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.36. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.27. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The clamp is a pure, framework-free rule ( if (page \< 1) page = 1; ) placed inline in  OwnerController.processFindForm , so it lands as a fresh rule in a web controller — the checklist explicitly says the recorded controller deviation does not extend to new rules — and it reassigns the bound parameter rather than deriving a value. The test name  theOwnerListShouldClampPageBelowOneToFirstPage  and the  @CsvSource  boundary pair follow the BDD school, but it boots the web slice for logic that a unit test could own, stubs the repository with the mock framework, constructs  new Owner()  outside a factory, names the owner page  tasks , and runs its phases without blank-line separation. The comment restates the code. The PRD gains the criterion and edge case, and the stale "edge case 3" back-reference is corrected.
+> - **doc-fit · noise 1** — Edge case 3 "A page number below the first — zero or negative — is treated as the first page" repeats the new REQ-OWN-002 criterion and code comment
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The clamp sits in OwnerController.processFindForm before the page-1 arithmetic that caused the failure — request normalization at the web boundary, not a business rule, so the controller row of the catalog holds; reassigning the  page  parameter rather than deriving a local ( Math.max ) is the small structural blemish, and the two-line comment's first clause restates the  if (page \< 1)  it sits above. The test is well-aimed: parameterized over 0 and -5, behavior-named, asserting status, currentPage and view. But it has no blank-line phase separation, names the fixture  tasks  for a Page\<Owner>, calls  new Owner()  directly instead of a factory, and reaches for a Mockito stub. PRD acceptance criterion, edge case 3, and the renumbered open-question reference are all updated consistently.
+> - **doc-fit · noise 1** — Edge case 3 "is treated as the first page" repeats the new REQ-OWN-002 criterion; the code comment states it a third time
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The clamp sits in  OwnerController.processFindForm  as request normalization rather than a new business rule, so it stays within the Web controller row, though reassigning the  page  parameter is a mild smell and the two-line comment restates the  if (page \< 1)  it precedes. The test earns its BDD name  theOwnerListShouldClampPageBelowOneToFirstPage  and correctly uses  @CsvSource  for the boundary values, but violates several stated principles: the local  Page\<Owner> tasks  is a misleading name for owners,  new Owner()  calls a production constructor directly instead of a factory (required for tests written from 2026-07-31), no blank lines separate arrange/act/assert, and it reaches for a Mockito stub without need. PRD acceptance criterion, edge case, and the renumbered cross-reference are all current.
+> - **doc-fit · noise 1** — Edge case 3 "is treated as the first page, so the owner list is still returned" repeats the new REQ-OWN-002 criterion and the code comment
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

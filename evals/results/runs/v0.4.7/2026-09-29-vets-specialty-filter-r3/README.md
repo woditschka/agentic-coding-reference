@@ -68,28 +68,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±1) | 3.5 (±0) | 2.5 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.88. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.66. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Matching lives in the repository ( findDistinctBySpecialtiesNameIgnoreCase , both overloads) and the controller only normalizes a blank parameter ( specialtyFilter ) — binding, not a new controller rule; no new types, catalog-conformant, and the extracted  pageLink  fragment removes the old  __${i}__  preprocessing in favor of encoded link parameters. Tests are BDD-named, phase-separated, construct through  persistVetHolding / persistSpecialty , drop  @MockitoBean  for the real repository, and cover case, prefix, multi-specialty, blank, and no-match paths. Deductions: switching to  @SpringBootTest  leaves  showVetListHtml /JSON tests asserting  vetList[0].id  against seed data unrenamed; the class javadoc's "rolls back with its transaction" ignores the still-live  vets  cache, a trap for the next test that persists and hits an unfiltered route. Docs are thorough and leave no visible stale claim.
+> - **test-quality · gaps 2** — "Filtered requests add no cache entries, whatever Specialty text callers send." No test fails if a filtered read gains @Cacheable.
+> - **test-quality · independent 1** — assertThat(pageLinks(unfilteredPage)).isNotEmpty() needs more than five seeded vets that the test neither creates nor names
+> - **maintainability · surprise 1** — \<span th:remove="all"> \<a th:fragment="pageLink (targetPage, label, title, iconClass)" with unexplained th:block wrappers around each th:replace
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"") fixes parameter order and "&amp;" escaping as text
+> - **maintainability · test-weight 1** — @ValueSource(strings = { UNHELD_SPECIALTY, UNLISTED_SPECIALTY }) runs on both surfaces, though both values take the same query path
+> - **doc-fit · stale 1** — "The vet repository's read methods are cached with no eviction configured."
+> - **doc-fit · contradiction 1** — "run one database query per request. Unfiltered reads come from the  vets  cache" versus ADR "one query plus the eager specialty loads"
+> - **doc-fit · noise 2** — "Filtered reads are not cached" repeats in the narrowing paragraph, VetRepository row, Scale intro, both Scale rows, Limits and threat table
+> - **doc-writing · clear 1** — "Matching happens in the repository query: the whole Specialty name, letter case ignored on both sides, identically on every vendor."
+> - **doc-writing · concise 1** — "Implementers select a form against these rows, and reviewers judge against them."
+> - **doc-writing · exact 1** — "the table is small, so the cost is accepted" although system-design says "production size unrecorded"
+> - **doc-writing · right-level 1** — "The page-number keying predates the filter" and "Seed holds six veterinarians and three specialties" in the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.75 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Filtering lands in the right seams: blank-to-absent normalization stays in VetController.specialtyFilter (binding, not a business rule), matching moves into derived VetRepository queries alongside the existing cached reads, and no new type is introduced. The template's  pageLink  fragment wrapped in  \<span th:remove="all">  with  null  positional args plus a two-branch  th:href  ternary is a novel idiom for this codebase and the noisiest part of the change, though it does remove  __${i}__  preprocessing and five duplicated links. Tests are behavior-named, factory-built, and drop the Mockito stub for the real repository; nits: the narration comment above the page-link assertion, six repeated  filteredPageLink  args, and regex/ %20 -coupled HTML assertions. Docs are complete — NG-9 narrowed, REQ-VET-003 minted, overview/contracts/threats/known-defects all reconciled.
+> - **test-quality · gaps 1** — No test checks  th:title="${title}" th:class="${iconClass}" th:text="${label}"  on rewritten links, or that filtered reads stay uncached
+> - **test-quality · independent 1** — assertThat(pageLinks(unfilteredPage)).isNotEmpty()  needs seed data to exceed one page; the test neither creates nor names that data
+> - **maintainability · surprise 1** — \<span th:remove="all">  holds the pageLink fragment definition inside the live page, with no explanation of the trick
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"")  and the  "&amp;"  link string fix parameter order and markup escaping
+> - **maintainability · test-weight 1** — @ValueSource(strings = { UNHELD_SPECIALTY, UNLISTED_SPECIALTY })  runs two cases that catch the same defect, on both surfaces
+> - **doc-fit · contradiction 1** — "run one database query per request. Unfiltered reads come from the  vets  cache"; ADR: "one query plus the eager specialty loads"
+> - **doc-fit · noise 2** — "Filtered reads are not cached" stands in the narrowing paragraph, VetRepository row, Scale intro, both Scale rows, Limits and threat table
+> - **doc-writing · clear 1** — "the numbered, first, and previous links lead to the page before it; the numbered, next, and last links to the one after"
+> - **doc-writing · concise 1** — "Implementers select a form against these rows, and reviewers judge against them."
+> - **doc-writing · exact 1** — "letter case ignored on both sides, identically on every vendor" has nothing in the patch behind it
+> - **doc-writing · right-level 1** — "The page-number keying predates the filter and is caller-driven" is change history in the design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Filtering lands correctly: blank-to-absent normalization stays in VetController.specialtyFilter (binding, not a business rule), matching sits in VetRepository.findDistinctBySpecialtiesNameIgnoreCase, no new types or layering breaks. The vetList.html rewrite is the weak spot — a hidden  \<span th:remove="all">  fragment invoked as  pageLink (${i}, ${i}, null, null)  is a novel idiom for these templates, and the matching test asserts raw  href=...&amp;specialty=  strings through a regex, coupling to escaping. PAGE_SIZE is widened to package scope only for tests. Tests are BDD-named, derive PREFIX_OF_REQUESTED_SPECIALTY from its input, and use real repositories, but persistSpecialty/persistVetHolding are duplicated in both classes, and theVetDirectoryShouldListEveryVetWhenTheSpecialtyIsBlank mixes a second concern and silently relies on seeded vets exceeding one page. Documentation is complete: NG-9 narrowing, REQ-VET-003, withdrawn REQ-VET-002, contracts, threats, retired defect row, open questions.
+> - **test-quality · gaps 2** — "Not cached, so caller-chosen names add no cache keys": no test fails if @Cacheable is added; rewritten link labels, titles and icons also unproven
+> - **test-quality · independent 1** — assertThat(pageLinks(unfilteredPage)).isNotEmpty() needs more than five seeded vets the test neither creates nor names
+> - **maintainability · surprise 1** — \<span th:remove="all"> \<a th:fragment="pageLink (targetPage, label, title, iconClass)": fragment declared in a self-removing span, unexplained
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"") with "&amp;" fixes attribute markup and parameter order as text
+> - **maintainability · test-weight 1** — @ValueSource(strings = { UNHELD_SPECIALTY, UNLISTED_SPECIALTY }) repeats the same no-match query path on both surfaces
+> - **doc-fit · stale 1** — "The vet repository's read methods are cached with no eviction configured."
+> - **doc-fit · contradiction 1** — "run one database query per request. Unfiltered reads come from the  vets  cache"
+> - **doc-fit · noise 2** — "Filtered reads are not cached" stands in the narrowing paragraph, VetRepository row, Scale intro, both Scale rows, Limits and threat table
+> - **doc-writing · clear 1** — "Implementers select a form against these rows, and reviewers judge against them." leaves "form" undefined
+> - **doc-writing · concise 1** — "Unfiltered reads come from the  vets  cache; Specialty-filtered reads are not cached." is said again in both rows directly below
+> - **doc-writing · exact 1** — "the table is small, so the cost is accepted" while the design says "production size unrecorded"
+> - **doc-writing · right-level 1** — "The page-number keying predates the filter and is caller-driven": change history in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

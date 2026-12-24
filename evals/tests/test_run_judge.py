@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import run_eval
+from judge_verdict import FACET_QUESTIONS, INVENTORIES
 from run_eval import (
     EVALS,
     JUDGE_FACETS,
@@ -40,6 +41,15 @@ class JudgeArgv(unittest.TestCase):
         self.assertEqual(argv[:2], ["claude-dev", "--"])
         self.assertIn("--dangerously-skip-permissions", argv)
         self.assertIn(SOME_PROMPT, argv)
+
+
+class VerdictRecord(unittest.TestCase):
+    def test_a_facets_score_is_the_middle_reading(self) -> None:
+        samples = [dict.fromkeys(JUDGE_FACETS, score) for score in (5.0, 1.0, 4.0)]
+
+        record = run_eval.verdict_record(load_config().judge, samples, 0, 1.0)
+
+        self.assertEqual(record["median"], dict.fromkeys(JUDGE_FACETS, 4.0))
 
 
 class JudgeRuns(unittest.TestCase):
@@ -152,6 +162,29 @@ class JudgeRuns(unittest.TestCase):
         self.assertTrue(self.result_of(replaced)["quality_judge"]["post_hoc"])
         self.assertNotIn("post_hoc", self.result_of(kept)["quality_judge"])
 
+    def test_a_rejudge_keeps_the_verdict_it_replaces(self) -> None:
+        replaced = self.scored_by("r1", SOME_MODEL)
+        payload = self.result_of(replaced)
+        before, oldest = payload["quality_judge"], {"model": "the-first-judge"}
+        payload["earlier_quality_judges"] = [oldest]
+        (replaced / "result.json").write_text(json.dumps(payload), encoding="utf-8")
+
+        self.invoke(self.verdict(), scope=run_eval.JudgeScope(rejudge=True))
+
+        self.assertEqual(
+            self.result_of(replaced)["earlier_quality_judges"], [oldest, before]
+        )
+
+    def test_a_rejudge_with_a_lost_sample_leaves_the_recorded_score(self) -> None:
+        scored = self.scored_by("r1", SOME_MODEL)
+        before = self.result_of(scored)
+        partial = self.verdict(samples=[{}], samples_requested=3)
+
+        failures = self.invoke(partial, scope=run_eval.JudgeScope(rejudge=True))
+
+        self.assertEqual(self.result_of(scored), before)
+        self.assertNotEqual(failures, 0)
+
     def test_a_failed_rejudge_keeps_the_recorded_score(self) -> None:
         out = self.scored_by("r1", SOME_MODEL)
 
@@ -244,8 +277,12 @@ class JudgeRuns(unittest.TestCase):
 class JudgeContract(unittest.TestCase):
     def test_the_pinned_rubric_output_contract_carries_every_runner_facet(self) -> None:
         rubric = load_config().judge.rubric.read_text(encoding="utf-8")
-        for facet in JUDGE_FACETS:
-            self.assertIn(f'"{facet}"', rubric)
+        contract = json.loads(rubric.rsplit("```json", 1)[1].split("```")[0])
+
+        self.assertEqual(
+            {facet: tuple(contract[facet]) for facet in JUDGE_FACETS}, FACET_QUESTIONS
+        )
+        self.assertEqual(set(contract), {*FACET_QUESTIONS, *INVENTORIES})
 
     def test_the_pinned_rubric_exists_inside_the_bench(self) -> None:
         rubric = load_config().judge.rubric.resolve()

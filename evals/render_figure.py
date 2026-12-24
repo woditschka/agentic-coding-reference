@@ -47,6 +47,7 @@ _FACET_PALETTE = (
     ("#6E86A6", 1.6),
     ("#6E7883", 1.6),
     ("#A2ACB8", 1.6),
+    ("#8A94A0", 1.6),
 )
 FACET_STYLE = {
     facet: _FACET_PALETTE[i % len(_FACET_PALETTE)]

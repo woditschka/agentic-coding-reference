@@ -38,28 +38,36 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±2) | 3.75 (±0.25) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.40. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.28. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 5 · doc-writing 5
 
-> The clamp lands at the web boundary where URL page numbering belongs, keeps the controller thin, and preserves binding by naming the request param explicitly ( @RequestParam(name = "page", ...) ) when renaming to  requestedPage ; still,  firstPageWhenBelowStart  plus a single-use  FIRST_PAGE  is ceremony around  Math.max , and it is a rule added inside a controller rather than a unit-testable seam, widening the pyramid gap the testing principles call out. The test name  theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage  reads as a specification, is data-driven over  {"0", "-1"} , and asserts  currentPage  is 1 rather than mere HTTP 200; but  new PageImpl\<>(List.of(george(), new Owner()))  calls a production constructor directly and leaves the second, irrelevant owner unnamed. No documentation visible in the patch is made stale.
+> - **test-quality · gaps 2** — @ValueSource(strings = { "0", "-1" }); visible tests use only page=1 otherwise, so always returning FIRST_PAGE would pass
+> - **maintainability · one-place 1** — @RequestParam(name = "page", defaultValue = "1") repeats the value of FIRST_PAGE = 1
+> - **maintainability · surprise 1** — firstPageWhenBelowStart(requestedPage) names only the clamped case, yet returns the requested page for every valid value
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix stays in the right layer: clamping a bound request parameter is request adaptation, not a domain rule, and OwnerController.java keeps the named FIRST_PAGE constant plus a small private helper rather than a bare Math.max, with the explicit @RequestParam(name = "page") correctly preserving the URL contract after the rename to requestedPage. A reviewer could still argue the clamp is a pagination rule that belongs below the controller, which the catalog's controller-deviation note does not cover. The test name theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage reads as a specification and the ValueSource covers 0 and -1, but new Owner() calls a production constructor directly and leaves an unexplained second owner — the very reason the list view is reached — as a mystery value.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(name = "page", defaultValue = "1") still states the first page as its own literal
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 5 · doc-writing 5
 
-> The fix lands at the web boundary where the malformed request arrives:  firstPageWhenBelowStart  normalizes  requestedPage  before  PageRequest  math, keeps  page  semantics unchanged downstream, and adds no repository or domain coupling; naming the param  requestedPage  and pinning  @RequestParam(name = "page")  is a genuine readability gain. FIRST_PAGE removes the magic value, though a one-line  Math.max  wrapper plus javadoc is heavier than the rule warrants. The test is properly BDD-named, parameterized over both boundary values 0 and -1, and asserts observable state ( currentPage , view, 200) rather than the helper. It slips on  new Owner()  — direct production construction the factory-method rule forbids for new tests — and the second owner's role (avoiding the single-result redirect) is unnamed. No document moves, and the catalog's enumeration of controller-resident rules is arguably now incomplete.
+> - **test-quality · gaps 2** — @ValueSource(strings = { "0", "-1" }) — no page above 1 is asserted, so always returning FIRST_PAGE would pass
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(name = "page", defaultValue = "1"), stating the first page twice
+> - **maintainability · surprise 1** — firstPageWhenBelowStart(int requestedPage) names only the clamped case, though it also returns valid pages unchanged
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

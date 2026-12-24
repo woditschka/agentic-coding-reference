@@ -28,6 +28,51 @@
     "insertions": 51,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3108,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix is `int page = Math.max(requestedPage, 1);` in `OwnerController.processFindForm`. That is request-parameter normalization, which the Web controller catalog row explicitly classes as binding, so it belongs in the controller. Renaming the parameter with `name = \"page\"` keeps the URL contract. Tests follow `the{Subject}Should{Outcome}`, are phase-structured, and name PAGE_ZERO/NEGATIVE_PAGE/FIRST_PAGE. Weaknesses: the Mockito `ArgumentCaptor` helper `queriedPageIndex` adds an interaction assertion; the literals \"Franklin\" and \"\" are unnamed; and the lastName test repeats the same normalization class, since clamping happens before the branch. Docs fit well: the PRD adds REQ-OWN-005 with acceptance criteria, and the system-design `OwnerController` row records the normalization and the new requirement.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix `int page = Math.max(requestedPage, 1);` lives in `OwnerController.processFindForm`. Architecture principles count parameter normalization as binding, so this is the right layer, with no new type or duplicated logic. The tests run at the web level through MockMvc and follow the `the{Subject}Should{Outcome}` naming. The parameterized test covers zero and negative pages, and the `currentPage` assertion checks observable behavior. Weaknesses: the tests use the bare literals `\"Franklin\"` and `\"\"`. The `queriedPageIndex` helper relies on a Mockito `ArgumentCaptor`, which is tolerated but not preferred. The second test's `listOwners` assertion only echoes the stubbed page. The PRD adds REQ-OWN-005 with an acceptance criterion, and the `system-design.md` OwnerController row is updated to match.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix belongs in the controller. `int page = Math.max(requestedPage, 1);` clamps the request parameter, and the Web controller pattern treats that as binding, not a business rule. It is one line and adds no new seam. The tests use the `the{Subject}Should{Outcome}` naming and the MockMvc harness, and `currentPage` is asserted through the model. Weaknesses: `queriedPageIndex` uses a Mockito `ArgumentCaptor` interaction check when a real double was available. `\"Franklin\"` and `\"\"` are bare literals. The second test pushes the same clamp rule through a lastName variant with a very long name, which the Coverage section treats as a repeated test. Docs are complete: prd.md adds REQ-OWN-005 with a done-when criterion, and system-design.md updates the OwnerController row and its traceability.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-14T21:32:43+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,46 +97,147 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3108,
+    "cost_usd": 0.3245,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix is `int page = Math.max(requestedPage, 1);` in `OwnerController.processFindForm`. That is request-parameter normalization, which the Web controller catalog row explicitly classes as binding, so it belongs in the controller. Renaming the parameter with `name = \"page\"` keeps the URL contract. Tests follow `the{Subject}Should{Outcome}`, are phase-structured, and name PAGE_ZERO/NEGATIVE_PAGE/FIRST_PAGE. Weaknesses: the Mockito `ArgumentCaptor` helper `queriedPageIndex` adds an interaction assertion; the literals \"Franklin\" and \"\" are unnamed; and the lastName test repeats the same normalization class, since clamping happens before the branch. Docs fit well: the PRD adds REQ-OWN-005 with acceptance criteria, and the system-design `OwnerController` row records the normalization and the new requirement.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below 1 is normalized to page 1",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenPageIsZeroOrNegative"
+          },
+          {
+            "condition": "Normalized page also applies when searching by last name",
+            "proven_by": "theOwnerListShouldShowTheFirstPageOfMatchesWhenSeveralOwnersShareALastNameAndPageIsBelowOne"
+          },
+          {
+            "condition": "Requested page above 1 passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds explicitly to requestedPage",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenPageIsZeroOrNegative"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`int page = Math.max(requestedPage, 1);` tests use only 0, -3 and 1; always returning page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "`assertThat(queriedPageIndex(\"Franklin\")).isZero();` proves the same single normalization line as the parameterized test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix `int page = Math.max(requestedPage, 1);` lives in `OwnerController.processFindForm`. Architecture principles count parameter normalization as binding, so this is the right layer, with no new type or duplicated logic. The tests run at the web level through MockMvc and follow the `the{Subject}Should{Outcome}` naming. The parameterized test covers zero and negative pages, and the `currentPage` assertion checks observable behavior. Weaknesses: the tests use the bare literals `\"Franklin\"` and `\"\"`. The `queriedPageIndex` helper relies on a Mockito `ArgumentCaptor`, which is tolerated but not preferred. The second test's `listOwners` assertion only echoes the stubbed page. The PRD adds REQ-OWN-005 with an acceptance criterion, and the `system-design.md` OwnerController row is updated to match.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below 1 becomes page 1 for query and currentPage",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenPageIsZeroOrNegative"
+          },
+          {
+            "condition": "Page below 1 with a last name queries first page of matches",
+            "proven_by": "theOwnerListShouldShowTheFirstPageOfMatchesWhenSeveralOwnersShareALastNameAndPageIsBelowOne"
+          },
+          {
+            "condition": "Requested page above 1 passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Renamed parameter still binds from request parameter \"page\"",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE }): no test requests page 2, so always using page 1 or losing the \"page\" binding passes",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThat(queriedPageIndex(\"Franklin\")).isZero(); catches the same Math.max defect as the parameterized test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix belongs in the controller. `int page = Math.max(requestedPage, 1);` clamps the request parameter, and the Web controller pattern treats that as binding, not a business rule. It is one line and adds no new seam. The tests use the `the{Subject}Should{Outcome}` naming and the MockMvc harness, and `currentPage` is asserted through the model. Weaknesses: `queriedPageIndex` uses a Mockito `ArgumentCaptor` interaction check when a real double was available. `\"Franklin\"` and `\"\"` are bare literals. The second test pushes the same clamp rule through a lastName variant with a very long name, which the Coverage section treats as a repeated test. Docs are complete: prd.md adds REQ-OWN-005 with a done-when criterion, and system-design.md updates the OwnerController row and its traceability.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Requested page below 1 is normalized to the first page",
+            "proven_by": "theOwnerListShouldShowTheFirstPageWhenPageIsZeroOrNegative"
+          },
+          {
+            "condition": "Requested page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Normalization also applies when a last name is supplied",
+            "proven_by": "theOwnerListShouldShowTheFirstPageOfMatchesWhenSeveralOwnersShareALastNameAndPageIsBelowOne"
+          },
+          {
+            "condition": "Request parameter \"page\" still binds to the renamed argument requestedPage",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE }): no test requests a page above 1, so always using page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListShouldShowTheFirstPageOfMatches... repeats page 0 through the same Math.max line the parameterized test already proves",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-12-14-owners-page-param-r1",

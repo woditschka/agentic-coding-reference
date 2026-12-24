@@ -4,6 +4,8 @@
 
 > Amendment 2026-11-28 ([the bar requires a finished pipeline](2026-11-28-the-bar-requires-a-finished-pipeline.md)): runs from 2026-11-28 read under bar 2. It adds a finished pipeline, read from the run's ledger, to oracle-pass, suite-green and run-complete, and it only withholds a pass. Earlier runs keep bar 1. A sweep is accepted on its total, under [`evals/README.md` § Accepting a sweep](../../evals/README.md#accepting-a-sweep). Cost per pass and the tiers stand.
 
+> Amendment 2026-12-24 ([the judge rates named defects](2026-12-24-the-judge-rates-named-defects.md)): the Tier C judge answers questions about named defects, and the bench derives its scores. The tier stays advisory.
+
 ## Context
 
 Claims about the harness rested on statusline session snapshots: real numbers with no controlled comparison. A release needed one answer: does version X beat version Y on the same work, at what cost? The answer must survive agent-influenced artifacts, since the pipeline under test writes the ledger, the docs, and the patch the measurement reads.

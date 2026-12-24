@@ -69,28 +69,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 2.75 (±0.25) | 2.75 (±0.5) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.50. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $1.05. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.75
 
-> The design fits the project. Trimming and blank-to-absent handling sits in VetController.toSpecialtyFilter, which counts as request binding and is allowed there. Matching uses the derived query findDistinctBySpecialtiesNameIgnoreCase in VetRepository, with the reason for skipping the cache documented. The weak spot is vetList.html: the same  ${filtered} ? @{...,specialty=...} : @{...}  ternary is copied into five links, which is avoidable repetition. Tests have behavior names, sit at the right levels (web slice plus DataJpaTest for matching), and use named defaults aVet()/aSpecialty(). Some test literals are unnamed ("cardio", "x-ray & ultrasound",  3  in aMiddlePageOfThree), and the web tests still use Mockito stubs. Docs are thorough: the NG-9 row, REQ-VET-003/004, Superseded entry, known-defect removal, Contracts rows, threat rows and glossary are all updated.
+> - **test-quality · gaps 2** — eq(RADIOLOGY), any(Pageable.class) — no test proves the requested page reaches the filtered query, or that the paged query ignores case
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)} — the same conditional link is repeated in five anchors
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchNoVeterinarianForASpecialtyNobodyHolds is subsumed by theSpecialtyFilterShouldNeverListAVeterinarianWithoutSpecialties
+> - **doc-fit · missing 1** — A filter with leading or trailing spaces matches the same filter without them — a choice the request left open, not recorded under Open Questions
+> - **doc-fit · contradiction 1** — The one non-HTML surface is the veterinarian directory's machine-readable form — the outputs list also names Spring Boot Actuator endpoints
+> - **doc-fit · noise 2** — Filtered lookups bypass the veterinarian cache — repeated in the ADR, invariants, repository row, scale row, threat table and Javadoc
+> - **doc-writing · clear 1** — Widening NG-9 to free-text search is a recorded owner decision with its own non-goal ADR.
+> - **doc-writing · exact 1** — The directory is small, so the cost is one indexed join per request.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 3 · doc-writing 3.5
 
-> Normalization stays in VetController as request binding (toSpecialtyFilter strip/blank→Optional), which the Web controller row sanctions. Matching lives in derived VetRepository queries (findDistinctBySpecialtiesNameIgnoreCase), and filtered lookups deliberately skip the unbounded cache. Weak spot: vetList.html repeats the  ${filtered} ? @{...specialty} : @{...}  ternary across five links. Tests are mostly behavior-named, phase-separated, and use named constants and aVet()/aSpecialty() defaults. VetRepositoryTests exercises real case folding, prefix rejection, and distinct counting. Lapses: names like aFilteredVeterinarianShouldBe… and everyPageLink… break the{Subject}Should form, and aMiddlePageOfThree uses bare 1/3. Docs move together: NG-9 row plus ADR, REQ-VET-003/004, the Superseded successor, the Known Defects row removed, and Contracts/threat model/vocabulary updated.
+> - **test-quality · proof 1** — assertThat(page.getContent()).extracting(Vet::getId).isSubsetOf(holder.getId(), doubleHolder.getId()) also passes for an empty page
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page is used, link target pages, or the cache bypass
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} is repeated in all five pager links
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchNoVeterinarianForAnUnrecordedName catches the same defect as theSpecialtyFilterShouldListOnlyTheVeterinariansHoldingTheSpecialty
+> - **doc-fit · noise 2** — "Filtered lookups bypass the unbounded veterinarian cache" recurs in the ADR, invariants, contract row, scale row, threat row and Javadoc
+> - **doc-writing · clear 1** — "every veterinarian, paged or whole, from the cache; and the veterinarians holding a named Specialty, paged or whole, uncached"
+> - **doc-writing · concise 1** — "A request to filter the veterinarian directory by specialty met that row head-on."
+> - **doc-writing · exact 1** — "The directory is small, so the cost is one indexed join per request."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.75 · doc-writing 3.5
 
-> The layering is right. Matching sits in VetRepository as a derived  findDistinctBySpecialtiesNameIgnoreCase  query, and  toSpecialtyFilter  (strip, blank becomes empty) is request binding, which the Web controller row sanctions. The template repeats the  ${filtered} ? @{...specialty} : @{...}  ternary five times, which is copy-paste variance. The tests use behavior names, named constants and real-database VetRepositoryTests. Weaknesses: they rely on Mockito stubs,  aMiddlePageOfThree  hides the literals 1 and 3, regex HTML scraping is brittle, and the controller test asserts  totalPages , re-testing paging the collaborator computes. The docs are thorough: an NG-9 narrowing ADR, REQ-VET-003/004, the Superseded entry, the removed known defect, the Overview and Contracts rows, threat rows and a glossary term.
+> - **test-quality · proof 1** — assertThat(page.getContent()).extracting(Vet::getId).isSubsetOf(holder.getId(), doubleHolder.getId()) also passes for empty page content
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): requested page never checked; link target pages, cache bypass and paged case folding also unproven
+> - **maintainability · one-place 2** — th:href="${filtered} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)}" repeats the same conditional in five links
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"") with endsWith("specialty=" + RADIOLOGY) fixes the query parameter order
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchNoVeterinarianForASpecialtyNobodyHolds is subsumed by theSpecialtyFilterShouldNeverListAVeterinarianWithoutSpecialties
+> - **doc-fit · contradiction 1** — "The one non-HTML surface is the veterinarian directory's machine-readable form" versus outputs listing "Spring Boot Actuator endpoints"
+> - **doc-fit · noise 2** — "Filtered lookups bypass the veterinarian cache" stands in the ADR, the invariants, the contract row, the scale row, the threat row and Javadoc
+> - **doc-writing · clear 1** — "A filter with leading or trailing spaces matches the same filter without them."
+> - **doc-writing · concise 1** — "A request to filter the veterinarian directory by specialty met that row head-on."
+> - **doc-writing · exact 1** — "The directory is small, so the cost is one indexed join per request."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

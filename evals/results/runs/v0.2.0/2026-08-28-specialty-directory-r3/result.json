@@ -27,6 +27,50 @@
     "insertions": 812,
     "src_files_changed": 9
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.7674,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is sound: SpecialtyController.java:37-41 binds and delegates only, grouping and ordering live in the immutable SpecialtyDirectoryEntry record (defensive List.copyOf, named comparators), and dependencies are constructor-injected. Two nits: directoryOf is a domain-service-shaped operation hung on an entry type, and SpecialtyRepository gives a non-root lookup type its own repository without an ADR. Tests are the strongest part \u2014 behavior names throughout, hand-written stubs instead of a mock framework, and a framework-free unit test for the read model. But specialty(...)/vet(...) factories are duplicated verbatim in both test classes, StubSpecialtyRepository is a shared mutable bean restored in @BeforeEach, and containsExactly(3, 1, 2) is bare-id scaffolding. specialtyList.html:24 concatenates a trailing space to separate holders \u2014 a display hack. Docs (PRD, contracts, persistence, security, open questions, ADR index) are all current.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Ordering and grouping sit in `SpecialtyDirectoryEntry.directoryOf`, unit-testable without the framework, leaving `SpecialtyController.showSpecialtyDirectory` rule-free \u2014 the pyramid and Web-controller rows are respected; the `@Cacheable` key-collision note on `findAllHoldingASpecialty` is exactly the reasoning a reviewer wants. Minor: `directoryOf` returning the whole directory from an entry type reads as a missing `SpecialtyDirectory`, and `SpecialtyRepository` assumes Specialty is an aggregate root. Tests use hand-written stubs over mocks and BDD names, but `specialty(...)`/`vet(...)` factories are copy-pasted across both test classes against the shared-vocabulary rule, and `doesNotContain(\"page=\")` and `stringContainsInOrder(\"navbar\", ...)` are brittle proxies. `specialtyList.html` uses `#{specialties}`/`#{none}` yet no bundle file changes, so the German assertion looks unsatisfiable. Docs are current throughout.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement and layering are right: SpecialtyController delegates only, grouping and ordering live in the immutable SpecialtyDirectoryEntry record (List.copyOf in the compact constructor), and SpecialtyRepository exposes one read. The findAllHoldingASpecialty javadoc explaining the SimpleKey.EMPTY cache-key collision shows real care. Tests avoid mock frameworks (StubVetRepository, StubSpecialtyRepository), use BDD names, and split framework-free unit tests from the @WebMvcTest and @DataJpaTest slices. Deductions: the specialty()/vet() factories are duplicated verbatim in SpecialtyControllerTests and SpecialtyDirectoryEntryTests instead of shared vocabulary; bare id literals (containsExactly(3, 1, 2)) read as mystery values; the navigation test hardcodes a relative path and a bare substring match. Docs \u2014 PRD REQ-VET-003, contracts table, persistence rule, ADR + index, open question 5 \u2014 are all current.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-28T11:12:10+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,517 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.7674,
+    "cost_usd": 0.7509,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 4.0,
+      "doc_fit": 2.75,
+      "doc_writing": 3.5,
+      "maintainability": 2.5,
+      "test_quality": 2.25
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is sound: SpecialtyController.java:37-41 binds and delegates only, grouping and ordering live in the immutable SpecialtyDirectoryEntry record (defensive List.copyOf, named comparators), and dependencies are constructor-injected. Two nits: directoryOf is a domain-service-shaped operation hung on an entry type, and SpecialtyRepository gives a non-root lookup type its own repository without an ADR. Tests are the strongest part \u2014 behavior names throughout, hand-written stubs instead of a mock framework, and a framework-free unit test for the read model. But specialty(...)/vet(...) factories are duplicated verbatim in both test classes, StubSpecialtyRepository is a shared mutable bean restored in @BeforeEach, and containsExactly(3, 1, 2) is bare-id scaffolding. specialtyList.html:24 concatenates a trailing space to separate holders \u2014 a display hack. Docs (PRD, contracts, persistence, security, open questions, ADR index) are all current.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders the view with every stored specialty",
+            "proven_by": "SpecialtyControllerTests.theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page, without pagination",
+            "proven_by": "SpecialtyControllerTests.theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Holder is shown as first name, then last name",
+            "proven_by": "SpecialtyControllerTests.theSpecialtyDirectoryShouldShowEachHolderByFullName"
+          },
+          {
+            "condition": "Holder appears under every specialty held",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldShowEachHolderUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Holders are grouped by specialty identifier, not name",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListTwoSpecialtiesSharingOneNameSeparately"
+          },
+          {
+            "condition": "Vet without specialty appears under no entry",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Join-fetch query returns only vets holding a specialty",
+            "proven_by": "SpecialtyDirectoryRepositoryTests.theSpecialtyHoldersQueryShouldReturnOnlyVeterinariansHoldingASpecialty"
+          },
+          {
+            "condition": "Query returns each holder once",
+            "proven_by": "SpecialtyDirectoryRepositoryTests.theSpecialtyHoldersQueryShouldReturnEachHolderOnceHoweverManySpecialtiesTheyHold"
+          },
+          {
+            "condition": "Specialty without holders gets an empty holder list",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "Template shows 'none' when a specialty has no holders",
+            "proven_by": "SpecialtyControllerTests.theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "Template omits 'none' when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties sort by name",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder"
+          },
+          {
+            "condition": "Specialties with equal names sort by identifier",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListTwoSpecialtiesSharingOneNameSeparately"
+          },
+          {
+            "condition": "Holders sort by last name, then first name",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldPresentHoldersInAStableOrder"
+          },
+          {
+            "condition": "Holders with equal names sort by identifier",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldBreakATieOnMatchingHolderNamesByIdentifier"
+          },
+          {
+            "condition": "Record constructor defensively copies the holder list",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty-holder read stays out of the vets cache",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No template links to the specialty directory",
+            "proven_by": "SpecialtyDirectoryNavigationTests.theSiteNavigationShouldCarryNoLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "A listing that loads its full result set orders it in Java rather than by ORDER BY",
+            "why_false": "The unpaged serialized vet collection has no such ordering in the patch; the ADR calls the specialty directory the first such listing."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public static List<SpecialtyDirectoryEntry> directoryOf(... \u2014 public type and factory, called only by package-private SpecialtyController",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldPresentTheHoldersOfASpecialtyInAStableOrder: stub already supplies Linda Douglas before Rafael Ortega, so it passes unsorted; the entry test catches it",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Deliberately not @Cacheable(\"vets\")\" has no test; nor do List.copyOf(holders) and the absence of 'none' for held specialties",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage tests no page; \"InAStableOrder\" names do not state the order",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "containsExactlyInAnyOrder(\"radiology\", \"surgery\", \"dentistry\") relies on seed data the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyDirectoryEntry is \"One line of the specialty directory\" yet its directoryOf also groups and sorts the whole directory",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(stringContainsInOrder(\"dentistry\", \"none\", \"radiology\")) matches page text although the model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Controller tests re-prove specialty order, holder order, omitted vet and empty directory; entry tests ListEverySpecialty and InAStableOrder catch the same defect",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"A listing that loads its full result set orders it in Java\" versus ADR \"The specialty directory is the first such listing\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Java-instead-of-ORDER BY rationale stands in the ADR, system-design Persistence, SpecialtyDirectoryEntry Javadoc and SpecialtyRepository Javadoc; same-name grouping is repeated similarly",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"it groups holders on the specialty identifier rather than on the specialty name, which is what leaves two specialties sharing one name as two entries\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"That absence is deliberate for this round; a visible entry point is a separate request.\" repeats the preceding sentences and the open question",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design contract row: \"deliberately not, because a second no-argument method in the same cache would share a key with `findAll`\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Ordering and grouping sit in `SpecialtyDirectoryEntry.directoryOf`, unit-testable without the framework, leaving `SpecialtyController.showSpecialtyDirectory` rule-free \u2014 the pyramid and Web-controller rows are respected; the `@Cacheable` key-collision note on `findAllHoldingASpecialty` is exactly the reasoning a reviewer wants. Minor: `directoryOf` returning the whole directory from an entry type reads as a missing `SpecialtyDirectory`, and `SpecialtyRepository` assumes Specialty is an aggregate root. Tests use hand-written stubs over mocks and BDD names, but `specialty(...)`/`vet(...)` factories are copy-pasted across both test classes against the shared-vocabulary rule, and `doesNotContain(\"page=\")` and `stringContainsInOrder(\"navbar\", ...)` are brittle proxies. `specialtyList.html` uses `#{specialties}`/`#{none}` yet no bundle file changes, so the German assertion looks unsatisfiable. Docs are current throughout.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders vets/specialtyList",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage (controller)"
+          },
+          {
+            "condition": "Every stored specialty is retrieved",
+            "proven_by": "everyStoredSpecialtyShouldBeRetrievable"
+          },
+          {
+            "condition": "Holders are grouped by specialty identifier, not name",
+            "proven_by": "theSpecialtyDirectoryShouldListTwoSpecialtiesSharingOneNameSeparately"
+          },
+          {
+            "condition": "A vet appears under every specialty held",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachHolderUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Specialties sort by name",
+            "proven_by": "theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder (entry)"
+          },
+          {
+            "condition": "Specialties with equal names sort by identifier",
+            "proven_by": "theSpecialtyDirectoryShouldListTwoSpecialtiesSharingOneNameSeparately"
+          },
+          {
+            "condition": "Holders sort by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldPresentHoldersInAStableOrder"
+          },
+          {
+            "condition": "Holders with equal names sort by identifier",
+            "proven_by": "theSpecialtyDirectoryShouldBreakATieOnMatchingHolderNamesByIdentifier"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty holder list",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian (entry)"
+          },
+          {
+            "condition": "Compact constructor copies the holder list defensively",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Query returns only vets holding a specialty",
+            "proven_by": "theSpecialtyHoldersQueryShouldReturnOnlyVeterinariansHoldingASpecialty"
+          },
+          {
+            "condition": "Query returns each holder once",
+            "proven_by": "theSpecialtyHoldersQueryShouldReturnEachHolderOnceHoweverManySpecialtiesTheyHold"
+          },
+          {
+            "condition": "Holder query stays out of the vets cache",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows holder first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachHolderByFullName"
+          },
+          {
+            "condition": "Template shows \"none\" when a specialty has no holder",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian (controller)"
+          },
+          {
+            "condition": "Template hides \"none\" when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page opens when no specialty is stored",
+            "proven_by": "theSpecialtyDirectoryShouldOpenWhenNoSpecialtyIsStored"
+          },
+          {
+            "condition": "No template links to the specialty directory",
+            "proven_by": "theSiteNavigationShouldCarryNoLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "public static List<SpecialtyDirectoryEntry> directoryOf(...) and public interface SpecialtyRepository: the only production caller is the package-private SpecialtyController",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "stringContainsInOrder(\"Linda Douglas\", \"Rafael Ortega\"): the stub already supplies this order, so it passes without sorting; the entry test catches it",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "th:if=\"${entry.holders.isEmpty()}\": no test fails if \"none\" also shows beside holders; cache exclusion and List.copyOf are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage involves no page; \"InAStableOrder\" names do not state which order",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "anySatisfy(holder -> assertThat(holder.getNrOfSpecialties()).isGreaterThan(1)) relies on seed data the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyDirectoryEntry is \"One line of the specialty directory\", yet its directoryOf groups and sorts the whole directory",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "stringContainsInOrder(\"navbar\", \"/vets.html\") matches a CSS class name in the markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Controller tests re-prove omitted vet, unheld specialty, and specialty order; entry tests ListEverySpecialtyOnOnePage and PresentSpecialtiesInAStableOrder catch the same defect",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "Two specialties sharing one name being two entries is explained in the PRD edge case, PRD open question, ADR, system-design, and record Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"it is an immutable read model assembled per request, and it groups holders on the specialty identifier rather than on the specialty name, which is what leaves two\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"That absence is deliberate for this round; a visible entry point is a separate request.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design VetRepository row: \"deliberately not, because a second no-argument method in the same cache would share a key with `findAll`\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement and layering are right: SpecialtyController delegates only, grouping and ordering live in the immutable SpecialtyDirectoryEntry record (List.copyOf in the compact constructor), and SpecialtyRepository exposes one read. The findAllHoldingASpecialty javadoc explaining the SimpleKey.EMPTY cache-key collision shows real care. Tests avoid mock frameworks (StubVetRepository, StubSpecialtyRepository), use BDD names, and split framework-free unit tests from the @WebMvcTest and @DataJpaTest slices. Deductions: the specialty()/vet() factories are duplicated verbatim in SpecialtyControllerTests and SpecialtyDirectoryEntryTests instead of shared vocabulary; bare id literals (containsExactly(3, 1, 2)) read as mystery values; the navigation test hardcodes a relative path and a bare substring match. Docs \u2014 PRD REQ-VET-003, contracts table, persistence rule, ADR + index, open question 5 \u2014 are all current.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialty directory view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Every stored specialty gets one entry, unpaged",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Specialties are sorted by name",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder"
+          },
+          {
+            "condition": "Equal specialty names are ordered by identifier",
+            "proven_by": "theSpecialtyDirectoryShouldListTwoSpecialtiesSharingOneNameSeparately"
+          },
+          {
+            "condition": "Holders are grouped by specialty identifier, not name",
+            "proven_by": "theSpecialtyDirectoryShouldListTwoSpecialtiesSharingOneNameSeparately"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "theSpecialtyDirectoryShouldPresentHoldersInAStableOrder"
+          },
+          {
+            "condition": "Equal holder names are ordered by identifier",
+            "proven_by": "theSpecialtyDirectoryShouldBreakATieOnMatchingHolderNamesByIdentifier"
+          },
+          {
+            "condition": "A specialty without holders gets an empty holder list",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "A vet without specialties appears under no entry",
+            "proven_by": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Record constructor defensively copies the holder list",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holder query returns only vets holding a specialty",
+            "proven_by": "theSpecialtyHoldersQueryShouldReturnOnlyVeterinariansHoldingASpecialty"
+          },
+          {
+            "condition": "Holder query returns each vet once",
+            "proven_by": "theSpecialtyHoldersQueryShouldReturnEachHolderOnceHoweverManySpecialtiesTheyHold"
+          },
+          {
+            "condition": "Holder query stays out of the vets cache",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldShowEachHolderByFullName"
+          },
+          {
+            "condition": "Template shows \"none\" when a specialty has no holders",
+            "proven_by": "SpecialtyControllerTests.theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "Template hides \"none\" when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page opens when no specialty is stored",
+            "proven_by": "theSpecialtyDirectoryShouldOpenWhenNoSpecialtyIsStored"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "theSiteNavigationShouldCarryNoLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The ordering rule lives next to the code that renders it rather than in three hand-maintained schema files.",
+            "why_false": "The rejected ORDER BY would live in one repository query, not in the schema files; the rule sits in the read model, not the template."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public record SpecialtyDirectoryEntry(...) with public static directoryOf, called only by the package-private SpecialtyController in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "Controller holder-order test: the stub already supplies Douglas before Ortega, so it passes without sorting; the unit test catches the mistake",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "th:if=\"${entry.holders.isEmpty()}\": no test shows \"none\" is absent for held specialties; List.copyOf and the uncached read are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "SpecialtyDirectoryEntryTests.theSpecialtyDirectoryShouldListEverySpecialtyOnOnePage: the unit test has no page, it asserts sorted names",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "anySatisfy(holder -> assertThat(holder.getNrOfSpecialties()).isGreaterThan(1)) relies on seeded vets the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyDirectoryEntry is one line of the directory, yet directoryOf also groups and sorts the whole directory",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(stringContainsInOrder(\"dentistry\", \"radiology\", \"surgery\")) matches markup as text although the model attribute holds the ordered entries",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Unit ListEverySpecialtyOnOnePage and PresentSpecialtiesInAStableOrder assert the same sort; controller tests prove specialty order, holder order and omission again",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The ordering rule lives next to the code that renders it rather than in three hand-maintained schema files.\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Two specialties sharing a name are two entries: explained in the ADR, PRD edge case 4, PRD open question, system-design invariants and record Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"it groups holders on the specialty identifier rather than on the specialty name, which is what leaves two specialties sharing one name as two entries\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"That absence is deliberate for this round; a visible entry point is a separate request.\" repeated in the open questions",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design contract row: \"deliberately not, because a second no-argument method in the same cache would share a key with `findAll`\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.25
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-28-specialty-directory-r3",

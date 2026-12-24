@@ -44,6 +44,7 @@ from xml.parsers import expat
 
 import summarize
 from claude_sessions import claude_reading
+from judge_verdict import sample_from_verdict
 from summarize import (
     BAR_VERSION,
     JUDGE_FACETS,
@@ -362,7 +363,7 @@ def parse_json_object(text: str) -> dict[str, Any] | None:
     for candidate in candidates:
         try:
             parsed = json.loads(candidate)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(parsed, dict):
             return parsed
@@ -2723,9 +2724,8 @@ def _judge_prompt(judge: JudgeInput, clean_patch: str) -> str:
     # cannot close it.
     rubric = judge.cfg.judge.rubric.read_text(encoding="utf-8")
     fence = "`" * 8
-    testing = brief_for_judge(
-        judge.brief_repo, judge.brief_commit, "testing-principles.md"
-    )
+    # The testing brief stays out: the rubric asks the same test questions of
+    # every version, whatever the project's brief said at that commit.
     architecture = brief_for_judge(
         judge.brief_repo, judge.brief_commit, "architecture-principles.md"
     )
@@ -2737,7 +2737,6 @@ def _judge_prompt(judge: JudgeInput, clean_patch: str) -> str:
         "contract defines — no other text.\n\n"
         f"## Rubric\n\n{rubric}\n\n"
         f"## Task statement\n\n{judge.task_prompt}\n\n"
-        f"## Project testing principles\n\n{testing}\n\n"
         f"## Project architecture principles\n\n{architecture}\n\n"
         f"## Patch\n\n{fence}diff\n{clean_patch}\n{fence}\n"
     )
@@ -2789,16 +2788,37 @@ def _judge_sample(
         return None, 0.0
     cost = float(parsed.get("total_cost_usd") or 0.0)
     verdict = parse_json_object(str(parsed.get("result", "")))
-    if verdict is not None and all(
-        isinstance(verdict.get(facet), int) for facet in JUDGE_FACETS
-    ):
-        return verdict, cost
-    log_to(
-        judge.log,
-        f"judge sample {index + 1} (unparsed verdict)",
-        str(parsed.get("result"))[-JUDGE_TAIL_CHARS:],
-    )
-    return None, cost
+    try:
+        return sample_from_verdict(verdict or {}), cost
+    except ValueError as error:
+        log_to(
+            judge.log,
+            f"judge sample {index + 1} (unparsed verdict: {error})",
+            str(parsed.get("result"))[-JUDGE_TAIL_CHARS:],
+        )
+        return None, cost
+
+
+def verdict_record(
+    cfg: JudgeConfig, samples: list[dict[str, Any]], dropped: int, cost: float
+) -> dict[str, Any]:
+    """Build the recorded verdict from the parsed samples: the median and spread per facet."""
+    record: dict[str, Any] = {"rubric": cfg.rubric.name, "model": cfg.model}
+    if not samples:
+        return record | {
+            "samples": [],
+            "error": "no parsable samples",
+            "cost_usd": round(cost, 4),
+        }
+    scores = {facet: [s[facet] for s in samples] for facet in JUDGE_FACETS}
+    return record | {
+        "dropped_patch_files": dropped,
+        "samples": samples,
+        "samples_requested": cfg.samples,
+        "median": {facet: statistics.median(s) for facet, s in scores.items()},
+        "spread": {facet: max(s) - min(s) for facet, s in scores.items()},
+        "cost_usd": round(cost, 4),
+    }
 
 
 def run_judge(
@@ -2825,30 +2845,7 @@ def run_judge(
         cost += sample_cost
         if verdict is not None:
             samples.append(verdict)
-    if not samples:
-        return {
-            "rubric": judge.cfg.judge.rubric.name,
-            "model": judge.cfg.judge.model,
-            "samples": [],
-            "error": "no parsable samples",
-            "cost_usd": round(cost, 4),
-        }
-    facets = JUDGE_FACETS
-    return {
-        "rubric": judge.cfg.judge.rubric.name,
-        "model": judge.cfg.judge.model,
-        "dropped_patch_files": dropped,
-        "samples": samples,
-        "samples_requested": judge.cfg.judge.samples,
-        "median": {
-            facet: statistics.median(s[facet] for s in samples) for facet in facets
-        },
-        "spread": {
-            facet: max(s[facet] for s in samples) - min(s[facet] for s in samples)
-            for facet in facets
-        },
-        "cost_usd": round(cost, 4),
-    }
+    return verdict_record(judge.cfg.judge, samples, dropped, cost)
 
 
 P = ParamSpec("P")
@@ -3888,6 +3885,13 @@ def _judge_candidates(
     return eligible, failures
 
 
+def record_verdict(result: dict[str, Any], verdict: dict[str, Any]) -> None:
+    """Enter a post-hoc verdict as the run's current one, keeping the verdict it replaces."""
+    if _scored(result):
+        result.setdefault("earlier_quality_judges", []).append(result["quality_judge"])
+    result["quality_judge"] = verdict | {"post_hoc": True}
+
+
 def _judge_candidate(
     cfg: Config, candidate: _JudgeCandidate, *, use_claude_dev: bool
 ) -> bool | None:
@@ -3914,8 +3918,15 @@ def _judge_candidate(
     if "error" in verdict and _scored(candidate.result):
         print(f"  -> {verdict['error']}; the recorded score stays")
         return False
-    verdict["post_hoc"] = True
-    candidate.result["quality_judge"] = verdict
+    parsed, requested = (
+        len(verdict.get("samples", [])),
+        verdict.get("samples_requested"),
+    )
+    if requested and parsed < requested and _scored(candidate.result):
+        # A replaced score is final for this judge, so a thinner one never takes its place.
+        print(f"  -> {parsed} of {requested} samples parsed; the recorded score stays")
+        return False
+    record_verdict(candidate.result, verdict)
     write_json(candidate.result_path, candidate.result)
     if "error" in verdict:
         print(f"  -> {verdict['error']} · ${verdict['cost_usd']:.2f}")

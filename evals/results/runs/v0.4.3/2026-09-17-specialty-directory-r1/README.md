@@ -63,28 +63,63 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0) | 3.75 (±0.25) | 3.5 (±1) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.70. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.51. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.5
 
-> SpecialtyController stays a thin adapter (showSpecialtyDirectory binds nothing, delegates to SpecialtyDirectory.of), the inversion lives in an immutable record with List.copyOf defensive copies, and the new non-catalog type is justified by an ADR that weighs four options — exactly what the Design Validation Checklist demands. SpecialtyDirectoryTests are exemplary: behavior names, factories, named constants, whole-object comparison via entryFor, boundary cases (empty, unheld, duplicate stored name, identifier matching). Deductions: StoredSpecialties/StoredVeterinarians are Spring-bean shared mutable fixtures reset by emptyTheClinic(), against 'Never Share Mutable Fixtures'; createASpecialty/createAVeterinarian are duplicated verbatim across both test classes instead of extracted; theSpecialtyDirectoryShouldBeLinkedFromNoPage walks a working-directory-relative TEMPLATE_ROOT and grep-matches 'href', brittle and needing no web context. Docs (prd, system-design contracts, ADR index) all move together.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) — used only by the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — line.contains(LINK_ATTRIBUTE) && line.contains(DIRECTORY_PAGE) — a navigation entry passing the path as a fragment argument, without href on that line, goes undetected
+> - **test-quality · gaps 2** — SELECT specialty FROM Specialty specialty ORDER BY specialty.name — only a stub that sorts itself is tested; the template's 'none' branch is also unproven
+> - **maintainability · test-coupling 1** — DIRECTORY_VIEW = "vets/specialtyList" and DIRECTORY_MODEL_ATTRIBUTE = "specialtyDirectory" copy production names, so an internal rename fails the tests
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHoldingVeterinarianUnderThatSpecialty is covered by theSpecialtyDirectoryShouldOrderVeterinariansByLastNameThenFirstName
+> - **doc-fit · missing 1** — "still listed, with no veterinarian shown under it" — the visible 'none' label the template renders is not stated
+> - **doc-fit · contradiction 1** — "A test over the template resources holds the property." — the test misses links without href on the same line
+> - **doc-fit · noise 1** — "nothing links to it" stands in the PRD prose, the PRD bullet, the system-design paragraph and the controller Javadoc
+> - **doc-writing · clear 1** — "so this page does not widen the gap that ADR records" — which ADR and which gap must be looked up
+> - **doc-writing · concise 1** — "reachable only by its own address... the specialty directory is not among them; no template links to it"
+> - **doc-writing · right-level 1** — "The shared layout fragment's navigation bar lists four fixed entries" — copied count in a design overview
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Inversion lives in an immutable  SpecialtyDirectory  record with a pure static  of(...)  factory and defensive  List.copyOf , leaving  SpecialtyController.showSpecialtyDirectory  as pure binding/delegation — no new controller rule; the unlisted read-model pattern is justified by a dated ADR, and naming/visibility match the catalog. Unit tests are behavior-named ( theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty ), four-phase, factory-built, mystery-value-free, and use hand-written  StoredSpecialties / StoredVeterinarians  doubles rather than a mock framework. Weaknesses:  createASpecialty / createAVeterinarian  are duplicated verbatim across both test files instead of a shared vocabulary, and  theSpecialtyDirectoryShouldBeLinkedFromNoPage  greps template files under a CWD-relative  TEMPLATE_ROOT  for  href  — brittle and out of place in a  @WebMvcTest . PRD, system-design contracts, provenance banners, and ADR index all move with the change.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries); public interface SpecialtyRepository: only the package-private controller in the same package uses them
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldBeLinkedFromNoPage: line.contains(LINK_ATTRIBUTE) && line.contains(DIRECTORY_PAGE) misses a navigation entry without href on the same line
+> - **test-quality · gaps 2** — SELECT specialty FROM Specialty specialty ORDER BY specialty.name: never run by a test; StoredSpecialties re-implements the sort. The "none" branch is also unproven
+> - **maintainability · test-coupling 1** — Path.of("src/main/resources/templates") with line.contains(LINK_ATTRIBUTE): template source is matched as text
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHoldingVeterinarianUnderThatSpecialty catches the same grouping and ordering defects as theSpecialtyDirectoryShouldOrderVeterinariansByLastNameThenFirstName
+> - **doc-fit · missing 1** — "with no veterinarian shown under it": the displayed "none" marker and the last-name-first holder order appear in no document
+> - **doc-fit · contradiction 1** — "A test over the template resources holds the property." The test only detects href and path on one line
+> - **doc-fit · noise 2** — "reachable only by its own address": repeated in PRD prose, a PRD bullet, the system-design paragraph and the SpecialtyController Javadoc
+> - **doc-writing · clear 1** — "so this page does not widen the gap that ADR records": the ADR and the gap are named only in an earlier section
+> - **doc-writing · concise 1** — "lists four fixed entries and the specialty directory is not among them; no template links to it" repeats "reachable only by its own address"
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one" does not say which order
+> - **doc-writing · right-level 1** — "The shared layout fragment's navigation bar lists four fixed entries" copies a template count into the design overview
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 3.5 · doc-writing 3.25
 
-> The inversion lands in an immutable read model ( SpecialtyDirectory.of ) rather than the controller, so  SpecialtyController.showSpecialtyDirectory  only reads repositories and selects a view — matching the Web controller row — and the novel type is justified by a new ADR indexed in  docs/adr/README.md , with  prd.md  REQ-VET-003, its Done-when bullets, the NG-9 open question, and the  system-design.md  contracts table and package line all updated. Unit tests are behavior-named, factory-built, hand-doubled, and cover ordering, identity matching, and empty cases. Weaknesses:  theSpecialtyDirectoryShouldBeLinkedFromNoPage  greps template lines for  href , passing on any reformatted or split link; the  StoredSpecialties / StoredVeterinarians  beans are shared mutable fixtures cleared per test; and  specialtyList.html  uses  #{specialties} / #{vets}  with no message-bundle additions.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — used only inside the vet package
+> - **test-quality · proof 2** — line.contains(LINK_ATTRIBUTE) && line.contains(DIRECTORY_PAGE) — a navigation entry without href on its line, or a link split over lines, passes
+> - **test-quality · gaps 2** — ORDER BY specialty.name is never run; StoredSpecialties sorts itself. The template's "none" branch is also unproven
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEachHoldingVeterinarianUnderThatSpecialty repeats grouping and last-name ordering proven by the ordering test
+> - **doc-fit · missing 1** — "still listed, with no veterinarian shown under it" — the visible "none" label the template renders is not stated
+> - **doc-fit · contradiction 1** — "A test over the template resources holds the property." — the test checks only lines containing href
+> - **doc-fit · noise 1** — "nothing in the system links to it" repeated in the PRD bullet, the design's Unlinked page paragraph and the controller Javadoc
+> - **doc-writing · clear 1** — "so this page does not widen the gap that ADR records" — unclear which ADR and which gap
+> - **doc-writing · concise 1** — "A veterinarian holding no specialty appears nowhere on it: the page lists specialties, not the whole roster."
+> - **doc-writing · exact 1** — "rejected as wider than the page needs, and it reopens a structural decision no single page should settle"
+> - **doc-writing · right-level 1** — "navigation bar lists four fixed entries and the specialty directory is not among them" — copied count in a design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

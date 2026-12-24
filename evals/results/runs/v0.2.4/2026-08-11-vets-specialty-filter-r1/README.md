@@ -66,28 +66,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.75 (±0.25) | 2.5 (±0.25) | 2.5 (±0.25) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.71. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2.25
 
-> Filtering lands in the repository as derived finders ( findBySpecialtiesNameIgnoreCase ), leaving VetController binding-and-delegating, and both surfaces share one  requestedSpecialty  normalizer — right layer, no duplicated rule. Structural cost: vetList.html repeats the same  ${filtered} ? ... : ...  ternary across five links, copy-paste variance a reviewer would flag, and blank-to-null normalization stays a private controller rule untestable without the framework, widening the pyramid gap. Tests are BDD-named, phase-structured, and use collection assertions, but ClinicServiceTests leans on bare seed literals ( "surgery" ,  "Douglas" ,  "Ortega" ) as mystery values and carries narration comments ("Douglas holds both surgery and dentistry..."). Documentation is thorough: NG-9 narrowed, REQ-VET-003/004 minted, REQ-VET-002 left withdrawn, contracts rows, the obsolete known-defect row removed, three ADRs indexed.
+> - **design-fit · model 1** — "asks for no filter at all, which both surfaces represent as {@code null}"
+> - **test-quality · gaps 2** — String stripped = specialty.strip();  no test sends a padded name; filtered page tests stub  any(Pageable.class) , so the page passed is unproven
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Douglas", "Ortega")  relies on shared seed data the test neither creates nor names
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)}  the same conditional link is repeated in five pagination anchors
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=1&amp;specialty=radiology")  matches escaped markup and parameter order as text
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListAVetHoldingSeveralSpecialtiesOnlyOnceUnderSurgery  catches duplicates already caught by  containsExactlyInAnyOrder("Douglas", "Ortega")  in the case-insensitivity test
+> - **doc-fit · missing 1** — specialty.strip()  ignores surrounding spaces, but the PRD says only "The name must match a specialty in full"
+> - **doc-fit · contradiction 2** — "Every key in that cache therefore originates in the application, never in a request." versus  @RequestParam(defaultValue = "1") int page  keying the cached read
+> - **doc-fit · noise 2** — NG-9 narrowing is explained in the ADR, the PRD callout, the NG-9 row and the glossary; uncached rationale repeats in ADR, system design and Javadoc
+> - **doc-writing · clear 1** — "when the directory is asked for it, then it matches no veterinarian on that basis"
+> - **doc-writing · concise 1** — "This ADR is the reason a reader will look for."
+> - **doc-writing · exact 1** — "The Veterinarian directory is small and the query is a single join, so the read cost is acceptable."
+> - **doc-writing · right-level 2** — PRD requirements carry change history: "exactly as it does today", "(owner-requested 2026-08-11)", "a page at a time, as before"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Filtering lands in the repository as derived finders ( findBySpecialtiesNameIgnoreCase , both overloads) with the cache decision reasoned in an ADR, so the controller stays thin; the blank-to-null normalization in  VetController.requestedSpecialty  is a small new rule sitting in a controller the catalog says holds none. The template repeats the same  ${filtered} ? ... : ...  ternary across five links — a change to one link's shape can miss the others. Tests are behavior-named, phase-separated, reuse  helen() , and name  HELENS_SPECIALTY / SPECIALTY_NOBODY_HOLDS , but narrate ( // Douglas holds both surgery and dentistry... ), keep bare literals ( "surgery" ,  "dentistry" ,  specialty=radiology  in the URL assertion), and widen mock-framework stubbing. Docs move everywhere the change touches: NG-9 narrowed, REQ-VET-003/004 minted, the withdrawn-route defect row removed, vocabulary and contracts updated.
+> - **design-fit · placement 1** — return stripped.isEmpty() ? null : stripped; the rule that a blank specialty means no filter sits in VetController
+> - **design-fit · model 1** — asks for no filter at all, which both surfaces represent as {@code null}
+> - **test-quality · proof 1** — containsOnlyOnce("Douglas"): filtering on surgery joins one row, so the claimed duplicate cannot arise; the mixed-case test already checks exact content
+> - **test-quality · gaps 2** — String stripped = specialty.strip(); no test sends a padded name, and filtered finder stubs accept any(Pageable.class), so the requested page is unproven
+> - **test-quality · readable 1** — containsExactlyInAnyOrder("Douglas", "Ortega") relies on seed rows not shown or explained in the test
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)} is repeated in five links; the null-or-filter choice stands twice in the controller
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=1&amp;specialty=radiology")) fixes parameter order and escaping as raw markup text
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListAVetHoldingSeveralSpecialtiesOnlyOnceUnderSurgery repeats what the mixed-case surgery test already catches
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); no document says that spaces around a non-blank name are ignored
+> - **doc-fit · contradiction 2** — "Every key in that cache therefore originates in the application, never in a request" against @RequestParam(defaultValue = "1") int page
+> - **doc-fit · noise 1** — The reason for not caching stands in the ADR, system-design.md and the VetRepository Javadoc
+> - **doc-writing · clear 1** — when the directory is asked for it, then it matches no veterinarian on that basis
+> - **doc-writing · concise 1** — This ADR is the reason a reader will look for.
+> - **doc-writing · exact 1** — The Veterinarian directory is small and the query is a single join, so the read cost is acceptable.
+> - **doc-writing · right-level 2** — PRD requirements carry change history: "exactly as it does today", "a page at a time, as before", "asks for no specialty, as before"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2.25
 
-> The filter lands in the right seams: derived finders on VetRepository, the controller only binding and delegating, and ADRs justifying the uncached finders and query-level case folding. Two dings. The blank-parameter rule sits in VetController.requestedSpecialty and is only exercised through MockMvc, widening the pyramid gap the testing principles ask a reviewer to check. vetList.html repeats the same  ${filtered} ? ... : ...  ternary in five links, though Thymeleaf already omits a null  specialty  from  @{/vets.html(page=...,specialty=${specialty})}  — avoidable duplication. Tests are behavior-named and reuse the helen() factory, but ClinicServiceTests asserts on bare seed literals ("surgery", "Douglas", "Ortega") and adds narrating comments. Documentation is complete: NG-9 narrowed, REQ-VET-003/004 minted, the withdrawn defect row removed, vocabulary extended.
+> - **design-fit · model 1** — "asks for no filter at all, which both surfaces represent as {@code null}"
+> - **test-quality · gaps 2** — Filtered finder stubbed with any(Pageable.class) and only PageRequest.of(0, 5) queried; stripping in specialty.strip() of a padded name is also untested
+> - **test-quality · readable 1** — containsExactlyInAnyOrder("Douglas", "Ortega") relies on seed data the test does not explain
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)} — the same choice repeated in five links; null check also in both handlers
+> - **maintainability · surprise 1** — String requestedSpecialty = requestedSpecialty(specialty); the noun-named method normalizes and strips, sharing its name with the local variable
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=1&amp;specialty=radiology")) matches escaped markup and parameter order
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListAVetHoldingSeveralSpecialtiesOnlyOnceUnderSurgery; the ignoring-case test's containsExactlyInAnyOrder already catches a duplicate Douglas
+> - **doc-fit · missing 1** — "The name must match a specialty in full" — no document states that surrounding whitespace is stripped from a non-blank name
+> - **doc-fit · contradiction 2** — "Every key in that cache therefore originates in the application, never in a request." versus the page request parameter keying findAll(pageable)
+> - **doc-fit · noise 1** — "case is folded by the query rather than by the column" repeats in the Javadoc, system-design Persistence and the ADR
+> - **doc-writing · clear 1** — "then it matches no veterinarian on that basis"
+> - **doc-writing · concise 1** — "This ADR is the reason a reader will look for."
+> - **doc-writing · exact 1** — "The change leaves the application no weaker than its recorded baseline."
+> - **doc-writing · right-level 2** — PRD requirements: "exactly as it does today", "a page at a time, as before", "asks for no specialty, as before"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

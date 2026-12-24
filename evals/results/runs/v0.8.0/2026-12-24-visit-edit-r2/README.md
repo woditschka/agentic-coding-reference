@@ -64,28 +64,51 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 3.5 (±1.25) | 3.75 (±0) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $1.06. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 3.5 · doc-fit 3.75 · doc-writing 4
 
-> Correction enters through the aggregate root ( Owner.correctVisit ), and the date rule moves from  VisitController  to  Visit.isDateAcceptedOn(today) , shared with booking. The detached  formVisitFor  copy and  binding = false  protect recorded data. Tests are behavior-named, mock-free, use named defaults and registered cleanup, and tabulate date boundaries. However,  theCorrectionShouldBeStoredAndLeadToTheOwner  and  theCorrectionShouldAddNoVisitAndLeaveTheOthersUnchanged  overlap, and the date-rule table sits in  WhenYouCorrectAVisitTest  though booking shares it.  loadPetWithVisit  now has two modes, switched by an optional  visitId , one of which mutates the pet; its name no longer says so.  getPet  returns null while  getVisit  throws. The narrowing ADR, index, PRD, system design and glossary are updated consistently, with open questions recorded; no stale claim is visible.
+> - **test-quality · independent 1** — PetType someType = this.petTypes.findPetTypes().iterator().next(); relies on seeded pet types the test neither creates nor names
+> - **maintainability · surprise 1** — loadPetWithVisit: "returns a copy of it that is not attached to the pet; otherwise returns a new visit added to the pet"
+> - **maintainability · test-coupling 1** — .contains("value=\"" + PAST_DATE + "\"", ...) matches markup although the visit model attribute was available
+> - **maintainability · test-weight 1** — theCorrectionShouldBeStoredAndLeadToTheOwner repeats the stored-tuple check that theCorrectionShouldAddNoVisitAndLeaveTheOthersUnchanged makes more strictly
+> - **doc-fit · stale 1** — business rules that a domain-centric design would place inside the model live instead in the controllers
+> - **doc-fit · noise 1** — "The visit-date rule sits on  Visit " recurs in the Visit row, the VisitController row and the threat table of system-design.md
+> - **doc-writing · clear 1** — A visit joins owner and pet details as a record that is corrected forward.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.75
 
-> The date rule moves out of the controller into  Visit.isDateAcceptedOn(today) , shared by booking and correction. Edits go through the aggregate root via  Owner.correctVisit , and  binding = false  protects the owner. Tests are behavior-named, use real persistence with registered cleanup, and cover the date boundary in a parameterized unit test. However,  theCorrectionShouldBeStoredAndLeadToTheOwner  overlaps the no-additional-visit test, and the wrong-pet and wrong-owner refusals are proven at both layers.  loadPetWithVisit  now returns either a detached copy or an attached new visit, a subtle dual role behind an unchanged name;  Pet.getVisit  throws while  Owner.getPet  returns null. The PRD, narrowing ADR, ADR index, system design and vocabulary are updated consistently, open questions are recorded, and no stale claim is visible.
+> - **maintainability · surprise 1** — loadPetWithVisit: "returns a copy of it that is not attached to the pet; otherwise returns a new visit added to the pet"
+> - **maintainability · test-coupling 1** — doesNotContainPattern("\<h2>\\s*New") and contains("\<td>" + PAST_DATE + "\</td>")
+> - **maintainability · test-weight 1** — theCorrectionShouldBeStoredAndLeadToTheOwner checks the same stored tuple as theCorrectionShouldAddNoVisitAndLeaveTheOthersUnchanged
+> - **doc-fit · contradiction 1** — "is accepted only with a date later than today" against "Booking accepts a blank date today ... the answer covers booking and correction alike"
+> - **doc-fit · noise 1** — "binds to a separate request-scoped  Visit ", repeated in the mass-assignment row and in the formVisitFor comment
+> - **doc-writing · clear 1** — "A visit joins owner and pet details as a record that is corrected forward."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.75
 
-> The date rule moves from the controller to  Visit.isDateAcceptedOn(today) , shared by booking and correction. Edits enter through the root via  Owner.correctVisit , and  formVisitFor  plus  binding = false  protect recorded state. Tests are behavior-named, phase-structured and mock-free, with shared  NamedDefaults  and boundary rows. However,  theCorrectionShouldBeStoredAndLeadToTheOwner  largely overlaps  theCorrectionShouldAddNoVisitAndLeaveTheOthersUnchanged , and wrong-pet refusals repeat at both layers. Maintainability is good, but  loadPetWithVisit  now has two modes (detached copy or attached new visit) under a misleading name,  correctVisit  relies on callers to check the date, and the pet-null check follows a different style from  Pet.getVisit . The narrowing ADR, amended status, index, PRD, contracts, threat table and glossary are updated consistently, with open questions recorded; no visible stale claim survives.
+> - **test-quality · independent 1** — PetType someType = this.petTypes.findPetTypes().iterator().next(); relies on seeded pet types the test neither creates nor names
+> - **maintainability · surprise 1** — loadPetWithVisit: "When the URL names a visit, returns a copy of it ... otherwise returns a new visit added to the pet"
+> - **maintainability · test-coupling 2** — doesNotContainPattern("\<h2>\\s*New"), contains("\<td>" + PAST_DATE + "\</td>"), contains("value=\"" + PAST_DATE + "\"") match markup though model values were available
+> - **maintainability · test-weight 2** — theCorrectionShouldBeStoredAndLeadToTheOwner's stored tuple, theCorrectionShouldAddNoVisitAndLeaveTheOthersUnchanged and theCorrectionShouldChangeOnlyTheNamedVisit overlap; another-pet refusal is proven at both levels
+> - **doc-fit · contradiction 1** — "is accepted only with a date later than today" against "Booking accepts a blank date today ... the answer covers booking and correction alike"
+> - **doc-fit · noise 1** — system-design.md repeats "The visit-date rule sits on  Visit " in the overview, the Visit and VisitController rows, and the threat table
+> - **doc-writing · clear 1** — "A visit joins owner and pet details as a record that is corrected forward."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" gives no bound and no basis for the claim
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

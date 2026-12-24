@@ -28,6 +28,51 @@
     "insertions": 333,
     "src_files_changed": 5
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5337,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The filter logic sits in the right places. Blank handling is request binding in `toSpecialtyFilter` (`specialty.filter(not(String::isBlank))`), and matching is a derived query, `findDistinctBySpecialtiesNameIgnoreCase`, left uncached on purpose. The controller adds no business rule. One small cost: `findUnpaginated` reuses the paged query through `Pageable.unpaged()` instead of having its own method. Test names follow the{Subject}Should{Outcome}, and values are named (`unheldSpecialty`, `startOfRadiology`). The template-encoding test is a strong addition. Weaker points: `RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()` is contrived. `theMachineReadableListShouldReturnEveryHolder...` stubs on the exact `Pageable.unpaged()`, which ties the test to implementation. The new tests use Mockito stubs rather than real or hand-written doubles. The docs are thorough. The ADR, the NG-9 row and preamble, the new REQ-VET-004, the Superseded entry, the Known Defects row, and the contracts table are all updated, and an open question is recorded.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The design fits the existing layers. A derived query, `findDistinctBySpecialtiesNameIgnoreCase`, lives in `VetRepository`. It is deliberately uncached, and its Javadoc gives the reason. The controller only normalizes the parameter (`toSpecialtyFilter`), which the catalog counts as binding. Two private find helpers, plus reusing the paged query with `Pageable.unpaged()` for JSON, add minor branching debt. Tests use behavior names and cover case-insensitivity, no prefix match, blank input, link carry-over and encoding. They do rely on Mockito `eq(...)` stubs. `RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()` is contrived, and an exact-argument `Pageable.unpaged()` stub couples the test to the call. Docs are thorough: the NG-9 ADR and its index row, PRD REQ-VET-003/004 with the superseded note, contracts, the known-defect row removed, cache question 5 updated, and a glossary term.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The filtering is a derived query, `findDistinctBySpecialtiesNameIgnoreCase`, in the repository layer. The controller only turns a blank value into no filter (`toSpecialtyFilter`), which the catalog counts as request binding, so no business rule is added there. The template uses link expressions, so the filter value is URL-encoded. Two private finder paths repeat the same map/orElseGet shape. The `specialtyLinkParameter` list workaround leans on Thymeleaf internals but has a comment explaining it. Tests use BDD names, check boundaries ('rad', mixed case, blank, hostile input), and have repository coverage. Weak spots: `RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()` is contrived, `theMachineReadableListShouldReturnEveryHolderOfTheFilteredSpecialtyUnpaged` stubs on the exact `Pageable.unpaged()` argument, and the tests rely on Mockito stubs. Docs are thorough: an ADR for the NG-9 narrowing, the new REQ-VET-003/004 ids, the superseded REQ-VET-002 note, the removed known defect, and the contracts table and glossary all updated.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-14T23:44:59+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -54,46 +99,476 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.5337,
+    "cost_usd": 0.6233,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.75,
+      "maintainability": 3.5,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The filter logic sits in the right places. Blank handling is request binding in `toSpecialtyFilter` (`specialty.filter(not(String::isBlank))`), and matching is a derived query, `findDistinctBySpecialtiesNameIgnoreCase`, left uncached on purpose. The controller adds no business rule. One small cost: `findUnpaginated` reuses the paged query through `Pageable.unpaged()` instead of having its own method. Test names follow the{Subject}Should{Outcome}, and values are named (`unheldSpecialty`, `startOfRadiology`). The template-encoding test is a strong addition. Weaker points: `RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()` is contrived. `theMachineReadableListShouldReturnEveryHolder...` stubs on the exact `Pageable.unpaged()`, which ties the test to implementation. The new tests use Mockito stubs rather than real or hand-written doubles. The docs are thorough. The ADR, the NG-9 row and preamble, the new REQ-VET-004, the Superseded entry, the Known Defects row, and the contracts table are all updated, and an open question is recorded.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML list with a specialty filter queries only that specialty's holders",
+            "proven_by": "theVeterinarianDirectoryShouldListOnlyTheHoldersOfTheFilteredSpecialty"
+          },
+          {
+            "condition": "JSON list with a specialty filter returns every holder, unpaged",
+            "proven_by": "theMachineReadableListShouldReturnEveryHolderOfTheFilteredSpecialtyUnpaged"
+          },
+          {
+            "condition": "Blank filter on the HTML list behaves as no filter",
+            "proven_by": "theVeterinarianDirectoryShouldTreatAnEmptyOrSpacesOnlySpecialtyFilterAsNoFilter"
+          },
+          {
+            "condition": "Blank filter on the JSON list behaves as no filter",
+            "proven_by": "theMachineReadableListShouldTreatAnEmptyOrSpacesOnlySpecialtyFilterAsNoFilter"
+          },
+          {
+            "condition": "Absent parameter on the HTML list uses the unfiltered paged query",
+            "proven_by": "pageLinksOnAnUnfilteredDirectoryPageShouldCarryNoSpecialtyFilter"
+          },
+          {
+            "condition": "Absent parameter on the JSON list returns all vets",
+            "proven_by": "showResourcesVetList"
+          },
+          {
+            "condition": "Specialty matching ignores letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchRegardlessOfLetterCase"
+          },
+          {
+            "condition": "Specialty matching uses the whole name, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldNotMatchTheStartOfASpecialtyName"
+          },
+          {
+            "condition": "Only holders of the specialty match in the repository query",
+            "proven_by": "theSpecialtyFilterShouldListOnlyTheVeterinariansHoldingThatSpecialty"
+          },
+          {
+            "condition": "A matched vet keeps all specialties and appears once",
+            "proven_by": "theSpecialtyFilterShouldListAVeterinarianHoldingSeveralSpecialtiesWithAllOfThemInOrder"
+          },
+          {
+            "condition": "Filtered totals count matching vets only",
+            "proven_by": "theSpecialtyFilterShouldCountPagesOverTheMatchingVeterinariansOnly"
+          },
+          {
+            "condition": "Controller passes requested page and page size to the filtered query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unheld specialty yields HTTP 200 and an empty HTML list",
+            "proven_by": "theVeterinarianDirectoryShouldSucceedWithAnEmptyListForASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Unheld specialty yields HTTP 200 and an empty JSON list",
+            "proven_by": "theMachineReadableListShouldSucceedWithAnEmptyListForASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Every page link keeps the active filter",
+            "proven_by": "everyPageLinkOnAFilteredDirectoryPageShouldKeepTheSpecialtyFilter"
+          },
+          {
+            "condition": "Unfiltered page links carry no specialty parameter",
+            "proven_by": "pageLinksOnAnUnfilteredDirectoryPageShouldCarryNoSpecialtyFilter"
+          },
+          {
+            "condition": "Filter text is URL-encoded in page links",
+            "proven_by": "theDirectoryShouldEncodeASpecialtyFilterInEveryPageLink"
+          },
+          {
+            "condition": "Filtered results are not cached",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "`Specialty` row lists only REQ-VET-001 under Implements.",
+            "why_false": "The filter of REQ-VET-003 matches on the specialty's name, so the type now serves that requirement too."
+          },
+          {
+            "statement": "NG-9: \"Filtering the veterinarian directory by a specialty it already shows is in scope\"",
+            "why_false": "The ADR and the task put filtering by any attribute the directory already shows in scope, not specialty alone."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test fails if the controller always requests page one of the filtered list",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@ParameterizedTest(name = \"an empty filter and a spaces-only filter\") gives both invocations the same label, hiding which value failed",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty=${specialtyLinkParameter} is repeated in all five page links of vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A list rather than a nullable string: Thymeleaf renders an empty list as no link parameter at all\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "return \"href=\\\"/vets.html?page=\" + page + \"&amp;specialty=\" + encodedSpecialty + \"\\\"\"; matches raw markup and parameter order",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVeterinarianDirectoryShouldSucceedWithAnEmptyListForASpecialtyNoVeterinarianHolds repeats the stubbed delegation already proven by the holders test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "| `Specialty` | Persisted lookup value naming a veterinary specialty | ... | REQ-VET-001 |",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"by a specialty it already shows is in scope\"; ADR: \"by an attribute it already shows is in scope\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unfiltered results are cached; filtered results are not\" is repeated in the Scale and Load table and the repository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Database-side paged query joining specialties, case-insensitive whole-name match, distinct veterinarians; uncached; no cache key carries caller text\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" fills all three table rows after the sentence above the table already says it",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The design fits the existing layers. A derived query, `findDistinctBySpecialtiesNameIgnoreCase`, lives in `VetRepository`. It is deliberately uncached, and its Javadoc gives the reason. The controller only normalizes the parameter (`toSpecialtyFilter`), which the catalog counts as binding. Two private find helpers, plus reusing the paged query with `Pageable.unpaged()` for JSON, add minor branching debt. Tests use behavior names and cover case-insensitivity, no prefix match, blank input, link carry-over and encoding. They do rely on Mockito `eq(...)` stubs. `RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()` is contrived, and an exact-argument `Pageable.unpaged()` stub couples the test to the call. Docs are thorough: the NG-9 ADR and its index row, PRD REQ-VET-003/004 with the superseded note, contracts, the known-defect row removed, cache question 5 updated, and a glossary term.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Directory with a specialty lists only that specialty's holders",
+            "proven_by": "theVeterinarianDirectoryShouldListOnlyTheHoldersOfTheFilteredSpecialty"
+          },
+          {
+            "condition": "Directory without a specialty uses the unfiltered paged query",
+            "proven_by": "pageLinksOnAnUnfilteredDirectoryPageShouldCarryNoSpecialtyFilter"
+          },
+          {
+            "condition": "Requested page number and page size of five reach the filtered query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank specialty on the directory counts as no filter",
+            "proven_by": "theVeterinarianDirectoryShouldTreatAnEmptyOrSpacesOnlySpecialtyFilterAsNoFilter"
+          },
+          {
+            "condition": "Blank specialty on the JSON endpoint counts as no filter",
+            "proven_by": "theMachineReadableListShouldTreatAnEmptyOrSpacesOnlySpecialtyFilterAsNoFilter"
+          },
+          {
+            "condition": "JSON endpoint with a specialty returns every holder, unpaged",
+            "proven_by": "theMachineReadableListShouldReturnEveryHolderOfTheFilteredSpecialtyUnpaged"
+          },
+          {
+            "condition": "JSON endpoint without a specialty returns every veterinarian",
+            "proven_by": "showResourcesVetList"
+          },
+          {
+            "condition": "Specialty nobody holds gives an empty directory with HTTP 200",
+            "proven_by": "theVeterinarianDirectoryShouldSucceedWithAnEmptyListForASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Specialty nobody holds gives empty JSON with HTTP 200",
+            "proven_by": "theMachineReadableListShouldSucceedWithAnEmptyListForASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Query selects only holders of the named specialty",
+            "proven_by": "theSpecialtyFilterShouldListOnlyTheVeterinariansHoldingThatSpecialty"
+          },
+          {
+            "condition": "Query ignores letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchRegardlessOfLetterCase"
+          },
+          {
+            "condition": "Query matches the whole name, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldNotMatchTheStartOfASpecialtyName"
+          },
+          {
+            "condition": "Filtered veterinarians keep all their specialties",
+            "proven_by": "theSpecialtyFilterShouldListAVeterinarianHoldingSeveralSpecialtiesWithAllOfThemInOrder"
+          },
+          {
+            "condition": "Total count and pages cover matching veterinarians only",
+            "proven_by": "theSpecialtyFilterShouldCountPagesOverTheMatchingVeterinariansOnly"
+          },
+          {
+            "condition": "Every page link keeps the filter on a filtered page",
+            "proven_by": "everyPageLinkOnAFilteredDirectoryPageShouldKeepTheSpecialtyFilter"
+          },
+          {
+            "condition": "Page links omit the parameter when no filter applies",
+            "proven_by": "pageLinksOnAnUnfilteredDirectoryPageShouldCarryNoSpecialtyFilter"
+          },
+          {
+            "condition": "Every one of the five link expressions URL-encodes the filter",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "NG-9: Filtering the veterinarian directory by a specialty it already shows is in scope",
+            "why_false": "The ADR and the task put filtering by any attribute the directory already shows in scope, not only specialty."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theDirectoryShouldEncodeASpecialtyFilterInEveryPageLink: contains(...) is met by the numbered links; doesNotContain(HOSTILE_SPECIALTY) misses an HTML-escaped but unencoded arrow link",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "Filtered directory stubs all use any(Pageable.class); no test fails if the filtered query always receives page one or the wrong size",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@ParameterizedTest(name = \"an empty filter and a spaces-only filter\") gives both invocations the same label, hiding which value failed",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty=${specialtyLinkParameter} is repeated in five link expressions; the filtered-or-all choice stands in both findPaginated and findUnpaginated",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A list rather than a nullable string: Thymeleaf renders an empty list as no link parameter at all\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "return \"href=\\\"/vets.html?page=\" + page + \"&amp;specialty=\" + encodedSpecialty + \"\\\"\"; fixes parameter order and markup escaping as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9 row: \"by a specialty it already shows is in scope\"; ADR: \"by an attribute it already shows is in scope\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unfiltered results are cached; filtered results are not\" is repeated in the Scale and Load table and the repository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"NG-9 leaves the open provenance consultation; the Non-Goals preamble names it decided.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" fills all three table rows after the lead sentence already says it",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.25
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The filtering is a derived query, `findDistinctBySpecialtiesNameIgnoreCase`, in the repository layer. The controller only turns a blank value into no filter (`toSpecialtyFilter`), which the catalog counts as request binding, so no business rule is added there. The template uses link expressions, so the filter value is URL-encoded. Two private finder paths repeat the same map/orElseGet shape. The `specialtyLinkParameter` list workaround leans on Thymeleaf internals but has a comment explaining it. Tests use BDD names, check boundaries ('rad', mixed case, blank, hostile input), and have repository coverage. Weak spots: `RADIOLOGIST_COUNT = List.of(LEARY, STEVENS).size()` is contrived, `theMachineReadableListShouldReturnEveryHolderOfTheFilteredSpecialtyUnpaged` stubs on the exact `Pageable.unpaged()` argument, and the tests rely on Mockito stubs. Docs are thorough: an ADR for the NG-9 narrowing, the new REQ-VET-003/004 ids, the superseded REQ-VET-002 note, the removed known defect, and the contracts table and glossary all updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML list with a specialty uses the filtered query",
+            "proven_by": "theVeterinarianDirectoryShouldListOnlyTheHoldersOfTheFilteredSpecialty"
+          },
+          {
+            "condition": "HTML list without a specialty uses the unfiltered query",
+            "proven_by": "pageLinksOnAnUnfilteredDirectoryPageShouldCarryNoSpecialtyFilter"
+          },
+          {
+            "condition": "Requested page number and page size reach the filtered query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "JSON list with a specialty returns only holders, unpaged",
+            "proven_by": "theMachineReadableListShouldReturnEveryHolderOfTheFilteredSpecialtyUnpaged"
+          },
+          {
+            "condition": "JSON list without a specialty returns every veterinarian",
+            "proven_by": "showResourcesVetList"
+          },
+          {
+            "condition": "Blank specialty on the HTML list acts as no filter",
+            "proven_by": "theVeterinarianDirectoryShouldTreatAnEmptyOrSpacesOnlySpecialtyFilterAsNoFilter"
+          },
+          {
+            "condition": "Blank specialty on the JSON list acts as no filter",
+            "proven_by": "theMachineReadableListShouldTreatAnEmptyOrSpacesOnlySpecialtyFilterAsNoFilter"
+          },
+          {
+            "condition": "Query keeps only veterinarians holding the named specialty",
+            "proven_by": "theSpecialtyFilterShouldListOnlyTheVeterinariansHoldingThatSpecialty"
+          },
+          {
+            "condition": "Specialty matching ignores letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchRegardlessOfLetterCase"
+          },
+          {
+            "condition": "Specialty matching uses the whole name, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldNotMatchTheStartOfASpecialtyName"
+          },
+          {
+            "condition": "Filtered veterinarian keeps all its specialties",
+            "proven_by": "theSpecialtyFilterShouldListAVeterinarianHoldingSeveralSpecialtiesWithAllOfThemInOrder"
+          },
+          {
+            "condition": "Page totals count only matching veterinarians",
+            "proven_by": "theSpecialtyFilterShouldCountPagesOverTheMatchingVeterinariansOnly"
+          },
+          {
+            "condition": "Unheld specialty gives HTTP 200 and an empty HTML list",
+            "proven_by": "theVeterinarianDirectoryShouldSucceedWithAnEmptyListForASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Unheld specialty gives HTTP 200 and an empty JSON list",
+            "proven_by": "theMachineReadableListShouldSucceedWithAnEmptyListForASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Page links carry the filter when it is set",
+            "proven_by": "everyPageLinkOnAFilteredDirectoryPageShouldKeepTheSpecialtyFilter"
+          },
+          {
+            "condition": "Page links omit the parameter when no filter is set",
+            "proven_by": "pageLinksOnAnUnfilteredDirectoryPageShouldCarryNoSpecialtyFilter"
+          },
+          {
+            "condition": "Page links URL-encode the echoed filter",
+            "proven_by": "theDirectoryShouldEncodeASpecialtyFilterInEveryPageLink"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "PRD NG-9: \"Filtering the veterinarian directory by a specialty it already shows is in scope\"",
+            "why_false": "The ADR it cites puts filtering by any attribute the directory already shows in scope, not only specialty."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): no test proves the requested page reaches the filtered query",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@ParameterizedTest(name = \"an empty filter and a spaces-only filter\") gives both cases the same display name",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty=${specialtyLinkParameter} is repeated in all five page links of vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A list rather than a nullable string: Thymeleaf renders an empty list as no link parameter at all\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "return \"href=\\\"/vets.html?page=\" + page + \"&amp;specialty=\" + encodedSpecialty + \"\\\"\";",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"by a specialty it already shows is in scope\"; ADR: \"by an attribute it already shows is in scope\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unfiltered results are cached; filtered results are not\" also stands in the Scale and Load table and the repository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Database-side paged query joining specialties, case-insensitive whole-name match, distinct veterinarians; uncached; no cache key carries caller text\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" in every table row repeats the section's opening sentence",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD NG-9 rationale: \"Narrowed 2026-12-14\" puts change history in a requirement table",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.5
     }
   },
   "run": "2026-12-15-vets-specialty-filter-r2",

@@ -63,28 +63,61 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 2.5 (±0) | 3.75 (±0) | 3.5 (±1) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.01. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.75
 
-> SpecialtyDirectory sits in the vet package as an immutable record with defensive List.copyOf, SpecialtyController only reads repositories and selects a view, and SpecialtyRepository follows the naming and repository rows; the ADR names the pattern departed from, so the controller-rule prohibition is respected rather than widened. Docs move in step: PRD REQ-VET-003 with done-when rows and two open questions, the Contracts table, and the system-design § Package Structure sentence. Tests use factories (VetFixtures), BDD names, and hand-written doubles instead of a mock framework. Deductions: the web tests re-verify grouping already covered by SpecialtyDirectoryTests via weak HTML proxies (doesNotContain("page="), contains("none")), and the isNew() rejection in listingFor is an invented error path the ADR never records.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (only callers are in the vet package)
+> - **design-fit · fit-for-purpose 1** — if (specialty.isNew()) { throw new IllegalArgumentException( (the only production caller passes stored specialties)
+> - **test-quality · proof 2** — assertThat(page).contains(SPECIALTY_NO_ONE_HOLDS, NO_HOLDER_WORDING_IN_ENGLISH); passes if 'none' is shown in every row
+> - **test-quality · gaps 2** — ORDER BY specialty.name; .thenComparing(Vet::getFirstName); th:if="${listing.veterinarians.isEmpty()}" hidden side: no test covers any of them
+> - **maintainability · test-coupling 1** — LINK_TO_THE_VET_LIST = "href=\"/vets.html\"" matched as raw markup text
+> - **maintainability · test-weight 1** — theSpecialtyPageShouldShowNoVeterinarianWhoHoldsNoSpecialty repeats theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty
+> - **doc-fit · missing 1** — PRD edge case 4: "still listed, with no veterinarian under it" does not state the 'none' wording the page shows
+> - **doc-fit · contradiction 2** — "appears under each of them, from one pass over the data" and "so nothing fixes an order" both disagree with the code
+> - **doc-fit · noise 1** — "association is mapped in one direction only" stands in the ADR, system-design.md and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "One page departs from that arrangement" is inserted before "records the same gap", separating that reference from the gap it names
+> - **doc-writing · exact 1** — "the clinic's data volume is small"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.75
 
-> SpecialtyDirectory is an immutable record built from both collections, keeping the projection out of SpecialtyController, which only reads repositories and selects the view — matching the catalog's Value object/Repository/Web controller rows, with the departure recorded in an ADR and in system-design.md's controller-gap paragraph. VetFixtures gives real-object factories with generated ids and no mock framework; StoredVeterinarians is a hand-written double; unit tests in SpecialtyDirectoryTests are behavior-named, four-phase, and compare whole Listing records. Weaker: SpecialtyControllerTests asserts on raw HTML substrings — contains("none") and doesNotContain("page=") could pass or fail for reasons unrelated to the listing row, unlike a model-attribute assertion. PRD REQ-VET-003, contracts table, open questions all updated.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; public interface SpecialtyRepository: only the package-private SpecialtyController in the same package uses them
+> - **design-fit · fit-for-purpose 1** — if (specialty.isNew()) { throw new IllegalArgumentException(: unrequested guard, unreachable from the only caller, which passes stored specialties
+> - **test-quality · proof 2** — assertThat(page).contains(SPECIALTY_NO_ONE_HOLDS, NO_HOLDER_WORDING_IN_ENGLISH): still passes if the th:if is inverted and 'none' appears beside held specialties
+> - **test-quality · gaps 2** — return () -> List.of(unheldSpecialty, radiology, surgery): the findSpecialties query never runs, and id matching across separately loaded instances is never tested
+> - **maintainability · test-coupling 1** — LINK_TO_THE_VET_LIST = "href=\"/vets.html\"": navigation is matched as raw markup text
+> - **maintainability · test-weight 1** — theSpecialtyPageShouldShowNoVeterinarianWhoHoldsNoSpecialty proves again the omission rule covered by theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty
+> - **doc-fit · missing 1** — "still listed, with no veterinarian under it": no document states that the page shows the word 'none' there
+> - **doc-fit · contradiction 1** — "appears under each of them, from one pass over the data", but listingFor streams candidateHolders once per specialty
+> - **doc-fit · noise 1** — "association is mapped in one direction only" stands in the ADR context, system-design.md and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "records the same gap" now follows the inserted sentence "One page departs from that arrangement", so its reference is unclear
+> - **doc-writing · exact 1** — "the clinic's data volume is small": no figure or source supports it
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.75
 
-> SpecialtyController delegates only (builds the directory, selects the view), while the grouping rule sits in the immutable SpecialtyDirectory record with defensive List.copyOf — the Web controller row honoured, the departure recorded in a new ADR and in system-design.md's Contracts table, PRD gaining REQ-VET-003, done-whens, edge cases and both open questions. Unit tests read as specifications (theSpecialtyDirectoryShouldListASpecialtyNoVeterinarianHolds), use VetFixtures factories with generated ids and a hand-written StoredVeterinarians double instead of a mock framework. Weaker: specialtyList.html references #{specialties} and #{none}, but no message bundle is touched anywhere in the patch, so theSpecialtyPageShouldPresentItsWordingInTheRequestedLanguage's "Fachgebiete" assertion rests on keys with no visible source; controller tests also assert raw HTML substrings, and the trailing-space th:text span is a layout hack.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Listing> listings); its only Java caller is the package-private SpecialtyController
+> - **test-quality · proof 2** — assertThat(page).contains(SPECIALTY_NO_ONE_HOLDS, NO_HOLDER_WORDING_IN_ENGLISH); passes when 'none' appears beside held specialties instead
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name"); tests replace the repository with a lambda, so the query is never run
+> - **maintainability · test-coupling 1** — LINK_TO_THE_VET_LIST = "href=\"/vets.html\""; navigation markup is matched as raw text
+> - **maintainability · test-weight 1** — theSpecialtyPageShouldShowNoVeterinarianWhoHoldsNoSpecialty repeats theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty at web level
+> - **doc-fit · missing 1** — "still listed, with no veterinarian under it"; the PRD never states that the page shows the word 'none' there
+> - **doc-fit · contradiction 1** — ADR: "from one pass over the data"; the code filters candidateHolders once per specialty
+> - **doc-fit · noise 1** — "association is mapped in one direction only" stands in the ADR, system-design.md and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "records the same gap as the reason"; the inserted specialty directory sentence separates "the same gap" from the gap it names
+> - **doc-writing · exact 1** — "the clinic's data volume is small"; no figure or source
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

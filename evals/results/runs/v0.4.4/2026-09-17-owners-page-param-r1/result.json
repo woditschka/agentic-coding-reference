@@ -27,6 +27,50 @@
     "insertions": 56,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4607,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits exactly where the catalog puts it: `Math.max(page, FIRST_PAGE)` in OwnerController's request handler, which the Web controller row calls binding rather than a business rule, and the same `pageToList` feeds both the query and `addPaginationModel`, so the marker and the listed page agree. Docs move in step \u2014 REQ-OWN-005 with done-when rows and edge cases, the Contracts row, a paging paragraph, and the open question closed plus an honest new one about the vet directory. The test is behavior-named, parameterized over two named boundary values, with `aPageOfSeveralOwners()` behind a factory; but the `ArgumentCaptor` assertion on `Pageable.getPageNumber()` pins a collaborator call, and the `// a page before the first...` comment restates the line beneath it.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix normalizes `page` with `Math.max(page, FIRST_PAGE)` in OwnerController before both the query and `addPaginationModel(pageToList, ...)`, which the Web controller row explicitly classes as binding rather than a business rule \u2014 right layer, no duplication, named constant instead of a literal. The test is behavior-named (`theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor`), parameterized over named boundary constants, phase-separated, and builds data through `aPageOfSeveralOwners()`/`anOwner()` factories; the `ArgumentCaptor` assertion on `getPageNumber()` reaches into the repository interaction the `currentPage` model assertion already covers, which is re-testing a collaborator. The `// a page before the first is answered...` comment restates the line beneath it. Docs move fully: REQ-OWN-005, done-when rows, two edge cases, the answered open question, and the contracts row plus a paging note.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix sits exactly where the catalog puts it: `int pageToList = Math.max(page, FIRST_PAGE)` in OwnerController.processFindForm, with both the query and `addPaginationModel(pageToList, ...)` fed the normalized value \u2014 normalization as request binding, no rule pushed into the domain, no duplication. The test is behavior-named (`theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor`), parameterized over both boundary values, phase-separated without narration, and every literal is named (`PAGE_IMMEDIATELY_BEFORE_THE_FIRST`, `FIRST_PAGE_INDEX`) behind factories `anOwner()`/`aPageOfSeveralOwners()`; the `ArgumentCaptor` assertion on `getPageNumber()` reaches back through the mock to a collaborator call the `currentPage` model assertion already covers \u2014 a framework-stub exception taken without need. Docs move completely: REQ-OWN-005 with done-when and edge cases, the open question closed, a new one opened for the vet directory, and the OwnerController contract row amended.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-17T19:53:07+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,212 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4607,
+    "cost_usd": 0.4316,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 2.75,
+      "doc_writing": 3.5,
+      "maintainability": 5.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits exactly where the catalog puts it: `Math.max(page, FIRST_PAGE)` in OwnerController's request handler, which the Web controller row calls binding rather than a business rule, and the same `pageToList` feeds both the query and `addPaginationModel`, so the marker and the listed page agree. Docs move in step \u2014 REQ-OWN-005 with done-when rows and edge cases, the Contracts row, a paging paragraph, and the open question closed plus an honest new one about the vet directory. The test is behavior-named, parameterized over two named boundary values, with `aPageOfSeveralOwners()` behind a factory; but the `ArgumentCaptor` assertion on `Pageable.getPageNumber()` pins a collaborator call, and the `// a page before the first...` comment restates the line beneath it.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is queried as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor"
+          },
+          {
+            "condition": "Page below 1 is rendered with currentPage 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The listing shows the error page for such a page today, which is the defect that answer settles.",
+            "why_false": "The same patch clamps the page with Math.max, so the listing now shows the first page."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "The listing shows the error page for such a page today, which is the defect that answer settles.",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD paragraph, two Done-when lines, and edge cases 4 and 5: \"A page further before the first is treated as the first page.\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "treats that normalization as binding at the web controller",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "the directory was not. Its paging was never put to a human.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "`architecture-principles.md` treats that normalization as binding at the web controller.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix normalizes `page` with `Math.max(page, FIRST_PAGE)` in OwnerController before both the query and `addPaginationModel(pageToList, ...)`, which the Web controller row explicitly classes as binding rather than a business rule \u2014 right layer, no duplication, named constant instead of a literal. The test is behavior-named (`theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor`), parameterized over named boundary constants, phase-separated, and builds data through `aPageOfSeveralOwners()`/`anOwner()` factories; the `ArgumentCaptor` assertion on `getPageNumber()` reaches into the repository interaction the `currentPage` model assertion already covers, which is re-testing a collaborator. The `// a page before the first is answered...` comment restates the line beneath it. Docs move fully: REQ-OWN-005, done-when rows, two edge cases, the answered open question, and the contracts row plus a paging note.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is queried as the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor"
+          },
+          {
+            "condition": "Page below 1 renders currentPage as 1 in the normal listing",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor"
+          },
+          {
+            "condition": "Page of 1 or above passes through Math.max unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The listing shows the error page for such a page today, which is the defect that answer settles.",
+            "why_false": "The same patch clamps the page with Math.max, so the listing now shows the first page."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "The listing shows the error page for such a page today, which is the defect that answer settles.",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The page immediately before the first is treated as the first page.\" repeats the REQ-OWN-005 paragraph, its criteria, and edge case 5",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "which is the defect that answer settles",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "the directory was not. Its paging was never put to a human.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "architecture-principles.md treats that normalization as binding at the web controller.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix sits exactly where the catalog puts it: `int pageToList = Math.max(page, FIRST_PAGE)` in OwnerController.processFindForm, with both the query and `addPaginationModel(pageToList, ...)` fed the normalized value \u2014 normalization as request binding, no rule pushed into the domain, no duplication. The test is behavior-named (`theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor`), parameterized over both boundary values, phase-separated without narration, and every literal is named (`PAGE_IMMEDIATELY_BEFORE_THE_FIRST`, `FIRST_PAGE_INDEX`) behind factories `anOwner()`/`aPageOfSeveralOwners()`; the `ArgumentCaptor` assertion on `getPageNumber()` reaches back through the mock to a collaborator call the `currentPage` model assertion already covers \u2014 a framework-stub exception taken without need. Docs move completely: REQ-OWN-005 with done-when and edge cases, the open question closed, a new one opened for the vet directory, and the OwnerController contract row amended.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page 0, immediately before the first, is listed as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor"
+          },
+          {
+            "condition": "Page further below 1 (-3) is listed as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor"
+          },
+          {
+            "condition": "Normalized page reaches the repository query as index 0",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor"
+          },
+          {
+            "condition": "Normalized page reaches the model as currentPage 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsAskedFor"
+          },
+          {
+            "condition": "Page values of 1 and above pass through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The listing shows the error page for such a page today, which is the defect that answer settles.",
+            "why_false": "The same patch clamps the page with Math.max, so the listing now shows the first page."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "The listing shows the error page for such a page today, which is the defect that answer settles.",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page further before the first is treated as the first page.\" repeats the REQ-OWN-005 prose, both criteria and edge case 4",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "The listing shows the error page for such a page today, which is the defect that answer settles.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "the directory was not. Its paging was never put to a human.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "treats that normalization as binding at the web controller.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-09-17-owners-page-param-r1",

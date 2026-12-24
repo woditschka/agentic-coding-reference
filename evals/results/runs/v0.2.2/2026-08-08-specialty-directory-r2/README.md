@@ -61,28 +61,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.75 (±0) | 2.75 (±0) | 2.75 (±0) | 2.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.75 · doc-writing 2.5
 
-> Projection logic sits in an immutable  SpecialtyDirectory  record (ordering, identity matching, full-name formatting), leaving  VetController.showSpecialtyDirectory  a three-line delegate — no new controller rule, and the rule is unit-testable, which is the pyramid guidance applied.  SpecialtyRepository  follows the repository pattern and its javadoc explains why specialties are read directly. Risk:  specialtyList.html  introduces  #{none}  with no message-bundle hunk, which the language key test would catch. Unit tests are behavior-named, factory-backed, phase-separated, with a derived  VETERINARIAN_DIRECTORY_PAGE_SIZE  expectation; but  entries().get(0)  index access recurs, ids like  veterinarian(2, ...)  are mystery values, and  theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress  mixes an HTTP assertion with a CWD-relative  Files.walk , asserting two concerns. Controller tests re-verify projection behavior the unit tests own. PRD and system-design updates are thorough and leave no visible stale claim.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; public interface SpecialtyRepository: the only production caller shown is the package-private VetController in the same package
+> - **design-fit · fit-for-purpose 1** — return storedIdentity != null && ...; Comparator.nullsLast(...) on every key: handles unstored or nameless records the page never reads
+> - **test-quality · proof 1** — VetControllerTests.theSpecialtyDirectoryShouldListAllSpecialtiesWithoutPaging: model().attributeDoesNotExist("currentPage", "totalPages", "totalItems") with only two specialties
+> - **test-quality · gaps 2** — th:if="${entry.holders.isEmpty()}" th:text="#{none}" has no assertion; SpecialtyRepository.findAll() is only mocked; holder case and identity ties are untested
+> - **maintainability · test-coupling 1** — private static final int VETERINARIAN_DIRECTORY_PAGE_SIZE = 5; copies a production constant
+> - **maintainability · test-weight 2** — ListEverySpecialtyByStoredName, ListEachHolderByFullName, OmitAVeterinarianHoldingNoSpecialty and ListAllSpecialtiesWithoutPaging stand in both test classes
+> - **doc-fit · missing 2** — "Which keys impose that order is recorded in system-design.md#contracts", but the row states only "in a total order it imposes itself"
+> - **doc-fit · noise 1** — The missing entry point is stated in the PRD narrative, a Done-when bullet and Open Questions: "may come as a follow-up request"
+> - **doc-writing · clear 1** — "The persisted types declare no value equality." stands alone without saying it is the reason for matching on identity
+> - **doc-writing · concise 1** — "The view only reads; managing veterinarians or their specialties stays out of scope" repeats "a second, read-only view"
+> - **doc-writing · right-level 2** — "This request deliberately gives the page no visible entry point"; "deliberate scope for the 2026-08-08 request"; "Answered 2026-08-08: settled as a design decision"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.75 · doc-writing 3.5
 
-> Projection logic sits in an immutable  SpecialtyDirectory  record, not in the controller;  showSpecialtyDirectory  only delegates and selects a view, so the Web-controller rule holds and constructor injection stays explicit.  SpecialtyDirectory  is a new 'projection' matching no catalog row exactly (value-object-adjacent) with no ADR — minor. Unit tests are behavior-named, four-phase, AssertJ-fluent, factory-built, and cover empty, single, unheld-specialty and separate-read identity matching. Deductions:  theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress  walks  src/main/resources/templates  from a relative path inside a @WebMvcTest and mixes two concerns; the language test carries narration comments; bare ids ( specialty(7, ...) ) are mystery values;  VETERINARIAN_DIRECTORY_PAGE_SIZE = 5  silently duplicates controller state. Template  ${holder + ' '}  spacing is a hack; no message-bundle entry for  #{none}  is visible. Docs updated thoroughly.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory; public interface SpecialtyRepository: only the package-private VetController in the same package uses them
+> - **design-fit · fit-for-purpose 1** — Comparator.nullsLast on every key and "a specialty never stored has no recorded holder": handling for states no stored record reaches
+> - **test-quality · proof 1** — Web test ShouldListAllSpecialtiesWithoutPaging only checks attributeDoesNotExist("currentPage", "totalPages", "totalItems") with two specialties
+> - **test-quality · gaps 2** — No test for th:if="${entry.holders.isEmpty()}" showing none, SpecialtyRepository.findAll() against a database, holder case-insensitivity, or the holder identity tie
+> - **maintainability · test-coupling 1** — private static final int VETERINARIAN_DIRECTORY_PAGE_SIZE = 5; copies a production constant
+> - **maintainability · test-weight 2** — ListEverySpecialtyByStoredName, ListEachHolderByFullName, OmitAVeterinarianHoldingNoSpecialty and ListAllSpecialtiesWithoutPaging appear in both SpecialtyDirectoryTests and VetControllerTests
+> - **doc-fit · missing 2** — "Which keys impose that order is recorded in system-design.md#contracts", but the design states only "in a total order it imposes itself"
+> - **doc-fit · noise 1** — The missing entry point is stated in the PRD narrative, a Done-when bullet and an open question
+> - **doc-writing · clear 1** — "The persisted types declare no value equality." stands alone, without saying it is the reason for identity matching
+> - **doc-writing · concise 1** — "Its absence is deliberate scope for the 2026-08-08 request, not an oversight."
+> - **doc-writing · right-level 1** — "This request deliberately gives the page no visible entry point": change history in a requirement
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.75 · doc-writing 2.5
 
-> The projection lives in  SpecialtyDirectory  (immutable record, defensive  List.copyOf , self-imposed total order) so  VetController.showSpecialtyDirectory  only binds, delegates, and selects a view — no new controller rule, and the logic is unit-testable without the framework. Deductions: the third HTTP surface is bolted onto  VetController  rather than a  SpecialtyController , and  SpecialtyDirectory  matches no catalog pattern without an ADR. Tests are behavior-named and factory-built, but repeatedly use index access ( directory.entries().get(0).holders() ,  .get(1) ) against the collection-assertion rule, carry bare identity literals ( specialty(7, "surgery") ), and  theSpecialtyDirectoryShouldBeReachableOnlyByItsOwnAddress / supportedLanguages()  walk relative paths inside a web slice. Template uses  #{none} ; no bundle key added. PRD REQ-VET-003, contracts table, package tree, and the XSS row are all current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>: only the package-private VetController in the same package uses it
+> - **design-fit · fit-for-purpose 1** — return storedIdentity != null: guards a never-stored specialty, though the only caller passes specialties read from the store
+> - **test-quality · proof 1** — model().attributeDoesNotExist("currentPage", "totalPages", "totalItems"): only two specialties exist, so a paged page could still pass
+> - **test-quality · gaps 2** — th:if="${entry.holders.isEmpty()}" th:text="#{none}": unproven, as are SpecialtyRepository.findAll against a store, holder case-insensitivity and the holder identity tie-break
+> - **maintainability · test-coupling 1** — private static final int VETERINARIAN_DIRECTORY_PAGE_SIZE = 5; copies a production constant into the test
+> - **maintainability · test-weight 2** — VetControllerTests repeats ListEverySpecialtyByStoredName, ListEachHolderByFullName, OmitAVeterinarianHoldingNoSpecialty and ListAllSpecialtiesWithoutPaging from SpecialtyDirectoryTests
+> - **doc-fit · missing 2** — "Which keys impose that order is recorded in system-design.md#contracts", but the design states only "in a total order it imposes itself"
+> - **doc-fit · noise 1** — That the directory imposes its own order stands in the SpecialtyDirectory Javadoc, the SpecialtyRepository Javadoc and the contracts row
+> - **doc-writing · clear 1** — "The persisted types declare no value equality." stands alone, without saying it is the reason for matching on identity
+> - **doc-writing · concise 1** — "Its absence is deliberate scope for the 2026-08-08 request, not an oversight." justifies itself and repeats the requirement's "deliberately"
+> - **doc-writing · right-level 2** — "This request deliberately gives the page no visible entry point"; "the 2026-08-08 request"; "Answered 2026-08-08: settled as a design decision": change history in requirements
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

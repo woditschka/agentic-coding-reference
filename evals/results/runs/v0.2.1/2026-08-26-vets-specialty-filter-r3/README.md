@@ -68,28 +68,78 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0) | 2.5 (±0.25) | 2.25 (±0) | 2.25 (±0.5) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.64. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.25 · doc-writing 2.25
 
-> Matching is pushed into Spring Data derived queries ( findBySpecialtiesNameIgnoreCase ), keeping VetController a thin adapter, and the uncached choice is justified by ADR rather than left implicit. The blank-means-absent rule lands in  requestedSpecialty(...)  inside the controller — defensible as binding normalization, but it is a new rule in a controller with no unit-testable seam, so every new test boots the web layer. The template repeats the same  ${filtered} ? ... : ...  ternary across five links — copy-paste variance a reviewer would flag. Tests are behavior-named, phase-structured, and cover empty/blank/no-match/prefix/hostile input, but carry bare literals ( hasSize(2) ,  isEqualTo(2) ,  getTotalPages() ) and narration comments. Documentation is exemplary: NG-9 narrowed, REQ-VET-003 minted, defect row retired, threat table and Open Question 5 updated.
+> - **design-fit · placement 2** — private static String requestedSpecialty(String specialty) ... return stripped.isEmpty() ? null : stripped;
+> - **design-fit · model 2** — @return the specialty to filter on, or {@code null} to list every vet
+> - **test-quality · proof 2** — theVetDirectoryShouldCarryTheSpecialtyAcrossPaginationLinks: containsString("/vets.html?page=3&amp;specialty=radiology") passes via the numbered link if next or last loses the filter
+> - **test-quality · gaps 1** — Deliberately not @Cacheable: no test fails if the filtered reads become cached
+> - **test-quality · readable 1** — theVetDirectoryShouldIgnoreABlankSpecialty: hasSize(2) depends on setup stubs that the test neither shows nor names
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null branch repeated in both handlers
+> - **maintainability · surprise 1** — String requestedSpecialty = requestedSpecialty(specialty); the name does not say it trims and maps blank to null
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=1&amp;specialty=radiology")) matches raw markup and parameter order
+> - **maintainability · test-weight 1** — theMachineReadableVetListShouldTrimSurroundingSpacesFromASpecialty re-proves the shared requestedSpecialty trimming already covered on the HTML surface
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); no document states that spaces around a named specialty are ignored
+> - **doc-fit · contradiction 1** — The generated query lower-cases both sides.
+> - **doc-fit · noise 2** — Uncached reason stands in the ADR, VetRepository Javadoc, contracts row, threat table and Open Question 5
+> - **doc-writing · clear 1** — Narrowed 2026-08-26 — ADR. Narrowing the veterinarian directory by a specialty it already displays is in scope
+> - **doc-writing · concise 1** — The asymmetry is deliberate, and this ADR is the reason.
+> - **doc-writing · exact 1** — The unfiltered path is byte-for-byte what it was
+> - **doc-writing · right-level 2** — A null value renders as an empty parameter, not an omitted one. Unfiltered pages therefore select a separate link expression
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2.25
 
-> Repository-derived  findBySpecialtiesNameIgnoreCase  keeps matching out of the web layer and the uncached choice is reasoned in an ADR, but  requestedSpecialty(...)  in  VetController  adds a blank-means-absent rule to a controller — exactly the fresh violation the catalog's Web controller row bars, and it is unit-testable outside the framework. Tests are behavior-named per the BDD school and the hostile-specialty case is genuinely load-bearing, yet they lean on Mockito stubs, construct expectations from bare literals ( "radiology" ,  "Leary" ,  hasSize(2) ) rather than named or derived values, and sit entirely in the slice layer. The template repeats the same  ${filtered} ? ... : ...  ternary five times. Documentation is exemplary: NG-9 narrowed, REQ-VET-003 minted, threat model, contracts, open questions and the retired defect row all moved.
+> - **design-fit · placement 2** — private static String requestedSpecialty(String specialty) in VetController decides that blank means no filter and trims the name
+> - **design-fit · model 2** — @return the specialty to filter on, or {@code null} to list every vet
+> - **test-quality · proof 2** — theVetDirectoryShouldCarryTheSpecialtyAcrossPaginationLinks: on page 2 of 3, numbered links alone satisfy both containsString checks if first/previous/next/last drop the specialty
+> - **test-quality · gaps 2** — Page\<Vet> findBySpecialtiesNameIgnoreCase(String name, Pageable pageable): case folding, whole-name matching, forwarded page number and uncached reads are unproven
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null-filter branch repeated in two controller methods
+> - **maintainability · surprise 1** — String requestedSpecialty = requestedSpecialty(specialty); the noun name hides trimming and blank-to-null conversion
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=1&amp;specialty=radiology")) fixes parameter order and entity escaping
+> - **maintainability · test-weight 1** — Trim and blank rules of the one requestedSpecialty helper are proven again in theMachineReadableVetListShouldTrimSurroundingSpacesFromASpecialty and its blank counterpart
+> - **doc-fit · missing 1** — String stripped = specialty.strip(); no requirement, edge case or open question says surrounding spaces around a name are ignored
+> - **doc-fit · contradiction 1** — "every vendor schema indexes  specialties.name " against "The generated query lower-cases both sides"
+> - **doc-fit · noise 2** — The uncached-filter explanation stands in the ADR, repository Javadoc, contracts row, threat table row and Open Question 5
+> - **doc-writing · clear 1** — "A request for any of them reopens nothing by implication."
+> - **doc-writing · concise 1** — "The asymmetry is deliberate, and this ADR is the reason."
+> - **doc-writing · exact 1** — "The unfiltered path is byte-for-byte what it was"; "The veterinarian list is small"
+> - **doc-writing · right-level 2** — "the template then links exactly as it did before this parameter existed"; "stay exactly what they were"; "A null value renders as an empty parameter" in the design's threat table
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.25 · maintainability 2.25 · doc-fit 2 · doc-writing 2.25
 
-> Filtering lands in the right seams: two derived  findBySpecialtiesNameIgnoreCase  methods on  VetRepository , a thin controller delegation, no new type needing an ADR; the uncached choice is argued rather than assumed. It loses a point because the blank-means-absent rule is a fresh rule added inside  VetController.requestedSpecialty , which the catalog's Web controller row excludes. Tests are BDD-named and cover empty match, trim, prefix rejection, and hostile reflection, but new tests extend the Mockito stub seam and carry bare literals ( hasSize(2) ,  isEqualTo(2) , "Leary") the three-tier convention would name. Template ternaries duplicate every link twice;  null  as the no-filter sentinel is workable but implicit. Documentation is exhaustive: NG-9 narrowed, REQ-VET-003 minted, defect row retired, threat and open-question rows updated.
+> - **design-fit · placement 2** — private static String requestedSpecialty(String specialty) — the blank-means-no-filter and trimming rule is a new rule inside VetController
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; — a null String means 'no filter' and is branched on in two controller methods and the template
+> - **test-quality · proof 2** — containsString("/vets.html?page=3&amp;specialty=radiology") — the number, next and last links all yield it, so two may lose the specialty unnoticed
+> - **test-quality · gaps 2** — findBySpecialtiesNameIgnoreCase(eq("radiology"), any(Pageable.class)) — no test proves the requested page reaches the filtered query, nor that filtered reads stay uncached
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") — relies on seeded rows the test neither creates nor names
+> - **maintainability · one-place 2** — ${filtered} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} — repeated in five links; the null-to-findAll choice also appears twice in the controller
+> - **maintainability · surprise 1** — String requestedSpecialty = requestedSpecialty(specialty); — the noun name hides the normalization and is shared by method and variable
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=1&amp;specialty=radiology")) — matches markup as text and fixes the parameter order
+> - **maintainability · test-weight 1** — theVetDirectoryShouldTrimSurroundingSpacesFromASpecialty repeats the filter test's list assertion; the shared normalizer is proven again through the JSON route
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001   — REQ-VET-003 now depends on it too
+> - **doc-fit · missing 2** — String stripped = specialty.strip(); — trimming a non-blank name is stated in no document and not recorded as an open question
+> - **doc-fit · contradiction 1** — "rather than accepting typed prose" against the caching ADR's "key its cache entry on caller-supplied text"
+> - **doc-fit · noise 2** — The uncached-filter explanation stands in the ADR, the VetRepository contract row, the threat table, Open Question 5 and the repository Javadoc
+> - **doc-writing · clear 1** — "Narrowed 2026-08-26 — ADR. Narrowing the veterinarian directory by a specialty" — one word means both the scope change and the filter
+> - **doc-writing · concise 1** — "The asymmetry is deliberate, and this ADR is the reason."
+> - **doc-writing · exact 1** — "The veterinarian list is small" — a judging word with no figure, used to justify uncached reads
+> - **doc-writing · right-level 2** — "the template then links exactly as it did before this parameter existed" — change history in comments; the threat table also details Thymeleaf null-parameter rendering
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -27,6 +27,50 @@
     "insertions": 676,
     "src_files_changed": 8
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.9597,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is right: SpecialtyController is a thin binding-free controller, the join lives in an immutable record (SpecialtyHolders.of, with List.copyOf in the compact constructor), both new types are package-scoped except the record whose public visibility is justified by template reflection, and the runtime hint is registered. Two\u5c0f frictions: the catalog says one Repository per aggregate root, and Specialty is a lookup value held by Vet, so SpecialtyRepository is an unremarked deviation; SpecialtyHolders is not a canonical-vocabulary noun. Tests are BDD-named, factory-built, mock-framework-free (hand-written InMemory*Repository), and split unit/web sensibly, but createASpecialty/createAVet are duplicated across both test classes and specialtyDirectoryOn's indexOf-plus-XPath table slicing is brittle infrastructure. prd.md and system-design.md are updated completely, with open questions recorded.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Layering is sound. SpecialtyController.showSpecialtyList only binds and delegates, and the matching rule lives in the SpecialtyHolders record, whose static of()/holdsOf() can be unit-tested without the framework. There is one repository per root, and the names follow the catalog. A minor cost: every Vet is loaded and matched in memory rather than queried. Tests follow the the{Subject}Should{Outcome} naming, use hand-written InMemory*Repository doubles, keep construction behind factories and use named constants. The weak spots are the fragile substring-plus-XML parse in specialtyDirectoryOn, a second doesNotContain assertion, and no test for the empty case. Docs are thorough: the PRD adds REQ-VET-003 with its open questions, and system-design updates the package tree, the invariants and the contract rows.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The pairing logic sits in the immutable record `SpecialtyHolders.of`, not in the controller. `showSpecialtyList` only delegates to it, and the unit tests cover it without booting the framework. The new `SpecialtyRepository` follows the existing `VetRepository` style, and the Javadoc names the template as the caller that needs `SpecialtyHolders` to be public. Tests use BDD names, factories and hand-written in-memory repositories instead of a mock framework. However, the Spring-bean repositories are shared mutable fixtures reset through `holdOnly`. The test also pulls the table out with substring slicing plus XPath, and it reads the message bundles from the relative path `src/main/resources/messages`, both of which are brittle. The docs are updated throughout: `REQ-VET-003`, its Done-when bullets, the Context text, the package tree, the contract rows and the open questions.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-13T01:07:40+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,317 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.9597,
+    "cost_usd": 0.5041,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 2.75,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is right: SpecialtyController is a thin binding-free controller, the join lives in an immutable record (SpecialtyHolders.of, with List.copyOf in the compact constructor), both new types are package-scoped except the record whose public visibility is justified by template reflection, and the runtime hint is registered. Two\u5c0f frictions: the catalog says one Repository per aggregate root, and Specialty is a lookup value held by Vet, so SpecialtyRepository is an unremarked deviation; SpecialtyHolders is not a canonical-vocabulary noun. Tests are BDD-named, factory-built, mock-framework-free (hand-written InMemory*Repository), and split unit/web sensibly, but createASpecialty/createAVet are duplicated across both test classes and specialtyDirectoryOn's indexOf-plus-XPath table slicing is brittle infrastructure. prd.md and system-design.md are updated completely, with open questions recorded.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty page",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Every known specialty is rendered as a row",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "All specialties render without pagination, however many exist",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty name is shown as stored, escaped and untranslated",
+            "proven_by": "theSpecialtyNameShouldReadAsStoredInEverySupportedLanguage"
+          },
+          {
+            "condition": "Holder is shown as first name, then last name",
+            "proven_by": "theSpecialtyPageShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Holder is matched by specialty identifier, not instance",
+            "proven_by": "theSpecialtyHoldersShouldMatchAHolderByTheSpecialtyIdentifierNotItsInstance"
+          },
+          {
+            "condition": "Veterinarian without the specialty is filtered out",
+            "proven_by": "theSpecialtyHoldersShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Unheld specialty keeps an empty holder list",
+            "proven_by": "theSpecialtyHoldersShouldKeepAnEmptyHolderListForASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Veterinarian with several specialties appears under each",
+            "proven_by": "theSpecialtyHoldersShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Holder list is defensively copied",
+            "proven_by": "theSpecialtyHoldersShouldKeepItsHoldersWhenTheGivenListLaterChanges"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll returns every stored specialty from the data store",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Runtime hint registers SpecialtyHolders public methods",
+            "proven_by": "theRuntimeHintsShouldLetTheSpecialtyPageTemplateReadTheSpecialtyHolders"
+          },
+          {
+            "condition": "Page heading and column labels come from message keys",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theSpecialtyPageShouldListEverySpecialtyOnOnePage uses only three specialties; a page limit of five or more would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "SpecialtyRepository.findAll() is replaced by InMemorySpecialtyRepository in every test; no test reads specialties from the data store",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "SPECIALTY_TABLE_OPENING = \"<table id=\\\"specialties\\\"\"; HOLDER_ITEMS = \"td[2]//li\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyControllerTests re-proves omitted non-holder, multiple specialties and unheld specialty, all already proven in SpecialtyHoldersTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"an unheld specialty keeps an empty holder list\" stands in the design table, the record Javadoc, and PRD edge case 4",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The directory can also be read by specialty (requested 2026-09-13).",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Layering is sound. SpecialtyController.showSpecialtyList only binds and delegates, and the matching rule lives in the SpecialtyHolders record, whose static of()/holdsOf() can be unit-tested without the framework. There is one repository per root, and the names follow the catalog. A minor cost: every Vet is loaded and matched in memory rather than queried. Tests follow the the{Subject}Should{Outcome} naming, use hand-written InMemory*Repository doubles, keep construction behind factories and use named constants. The weak spots are the fragile substring-plus-XML parse in specialtyDirectoryOn, a second doesNotContain assertion, and no test for the empty case. Docs are thorough: the PRD adds REQ-VET-003 with its open questions, and system-design updates the package tree, the invariants and the contract rows.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty page with status 200",
+            "proven_by": "SpecialtyControllerTests.theSpecialtyPageShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Every known specialty is rendered on one page",
+            "proven_by": "SpecialtyControllerTests.theSpecialtyPageShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Specialty name is rendered as stored, escaped, in every language",
+            "proven_by": "SpecialtyControllerTests.theSpecialtyNameShouldReadAsStoredInEverySupportedLanguage"
+          },
+          {
+            "condition": "Holder is rendered as first name, then last name",
+            "proven_by": "SpecialtyControllerTests.theSpecialtyPageShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Holder is matched by specialty identifier, not by instance",
+            "proven_by": "SpecialtyHoldersTests.theSpecialtyHoldersShouldMatchAHolderByTheSpecialtyIdentifierNotItsInstance"
+          },
+          {
+            "condition": "Vet without any specialty is left out",
+            "proven_by": "SpecialtyHoldersTests.theSpecialtyHoldersShouldLeaveOutAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "SpecialtyHoldersTests.theSpecialtyHoldersShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Unheld specialty stays listed with an empty holder list",
+            "proven_by": "SpecialtyHoldersTests.theSpecialtyHoldersShouldKeepAnEmptyHolderListForASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Holder list is defensively copied",
+            "proven_by": "SpecialtyHoldersTests.theSpecialtyHoldersShouldKeepItsHoldersWhenTheGivenListLaterChanges"
+          },
+          {
+            "condition": "Runtime hint exposes SpecialtyHolders public methods to the template",
+            "proven_by": "PetClinicRuntimeHintsTests.theRuntimeHintsShouldLetTheSpecialtyPageTemplateReadTheSpecialtyHolders"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll reads every specialty from the real data store",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page heading and column headers come from message keys",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "static class InMemorySpecialtyRepository implements SpecialtyRepository; no test in the patch runs the real findAll against the data store",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "SPECIALTY_TABLE_OPENING = \"<table id=\\\"specialties\\\"\"; HOLDER_ITEMS = \"td[2]//li\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Omitted vet, vet under each specialty and unheld specialty are proven in both SpecialtyHoldersTests and SpecialtyControllerTests; stored-name test repeats the parameterized one",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"an unheld specialty keeps an empty holder list\" also stands in PRD edge case 4, a PRD open question and the SpecialtyHolders Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The directory can also be read by specialty (requested 2026-09-13).",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The pairing logic sits in the immutable record `SpecialtyHolders.of`, not in the controller. `showSpecialtyList` only delegates to it, and the unit tests cover it without booting the framework. The new `SpecialtyRepository` follows the existing `VetRepository` style, and the Javadoc names the template as the caller that needs `SpecialtyHolders` to be public. Tests use BDD names, factories and hand-written in-memory repositories instead of a mock framework. However, the Spring-bean repositories are shared mutable fixtures reset through `holdOnly`. The test also pulls the table out with substring slicing plus XPath, and it reads the message bundles from the relative path `src/main/resources/messages`, both of which are brittle. The docs are updated throughout: `REQ-VET-003`, its Done-when bullets, the Context text, the package tree, the contract rows and the open questions.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the page",
+            "proven_by": "SpecialtyControllerTests (every test requests it and expects 200)"
+          },
+          {
+            "condition": "Every known specialty is listed",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "All specialties on one page, no page-size limit",
+            "proven_by": "none (three specialties only; a page size of five passes)"
+          },
+          {
+            "condition": "Specialty shown by its stored name",
+            "proven_by": "theSpecialtyPageShouldShowEachSpecialtyByItsStoredName"
+          },
+          {
+            "condition": "Specialty name untranslated in every supported language",
+            "proven_by": "theSpecialtyNameShouldReadAsStoredInEverySupportedLanguage"
+          },
+          {
+            "condition": "Holder shown as first name then last name",
+            "proven_by": "theSpecialtyPageShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Holder matched by specialty identifier, not instance",
+            "proven_by": "theSpecialtyHoldersShouldMatchAHolderByTheSpecialtyIdentifierNotItsInstance"
+          },
+          {
+            "condition": "Vet holding no specialty is omitted",
+            "proven_by": "theSpecialtyPageShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theSpecialtyHoldersShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Unheld specialty is kept with an empty holder list",
+            "proven_by": "theSpecialtyHoldersShouldKeepAnEmptyHolderListForASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Holder list is defensively copied",
+            "proven_by": "theSpecialtyHoldersShouldKeepItsHoldersWhenTheGivenListLaterChanges"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll reads all stored specialties",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Runtime hint registers SpecialtyHolders public methods",
+            "proven_by": "theRuntimeHintsShouldLetTheSpecialtyPageTemplateReadTheSpecialtyHolders"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theSpecialtyPageShouldListEverySpecialtyOnOnePage creates only RADIOLOGY, SURGERY, DENTISTRY; a page limited to five specialties would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "Collection<Specialty> findAll() is replaced by InMemorySpecialtyRepository; no test runs the new repository against the store",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "SPECIALTY_TABLE_OPENING = \"<table id=\\\"specialties\\\"\"; cutting the page by exact markup text breaks when attributes are reordered",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Unheld specialty, vet under each specialty, and vet holding none are each proven in both SpecialtyHoldersTests and SpecialtyControllerTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"an unheld specialty keeps an empty holder list\" stands in the contracts table, the record Javadoc, and PRD edge case 4",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The directory can also be read by specialty (requested 2026-09-13).",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.25
     }
   },
   "run": "2026-09-13-specialty-directory-r3",

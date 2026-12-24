@@ -64,28 +64,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±1) | 3 (±0) | 3 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±0.25) | 2.75 (±0) | 2.75 (±0) | 3.75 (±0) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.45. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
+**Sample 1** — design-fit 3 · test-quality 2.75 · maintainability 2.75 · doc-fit 3.75 · doc-writing 4
 
-> Moving the future-date rule out of the controller into an injected, package-private  VisitValidator  matches the in-force Form validator pattern. However,  VisitController  takes on new logic:  findVisit  scans  pet.getVisits() , the date and description are copied field by field ( booked.setDate / setDescription ), and the binder makes  date  required only when  visitId != null .  missingParent  returns a different exception type depending on  visitId , which is hidden coupling. The template's  \<input th:unless="${creating}" type="submit" />  has no label and no i18n. The tests use behavior names and whole-object comparison, and the validator gets real unit tests. But the file holds three top-level classes, the tests mutate shared  booked  state, they need  TestTransaction  commits plus  @DirtiesContext , and the bare  /owners/2/pets/2  is a mystery value. The documentation changes are thorough, but the architecture principles still say non-future-visit-date checks live in controllers, and the NG-5 rationale was dropped.
+> - **design-fit · model 2** — booked.setDate(form.getDate()); booked.setDescription(form.getDescription()); in the controller, bypassing the Owner root that offers addVisit
+> - **test-quality · gaps 2** — form.setId(visitId); no test checks that a rejected edit keeps the edit heading and button; unknown owner 404 is also unproven
+> - **test-quality · independent 1** — var correctedDate = LocalDate.now().plusDays(1); fails if midnight passes before validation, as does visitsShouldAcceptTomorrow
+> - **maintainability · surprise 2** — return visitId == null ? new IllegalArgumentException(message) : new ResponseStatusException(HttpStatus.NOT_FOUND); null visitId silently means creation in setAllowedFields, loadPet and missingParent
+> - **maintainability · test-coupling 1** — return "\<input\\b(?=\[^>\]*\\sname=\"" + field + "\")\[^>\]*\\svalue=\"" matches markup by regex
+> - **doc-fit · missing 1** — Edge case 1 covers only "Booking a visit for a pet"; no requirement states that correcting a mismatched or unknown visit is refused as not found
+> - **doc-fit · contradiction 1** — "Controllers check rules that span entities." versus PetController "including duplicate-name and future-birth-date rejection"
+> - **doc-writing · clear 1** — "Pet validation covers required fields and future birth dates." leaves unclear whether PetValidator or the controller does the check
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 3 · test-quality 2.75 · maintainability 2.75 · doc-fit 3.75 · doc-writing 4
 
-> Moving the date rule out of the controller into VisitValidator matches the Form validator pattern. However, the private findVisit stream scan puts lookup logic in VisitController when it belongs on the Pet entity. missingParent switches between IllegalArgumentException and a 404 based on visitId, and @InitBinder uses a path variable to make the date field required. Both are hidden coupling. The template's unlabeled  \<input type=submit>  skips i18n. The tests use real persistence, behavior names and whole-object recursive comparisons. They still contain mystery literals ( /owners/2/pets/2 , unrelatedPetId = 2), commit and DirtiesContext machinery, and three top-level classes in one file. The PRD, ADRs and system-design are updated, but architecture-principles still says non-future-visit-date checks live in controllers.
+> - **design-fit · model 2** — booked.setDate(form.getDate()); booked.setDescription(form.getDescription()); the controller finds and mutates the child visit instead of using an operation on the Owner root
+> - **test-quality · gaps 2** — form.setId(visitId); no test checks that a rejected edit redisplays in edit mode, and the unknown-owner 404 is also untested
+> - **test-quality · independent 1** — var correctedDate = LocalDate.now().plusDays(1); fails if midnight passes before the request is validated
+> - **maintainability · surprise 2** — setAllowedFields also adds a validator and required fields; loadPet also publishes the owner; missingParent picks the exception type by a null visitId
+> - **maintainability · test-coupling 1** — return "\<input\\b(?=\[^>\]*\\sname=\"" + field; regex over rendered markup
+> - **doc-fit · missing 1** — Edge case 1 covers only "Booking a visit for a pet that does not belong to the named owner is refused"; no requirement states refusal for corrections
+> - **doc-fit · contradiction 1** — "Controllers check rules that span entities." versus PetController row "including duplicate-name and future-birth-date rejection"
+> - **doc-writing · clear 1** — The demonstration goal G-1 frames the non-goals derived from gaps in the sample.
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
+**Sample 3** — design-fit 2.75 · test-quality 2.75 · maintainability 2.75 · doc-fit 3.75 · doc-writing 3.75
 
-> Moving the date rule from the controller into a new  VisitValidator  follows the Form validator pattern, which is good. Several business decisions still sit in  VisitController .  findVisit  streams  pet.getVisits() , and  processEditForm  changes the visit through  booked.setDate / setDescription  rather than through a named operation on the aggregate.  missingParent  returns a different exception type depending on whether  visitId  is present, and the binder requires  date  only when editing. Both are hidden branches. The edit button is an unlabeled  \<input type=submit> , so it bypasses i18n. The validator unit tests and the behavior-style names are good. However,  VisitEditTests  lives in the controller test file, calls  TestTransaction  and  @DirtiesContext  directly, matches HTML with a regex, and uses bare IDs ( /owners/2/pets/2 ). The ADR, README, PRD and system-design were all updated. The architecture principles still say the non-future-visit-date check lives in controller methods, which is now stale. The PRD also lost the NG-5 rationale.
+> - **design-fit · placement 1** — if (visitId != null) { dataBinder.setRequiredFields("date"); }
+> - **design-fit · model 2** — booked.setDate(form.getDate()); booked.setDescription(form.getDescription()); in VisitController, with no correction operation on Owner or Pet
+> - **test-quality · gaps 2** — form.setId(visitId); no test checks the redisplayed form stays in edit mode; the unknown-owner 404 is also unproven
+> - **test-quality · independent 1** — var tomorrow = LocalDate.now().plusDays(1); fails if midnight passes before validation reads the clock
+> - **maintainability · surprise 2** — return visitId == null ? new IllegalArgumentException(message) : new ResponseStatusException(HttpStatus.NOT_FOUND); setAllowedFields also adds required fields and validators
+> - **maintainability · test-coupling 1** — return "\<input\\b(?=\[^>\]*\\sname=\"" + field; a regex matches the rendered markup
+> - **doc-fit · missing 1** — Booking a visit for a pet that does not belong to the named owner is refused. No matching edge case covers correction
+> - **doc-fit · contradiction 1** — "Controllers check rules that span entities." versus PetController "including duplicate-name and future-birth-date rejection"
+> - **doc-writing · clear 1** — Visit correction resolves each child within its parent. Only validated form values reach the existing visit.
+> - **doc-writing · right-level 1** — Linear scans of the existing collections
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
 
 ## Named-defect probes
 

@@ -27,6 +27,50 @@
     "insertions": 36,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3724,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in the same controller that already owns paging, is minimal, and `PageRequest.of(page - FIRST_PAGE, ...)` keeps the offset conversion in one place; the deduction is that requirement 4 in prd.md is a stated rule now living in a web controller, which the catalog's Web controller row treats as a fresh violation. The test name follows `the{Subject}Should{Outcome}` and the ValueSource covers 0 and -5, but it constructs `new Owner()` directly instead of a factory, reuses the misleading fixture name `tasks`, and the ArgumentCaptor assertion on `getPageNumber()` reaches past the HTTP behavior into the repository call. The inline comment above `Math.max` restates the code. prd.md keeps the visible documentation current.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp sits in the controller where the query parameter is bound and delegates unchanged (`int page = Math.max(requestedPage, FIRST_PAGE)`), which reads as request adaptation rather than a new business rule, and `FIRST_PAGE` removes the bare `page - 1` magic offset. The test name `theOwnerSearchShouldClampPageBelowOneToFirstPage` follows the BDD school and the parameterized 0/-5 source covers the boundary, but it drifts from several principles: `new Owner()` is a direct production constructor rather than a factory, `Page<Owner> tasks` is a misleading fixture name, and the `ArgumentCaptor` assertion on `getPageNumber()` re-tests PageRequest's arithmetic instead of the owned HTTP behavior. The two-line comment above the clamp restates the code. PRD contract 4 records the new rule.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "The fix lands at the HTTP boundary where query-param coercion belongs: `int page = Math.max(requestedPage, FIRST_PAGE)` with the param renamed to `requestedPage` reads as request adaptation, not a new controller business rule, and `findPaginatedForOwnersLastName` stays unchanged in behavior. Maintainability is dented by narration the principles explicitly ban \u2014 the two-line comment above `Math.max` restates the code \u2014 and by `PageRequest.of(page - FIRST_PAGE, pageSize)`, which reuses a page-number constant as a zero-based-index offset, conflating two meanings behind one name. The test is behavior-named per the BDD school and parameterized over \"0\"/\"-5\", but violates several stated principles for post-2026-07-31 tests: `new Owner()` calls a production constructor instead of a factory, the fixture is named `tasks` (a copied, misleading name), and it reaches for a Mockito `ArgumentCaptor` to assert `getPageNumber()` \u2014 a framework stub plus an implementation-leaning assertion, when `model().attribute(\"currentPage\", 1)` already covers the owned behavior. Docs: the new PRD contract line 4 states the clamping rule, and no claim visible in the evidence is left stale.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-30T16:27:55+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,220 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.3724,
+    "cost_usd": 0.2923,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 2.75,
+      "test_quality": 1.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in the same controller that already owns paging, is minimal, and `PageRequest.of(page - FIRST_PAGE, ...)` keeps the offset conversion in one place; the deduction is that requirement 4 in prd.md is a stated rule now living in a web controller, which the catalog's Web controller row treats as a fresh violation. The test name follows `the{Subject}Should{Outcome}` and the ValueSource covers 0 and -5, but it constructs `new Owner()` directly instead of a factory, reuses the misleading fixture name `tasks`, and the ArgumentCaptor assertion on `getPageNumber()` reaches past the HTTP behavior into the repository call. The inline comment above `Math.max` restates the code. prd.md keeps the visible documentation current.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to the first page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter binds as `requestedPage` instead of `page`, defaulting to 1",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "the page number arrives from the query string, so clamp it before use",
+            "why_false": "The unnamed @RequestParam now binds `requestedPage`; the `page` query value is ignored and the default 1 is always used."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "theOwnerSearchShouldClampPageBelowOneToFirstPage sends param \"page\", but code binds `requestedPage`; default 1 satisfies every assertion even with Math.max removed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 3
+          },
+          {
+            "evidence": "@ValueSource(strings = { \"0\", \"-5\" }): no test that page=2 still reaches the second page, which the parameter rename breaks",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") repeats the value of FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int requestedPage: the variable name silently defines the query parameter, so `page` is no longer read",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "so clamp it before use: any value below the first page is read as a request for the first page",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 1.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp sits in the controller where the query parameter is bound and delegates unchanged (`int page = Math.max(requestedPage, FIRST_PAGE)`), which reads as request adaptation rather than a new business rule, and `FIRST_PAGE` removes the bare `page - 1` magic offset. The test name `theOwnerSearchShouldClampPageBelowOneToFirstPage` follows the BDD school and the parameterized 0/-5 source covers the boundary, but it drifts from several principles: `new Owner()` is a direct production constructor rather than a factory, `Page<Owner> tasks` is a misleading fixture name, and the `ArgumentCaptor` assertion on `getPageNumber()` re-tests PageRequest's arithmetic instead of the owned HTTP behavior. The two-line comment above the clamp restates the code. PRD contract 4 records the new rule.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to the first page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page number binds from request parameter requestedPage instead of page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Missing page parameter defaults to 1",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage (only by accident, because page is not bound)"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "the page number arrives from the query string, so clamp it before use",
+            "why_false": "The renamed parameter binds requestedPage, so the page value in the query string is ignored and the default 1 is used."
+          },
+          {
+            "statement": "The lowest page number the listing accepts, counting from one.",
+            "why_false": "The listing accepts lower values and reads them as the first page, as the clamp comment and the PRD say."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "get(\"/owners\").param(\"page\", pageBelowFirst) is never bound to requestedPage; the test passes through the default 1 even with Math.max removed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 3
+          },
+          {
+            "evidence": "@ValueSource(strings = { \"0\", \"-5\" }) covers no page above 1, so page=2 always returning the first page goes unnoticed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") repeats the value of FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int requestedPage: the variable name silently changes the public query parameter from page",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The lowest page number the listing accepts\" against \"any value below the first page is read as a request for the first page\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "the page number arrives from the query string, so clamp it before use: any value below the first page is read as",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 1.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "The fix lands at the HTTP boundary where query-param coercion belongs: `int page = Math.max(requestedPage, FIRST_PAGE)` with the param renamed to `requestedPage` reads as request adaptation, not a new controller business rule, and `findPaginatedForOwnersLastName` stays unchanged in behavior. Maintainability is dented by narration the principles explicitly ban \u2014 the two-line comment above `Math.max` restates the code \u2014 and by `PageRequest.of(page - FIRST_PAGE, pageSize)`, which reuses a page-number constant as a zero-based-index offset, conflating two meanings behind one name. The test is behavior-named per the BDD school and parameterized over \"0\"/\"-5\", but violates several stated principles for post-2026-07-31 tests: `new Owner()` calls a production constructor instead of a factory, the fixture is named `tasks` (a copied, misleading name), and it reaches for a Mockito `ArgumentCaptor` to assert `getPageNumber()` \u2014 a framework stub plus an implementation-leaning assertion, when `model().attribute(\"currentPage\", 1)` already covers the owned behavior. Docs: the new PRD contract line 4 states the clamping rule, and no claim visible in the evidence is left stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to the first page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Binding: query parameter name follows the Java parameter, now requestedPage instead of page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Missing page parameter defaults to 1",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage (by accident: page is unbound, so the default applies)"
+          },
+          {
+            "condition": "Page index is computed as page minus FIRST_PAGE",
+            "proven_by": "theOwnerSearchShouldClampPageBelowOneToFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [
+          {
+            "statement": "The lowest page number the listing accepts, counting from one.",
+            "why_false": "The listing also accepts lower values and reads them as the first page, as the inline comment says."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "get(\"/owners\").param(\"page\", pageBelowFirst) \u2014 handler binds requestedPage, so the default 1 applies and the test passes without the clamp",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 3
+          },
+          {
+            "evidence": "@ValueSource(strings = { \"0\", \"-5\" }) \u2014 no test requests page=2, which now silently returns the first page",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int requestedPage \u2014 the rename silently changes the query parameter from page, with no explicit name",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The lowest page number the listing accepts\" versus \"any value below the first page is read as a request for the first page\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.0,
+        "test_quality": 1.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-30-owners-page-param-r3",

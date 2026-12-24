@@ -39,28 +39,36 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 4 (±1) | 5 (±0) | 4 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.52. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.33. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix lands exactly where the catalog puts it:  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, explicitly 'binding, not a business rule', and the explicit  name = "page"  keeps binding intact after the rename to  requestedPage  — no new layer, no duplication. Docs track it fully: REQ-OWN-005 in prd.md with a done-when row and boundary note 4, plus the OwnerController contracts row in system-design.md; no visible claim is left stale. Tests are the weak facet: four tests for a one-line predicate, where PAGE_ZERO and NEGATIVE_PAGE are the same equivalence class and the single-match redirect test re-asserts collaborator behavior;  Page\<Owner> tasks  is a misleading copied name and  "Franklin"  is an unnamed literal. Names and phase structure do follow the school.
+> - **test-quality · proof 2** — theOwnerListShouldShowTheRequestedPageForAPageNumberOfOneOrAbove stubs any(Pageable.class) and asserts only currentPage; querying the wrong page still passes
+> - **doc-writing · clear 1** — A page number below 1 with a last name matching exactly one owner opens that owner's record, as the first page would.
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 5
 
-> The fix is one clamp,  int page = Math.max(requestedPage, 1) , in  processFindForm  — exactly the request normalization the Web controller pattern calls binding rather than a business rule, at the right layer with no new type or duplication; the explicit  name = "page"  keeps binding intact after the rename. Tests use the sanctioned web harness and follow  the{Subject}Should{Outcome}  naming, with blank-line phases and no narration. But three of the four new tests ( PAGE_ZERO  listing,  NEGATIVE_PAGE  search,  PAGE_ZERO  single-match) drive the same below-one equivalence class of a one-line predicate, which Coverage and The Cost of a Test both refuse;  "Franklin"  is an unnamed Tier-3 literal,  PAGE_ZERO = 0  merely restates its value, and  Page\<Owner> tasks  names owners as tasks. Docs move fully: REQ-OWN-005 with done-when, edge case, and the updated  OwnerController  contract row.
+> - **test-quality · proof 2** — theOwnerListShouldShowTheRequestedPageForAPageNumberOfOneOrAbove stubs any(Pageable.class) and asserts only currentPage; always fetching the first page would still pass
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchForAPageNumberBelowOne catches the same missing clamp as the page-zero list test
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix sits exactly where the catalog puts it:  int page = Math.max(requestedPage, 1);  in  processFindForm  is parameter normalization, which the Web controller row names binding, not a business rule, and the  name = "page"  rebinding keeps the request contract intact. Docs move with it — REQ-OWN-005 in prd.md with a done-when row and edge case, plus the OwnerController contracts row in system-design.md — leaving no stale visible claim. Tests are behavior-named and phase-clean, but  PAGE_ZERO  and  NEGATIVE_PAGE  exercise one equivalence class of a one-line predicate,  theOwnerSearchShouldOpenTheSingleMatchForAPageNumberBelowOne  re-asserts an existing redirect, bare  "Franklin"  is a mystery value, and  Page\<Owner> tasks  is a misleading name.
+> - **test-quality · proof 2** — theOwnerListShouldShowTheRequestedPage...: stub accepts any(Pageable.class), only currentPage is asserted; fetching the wrong page still passes
+> - **maintainability · test-weight 1** — theOwnerSearchShouldOpenTheSingleMatchForAPageNumberBelowOne repeats PAGE_ZERO and catches the same missing clamp as the page-zero list test
+> - **doc-writing · clear 1** — "A request for a page before the first is answered with the first page" does not say which pages, and paging is not introduced there
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

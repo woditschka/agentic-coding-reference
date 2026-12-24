@@ -27,6 +27,50 @@
     "insertions": 91,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6528,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The clamp sits beside the existing `lastName.strip()` normalization in `processFindForm`, treating a page number as request-binding hygiene rather than a new controller business rule, and `FIRST_PAGE` documents the 1-vs-0 base honestly; both call sites are updated consistently. Tests are BDD-named (`theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst`), phase-separated, cover 0 and -1 plus the searched-name route, and add an `anOwner()` anonymous factory. Deductions: `theOwnerListingShouldNotFail...` largely duplicates the parameterized case; ArgumentCaptor on `Pageable.getPageNumber()` leans on implementation detail; the `// a request for a page before the first` comment and the Javadoc on `SEARCHED_LAST_NAME`/`NO_LAST_NAME_SEARCHED` restate the code. Docs move in step, but `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00n` convention it sits among.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at the binding seam: `FIRST_PAGE` plus `Math.max(page, FIRST_PAGE)` in `processFindForm`, threaded to both the query and `addPaginationModel`, with no duplication \u2014 though it adds another rule to a controller the catalog says holds none, widening the pyramid gap. Tests are BDD-named (`theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst`), parameterized over 0 and -1, and every literal is named (`NO_LAST_NAME_SEARCHED`, `FIRST_PAGE_INDEX`); but the `ArgumentCaptor<Pageable>` assertions probe how Spring Data is called rather than observed behavior, and the second and third tests largely re-cover the first. The `// a request for a page before the first...` comment restates the code. Docs move (PRD requirement, done-when rows, edge case 4, `OwnerController` contract row), but the coined ID `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00N` scheme beside it.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The clamp is minimal and correct, but it sits in processFindForm (OwnerController.java:112) and must be threaded through two call sites, where placing Math.max inside findPaginatedForOwnersLastName would normalize every path once; it also adds a fresh rule to a controller, which the catalog's Web controller row disallows, and the rule is pure logic yet is only exercised through MockMvc, widening the pyramid gap. The local name `requestedPage` denotes the normalized page, and the `// a request for a page before the first...` comment restates the code. Tests are BDD-named with an `anOwner()` factory and named tiers, but carry restating javadoc on constants, overlap across three cases, and assert captured Pageable internals. Docs update PRD and contracts; the `REQ-OWNERSPAGEPARAM-001` id breaks the `REQ-OWN-###` convention beside it.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-15T15:15:26+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,213 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6528,
+    "cost_usd": 0.3476,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The clamp sits beside the existing `lastName.strip()` normalization in `processFindForm`, treating a page number as request-binding hygiene rather than a new controller business rule, and `FIRST_PAGE` documents the 1-vs-0 base honestly; both call sites are updated consistently. Tests are BDD-named (`theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst`), phase-separated, cover 0 and -1 plus the searched-name route, and add an `anOwner()` anonymous factory. Deductions: `theOwnerListingShouldNotFail...` largely duplicates the parameterized case; ArgumentCaptor on `Pageable.getPageNumber()` leans on implementation detail; the `// a request for a page before the first` comment and the Javadoc on `SEARCHED_LAST_NAME`/`NO_LAST_NAME_SEARCHED` restate the code. Docs move in step, but `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00n` convention it sits among.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page, without a last name",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Page below 1 is raised to the first page, with a last name",
+            "proven_by": "theOwnerSearchShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Page below 1 answers HTTP 200 with the owner list view",
+            "proven_by": "theOwnerListingShouldNotFailWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Pagination model receives the corrected page number",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldNotFailWhenAskedForAPageBeforeTheFirst repeats the setup and page=0 request of the parameterized listing test, adding only status and view",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "A page before the first behaves as the first page whether or not a last name was searched for.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "/** The last name searched for in the search-route clamp test. */ restates SEARCHED_LAST_NAME",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at the binding seam: `FIRST_PAGE` plus `Math.max(page, FIRST_PAGE)` in `processFindForm`, threaded to both the query and `addPaginationModel`, with no duplication \u2014 though it adds another rule to a controller the catalog says holds none, widening the pyramid gap. Tests are BDD-named (`theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst`), parameterized over 0 and -1, and every literal is named (`NO_LAST_NAME_SEARCHED`, `FIRST_PAGE_INDEX`); but the `ArgumentCaptor<Pageable>` assertions probe how Spring Data is called rather than observed behavior, and the second and third tests largely re-cover the first. The `// a request for a page before the first...` comment restates the code. Docs move (PRD requirement, done-when rows, edge case 4, `OwnerController` contract row), but the coined ID `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00N` scheme beside it.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page for the repository query",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Page below 1 shows currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Page below 1 returns HTTP 200 and the ordinary listing view",
+            "proven_by": "theOwnerListingShouldNotFailWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Page below 1 with a last name searched opens the first page",
+            "proven_by": "theOwnerSearchShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; copied from the controller into the test class",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldNotFailWhenAskedForAPageBeforeTheFirst repeats the page 0 request and stubbing of the parameterized listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page before the first behaves as the first page\" repeats the requirement sentence and the first acceptance criterion in prd.md",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"given that same request, when the reply is checked, then it is the ordinary listing\" depends on the preceding bullet",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The last name searched for in the search-route clamp test.\" restates the constant SEARCHED_LAST_NAME",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Normalizes the requested page number and the searched last name before use\" does not say what normalizing does",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The clamp is minimal and correct, but it sits in processFindForm (OwnerController.java:112) and must be threaded through two call sites, where placing Math.max inside findPaginatedForOwnersLastName would normalize every path once; it also adds a fresh rule to a controller, which the catalog's Web controller row disallows, and the rule is pure logic yet is only exercised through MockMvc, widening the pyramid gap. The local name `requestedPage` denotes the normalized page, and the `// a request for a page before the first...` comment restates the code. Tests are BDD-named with an `anOwner()` factory and named tiers, but carry restating javadoc on constants, overlap across three cases, and assert captured Pageable internals. Docs update PRD and contracts; the `REQ-OWNERSPAGEPARAM-001` id breaks the `REQ-OWN-###` convention beside it.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Page below 1 shows currentPage 1 in the view model",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Page below 1 answers HTTP 200 with the ordinary listing view",
+            "proven_by": "theOwnerListingShouldNotFailWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Clamp also applies when a last name is searched",
+            "proven_by": "theOwnerSearchShouldOpenAtTheFirstPageWhenAskedForAPageBeforeTheFirst"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theOwnerListingShouldNotFailWhenAskedForAPageBeforeTheFirst repeats the page=0 request and setup of the parameterized listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "A page before the first behaves as the first page whether or not a last name was searched for.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "given that same request, when the reply is checked, then it is the ordinary listing rather than an error page.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "// a request for a page before the first opens the first page",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.5,
+      "maintainability": 0.5,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-15-owners-page-param-r2",

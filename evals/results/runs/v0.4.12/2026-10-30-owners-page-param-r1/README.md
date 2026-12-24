@@ -38,28 +38,47 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 3 (±0) | 3 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±0) | 3.75 (±0) | 4 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.52. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.45. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The fix lands exactly where the catalog puts it:  OwnerController.processFindForm  clamps the bound parameter ( int page = Math.max(requestedPage, 1) ), which the Web controller row calls binding, not a business rule — no new type, no rule pushed into the domain. Docs track it fully:  REQ-OWN-005  with done-when rows, edge case 4, an open question for the vet directory, and the OwnerController contract row. Tests are BDD-named and cover zero/negative/MIN_VALUE plus the page-1-or-above boundary, but  OWNERS_PAGE_SIZE = 5  in  stubTwoOwnersOnPageIndex  copies a production page size — the hidden coupling the principles name explicitly —  hasSize(2)  is a bare literal tied to the helper's two owners, and  theOwnerSearchShouldMatchTheFirstPageOutcomeForAPageValueBelowOne  packs two act/assert cycles into one test, breaking the four-phase shape.
+> - **test-quality · proof 1** — theOwnerSearchShouldMatchTheFirstPageOutcome... stubs any(Pageable.class), so a wrong page passes; the parameterized listing test catches it
+> - **maintainability · test-coupling 1** — private static final int OWNERS_PAGE_SIZE = 5; copied production page size, matched through eq(PageRequest.of(pageIndex, OWNERS_PAGE_SIZE))
+> - **maintainability · test-weight 1** — theOwnerSearchShouldMatchTheFirstPageOutcomeForAPageValueBelowOne proves the same single clamp the parameterized listing test already proves for page 0
+> - **doc-fit · noise 1** — "A page value below 1 opens the first page however far below 1 it is" repeats the REQ-OWN-005 prose and its first Done-when line
+> - **doc-writing · clear 1** — "came from an owner's bug report": "owner" is the domain term for a pet owner, so the reporter is unclear
+> - **doc-writing · right-level 1** — "then the requested page is shown as before"; "the directory's behavior is unchanged": change history in a requirement document
 
-**Sample 2** — design-fit 5 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The fix sits exactly where the catalog's Web controller row puts it —  Math.max(requestedPage, 1)  is parameter normalization, not a business rule — and the  requestedPage / page  split reads cleanly. Docs move with it: REQ-OWN-005, three done-when rows, edge case 4, an open question, and the OwnerController contract row; no visible claim is left stale. Tests are weaker.  OWNERS_PAGE_SIZE = 5  copies a production page size, the hidden coupling the principles name explicitly, and  stubTwoOwnersOnPageIndex 's  eq(PageRequest.of(...))  turns a stub into the real assertion while  currentPage  alone would pass.  theOwnerSearchShouldMatch...  runs two act/assert cycles in one test with bare literals  "Franklin" / "Unknown Surname" , and 0, -1, MIN_VALUE are three rows of one equivalence class.
+> - **test-quality · proof 1** — theOwnerSearchShouldMatchTheFirstPageOutcome... stubs "Unknown Surname" with any(Pageable.class), so a wrong page passes; the listing test catches it
+> - **maintainability · test-coupling 1** — private static final int OWNERS_PAGE_SIZE = 5; copied into eq(PageRequest.of(pageIndex, OWNERS_PAGE_SIZE))
+> - **maintainability · test-weight 1** — theOwnerSearchShouldMatchTheFirstPageOutcomeForAPageValueBelowOne catches the same missing clamp as the parameterized listing test
+> - **doc-fit · noise 1** — "A page value below 1 opens the first page however far below 1 it is" repeats the requirement sentence and its first acceptance criterion
+> - **doc-writing · clear 1** — "came from an owner's bug report": "owner" is the domain term for a pet owner, so the reporter is unclear
+> - **doc-writing · right-level 1** — "then the requested page is shown as before"; "the directory's behavior is unchanged"
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The clamp sits exactly where the catalog's Web controller row puts it —  Math.max(requestedPage, 1)  is parameter normalization, not a business rule — and the explicit  name = "page"  correctly preserves binding after the rename, so no new type or layer is disturbed. Docs move with it: REQ-OWN-005 in prd.md with done-when rows, an edge case, an open question for the vet directory, and the OwnerController contract row updated; no visible claim is left stale. Tests are weaker:  OWNERS_PAGE_SIZE = 5  copies a production page size, the exact hidden coupling the data-naming rule names, and  theOwnerSearchShouldMatchTheFirstPageOutcomeForAPageValueBelowOne  packs two act/assert pairs (redirect, then notFound) into one method, re-running collaborator cases existing tests already own.
+> - **test-quality · readable 1** — .param("lastName", "Franklin") expects a redirect, but the single match that decides it is not stubbed or named in the test
+> - **maintainability · test-coupling 1** — private static final int OWNERS_PAGE_SIZE = 5; copied from production and matched through eq(PageRequest.of(pageIndex, OWNERS_PAGE_SIZE))
+> - **maintainability · test-weight 1** — theOwnerSearchShouldMatchTheFirstPageOutcomeForAPageValueBelowOne exercises the same single clamp the parameterized listing test already catches
+> - **doc-fit · noise 1** — "A page value below 1 opens the first page however far below 1 it is" repeats the requirement sentence and its first done-when criterion
+> - **doc-writing · clear 1** — " REQ-OWN-005  came from an owner's bug report": in this document "owner" means a pet owner, so the reporter is unclear
+> - **doc-writing · right-level 1** — "then the requested page is shown as before" and "the directory's behavior is unchanged" describe the change rather than the required behavior
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Named-defect probes
 

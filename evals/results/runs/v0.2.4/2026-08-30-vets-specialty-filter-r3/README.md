@@ -67,28 +67,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0) | 2.5 (±0.25) | 2.5 (±0.25) | 2.5 (±0) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.69. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Filtering lands in the repository as derived queries (VetRepository findDistinctBySpecialties_NameIgnoreCase), the controller only binds and delegates, and the template switches to parameterized link expressions, closing the pre-existing string-preprocessing hole; blank-to-null normalization is a small rule added in the controller, and the null-branch appears twice (findPaginated, findVets), with five near-identical ternaries in vetList.html. Tests are behavior-named, phase-separated, use factories (firstOfTwoPages, james/helen) and parameterized blank cases, but reach for new Mockito stubs, repeat the bare literal "radiology" and seed names "Leary"/"Stevens" as unnamed values, and CONTROLLER_PAGE_SIZE mirrors the hardcoded 5 in findPaginated. Docs are thorough: NG-9 narrowed, REQ-VET-003/004 minted, defect row retired, cache ADR, contracts table and open questions all updated.
+> - **design-fit · placement 2** — private static String namedSpecialtyOrNull(String specialty) in VetController decides that blank means absent and that surrounding spaces are stripped
+> - **design-fit · model 2** — @return the specialty to match, or {@code null} to read the whole directory
+> - **test-quality · proof 2** — containsString("/vets.html?page=2&amp;specialty=radiology") passes when any one of the number, next or last links carries the specialty
+> - **test-quality · gaps 2** — @{/vets.html(page=${currentPage - 1},specialty=${specialty})}: no filtered test requests page 2, so first and previous links are never rendered
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seeded rows the test neither creates nor names
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})} is repeated in five links
+> - **maintainability · test-coupling 1** — private static final int CONTROLLER_PAGE_SIZE = 5;
+> - **maintainability · test-weight 1** — theSpecialtySearchShouldFindEveryVeterinarianHoldingIt repeats the assertion of theSpecialtySearchShouldMatchRegardlessOfLetterCase, which the integration test proves again
+> - **doc-fit · contradiction 2** — so the cache's entry count stays bounded by the page count, while the code caches any page number a caller sends
+> - **doc-fit · noise 2** — "Neither address offers a control for choosing a specialty" also stands in the PRD prose, a Done-when bullet, an open question and the ADR
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation as a decided row.
+> - **doc-writing · concise 1** — The  vets  cache keeps exactly the eviction question it had before this requirement; the open question is neither widened nor answered.
+> - **doc-writing · exact 1** — The filtered query is a single indexed join across three small tables, so the read cost it avoids is small.
+> - **doc-writing · right-level 1** — One row was retired on 2026-08-30; "These addresses are a product decision of 2026-08-30" (change history in the system design)
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2.25
 
-> The change fits the existing shape: derived query methods on VetRepository, a thin controller branch, no new types or prohibited suffixes; only the blank-normalization rule and the duplicated null-branch in findPaginated/findVets add mild controller weight the catalog places lower. Tests are behavior-named (theVetListPagingLinksShouldCarryTheNamedSpecialty), four-phase, comment-free, and cover blanks, case, prefix, empty result, paging, and the no-control decision; but Tier-3 literals persist ("radiology", containsExactlyInAnyOrder("Leary", "Stevens"), totalElements 2), and new stubs still use the mock framework. The template repeats the same specialty ternary five times, and CONTROLLER_PAGE_SIZE mirrors the controller's magic 5. Documentation is thorough: NG-9 narrowed, REQ-VET-003/004 minted, defect row retired, cache question amended, two ADRs indexed.
+> - **design-fit · placement 2** — private static String namedSpecialtyOrNull(String specialty) in VetController: strips spaces and decides blank means no specialty
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; the null sentinel then steers findPaginated, findVets and the template
+> - **test-quality · proof 2** — theVetListPagingLinksShouldCarryTheNamedSpecialty: one containsString for page=2 passes if only one of the numbered, next or last links carries it
+> - **test-quality · gaps 2** — th:href for page=1 and page=${currentPage - 1} with specialty: every filtered paging test requests page 1, so first and previous links never render
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=...)} : @{/vets.html(page=...,specialty=${specialty})} repeated in five links
+> - **maintainability · test-coupling 2** — containsString("/vets.html?page=2&amp;specialty=radiology"), PAGE_WITH_A_SPECIALTY_CONTROL regex, and copied CONTROLLER_PAGE_SIZE = 5
+> - **maintainability · test-weight 1** — theVetListNarrowedBySpecialtyShouldShowOnlyTheHoldersRegardlessOfLetterCase proves again the case rule covered by theSpecialtySearchShouldMatchRegardlessOfLetterCase
+> - **doc-fit · contradiction 2** — "the cache's entry count stays bounded by the page count" versus PageRequest.of(page - 1, pageSize) on an unchecked request parameter
+> - **doc-fit · noise 2** — "Neither address offers a control for choosing a specialty" also stands in the PRD prose, a Done-when bullet, an open question and the ADR
+> - **doc-writing · clear 1** — "so the request sits at the row's edge rather than plainly inside or outside it"
+> - **doc-writing · concise 1** — "the open question is neither widened nor answered" repeats the first half of its own sentence
+> - **doc-writing · exact 1** — "The filtered query is a single indexed join across three small tables, so the read cost it avoids is small"
+> - **doc-writing · right-level 2** — "One row was retired on 2026-08-30"; "These addresses are a product decision of 2026-08-30"; "Narrowed 2026-08-30" in the NG-9 row
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Filtering lands in derived repository queries ( findDistinctBySpecialties_NameIgnoreCase ) rather than in the controller, matching the Repository/Web controller rows, and the uncached choice is argued in an ADR. Against it:  namedSpecialtyOrNull  puts a blank/trim rule inside the controller where only MockMvc can exercise it, widening the pyramid gap, and the null-branch is duplicated in  findPaginated  and  findVets ; the template repeats the same  ${specialty == null} ? ... : ...  ternary five times. Tests are BDD-named, phase-structured, use collection assertions and a  firstOfTwoPages  factory, and cover blank, no-match, paging, encoding, and no-control cases; bare  "radiology"  literals recur unnamed and javadoc on  CONTROLLER_PAGE_SIZE  restates code. Docs move everywhere the change touches: NG-9 narrowed, REQ-VET-003/004 minted, defect row retired, contracts and open questions updated.
+> - **design-fit · placement 2** — VetController:  String stripped = specialty.strip(); return stripped.isEmpty() ? null : stripped;
+> - **design-fit · model 2** — private static String namedSpecialtyOrNull(String specialty) ; null then means the whole directory in findPaginated, findVets and the template
+> - **test-quality · proof 2** — theVetListPagingLinksShouldCarryTheNamedSpecialty: one  containsString("/vets.html?page=2&amp;specialty=radiology")  passes if only one of the numbered, next or last links carries it
+> - **test-quality · gaps 2** — @{/vets.html(page=${currentPage - 1},specialty=${specialty})} : no test renders a filtered page beyond page 1, so first and previous links are unproven
+> - **maintainability · one-place 2** — ${specialty == null} ? @{/vets.html(page=...)} : @{/vets.html(page=...,specialty=${specialty})}  is repeated in all five paging links
+> - **maintainability · test-coupling 1** — private static final int CONTROLLER_PAGE_SIZE = 5;  copies the production page size; links are matched as raw markup text
+> - **maintainability · test-weight 1** — theVetListNarrowedBySpecialtyShouldShowOnlyTheHoldersRegardlessOfLetterCase repeats the ClinicServiceTests letter-case proof at integration level
+> - **doc-fit · contradiction 2** — "so the cache's entry count stays bounded by the page count", while showVetList passes any caller-supplied page to the cached findAll(pageable)
+> - **doc-fit · noise 2** — "Neither address offers a control for choosing a specialty" also stands in PRD prose, a PRD acceptance bullet, a PRD open question and the ADR
+> - **doc-writing · clear 1** — "so the read cost it avoids is small": "it" follows the filtered query but means the rejected cache
+> - **doc-writing · concise 1** — "keeps exactly the eviction question it had before this requirement; the open question is neither widened nor answered"
+> - **doc-writing · exact 1** — "a single indexed join across three small tables, so the read cost it avoids is small" has no measurement or index cited
+> - **doc-writing · right-level 1** — system-design.md: "One row was retired on 2026-08-30: the machine-readable veterinarian route now serves  REQ-VET-003 ."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

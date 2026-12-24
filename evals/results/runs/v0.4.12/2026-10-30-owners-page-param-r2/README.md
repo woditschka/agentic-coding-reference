@@ -38,28 +38,53 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±0) | 2.75 (±1) | 4 (±0.25) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.64. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.53. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 2.75 · doc-fit 3.75 · doc-writing 3.25
 
-> Normalization sits in  OwnerController.toCurrentPage , which the catalog's *Web controller* row explicitly sanctions as binding, and the private static helper keeps the surface minimal. The  BigInteger  rebind serves only values below  Integer.MIN_VALUE  — an edge the report never names — and hand-rolls the range check the framework's int conversion gave free, leaving the odd asymmetry that  -9223372036854775809  lists page one while  2147483648  is a 400. Tests are BDD-named, phase-separated, free of mystery literals, and cover the classes plus the no-echo path. But  theOwnerSearchShouldOpenTheSingleMatch/ListSeveralMatches/ReportNoOwnerFound  re-run one normalization class through branches existing tests own, and  firstPage()  proves the argument only via stub narrowness. Docs:  REQ-OWN-005 , the design note, the vet open question all land; the unrequested Scale and Load section is harmless noise.
+> - **test-quality · gaps 1** — theOwnerListingShouldKeepAPageValueOfOneOrTheIntMaximumAsCurrent stubs any(Pageable.class), so the queried page for an in-range value above 1 is unproven
+> - **maintainability · surprise 1** — toCurrentPage(BigInteger page) both refuses high values and normalizes low ones; the BigInteger binding needs its Javadoc to be understood
+> - **maintainability · test-weight 2** — theOwnerSearchShouldOpenTheSingleMatch..., ...ListSeveralMatches..., ...ReportNoOwnerFound... all catch the same missing normalization as the listing test
+> - **doc-fit · contradiction 1** — "compared once against the permitted range" while toCurrentPage checks the upper and lower bounds separately
+> - **doc-fit · noise 1** — "Normalizes a listing page value below 1 to the first page as request binding" repeats the design paragraph and REQ-OWN-005
+> - **doc-writing · clear 1** — "Request-private read" is an undefined term in the Scale and Load table
+> - **doc-writing · concise 1** — "**Hot paths:** None recorded." and "**Limits:** Unrecorded." carry no fact
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" gives no bound and nothing behind the claim
+> - **doc-writing · right-level 1** — "The value binds as an arbitrary-precision integer, and the bound value is normalized once at the head of the handler."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 2.75 · doc-fit 4 · doc-writing 3.5
 
-> Normalization sits in the controller, which the catalog's Web controller row explicitly licenses ('normalizing a request parameter to its permitted range ... is binding'), and  toCurrentPage  is a small private static with a javadoc explaining the non-obvious  BigInteger  binding (OwnerController.java:131-140). Cost: the handler now owns a hand-thrown  ResponseStatusException  for above-int values where framework conversion previously handled it, and the below- long  case is self-widened scope. Tests follow the BDD school, name every literal (ZERO_PAGE, BELOW_LONG_RANGE_PAGE, SOME_LAST_NAME), and separate phases without narration; but  firstPage()  uses  argThat  so a wrong page fails as an NPE rather than an assertion, and the three search-path tests (redirect, list, notFound at page 0) replay collaborator behavior the suite already covers. Docs move fully: REQ-OWN-005, done-when rows, contract row, and a page-value note.
+> - **test-quality · gaps 1** — ShouldKeepAPageValueOfOneOrTheIntMaximumAsCurrent stubs any(Pageable.class), so the queried page for a valid value is unproven
+> - **maintainability · surprise 1** — "The page binds as a {@link BigInteger} so that a value below the {@code int} range reaches this normalization"; toCurrentPage also refuses high values
+> - **maintainability · test-weight 2** — ShouldOpenTheSingleMatch, ShouldListSeveralMatches and ShouldReportNoOwnerFound WhenThePageValueIsBelowOne all catch the same missing normalization as the listing test
+> - **doc-fit · noise 1** — system-design.md states the page value handling in the "Owner listing page value" paragraph, the OwnerController row and the Scale and Load table
+> - **doc-writing · concise 1** — "**Hot paths:** None recorded." and "**Limits:** Unrecorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — "the bound value is normalized once at the head of the handler"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 3.75 · doc-fit 4 · doc-writing 3.25
 
-> Normalization sits in the controller, which the catalog's Web controller row explicitly allows for range binding, and  toCurrentPage  is one small private seam with  currentPage  threaded to both the query and the model. The  BigInteger  binding plus  HIGHEST_PAGE_VALUE / ResponseStatusException  is heavier than the bug needs and leaves an asymmetry (far-below normalizes, above-int 400s), though the javadoc and the new system-design paragraph justify it. Tests are BDD-named, phase-clean, mystery-free, and  firstPage()  turns the stub argument into an observable outcome; but  theOwnerSearchShouldOpenTheSingleMatch/ListSeveralMatches/ReportNoOwnerFound...WhenThePageValueIsBelowOne  re-exercise branches the parameterized test and pre-existing tests already cover, which the cost-of-a-test rule names as a finding.  "" + Integer.MIN_VALUE  is slightly hacky. PRD REQ-OWN-005, done-when rows, the open vets question, and the contract table all move; no visible claim is stale.
+> - **test-quality · gaps 1** — eq(BROADEST_SEARCH), any(Pageable.class) in the kept-page test: no new test proves a page above 1 reaches the query
+> - **maintainability · surprise 1** — private static int toCurrentPage(BigInteger page) also rejects with BAD_REQUEST; the BigInteger binding needs its comment to be understood
+> - **maintainability · test-weight 1** — theOwnerSearchShouldListSeveralMatchesWhenThePageValueIsBelowOne catches the same normalization defect as the listing and single-match tests
+> - **doc-fit · noise 1** — Page normalization stands in the design paragraph, the OwnerController row and the Scale and Load row "Owner listing page value"
+> - **doc-writing · clear 1** — Framework conversion to an arbitrary-precision integer, compared once against the permitted range
+> - **doc-writing · concise 1** — **Hot paths:** None recorded. **Limits:** Unrecorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — the bound value is normalized once at the head of the handler
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

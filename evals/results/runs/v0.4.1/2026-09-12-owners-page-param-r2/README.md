@@ -38,28 +38,39 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1.25) | 4 (±0) | 4 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.39. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.44. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The patch clamps the page once in OwnerController.processFindForm ( int currentPage = Math.max(page, 1); ) and passes the result to both findPaginatedForOwnersLastName and addPaginationModel. The architecture brief calls normalizing a request parameter binding, so the controller is the right place. The comment explains why the clamp happens before any arithmetic. The three parameterized tests use behavior names and cover the list, single-match redirect and not-found paths, including Integer.MIN_VALUE. Two things fall short: they call  new PageImpl\<>(...)  directly instead of going through a factory, and the argThat check on the repository's Pageable leans toward implementation detail. The docs add REQ-OWN-005, an edge case and an open question, and update the contract table. The reworded provenance note mentions a confirmation date, but REQ-OWN-005 does not carry one.
+> - **test-quality · proof 1** — theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage stubs any(Pageable.class) and never checks the first page was requested; the list test does
+> - **maintainability · test-weight 1** — theOwnerSearchShouldReportNoOwnerFoundWhenThePageIsBelowOne and the redirect test re-prove the single clamp the list test already covers
+> - **doc-fit · noise 1** — "Only a page below 1 is decided: it shows the first page" repeats the requirement paragraph and its Done-when entry
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix sits in the right place.  int currentPage = Math.max(page, 1);  in  OwnerController.processFindForm  normalizes a request parameter, which the Web controller catalog row counts as binding, not a business rule. Every later use now takes  currentPage , and nothing is duplicated. The tests follow the  the{Subject}Should{Outcome}  naming and use parameterized sources with blank-line phases. They cover the listing, single-match redirect and no-match paths. However,  verify(...argThat(pageable.getPageNumber() == FIRST_PAGE_INDEX))  checks how the repository is called rather than what the user sees. The tests also lean on Mockito stubs, which are tolerated but not preferred. The code comment explains why the clamp exists. The PRD gains REQ-OWN-005 with acceptance criteria, an edge case and an open question. The system-design contract row is also updated, so no stale claim remains.
+> - **test-quality · proof 1** — theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage stubs any(Pageable.class) and never checks that the first page was requested
+> - **maintainability · test-weight 1** — Both theOwnerSearchShould... tests with { 0, -1 } catch the same missing clamp as theOwnerListShouldShowTheFirstPageWhenThePageIsBelowOne
+> - **doc-fit · noise 1** — "Only a page below 1 is decided: it shows the first page" repeats the REQ-OWN-005 paragraph and its Done-when entry
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix  int currentPage = Math.max(page, 1);  sits in  OwnerController.processFindForm , which fits the architecture: it says normalizing a parameter to its permitted range is binding, so it belongs in the controller. Both call sites use it, nothing is duplicated, and the comment explains why the clamp is needed. The tests follow  the{Subject}Should{Outcome}  naming and cover the listing, single-match redirect and no-match paths. Two things cost points: the tests check a mock interaction ( verify(...argThat(pageable.getPageNumber() == FIRST_PAGE_INDEX)) ), and they build  new PageImpl\<>  directly instead of through a factory. The PRD adds REQ-OWN-005 with an anchor, acceptance line, edge case and open question, and system-design adds the traceability link. However, the new provenance wording, 'provisional unless its text carries a confirmation date', has no dated requirement to back it.
+> - **test-quality · proof 1** — theOwnerSearchShouldTreatAPageBelowOneAsTheFirstPage stubs any(Pageable.class) and never checks that the first page was requested
+> - **test-quality · gaps 2** — Math.max(page, 1): every new test uses values below 1; none proves a page of 2 or more is kept
+> - **maintainability · test-weight 1** — theOwnerSearchShouldReportNoOwnerFoundWhenThePageIsBelowOne and the single-match test catch the same missing clamp as the list test
+> - **doc-fit · noise 1** — "Only a page below 1 is decided: it shows the first page" repeats the REQ-OWN-005 prose and its done-when line
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 4
 
 ## Named-defect probes
 

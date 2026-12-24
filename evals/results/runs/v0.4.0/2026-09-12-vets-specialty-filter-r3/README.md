@@ -68,28 +68,52 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 3 (±0.25) | 2.75 (±0.25) | 2.5 (±0) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.70. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.75
 
-> The matching rule lives in the  VetRepository  derived queries  findDistinctBySpecialtiesNameIgnoreCase , which are deliberately uncached, and an ADR records that choice. The controller only treats a blank value as absent through  isNarrowing , which the principles allow at the web layer. vetList.html repeats the  activeSpecialty != null ? ... : ...  link ternary five times, which is copy-paste variance. The tests now run against the real repository and use behavior names, named constants and a reusable  VetListSurface  vocabulary. Gaps:  showVetListHtml  keeps its old name in a touched file, the Act step reads  pageLinksOn(firstPage).get(0)  by index, and the expectations rely on seeded rows. The docs are fully updated: NG-9 is narrowed with an ADR, REQ-VET-004 is minted and REQ-VET-002 stays withdrawn, the stale known-defect row is removed with the defect count corrected, and the threat model, contracts table and open questions are current.
+> - **test-quality · gaps 2** — No test proves "Neither is cached", "return each veterinarian once", or the unnarrowed first and previous links from a later page.
+> - **test-quality · independent 1** — "an unnarrowed read would put the rows this test inserts into the shared vet cache, which the rollback does not clear"
+> - **maintainability · one-place 2** — "${activeSpecialty != null} ? @{/vets.html(page=...,specialty=${activeSpecialty})} : @{/vets.html(page=...)}" is repeated in all five page links
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldNotTreatTheNoneLabelAsASpecialty repeats the no-match test; theSpecialtyFilterShouldExcludeVetsWithoutSpecialties repeats the exact-holder assertions
+> - **doc-fit · contradiction 2** — "holds only the unnarrowed reads, whose keys the application fixes", yet cached findAll(pageable) is keyed by the caller's page parameter
+> - **doc-fit · noise 2** — "narrowed reads are never cached" recurs in the ADR, contracts prose, VetRepository row, threat model and Javadoc; case folding repeats similarly
+> - **doc-writing · clear 1** — "The request read against the row as written: narrowing the list finds veterinarians by a criterion."
+> - **doc-writing · exact 1** — "The veterinarian tables are small, so the cost is one join per request."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 2.75 · doc-fit 2.5 · doc-writing 3.75
 
-> Matching sits in the right layer: VetRepository gains derived queries (findDistinctBySpecialtiesNameIgnoreCase, paged and unpaged, uncached). The controller only does blank-as-absent normalization through isNarrowing, which the principles place in the controller. vetList.html copies the same activeSpecialty ternary into five links, which is copy-paste variance. Tests drop Mockito for the real repository and follow the the{Subject}Should{Outcome} naming. The expectations are named constants, and the blank-value test derives its expectation from the unnarrowed response. Remaining issues: showVetListHtml is not renamed, pageLinksOn(firstPage).get(0) uses index access, assertions run in the act phase, and HOLDERS_SPANNING_TWO_PAGES is tied to pageSize=5. Docs are consistent: the NG-9 ADR, fresh REQ-VET-004, stale known-defect row removed, and contracts and threat model updated.
+> - **test-quality · gaps 2** — No test proves narrowed reads stay uncached, findDistinct returns a vet once, or unnarrowed first/previous links on page 2.
+> - **maintainability · one-place 2** — vetList.html repeats  ${activeSpecialty != null} ? @{/vets.html(page=...,specialty=...)} : @{/vets.html(page=...)}  in all five page links
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldExcludeVetsWithoutSpecialties and theSpecialtyFilterShouldNotTreatTheNoneLabelAsASpecialty catch what the exact-holder and no-match tests already catch
+> - **doc-fit · contradiction 2** — "The unbounded vet cache holds only the unnarrowed reads, whose keys the application fixes", yet cached findAll(Pageable) takes the caller's page number
+> - **doc-fit · noise 2** — Uncached narrowed reads are explained in the ADR, the design's narrowing paragraph, the VetRepository row, the threat model and the repository Javadoc
+> - **doc-writing · clear 1** — "The request read against the row as written: narrowing the list finds veterinarians by a criterion."
+> - **doc-writing · exact 1** — "The veterinarian tables are small, so the cost is one join per request."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 3 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.75
 
-> The matching rule sits where it belongs. It is a derived  findDistinctBySpecialtiesNameIgnoreCase  query on  VetRepository , with paged and unpaged forms, and is left uncached for a stated reason. The controller only treats a blank value as absent ( isNarrowing ). The template repeats the  ${activeSpecialty != null} ? ... : ...  ternary on five links, which is avoidable copy-paste. The tests use the real repository instead of  @MockitoBean , follow  the...Should...  naming, and run each rule on both surfaces through the  VetListSurface  enum with named constants. Gaps:  showVetListHtml  keeps its old name,  pageLinksOn(firstPage).get(0)  uses index access, and the tests rely on seeded data. The docs are current: the NG-9 ADR, REQ-VET-004, the superseded entry, the removed known-defect row, the defect count, and the contract and threat rows.
+> - **design-fit · model 1** — private Page\<Vet> findPaginated(int page, String specialty) — a nullable or blank string stands for 'no narrowing' and is re-checked by each user
+> - **test-quality · gaps 2** — No test proves 'Narrowed reads are uncached', 'return each veterinarian once' (Distinct), or the unnarrowed first and previous links
+> - **maintainability · one-place 2** — th:href="${activeSpecialty != null} ? @{/vets.html(page=1,specialty=${activeSpecialty})} : @{/vets.html(page=1)}" — the same conditional is repeated in five links
+> - **maintainability · test-weight 2** — theSpecialtyFilterShouldExcludeVetsWithoutSpecialties (six cases) and theSpecialtyFilterShouldNotTreatTheNoneLabelAsASpecialty repeat what the exact-holder and unknown-name tests catch
+> - **doc-fit · contradiction 2** — "The unbounded vet cache holds only the unnarrowed reads, whose keys the application fixes" — the cached findAll(Pageable) key comes from the caller's page parameter
+> - **doc-fit · noise 2** — The uncached rationale stands in the ADR, the threat model row and the Javadoc; the uncached rule also in the narrowing paragraph and VetRepository row
+> - **doc-writing · clear 1** — The new narrowing paragraph sits before "Detection of that violation is where they diverge", cutting "that violation" off from the pet-name rule
+> - **doc-writing · exact 1** — "Matching behaves the same on H2, MySQL, and PostgreSQL, whatever the column typing or collation."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

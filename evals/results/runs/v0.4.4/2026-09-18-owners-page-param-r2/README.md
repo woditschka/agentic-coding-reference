@@ -38,28 +38,33 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±1) | 4 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.36. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.30. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The fix sits in the right layer.  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  normalizes the request parameter, which the Web controller row explicitly counts as binding, not a business rule. The test follows the BDD naming scheme ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), is parameterized over 0 and -1, uses named values ( firstPage ,  firstPageIndex  derived from  firstPage ,  emptySearch ) and adds factories ( anOwner ,  aPageOfSeveralOwners ). However, its  verify(...argThat(pageable.getPageNumber()...))  checks how the controller calls the repository, which leans toward implementation detail. The inline comment  // pages are 1-based...  mostly restates the code. On docs, the PRD gains REQ-OWN-005 with a done-when line and edge case 4, and the system-design OwnerController row now traces to REQ-OWN-005.
+> - **doc-fit · noise 1** — "A page number below 1 is served as the first page for every search" repeats the REQ-OWN-005 prose and its Done-when entry
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 5
 
-> The fix sits in the right layer.  Math.max(requestedPage, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly counts as binding, not a business rule. Renaming the parameter to  requestedPage  with  name = "page"  keeps the URL contract. The comment "pages are 1-based; a page below 1 means the first page" mostly restates the code. The parameterized test has a BDD name ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), blank-line phases, a derived  firstPageIndex  and a named  emptySearch . It adds an  anOwner()  factory. However, it relies on a Mockito stub and an  argThat  interaction check on the repository's pageable, which leans toward asserting implementation detail. The PRD gains REQ-OWN-005 with acceptance criteria and an edge case, and system-design traces it to OwnerController, so no stale claim remains.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(emptySearch), argThat(pageable -> pageable.getPageNumber() == firstPageIndex));
+> - **doc-fit · noise 1** — A page number below 1 is served as the first page for every search (also in the REQ-OWN-005 prose and its done-when line)
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 4 · doc-writing 5
 
-> The fix sits in the right place.  OwnerController.processFindForm  clamps the page with  Math.max(requestedPage, 1) , and the Web controller row explicitly counts parameter normalization as binding, not a business rule. The test is parameterized with  @ValueSource(ints = {0, -1}) , uses a BDD name ( theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage ), derives  firstPageIndex  from  firstPage , and adds  anOwner()  and  aPageOfSeveralOwners()  factories. It still relies on Mockito  given / verify(argThat(...)) , which the principles tolerate but do not encourage, and verifying the pageable leans slightly toward checking interactions. The inline comment  // pages are 1-based...  partly repeats what the code says. The docs stay current: the PRD adds REQ-OWN-005 with a done-when line and an edge case, and system-design maps REQ-OWN-005 to OwnerController.
+> - **doc-fit · noise 1** — PRD edge case 4, "A page number below 1 is served as the first page", repeats the REQ-OWN-005 prose and its Done-when entry
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

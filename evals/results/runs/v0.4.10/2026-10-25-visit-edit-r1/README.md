@@ -63,28 +63,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.25) | 2.75 (±0) | 3.5 (±1) | 4 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.73. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.25
 
-> VisitController mirrors PetController's init/process pair, reuses the shared  loadPetWithVisit  seam via an optional  visitId , and extracts  rejectDateNotInFuture  so the existing non-future rule serves both entry points rather than being duplicated;  Pet.getVisit  mirrors the owner's pet lookup. Quibbles: the date rule stays in the controller where the in-force Form validator row places it, and  setAllowedFields  alongside  setDisallowedFields  is redundant. Tests are BDD-named, factory-built ( createAVisit ,  createAnOwnerWith ), phase-separated, and add a unit-level  PetTests  including the null-id edge; but  model().attribute("visit", sameInstance(bookedVisit))  asserts identity instead of the prefilled date/description, and the refusal tests never assert the visit unchanged as REQ-VIS-003 promises. Docs are complete: new ADR, amended 2026-08-08 status, README index, narrowed NG-5, REQ-VIS-003, contracts, threat-model and open questions.
+> - **design-fit · placement 2** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — Return the persisted Visit with the given id, or null if none found for this Pet.
+> - **design-fit · boundaries 2** — with one it is that pet's booked visit, so a correction binds onto it
+> - **test-quality · proof 1** — theVisitEditFormShouldBePrefilledWith...: model().attribute("visit", sameInstance(this.bookedVisit)) never checks the date or description
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test posts another field, such as an owner field, and checks it is ignored
+> - **maintainability · surprise 1** — loadPetWithVisit either adds a new visit or finds a booked one; comment needed: "already in the owner's graph: saving the owner updates it in place"
+> - **maintainability · test-coupling 1** — then(this.owners).should(never()).save(any());
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldBeRefusedForAVisitThatDoesNotExist repeats the not-found path of theVisitCorrectionShouldBeRefusedForAVisitNotBelongingToThePet
+> - **doc-fit · noise 1** — In-place correction of date and description stands in the system-design invariants, the Visit row and the VisitController row
+> - **doc-writing · clear 1** — The sample now corrects visits forward, as it already did for owners and pets.
+> - **doc-writing · concise 1** — Simplest readable form: a linear scan, mirroring the owner's pet lookup; worst-case linear in the pet's visit count
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — Correcting a booked visit's date and description is in scope since 2026-10-25; narrowing history told in the PRD
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.75 · maintainability 2.5 · doc-fit 4 · doc-writing 3.25
 
-> VisitController reuses the existing seams: one optional-visitId @ModelAttribute loader, the extracted rejectDateNotInFuture shared by booking and correction (no fresh controller rule), and in-place update via the owner aggregate. Pet.getVisit mirrors the pet lookup but returns null rather than Optional and is getter-named for a search. The new setAllowedFields("date","description") silently narrows the pre-existing booking binder, defensible but documented only in the threat table. PetTests is a genuine unit test with factories and behavior names; controller tests are well-tiered (BLANK_DESCRIPTION, CORRECTED_DATE) but mix hamcrest sameInstance identity assertions with AssertJ, lean on never()).save(any()) verification, and never assert the PRD's "visit is unchanged" on refusal. Docs are thorough: ADR, README row, NG-5 narrowing, REQ-VIS-003, contracts, open questions.
+> - **design-fit · placement 1** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now applied to a second entry point
+> - **design-fit · model 1** — Pet.getVisit: "or null if none found for this Pet"
+> - **design-fit · boundaries 2** — "that pet's booked visit, so a correction binds onto it"; request input binds directly into the stored visit before validation
+> - **design-fit · fit-for-purpose 1** — if (!visit.isNew() && Objects.equals(visit.getId(), id)); the only caller passes a primitive int, so the null-id guard is unused
+> - **test-quality · proof 1** — model().attribute("visit", sameInstance(this.bookedVisit)); the prefilled date and description values are never asserted
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits another field, and none submits a correction without a date
+> - **maintainability · surprise 2** — loadPetWithVisit either adds a new visit or finds a booked one, depending on a nullable visitId; comments must explain the in-place update
+> - **maintainability · test-coupling 1** — then(this.owners).should().save(this.owner);
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldBeRefusedForAVisitThatDoesNotExist exercises the same not-found branch as theVisitCorrectionShouldBeRefusedForAVisitNotBelongingToThePet
+> - **doc-fit · noise 1** — "a correction changes its date and description in place", repeated in the Visit row and the VisitController row of system-design.md
+> - **doc-writing · clear 1** — "A visit identifier not found on the named pet is refused like a foreign pet."
+> - **doc-writing · concise 1** — "a linear scan, mirroring the owner's pet lookup; worst-case linear in the pet's visit count"
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — "Simplest readable form: a linear scan, mirroring the owner's pet lookup" in the system design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.25
 
-> Placement is right:  Pet.getVisit  keeps the child lookup on the aggregate child-holder mirroring  Owner.getPet , the save goes through  OwnerRepository , and  loadPetWithVisit  binds the loaded visit so no second record appears. The view-name constant and shared  rejectDateNotInFuture  avoid copy-paste. Docked one point because the non-future-date rule now serves a second entry point from inside the controller when the in-force Form validator pattern ( PetValidator ) was available, widening the recorded deviation. Tests are behavior-named, four-phase, factory-built, constant-named; but  model().attribute("visit", sameInstance(bookedVisit))  asserts identity rather than the prefilled date/description its name promises, and  then(owners).should(never()).save(any())  leans on merely-tolerated mock-framework verification. Docs are thorough: ADR amendment, README row, narrowed NG-5, REQ-VIS-003, contracts, security inputs, open questions.
+> - **design-fit · placement 1** — private static void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — Return the persisted Visit with the given id, or null if none found for this Pet.
+> - **design-fit · boundaries 2** — it is that pet's booked visit, so a correction binds onto it and adds no further visit
+> - **test-quality · proof 1** — theVisitEditFormShouldBePrefilledWithTheVisitsCurrentDateAndDescription asserts only sameInstance(this.bookedVisit), not the date or description shown
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits another field and proves it is ignored
+> - **maintainability · surprise 1** — loadPetWithVisit: "Without a visit id the result is a new visit attached to the pet; with one it is that pet's booked visit"
+> - **maintainability · test-coupling 1** — then(this.owners).should().save(this.owner); then(this.owners).should(never()).save(any());
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldBeRefusedForAVisitThatDoesNotExist repeats the lookup miss of ...NotBelongingToThePet and thePetShouldFindNoVisitForAnIdItDoesNotHold
+> - **doc-fit · noise 1** — "a correction changes its date and description in place", repeated in the Visit row, the VisitController row and the ADR consequences
+> - **doc-writing · clear 1** — The sample now corrects visits forward, as it already did for owners and pets.
+> - **doc-writing · concise 1** — Simplest readable form: a linear scan, mirroring the owner's pet lookup; worst-case linear in the pet's visit count
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — Simplest readable form: a linear scan, mirroring the owner's pet lookup
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

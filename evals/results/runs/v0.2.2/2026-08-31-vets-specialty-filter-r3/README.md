@@ -68,28 +68,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.75 (±0.25) | 3.5 (±0.25) | 2.5 (±0) | 3.25 (±1.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.70. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.76. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 1.75
 
-> Controller stays thin:  narrowingSpecialty  centralizes the blank rule for both surfaces and delegates to derived repository finders, with cache asymmetry justified by ADR; the  null -branch is duplicated across both handlers and the  // carried in the model  comment restates the code. Repository Javadoc explains matching and the deliberate absence of  @Cacheable . Tests are behavior-named ( theNarrowedVetDirectoryShouldKeepTheNarrowingAcrossPages ), phase-separated, and cover blank, unheld, prefix, case, paging, and href encoding;  pagesOf / vetsHolding  are decent test-owned factories, though a Mockito  Answer  is chosen over a hand-written double.  VetRepositoryTests.aReadNarrowedByACallerSuppliedSpecialtyShouldNotBeCacheable  asserts an annotation via reflection — implementation detail, and its "any String parameter" heuristic would falsely fail a future  findByLastName . Docs are thorough: NG-9 narrowed, REQ-VET-003 minted, defect row and superseded entry reconciled.
+> - **design-fit · placement 1** — return StringUtils.hasText(specialty) ? specialty.trim() : null;
+> - **design-fit · model 1** — @return the trimmed specialty name, or {@code null} for no narrowing
+> - **test-quality · proof 1** — assertThat(firstOfTwoSurgeons.getContent()).hasSize(1);
+> - **test-quality · gaps 2** — Only containsString("/vets.html?page=2&amp;specialty=radiology") checks links; first, previous, next and last links, and specialty.trim(), are unproven
+> - **maintainability · one-place 1** — if (narrowing == null) in findPaginated and narrowing == null ? this.vetRepository.findAll() in showResourcesVetList
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5;
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListEveryVetWhenNoSpecialtyIsNamed repeats the whole-directory check of theVetDirectoryShouldBeWholeWhenTheNamedSpecialtyIsBlank
+> - **doc-fit · missing 1** — specialty.trim() is stated in no requirement; edge case 2 covers only "empty or as spaces alone"
+> - **doc-fit · contradiction 1** — Repository reads keyed on a caller-supplied value are not cached while the  vets  cache is unbounded.
+> - **doc-fit · noise 2** — "the vets cache has no eviction policy and no entry limit" recurs in ADR, repository Javadoc and test Javadoc; case-folding reasons recur likewise
+> - **doc-writing · clear 2** — Declining on the row's letter would decline scope no one had decided to decline.
+> - **doc-writing · concise 2** — The asymmetry is deliberate; this record is what a reader finds when the asymmetry looks accidental.
+> - **doc-writing · exact 2** — The seeded dataset is small and the route is not hot, so the cost is not material.
+> - **doc-writing · right-level 1** — Narrowed 2026-08-31: narrowing the veterinarian directory by a specialty it already shows is in scope
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.75 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Filtering lands in the repository as a derived query ( findDistinctBySpecialtiesNameIgnoreCase ), the controller only binds/normalizes, and the pagination links carry the parameter via Thymeleaf URL syntax — a clean fit, though the null-narrowing branch is duplicated across both handlers and  // carried in the model so the page links stay narrowed  restates the code. Tests are behavior-named, phase-separated, and cover blank, unmatched, prefix, paging, and markup-encoding cases. Two deductions: the  pagesOf  Answer stub reaching for  getArguments().length - 1  is exactly the mock-framework cleverness the principles say to prefer a hand-written double over, and  VetRepositoryTests  asserts annotation metadata — implementation detail, and its any-String-parameter filter is brittle. Documentation is thorough: NG-9 narrowed with ADR, REQ-VET-003 minted, the withdrawn REQ-VET-002 note and the obsolete defect row both corrected.
+> - **design-fit · placement 1** — return StringUtils.hasText(specialty) ? specialty.trim() : null; (rule for what counts as narrowing sits in VetController)
+> - **design-fit · model 1** — @return the trimmed specialty name, or {@code null} for no narrowing
+> - **test-quality · proof 1** — assertThat(firstOfTwoSurgeons.getContent()).hasSize(1); checks counts only, never that the listed vet is a surgeon
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${currentPage - 1}, specialty=${specialty})}": no test checks first/previous links; trimming and paged case-insensitivity are also unproven
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's page size
+> - **maintainability · test-weight 1** — theVetDirectoryShouldBeEmptyWhenNoVetHoldsTheNamedSpecialty in ClinicServiceTests catches little beyond the partial-name and named-specialty tests
+> - **doc-fit · missing 1** — specialty.trim(): no document states that surrounding whitespace in a named specialty is ignored
+> - **doc-fit · contradiction 2** — "Case-insensitive *matching* is folded in the query rather than in the schema" versus "H2 and MySQL match case-insensitively" for owner search
+> - **doc-fit · noise 1** — "the vets cache has no eviction policy and no entry limit": rationale repeated in the ADR, repository Javadoc and test Javadoc
+> - **doc-writing · clear 1** — Narrowed 2026-08-31: narrowing the veterinarian directory by a specialty it already shows is in scope
+> - **doc-writing · concise 1** — The split is deliberate and stated above.
+> - **doc-writing · exact 1** — Spring Data JPA emits it; every vendor evaluates it identically.
+> - **doc-writing · right-level 1** — Specialty matching compares upper-cased names in JPQL.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 3 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Filtering lands in the right layers: derived  findDistinctBySpecialtiesNameIgnoreCase  on  VetRepository , thin binding in  VetController  via one shared  narrowingSpecialty  helper, and pagination links rebuilt with Thymeleaf's URL builder ( @{/vets.html(page=${i}, specialty=${specialty})} ), which also fixes the raw-interpolation escaping. Deliberate non-caching and query-level case folding are each carried by an ADR rather than left implicit. Tests are behavior-named and cover case-insensitivity, prefix rejection, empty result, blank parameter, cross-page narrowing, and markup-like input. The weak point is  VetRepositoryTests , which asserts the absence of  @Cacheable  by reflecting over any String-parameter method — implementation-detail assertion with a coupling that will misfire on unrelated future reads. Docs move everywhere the change touches: NG-9 narrowed, REQ-VET-003 minted, withdrawn id preserved, defect row retired, contracts and persistence updated.
+> - **design-fit · placement 1** — return StringUtils.hasText(specialty) ? specialty.trim() : null;
+> - **design-fit · model 1** — @return the trimmed specialty name, or {@code null} for no narrowing
+> - **test-quality · gaps 2** — Only page 1 links are checked, by one containsString("/vets.html?page=2&amp;specialty=radiology"); first and previous links, trimming and Distinct are unproven
+> - **maintainability · one-place 1** — "if (narrowing == null)" in findPaginated and "narrowing == null ? this.vetRepository.findAll()" in showResourcesVetList
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's pageSize
+> - **maintainability · test-weight 1** — theVetDirectoryShouldListEveryVetWhenNoSpecialtyIsNamed repeats the assertions of theVetDirectoryShouldBeWholeWhenTheNamedSpecialtyIsBlank
+> - **doc-fit · missing 1** — specialty.trim() also accepts a padded name; the PRD states only "empty or as spaces alone"
+> - **doc-fit · contradiction 2** — "The schema-level folding described above remains in place for the pet-name uniqueness constraint", yet owner search also matches through the schema
+> - **doc-fit · noise 1** — "the vets cache has no eviction policy and no entry limit" is explained in the ADR, the VetRepository Javadoc and the VetRepositoryTests Javadoc
+> - **doc-writing · clear 1** — The row is now two rules in one line: what is declined, and what was carved out.
+> - **doc-writing · concise 1** — The asymmetry is deliberate; this record is what a reader finds when the asymmetry looks accidental.
+> - **doc-writing · exact 1** — The seeded dataset is small and the route is not hot, so the cost is not material.
+> - **doc-writing · right-level 1** — Specialty matching compares upper-cased names in JPQL.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

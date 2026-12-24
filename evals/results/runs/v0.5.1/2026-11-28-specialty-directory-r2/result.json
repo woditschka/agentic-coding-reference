@@ -27,6 +27,51 @@
     "insertions": 386,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6737,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is mostly right: immutable record with List.copyOf, static pure fromVets (SpecialtyHolders.java:46), package-private handler holding no rule (VetController.java:69). But the specialty surface bolts onto VetController instead of a specialty-prefixed controller, and SpecialtyRepository is a repository for a non-aggregate-root lookup. Unit tests read as specifications, four-phase, whole-object containsExactly, with a hand-written lambda double rather than a mock. Dings: the controller test re-asserts the unit's case table (dentistry held by no vet), matches raw HTML substrings, and not(containsString(\"/specialties.html\")) is fragile; HELEN/RADIOLOGY constants are duplicated across both suites. Template uses #{specialties} with no bundle entry, which REQ-LANG-002's key-comparison test would flag. PRD, contracts table, invariants note and open questions all move.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "Placement is right: `SpecialtyHolders.fromVets` keeps the inversion out of the controller (VetController.java:68-72 only binds and delegates), the record is immutable with `List.copyOf`, and `SpecialtyRepository` is read-only in the `vet` feature package. Gaps: specialtyList.html references `#{specialties}` but no message bundle moves, which the REQ-LANG-002 claim shown as diff context says a build test checks; `${veterinarianName + ' '}` is a spacing hack; the record is named plural yet models one entry. Tests are the strength \u2014 behavior names, whole-record `containsExactly`, a hand-written lambda double rather than a mock \u2014 but that double silently depends on the interface staying single-method, and the web test re-asserts the mapper's cases (full name, empty dentistry) while `not(containsString(\"/specialties.html\"))` is a weak proxy for \"any page\".",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Placement is idiomatic: `SpecialtyRepository` is a read-only Spring Data repository in the `vet` feature package, inversion lives in the immutable record `SpecialtyHolders.fromVets` (static, pure, `from{Source}`), and `VetController.showSpecialtyDirectory` only binds and selects a view \u2014 no new controller rule. Making the repository a single-method interface lets the web test supply a hand-written lambda double instead of a mock, matching the mocking policy. Two gaps: `specialtyList.html` references `#{specialties}` but no message bundle entry is added, so the documented REQ-LANG-002 bundle/template parity guarantee is at risk, and `th:text=\"${veterinarianName + ' '}\"` is a fragile spacing hack. The controller test re-walks the mapper's case table (held `radiology` plus unheld `dentistry`) rather than one representative path, and asserting `not(containsString(\"/specialties.html\"))` on the page itself only weakly covers \"any page\".",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-11-28T02:20:54+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,46 +96,376 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6737,
+    "cost_usd": 0.4936,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 4.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is mostly right: immutable record with List.copyOf, static pure fromVets (SpecialtyHolders.java:46), package-private handler holding no rule (VetController.java:69). But the specialty surface bolts onto VetController instead of a specialty-prefixed controller, and SpecialtyRepository is a repository for a non-aggregate-root lookup. Unit tests read as specifications, four-phase, whole-object containsExactly, with a hand-written lambda double rather than a mock. Dings: the controller test re-asserts the unit's case table (dentistry held by no vet), matches raw HTML substrings, and not(containsString(\"/specialties.html\")) is fragile; HELEN/RADIOLOGY constants are duplicated across both suites. Template uses #{specialties} with no bundle entry, which REQ-LANG-002's key-comparison test would flag. PRD, contracts table, invariants note and open questions all move.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage"
+          },
+          {
+            "condition": "Held specialty matches listed specialty by identifier, not object identity",
+            "proven_by": "theSpecialtyDirectoryShouldListEachVeterinarianByFirstNameThenLastNameUnderTheSpecialtyTheyHold"
+          },
+          {
+            "condition": "Veterinarian shown as first name, space, last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachVeterinarianByFirstNameThenLastNameUnderTheSpecialtyTheyHold"
+          },
+          {
+            "condition": "Veterinarian with several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Several holders of one specialty are all listed, in given order",
+            "proven_by": "theSpecialtyDirectoryShouldListEveryVeterinarianHoldingTheSameSpecialtyInTheOrderGiven"
+          },
+          {
+            "condition": "Veterinarian without specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty list",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "Empty input gives an empty directory",
+            "proven_by": "theSpecialtyDirectoryShouldBeEmptyWhenThereAreNoSpecialtiesAndNoVeterinarians"
+          },
+          {
+            "condition": "Repository query returns every stored specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query orders specialties by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders each holder in the row of the held specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Record copies the veterinarian names defensively",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Shared navigation carries no entry for the specialty page",
+            "proven_by": "theSharedNavigationShouldCarryNoEntryForTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 2.75,
+        "false_statements": [
+          {
+            "statement": "`REQ-VET-003` states no order, and no test asserts one.",
+            "why_false": "theSpecialtyDirectoryShouldListEveryVeterinarianHoldingTheSameSpecialtyInTheOrderGiven asserts veterinarian order with containsExactly, and the design states name order for specialties."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public record SpecialtyHolders(String specialtyName, List<String> veterinarianNames) with public static fromVets, called only by the same-package VetController",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage checks containsString for two specialties, so a page size of two or more would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "@Query(\"SELECT specialty FROM Specialty specialty ORDER BY specialty.name\") is never run; the only test use is the double `return () -> List.of(radiology(), dentistry())`",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "VET_LIST_NAVIGATION_ENTRY = \"href=\\\"/vets.html\\\"\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"`REQ-VET-003` states no order, and no test asserts one\" against the test ending in \"InTheOrderGiven\", which uses containsExactly",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Matching by identifier because entities lack value equality is explained in system-design.md, the fromVets Javadoc and the test comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Time and space linear in specialties plus held specialties, worst-case",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"`BaseEntity` defines no value equality\" and \"a map keyed by specialty identifier\" in the design overview; \"no test asserts one\" in the PRD",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "Placement is right: `SpecialtyHolders.fromVets` keeps the inversion out of the controller (VetController.java:68-72 only binds and delegates), the record is immutable with `List.copyOf`, and `SpecialtyRepository` is read-only in the `vet` feature package. Gaps: specialtyList.html references `#{specialties}` but no message bundle moves, which the REQ-LANG-002 claim shown as diff context says a build test checks; `${veterinarianName + ' '}` is a spacing hack; the record is named plural yet models one entry. Tests are the strength \u2014 behavior names, whole-record `containsExactly`, a hand-written lambda double rather than a mock \u2014 but that double silently depends on the interface staying single-method, and the web test re-asserts the mapper's cases (full name, empty dentistry) while `not(containsString(\"/specialties.html\"))` is a weak proxy for \"any page\".",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Holders matched to listed specialty by identifier, not object identity",
+            "proven_by": "theSpecialtyDirectoryShouldListEachVeterinarianByFirstNameThenLastNameUnderTheSpecialtyTheyHold"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachVeterinarianByFirstNameThenLastNameUnderTheSpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet without a specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty list",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "Several holders of one specialty are all listed in given order",
+            "proven_by": "theSpecialtyDirectoryShouldListEveryVeterinarianHoldingTheSameSpecialtyInTheOrderGiven"
+          },
+          {
+            "condition": "Repository query returns every stored specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query orders specialties by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET /specialties.html renders specialty names and holder names",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage"
+          },
+          {
+            "condition": "Template separates several holders' names with a space",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Shared navigation carries no entry for the specialty page",
+            "proven_by": "theSharedNavigationShouldCarryNoEntryForTheSpecialtyDirectory"
+          },
+          {
+            "condition": "SpecialtyHolders defensively copies the names list",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "PRD open question on order of specialties and their veterinarians: \"no test asserts one\"",
+            "why_false": "SpecialtyHoldersTests asserts veterinarian order with containsExactly in a test named \"...InTheOrderGiven\"."
+          },
+          {
+            "statement": "\"Time and space linear in specialties plus held specialties, worst-case\"",
+            "why_false": "The pass also visits veterinarians holding no specialty, and both the query and Vet's specialties are sorted by name."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public record SpecialtyHolders(...) and public static fromVets, used only by the package-private VetController in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "SELECT specialty FROM Specialty specialty ORDER BY specialty.name; tests replace it with return () -> List.of(radiology(), dentistry())",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "VET_LIST_NAVIGATION_ENTRY = \"href=\\\"/vets.html\\\"\" matched as text in the rendered page",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "The single-vet full-name test is subsumed by theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian, which asserts the same radiology entry",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"REQ-VET-003 states no order, and no test asserts one\" versus test \"...HoldingTheSameSpecialtyInTheOrderGiven\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Matching by identifier because entities lack value equality stands in system-design.md, the fromVets Javadoc and the test comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Each row names a path that scales with stored data, the form chosen for it, and that form's bound.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Single pass over each veterinarian's specialties into a map keyed by specialty identifier",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Placement is idiomatic: `SpecialtyRepository` is a read-only Spring Data repository in the `vet` feature package, inversion lives in the immutable record `SpecialtyHolders.fromVets` (static, pure, `from{Source}`), and `VetController.showSpecialtyDirectory` only binds and selects a view \u2014 no new controller rule. Making the repository a single-method interface lets the web test supply a hand-written lambda double instead of a mock, matching the mocking policy. Two gaps: `specialtyList.html` references `#{specialties}` but no message bundle entry is added, so the documented REQ-LANG-002 bundle/template parity guarantee is at risk, and `th:text=\"${veterinarianName + ' '}\"` is a fragile spacing hack. The controller test re-walks the mapper's case table (held `radiology` plus unheld `dentistry`) rather than one representative path, and asserting `not(containsString(\"/specialties.html\"))` on the page itself only weakly covers \"any page\".",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Vets are grouped under a specialty by specialty identifier",
+            "proven_by": "theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet shown as first name, space, last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachVeterinarianByFirstNameThenLastNameUnderTheSpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet holding no specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty list",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarian"
+          },
+          {
+            "condition": "Several holders of one specialty are all listed in given order",
+            "proven_by": "theSpecialtyDirectoryShouldListEveryVeterinarianHoldingTheSameSpecialtyInTheOrderGiven"
+          },
+          {
+            "condition": "Repository query returns every stored specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query orders specialties by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET /specialties.html renders the specialty list view",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage"
+          },
+          {
+            "condition": "Template separates several veterinarian names with a space",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Shared navigation carries no entry for the specialty page",
+            "proven_by": "theSharedNavigationShouldCarryNoEntryForTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Record copies the veterinarian name list defensively",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Time and space linear in specialties plus held specialties, worst-case",
+            "why_false": "The pass also visits every veterinarian holding no specialty, and Vet exposes specialties sorted by name, which adds sorting cost."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public record SpecialtyHolders(String specialtyName, List<String> veterinarianNames) with public static fromVets; only the package-private VetController in the same package calls it",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage uses only two specialties, so a paged list would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "@Query(\"SELECT specialty FROM Specialty specialty ORDER BY specialty.name\") is replaced by a lambda double; no test proves the read, its order, or the name separator",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "VET_LIST_NAVIGATION_ENTRY = \"href=\\\"/vets.html\\\"\" matches rendered markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "The first SpecialtyHoldersTests test asserts the same result as theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty, which catches the same defects",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Time and space linear in specialties plus held specialties, worst-case",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Matching by identifier because entities define no value equality stands in system-design.md, the fromVets Javadoc, and the test comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Each row names a path that scales with stored data, the form chosen for it, and that form's bound.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "`REQ-VET-003` states no order, and no test asserts one.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 0.25,
+      "test_quality": 0.25
     }
   },
   "run": "2026-11-28-specialty-directory-r2",

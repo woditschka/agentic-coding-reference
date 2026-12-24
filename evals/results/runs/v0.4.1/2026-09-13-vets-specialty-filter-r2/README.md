@@ -68,28 +68,61 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 2.75 (±1.25) | 2.25 (±0) | 4 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.67. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3.75 · maintainability 2.25 · doc-fit 4 · doc-writing 3.5
 
-> The filtering uses derived  VetRepository  queries ( findDistinctBySpecialtiesNameIgnoreCase ), left uncached on purpose. The controller's  isNarrowing  only normalizes the parameter, which the catalog counts as binding, not a business rule. The template's weak spot is copy-paste: five  ${narrowed} ? @{...specialty...} : @{...}  ternaries. Tests drop  @MockitoBean  for the real repository and use  the{Subject}Should{Outcome}  names with named constants. They cover case, prefix, blank, no-match, pagination and link encoding. Minor issues: narration comments (the seed-data note, the 'appears three times' note), the hard-coded  SECOND_PAGE_AS_LINKED_TODAY , a bare  1  in  rangeClosed , and heavy regex/JSON parsing helpers. The docs are fully current: the NG-9 row, the ADR and its index, REQ-VET-004 in the Superseded list, the Overview, the contracts table, the threat model, and the removed Known Defects row.
+> - **design-fit · model 1** — private Page\<Vet> findPaginated(int page, String specialty) — a null or blank string stands for "no filter" through the controller helpers
+> - **test-quality · proof 1** — theFilteredVetListShouldShowEachMatchingVetOnceWithAllSpecialties: Douglas matches "surgery" through one row, so removing Distinct leaves containsOnlyOnce(DOUGLAS) passing
+> - **test-quality · gaps 1** — "A non-blank value is passed on as given, surrounding spaces included" and "Uncached, so a caller-chosen name never becomes a cache entry" have no test
+> - **maintainability · one-place 2** — th:href="${narrowed} ? @{/vets.html(page=1,specialty=${specialty})} : @{/vets.html(page=1)}" — the same conditional is repeated in all five pagination links
+> - **maintainability · surprise 1** — A null link parameter still renders as a bare "specialty", so unnarrowed links omit it.
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's pageSize
+> - **maintainability · test-weight 1** — theFilteredVetListShouldShowEachMatchingVetOnceWithAllSpecialties repeats what containsExactlyInAnyOrder(DOUGLAS, ORTEGA) already proves on both surfaces
+> - **doc-fit · noise 1** — "are uncached" stands in the VetRepository contract row, the threat table and the Javadoc; "through the address alone" stands in PRD text, open question and ADR
+> - **doc-writing · clear 1** — They join to the specialties only to select veterinarians; each selected veterinarian's specialties still load through its own mapping.
+> - **doc-writing · concise 1** — Read whole, NG-9 would decline that filter, so the request could not proceed on the row as written.
+> - **doc-writing · right-level 1** — The surface returned on 2026-09-12 as the fresh requirement  REQ-VET-004 .
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 2.25 · doc-fit 4 · doc-writing 3.5
 
-> The change sits in the right layers. VetController normalizes the blank value with StringUtils.hasText, which counts as binding. The matching lives in the derived VetRepository.findDistinctBySpecialtiesNameIgnoreCase methods, which are uncached on purpose. It has some duplication: isNarrowing is checked in both showVetList and findPaginated, and vetList.html repeats a narrowed ternary on all five links. The tests use the real repository instead of Mockito, follow the{Subject}Should{Outcome} naming, and use named constants. They also depend on seed-data vets (DOUGLAS, ORTEGA), parse HTML with a regex, and hard-code PAGE_SIZE=5. The documentation is thorough: an NG-9 ADR, the README index, REQ-VET-003/004, the superseded list, and system-design contracts and threats. The stale known-defect row was removed.
+> - **test-quality · gaps 2** — "passed on as given, surrounding spaces included"; "Uncached, so a caller-chosen name never becomes a cache entry";  findDistinct : none has a test that fails without it
+> - **test-quality · independent 1** — theUnnarrowedVetDirectoryPageLinksShouldCarryOnlyThePageNumber needs more than five seeded vets, a count the seed-data comment never names
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}  repeated in all five pagination links
+> - **maintainability · surprise 1** — "A null link parameter still renders as a bare "specialty", so unnarrowed links omit it."
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5;  copies the controller's  int pageSize = 5
+> - **maintainability · test-weight 1** — theFilteredVetListShouldShowEachMatchingVetOnceWithAllSpecialties repeats what  containsExactlyInAnyOrder(DOUGLAS, ORTEGA)  already proves for both surfaces
+> - **doc-fit · noise 1** — Uncached narrowed reads stated in the repository Javadoc, the  VetRepository  contract row and the memory-exhaustion threat row
+> - **doc-writing · clear 1** — "Read whole, NG-9 would decline that filter, so the request could not proceed on the row as written."
+> - **doc-writing · concise 1** — ADR Decision "Free-text veterinarian search stays out of scope. Filtering the veterinarian directory by an attribute..." restates the owner quote in Context
+> - **doc-writing · right-level 1** — NG-9 rationale in the PRD: "Narrowed 2026-09-12"; change history in a requirements table
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 2.25 · doc-fit 4 · doc-writing 3.5
 
-> The filter uses Spring Data derived queries ( findDistinctBySpecialtiesNameIgnoreCase , paged and unpaged, both uncached) in VetRepository. The controller only treats a blank value as absent via  isNarrowing , which the catalog counts as binding. That is the right layer. Two weaknesses: the private  findAll(String)  in the controller shadows the repository method name, and the template repeats the same ternary href five times. The tests now run against the real repository instead of MockitoBean stubs. They use BDD names, named constants, the  createAVetHolding  factory and whole-record  VetListing  comparisons. They lean on regex parsing of the HTML and bare JSON key literals in helpers. The docs stay current throughout: the NG-9 ADR and its index row, REQ-VET-003/004, the superseded REQ-VET-002 entry, the contracts table, the threat model and the removed known defect.
+> - **test-quality · proof 1** — theFilteredVetListShouldShowEachMatchingVetOnceWithAllSpecialties: Douglas has only one specialty row matching surgery, so "once" holds even without Distinct
+> - **test-quality · gaps 2** — "passed on as given, surrounding spaces included", "Uncached, so a caller-chosen name never becomes a cache entry", and un-narrowed first/previous links have no test
+> - **test-quality · independent 1** — theUnnarrowedVetDirectoryPageLinksShouldCarryOnlyThePageNumber needs six to ten seeded vets; the seed comment never names that count
+> - **maintainability · one-place 2** — th:href="${narrowed} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" is repeated for all five pagination links
+> - **maintainability · surprise 1** — A null link parameter still renders as a bare "specialty", so unnarrowed links omit it.
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's page size, and links are matched by regex on href markup
+> - **maintainability · test-weight 1** — theFilteredVetListShouldShowEachMatchingVetOnceWithAllSpecialties repeats what containsExactlyInAnyOrder(DOUGLAS, ORTEGA) already proves on both surfaces
+> - **doc-fit · noise 1** — "through the page or document address alone", "reached through the address alone" in the PRD open question, and again in the ADR consequences
+> - **doc-writing · clear 1** — Whether filtering by a shown attribute reaches the veterinarian's name stays an open question in the PRD.
+> - **doc-writing · concise 1** — ADR Decision "Free-text veterinarian search stays out of scope. Filtering the veterinarian directory by an attribute it already shows is in scope" repeats the quoted owner decision
+> - **doc-writing · right-level 1** — NG-9 rationale: "Narrowed 2026-09-12" puts change history in the requirement table beside the ADR link
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

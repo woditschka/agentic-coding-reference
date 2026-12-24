@@ -64,28 +64,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3.75 (±1) | 3.25 (±1) | 4 (±0) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $1.09. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 2.25 · doc-fit 4 · doc-writing 3.75
 
-> The date rule moves onto Visit.hasAcceptableDate(today) and is shared by booking and correction. Owner.correctVisit updates through the aggregate root, and copyForCorrection plus binding=false protect recorded state. Debts: the visit lookup and its exception message are duplicated in VisitController.loadPetWithVisit and Owner.correctVisit, loadPetWithVisit now serves two modes, and the controller still reads ambient LocalDate.now(). Tests are behavior-named and cover the boundary date, refusals, in-place identity and persistence. However, VisitControllerTests relies on LocalDate.now() and Mockito then().should().save, repeats visit-building helpers across classes, and uses bare literals (-30, 7). Docs are thorough: a narrowing ADR, index, NG-5, REQ-VIS-003, system-design rows, glossary and open questions all move consistently, with no clearly stale claim visible.
+> - **test-quality · gaps 1** — .filter(visit -> !visit.isNew() && ...): no test covers the documented "ignoring visits not yet saved"
+> - **test-quality · independent 1** — LocalDate tomorrow = LocalDate.now().plusDays(1); compared with a date the server computes later, so it fails across midnight
+> - **maintainability · one-place 1** — "Visit with id " + visitId + " not found for pet with id " stands in both Owner.correctVisit and VisitController.loadPetWithVisit
+> - **maintainability · surprise 1** — OwnerFixtures "Named defaults for the persisted types", yet aVisit() only returns new Visit() and sets no defaults
+> - **maintainability · test-coupling 1** — content().string(containsString("value=\"" + recordedDate + "\"")) matches markup text although the visit model attribute was available
+> - **maintainability · test-weight 2** — thePastVisitShouldBeRefusedWhenItKeepsItsRecordedDate repeats the date refusal; in-place correction and pet mismatch are also proven in both OwnerTests and VisitControllerTests
+> - **doc-fit · noise 1** — "The visit-date rule is the exception: it sits on  Visit ", repeated in the gaps paragraph, Visit row, threat table and open question 2
+> - **doc-writing · clear 1** — "Visit correction does not bind the owner from the request. The pet and visit-booking submissions do"
+> - **doc-writing · concise 1** — "Rejected by the owner: correcting the date and description is now in scope" repeats the quoted decision, which the Decision section states again
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 3.25 · doc-fit 4 · doc-writing 4
 
-> The date rule moves onto  Visit.hasAcceptableDate(today) , is shared by booking and correction, and  Owner.correctVisit  mutates through the aggregate root.  copyForCorrection  and  binding = false  protect recorded state. Minor debt: visit lookup and its not-found message are duplicated in  loadPetWithVisit  and  correctVisit , and the controller reads  LocalDate.now()  ambiently. Tests are behavior-named, cover in-place update, refusals and persistence, and unit-test the date boundary. However, controller tests repeat the wrong-pet/unknown-pet table from  OwnerTests , verify  save  through Mockito, use unexplained  -30, 7  values, and read the real clock. Documentation is thorough: a narrowing ADR, amended status and index, NG-5, REQ-VIS-003, glossary, system-design rows and open questions, with no clearly stale claim visible.
+> - **test-quality · gaps 2** — Objects.equals(visit.getId(), visitId): tests use a pet's only visit or  recorded.iterator().next() ; returning the first visit regardless of id passes
+> - **test-quality · independent 1** — theBookingFormShouldOfferTomorrowAsTheDate:  LocalDate tomorrow = LocalDate.now().plusDays(1)  is read before the request, so it fails across midnight
+> - **maintainability · one-place 1** — "Visit with id " + visitId + " not found for pet with id " + petId + "." stands in both Owner.correctVisit and VisitController.loadPetWithVisit
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit to the pet or returns a detached correction copy, depending on  visitId == null
+> - **maintainability · test-coupling 1** — content().string(containsString("value=\"" + recordedDate + "\"")) matches markup although the  visit  model attribute was available
+> - **maintainability · test-weight 1** — thePastVisitShouldBeRefusedWhenItKeepsItsRecordedDate repeats the refusal proven by theCorrectionShouldBeRefusedForADateNotAfterToday and WhenYouCheckAVisitDateTest
+> - **doc-fit · noise 1** — "The visit-date rule is the exception: it sits on  Visit ", repeated in the gaps paragraph, the Visit contract row and open question 2
+> - **doc-writing · concise 1** — "Rejected by the owner: correcting the date and description is now in scope." restates the owner quote directly above it
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3.75 · maintainability 3.25 · doc-fit 4 · doc-writing 3.75
 
-> Correction enters through the root ( Owner.correctVisit ), the date rule moves to  Visit.hasAcceptableDate(LocalDate today) , and both handlers share  rejectUnacceptableDate .  binding = false  and  copyForCorrection  protect recorded state. Minor debt: the visit-not-found lookup and message are duplicated in  VisitController  and  Owner ,  loadPetWithVisit  now branches between two modes, and the controller still reads  LocalDate.now() . Tests are behavior-named, use named defaults, and cover the rule in a pure unit test plus a persistence round trip. However,  VisitControllerTests  repeats collaborator cases (past-date refusal, pet/visit mismatch), adds a Mockito  save  verification, and uses bare  { -30, 7 }  offsets and wall-clock dates. The ADR, index, PRD, system design and glossary are updated consistently, with open questions recorded.
+> - **test-quality · gaps 1** — Pet.getVisit:  .filter(visit -> !visit.isNew() && ...) ; no test holds an unsaved visit beside the recorded one
+> - **test-quality · independent 1** — theBookingFormShouldOfferTomorrowAsTheDate:  LocalDate tomorrow = LocalDate.now().plusDays(1);  before the request; fails when midnight falls between them
+> - **maintainability · one-place 1** — "Visit with id " + visitId + " not found for pet with id " + petId, with the same lookup, in both Owner.correctVisit and VisitController.loadPetWithVisit
+> - **maintainability · surprise 1** — loadPetWithVisit adds a new visit to the pet when booking, but returns a detached copy when  visitId  is present
+> - **maintainability · test-coupling 1** — content().string(containsString("value=\"" + recordedDate + "\"")) although the  visit  model attribute was available
+> - **maintainability · test-weight 1** — thePastVisitShouldBeRefusedWhenItKeepsItsRecordedDate catches the same defect as theCorrectionShouldBeRefusedForADateNotAfterToday and WhenYouCheckAVisitDateTest
+> - **doc-fit · noise 1** — system-design.md: "it sits on  Visit ", "Home of the visit-date rule", "A rule on  Visit  covers non-future visit dates"
+> - **doc-writing · clear 1** — "is the entry point for adding a visit to one of them and for correcting a recorded one in place"
+> - **doc-writing · concise 1** — "Rejected by the owner: correcting the date and description is now in scope." repeats the owner decision quoted just above
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

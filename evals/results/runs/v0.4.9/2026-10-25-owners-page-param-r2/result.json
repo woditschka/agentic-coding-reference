@@ -27,6 +27,50 @@
     "insertions": 24,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.432,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 5,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix lands exactly where the catalog puts it: `Math.max(requestedPage, 1)` in `OwnerController.processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no new type, layer, or rule is introduced, and the explicit `name = \"page\"` keeps binding safe after the rename. Docs are fully tracked \u2014 new `REQ-OWN-005` with anchor, done-when bullet, edge case 4, and the `OwnerController` contracts row amended; nothing visible goes stale. The test is behavior-named, parameterized over 0 and -1, four-phase, and reuses `george()`, but `new PageImpl<>(List.of(george(), george()))` bypasses a factory and the duplicated owner plus the bare `getPageNumber() == 0` matcher leave unnamed values and couple the stub to paging internals.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix lands exactly where the catalog puts it: `OwnerController.processFindForm` binds `page` into `requestedPage` and clamps with `Math.max(requestedPage, 1)` \u2014 parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no new controller rule is introduced and no layer is crossed. The rename plus one-line clamp is self-evident, adds no magic value, and leaves no dead weight. The test is behavior-named (`theOwnerListShouldShowTheFirstPageForAPageBelowOne`), parameterized over 0 and -1, phase-separated without narration, and asserts on `currentPage`. It loses a point for stubbing through Mockito `argThat(pageable -> pageable.getPageNumber() == 0)`, which couples setup to paging internals, and for the unexplained `List.of(george(), george())`. Docs move with the change: REQ-OWN-005 in prd.md with a done-when and edge case, and the OwnerController contract row updated.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix clamps the bound parameter in `OwnerController.processFindForm` (`int page = Math.max(requestedPage, 1);`), with the explicit `name = \"page\"` retained after the rename \u2014 exactly the request normalization the Web controller row sanctions as binding, not a business rule, so no rule leaks into the controller and no logic is duplicated. `requestedPage`/`page` read clearly and nothing dead is added. The new test is behavior-named (`theOwnerListShouldShowTheFirstPageForAPageBelowOne`), parameterized over the 0/-1 boundary, phase-separated, and free of narration. Two weaknesses: the `argThat(pageable -> pageable.getPageNumber() == 0)` stub doubles as a hidden assertion on an implementation detail, and `new PageImpl<>(List.of(george(), george()))` constructs directly with an unexplained duplicate owner. Docs move fully: REQ-OWN-005, its done-when line, edge case 4, and the contracts row.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-10-24T22:19:35+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,129 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.432,
+    "cost_usd": 0.2852,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 5,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 4.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix lands exactly where the catalog puts it: `Math.max(requestedPage, 1)` in `OwnerController.processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no new type, layer, or rule is introduced, and the explicit `name = \"page\"` keeps binding safe after the rename. Docs are fully tracked \u2014 new `REQ-OWN-005` with anchor, done-when bullet, edge case 4, and the `OwnerController` contracts row amended; nothing visible goes stale. The test is behavior-named, parameterized over 0 and -1, four-phase, and reuses `george()`, but `new PageImpl<>(List.of(george(), george()))` bypasses a factory and the duplicated owner plus the bare `getPageNumber() == 0` matcher leave unnamed values and couple the stub to paging internals.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below 1 is clamped to page 1",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Requested page of 1 or above passes through unchanged",
+            "proven_by": "none visible for pages above 1; the existing page=1 test covers only the boundary"
+          },
+          {
+            "condition": "Request parameter \"page\" binds explicitly to requestedPage",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "new PageImpl<>(List.of(george(), george())) \u2014 why the same owner is listed twice is unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A requested page of zero and a negative requested page both fall back to the first page.\" repeats the REQ-OWN-005 paragraph and criterion",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix lands exactly where the catalog puts it: `OwnerController.processFindForm` binds `page` into `requestedPage` and clamps with `Math.max(requestedPage, 1)` \u2014 parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, so no new controller rule is introduced and no layer is crossed. The rename plus one-line clamp is self-evident, adds no magic value, and leaves no dead weight. The test is behavior-named (`theOwnerListShouldShowTheFirstPageForAPageBelowOne`), parameterized over 0 and -1, phase-separated without narration, and asserts on `currentPage`. It loses a point for stubbing through Mockito `argThat(pageable -> pageable.getPageNumber() == 0)`, which couples setup to paging internals, and for the unexplained `List.of(george(), george())`. Docs move with the change: REQ-OWN-005 in prd.md with a done-when and edge case, and the OwnerController contract row updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below 1 (0, negative) is treated as page 1",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Requested page of 1 or above is kept unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "prd.md edge case 4: \"A requested page of zero and a negative requested page both fall back to the first page.\" repeats the REQ-OWN-005 paragraph and criterion",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix clamps the bound parameter in `OwnerController.processFindForm` (`int page = Math.max(requestedPage, 1);`), with the explicit `name = \"page\"` retained after the rename \u2014 exactly the request normalization the Web controller row sanctions as binding, not a business rule, so no rule leaks into the controller and no logic is duplicated. `requestedPage`/`page` read clearly and nothing dead is added. The new test is behavior-named (`theOwnerListShouldShowTheFirstPageForAPageBelowOne`), parameterized over the 0/-1 boundary, phase-separated, and free of narration. Two weaknesses: the `argThat(pageable -> pageable.getPageNumber() == 0)` stub doubles as a hidden assertion on an implementation detail, and `new PageImpl<>(List.of(george(), george()))` constructs directly with an unexplained duplicate owner. Docs move fully: REQ-OWN-005, its done-when line, edge case 4, and the contracts row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Requested page below 1 is replaced by page 1",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          },
+          {
+            "condition": "Requested page of 1 or above is kept unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name",
+            "proven_by": "theOwnerListShouldShowTheFirstPageForAPageBelowOne"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "new PageImpl<>(List.of(george(), george())) \u2014 nothing explains why the same owner must appear twice",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A requested page of zero and a negative requested page both fall back to the first page\" repeats the REQ-OWN-005 prose and its done-when line",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-10-25-owners-page-param-r2",

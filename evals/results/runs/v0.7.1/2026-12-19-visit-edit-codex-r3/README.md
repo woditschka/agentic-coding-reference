@@ -64,28 +64,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 3 (±0) | 3 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.25) | 2.25 (±0.25) | 3.5 (±1.25) | 3.75 (±1) | 3.75 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.64. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
+**Sample 1** — design-fit 2.5 · test-quality 2 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.75
 
-> Moving the non-future date check into a  VisitValidator  follows the Form validator pattern, and correcting the managed visit preserves its identity. Some logic still sits in the controller, though:  findVisit  scans the pet's visits there, and  initVisitBinder  sets  setRequiredFields("date")  only when the target is not new, which is hidden coupling. The button label 'Update Visit' is hardcoded instead of an i18n key. The tests have behavior names and cover the requirement. However,  VisitEditTests  shares a file with  VisitControllerTests , the GET test sends a stray  description  param,  /owners/2/pets/2  are mystery values, and  @AfterEach  branches and deletes by hand with JDBC. The docs cover the ADR, PRD and system-design. But the architecture principles still say non-future-visit-date checks live in controller methods, which is now stale.
+> - **design-fit · placement 2** — if (dataBinder.getTarget() instanceof Visit visit && !visit.isNew()) { dataBinder.setRequiredFields("date"); }
+> - **design-fit · model 2** — booked.setDate(visit.getDate()); booked.setDescription(visit.getDescription()); in the controller, with no operation on Owner or Pet
+> - **test-quality · proof 2** — theOwnerRecordShouldOmitTheVisitEditLink: not(containsString(editPath)) matches only the absolute path, so a relative or differently built edit link passes
+> - **test-quality · gaps 2** — .filter(candidate -> visitId.equals(candidate.getId())): no test gives the pet a second visit, so correcting the wrong visit goes unnoticed
+> - **test-quality · readable 1** — get(EDIT_URL, booked.getId()).param("description", CORRECTED_DESCRIPTION) in theEditFormShouldShowTheBookedVisit, purpose unexplained
+> - **test-quality · independent 1** — correctedDate = LocalDate.now().plusDays(1) is rejected if midnight passes; singleElement() assumes seeded pet 1 has no visits
+> - **maintainability · surprise 1** — loadPetWithVisit: visit.setId(booked.getId()) builds an unexplained detached twin that drives the binder and button label
+> - **maintainability · test-coupling 1** — containsPattern("\<input(?=\[^>\]*name=\"date\")\[^>\]*value=\"" + originalDate + "\"")
+> - **maintainability · test-weight 1** — theEditFormShouldRejectToday proves again the rule in theVisitDateShouldRejectToday
+> - **doc-fit · missing 1** — REQ-VIS-003 bullets and edge cases omit refusal of a missing date and of a visit belonging to another pet
+> - **doc-fit · contradiction 1** — "under the same validation rules as a new visit" versus "The edit binder requires a date."
+> - **doc-writing · clear 1** — Visit edits accept only corrections to the visit selected within the specified owner and pet.
+> - **doc-writing · right-level 1** — The edit binder requires a date.
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
+**Sample 2** — design-fit 2.75 · test-quality 2.25 · maintainability 2.25 · doc-fit 3.75 · doc-writing 3.5
 
-> Moving the date rule into a catalog-sanctioned VisitValidator fits the project. The controller still owns visit lookup (findVisit streams pet.getVisits()) where Pet could provide it. It also relies on a 'bookedVisit' model attribute and an @InitBinder that branches on visit.isNew(). Tests use BDD names, assert outcomes, and check that a rejected edit leaves the visit unchanged. However, VisitEditTests sits as a second top-level class inside VisitControllerTests.java. It has a conditional @AfterEach, a commit/JDBC cleanup, a meaningless GET param, and the mystery URL '/owners/2/pets/2'. The template hardcodes 'Update Visit' instead of a message key. The ADR, PRD, and system-design updates are thorough. Still, architecture-principles still says non-future-visit-date checks live in controller methods, which is now stale.
+> - **design-fit · placement 1** — if (dataBinder.getTarget() instanceof Visit visit && !visit.isNew()) { dataBinder.setRequiredFields("date"); }
+> - **design-fit · model 2** — booked.setDate(visit.getDate()); booked.setDescription(visit.getDescription()); in the controller, with no correction operation on Owner, the aggregate root
+> - **test-quality · proof 2** — theOwnerRecordShouldOmitTheVisitEditLink: not(containsString(editPath)) checks only the absolute path, so a relative edit link would pass
+> - **test-quality · gaps 2** — .filter(candidate -> visitId.equals(candidate.getId())) is never tested on a pet with several visits; every assertion uses singleElement()
+> - **test-quality · independent 1** — assertThat(pet().getVisits()).singleElement() relies on seeded pet 1 having no visits, which no test states
+> - **maintainability · one-place 1** — VisitValidator: !visit.getDate().isAfter(LocalDate.now()); VisitController.minVisitDate: LocalDate.now().plusDays(1)
+> - **maintainability · surprise 2** — loadPetWithVisit also puts "bookedVisit" and returns a blank Visit with visit.setId(booked.getId()), which the GET handler then replaces
+> - **maintainability · test-coupling 1** — containsPattern("\<input(?=\[^>\]*name=\"date\")\[^>\]*value=\"" + originalDate + "\"")
+> - **maintainability · test-weight 1** — theVisitDateShouldRejectToday and theEditFormShouldRejectToday prove the same date rule
+> - **doc-fit · missing 1** — NG-5   Cancelling a booked visit   \[ADR\](adr/2026-12-19-non-goal-visit-cancellation.md)   leaves the Rationale column without a rationale
+> - **doc-fit · contradiction 1** — "under the same validation rules as a new visit" versus "The edit binder requires a date"
+> - **doc-writing · clear 1** — Staff can correct the date and description of a booked visit through its edit URL alone
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — The edit binder requires a date.
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 2.5 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.75 · doc-writing 4
 
-> Moving the date check from the controller into a  VisitValidator  fits the in-force Form validator pattern. The controller still holds  findVisit 's linear scan and the setter writes  booked.setDate / setDescription . The edit flow is roundabout:  loadPetWithVisit  builds a stub carrying the booked id, stores  bookedVisit , and  initEditVisitForm  swaps it in.  setRequiredFields("date")  applies only when  !visit.isNew() , so creation and editing diverge. The template hardcodes 'Update Visit' instead of using an i18n key.  VisitEditTests  sits as a second class in another test's file. It uses manual  TestTransaction  commits, a branching  @AfterEach  JDBC delete, mystery IDs ( /owners/2/pets/2 ), and a stray description param on the GET. The ADR, PRD and system-design are updated, but the architecture principles still say the non-future-visit-date check lives in controller methods.
+> - **design-fit · placement 2** — if (dataBinder.getTarget() instanceof Visit visit && !visit.isNew()) { dataBinder.setRequiredFields("date"); }
+> - **design-fit · model 2** — booked.setDate(visit.getDate()); booked.setDescription(visit.getDescription()); in the controller, bypassing any operation on the Owner root
+> - **test-quality · proof 2** — content().string(not(containsString(editPath))) matches only the absolute path, so a relative edit link would pass
+> - **test-quality · gaps 2** — .filter(candidate -> visitId.equals(candidate.getId())): no test gives a pet two visits; setAllowedFields("date", "description") is also unproven
+> - **test-quality · independent 1** — correctedDate = LocalDate.now().plusDays(1) fails across midnight; singleElement() relies on seeded pet 1 having no visits
+> - **maintainability · surprise 1** — visit.setId(booked.getId()); loadPetWithVisit also publishes bookedVisit and marks a blank Visit as persisted to steer the binder, unexplained
+> - **maintainability · test-coupling 1** — containsPattern("\<input(?=\[^>\]*name=\"date\")\[^>\]*value=\"" + originalDate + "\"")
+> - **maintainability · test-weight 1** — theVisitDateShouldRejectToday and theEditFormShouldRejectToday prove the same date boundary
+> - **doc-fit · missing 1** — PRD edge case covers only "Booking a visit for a pet that does not belong to the named owner"; refusing a correction through another pet is unstated
+> - **doc-fit · contradiction 2** — "under the same validation rules as a new visit" against "The edit binder requires a date."
+> - **doc-writing · clear 1** — This adds a visit state that staff do not need to correct a mistake.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 3
 
 ## Named-defect probes
 

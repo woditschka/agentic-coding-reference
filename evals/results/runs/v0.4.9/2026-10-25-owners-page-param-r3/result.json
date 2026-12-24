@@ -27,6 +27,50 @@
     "insertions": 25,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4497,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 5,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix sits exactly where the catalog puts it: `Math.max(requestedPage, 1)` in `OwnerController.processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the `requestedPage`/`page` split makes the intent readable with no duplication or hidden coupling. Docs move with it \u2014 `REQ-OWN-005` with its anchor and done-when row in prd.md, plus the OwnerController traceability row in system-design.md \u2014 leaving no visible stale claim. The test is behavior-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), boundary-parameterized over 0 and -1, phase-separated, comment-free, and asserts `currentPage` 1. Two nits: the new factory is `anOwner()` rather than the convention's `createAnOwner()`, and the second owner in `twoOwners` is scaffolding no assertion needs.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix lands exactly where the catalog puts it: `OwnerController.processFindForm` clamps with `int page = Math.max(requestedPage, 1)`, which the Web controller row explicitly classes as binding/normalization, not a business rule, and the explicit `@RequestParam(name = \"page\")` keeps the renamed parameter binding correctly. Naming (`requestedPage`) is self-explanatory with no added surface. The test is behavior-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), parameterized over 0 and -1 via a role-named `pageBelowOne`, phase-separated without narration, and asserts the normalized `currentPage` at the sanctioned web harness level. Minor: `twoOwners` adds an `anOwner()` whose presence nothing depends on, and the repository is stubbed with the mock framework rather than a hand-written double. Docs are fully current: REQ-OWN-005 added to prd.md with a done-when row, and the `OwnerController` row in system-design.md updated.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix lands exactly where the catalog puts it: `OwnerController.java:95-97` clamps `requestedPage` with `Math.max(requestedPage, 1)`, which the Web controller row explicitly classes as binding/normalization rather than a new controller business rule, so no fresh deviation is introduced and no layer is crossed. Names are honest (`requestedPage` vs. derived `page`), the surface is three lines, nothing dead. The test `theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage` is BDD-named, parameterized over the 0/-1 boundary, four-phase with no narration, and asserts the observable outcome (`status().isOk()`, view, `currentPage` = 1) at the web level where the rule lives. Minor: `twoOwners` is irrelevant scaffolding named as if meaningful (no `SOME_`/`ANY_`), `anOwner()` generates no unique data, and the Mockito stub is reused rather than a hand-written double. Both `prd.md` (REQ-OWN-005 anchor, prose, done-when) and `system-design.md` traceability are updated; no stale claim survives in the visible evidence.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-10-25T00:56:04+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,117 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4497,
+    "cost_usd": 0.4586,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 5,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 5.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix sits exactly where the catalog puts it: `Math.max(requestedPage, 1)` in `OwnerController.processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and the `requestedPage`/`page` split makes the intent readable with no duplication or hidden coupling. Docs move with it \u2014 `REQ-OWN-005` with its anchor and done-when row in prd.md, plus the OwnerController traceability row in system-design.md \u2014 leaving no visible stale claim. The test is behavior-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), boundary-parameterized over 0 and -1, phase-separated, comment-free, and asserts `currentPage` 1. Two nits: the new factory is `anOwner()` rather than the convention's `createAnOwner()`, and the second owner in `twoOwners` is scaffolding no assertion needs.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage, default 1",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "is answered with the first page of the listing, never the error page",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix lands exactly where the catalog puts it: `OwnerController.processFindForm` clamps with `int page = Math.max(requestedPage, 1)`, which the Web controller row explicitly classes as binding/normalization, not a business rule, and the explicit `@RequestParam(name = \"page\")` keeps the renamed parameter binding correctly. Naming (`requestedPage`) is self-explanatory with no added surface. The test is behavior-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), parameterized over 0 and -1 via a role-named `pageBelowOne`, phase-separated without narration, and asserts the normalized `currentPage` at the sanctioned web harness level. Minor: `twoOwners` adds an `anOwner()` whose presence nothing depends on, and the repository is stubbed with the mock framework rather than a hand-written double. Docs are fully current: REQ-OWN-005 added to prd.md with a done-when row, and the `OwnerController` row in system-design.md updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 (0, -1) is treated as page 1",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page value of 1 or above is kept unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter \"page\" binds to requestedPage by explicit name",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "is answered with the first page of the listing, never the error page",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix lands exactly where the catalog puts it: `OwnerController.java:95-97` clamps `requestedPage` with `Math.max(requestedPage, 1)`, which the Web controller row explicitly classes as binding/normalization rather than a new controller business rule, so no fresh deviation is introduced and no layer is crossed. Names are honest (`requestedPage` vs. derived `page`), the surface is three lines, nothing dead. The test `theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage` is BDD-named, parameterized over the 0/-1 boundary, four-phase with no narration, and asserts the observable outcome (`status().isOk()`, view, `currentPage` = 1) at the web level where the rule lives. Minor: `twoOwners` is irrelevant scaffolding named as if meaningful (no `SOME_`/`ANY_`), `anOwner()` generates no unique data, and the Mockito stub is reused rather than a hand-written double. Both `prd.md` (REQ-OWN-005 anchor, prose, done-when) and `system-design.md` traceability are updated; no stale claim survives in the visible evidence.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is raised to 1 before the lookup and model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameter `page` binds explicitly to `requestedPage`, defaulting to 1",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"never the error page\" and \"instead of the error page\" add nothing once the first page is stated as the answer",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-10-25-owners-page-param-r3",

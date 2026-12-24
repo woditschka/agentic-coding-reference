@@ -66,28 +66,75 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±0.25) | 2.5 (±0.25) | 2.5 (±0) | 2 (±0) | 2.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.05. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2 · doc-writing 2.25
 
-> Matching is pushed into a derived repository query ( findDistinctBySpecialtiesNameIgnoreCase ), keeping the controller a thin adapter, but  narrowingSpecialty  in VetController adds a blank-equals-absent rule to a controller — the catalog's *Web controller* row bars new rules there, and no ADR names the departure. Tests are behavior-named ( theVetDirectoryShouldIgnoreABlankSpecialty ), phase-separated, and use tiered constants ( ONE_VET_PER_PAGE ,  SPECIALTY_HELD_BY_NO_VET ); they still lean on Mockito stubs and bare expected literals ( "Leary" ,  .value(2) ) without factories. Maintainability is good — javadoc records why the narrowed reads are uncached — though the template now carries five duplicated two-form links. Documentation is complete: NG-9 narrowed, REQ-VET-003/004 minted, superseded note, known-defect row removed, threat-model and open-question rows added, three ADRs indexed.
+> - **design-fit · placement 2** — private String narrowingSpecialty(String specialty) ... return trimmed.isEmpty() ? null : trimmed; in VetController
+> - **design-fit · model 1** — @return the trimmed specialty name, or {@code null} to leave the directory whole
+> - **test-quality · proof 2** — theNarrowedVetDirectoryShouldCountEachVetOnce: filtering on "surgery" yields one row per vet, so it passes without Distinct
+> - **test-quality · gaps 2** — Pagination tests render only page 1, so first and previous links are never checked;  specialty.strip()  on a non-blank name is also unproven
+> - **maintainability · one-place 2** — th:href="${narrowed} ? @{/vets.html(page=1, specialty=${specialty})} : @{/vets.html(page=1)}" repeated for all five links
+> - **maintainability · surprise 1** — Thymeleaf still emits a parameter whose value is null, so an unnarrowed directory selects the one-parameter form
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology"))
+> - **doc-fit · stale 1** — The vet repository's read methods are cached with no eviction configured.
+> - **doc-fit · missing 1** — specialty.strip()  trims a non-blank name, but the PRD says only "The name is matched whole and letter case is disregarded"
+> - **doc-fit · contradiction 2** — "The  vets  cache key space stays closed. No caller can grow it." versus cached findAll(Pageable) keyed by the caller's page
+> - **doc-fit · noise 2** — The uncached-read reasoning stands in the ADR, the Contracts paragraph, the Threat Model row and the VetRepository Javadoc
+> - **doc-writing · clear 1** — Its treatment of a null value is the load-bearing detail, and it is not the intuitive one — see Consequences.
+> - **doc-writing · concise 1** — exactly as they do for the owner search, so blank never becomes an execution path of its own
+> - **doc-writing · exact 1** — The veterinarian table is small and the directory is read-only
+> - **doc-writing · right-level 2** — PRD requirement prose: " \[REQ-VET-003\]  (decided 2026-08-18). Either form can be narrowed ... (decided 2026-08-18)"; NG-9 row: "Narrowed 2026-08-18"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2 · doc-writing 3.25
 
-> Matching lives in the repository as derived queries (VetRepository.findDistinctBySpecialtiesNameIgnoreCase), the cache decision is deliberate and documented, and the controller only binds and delegates — though narrowingSpecialty() puts the blank-equals-absent rule in the controller rather than a unit-testable seam, and the template now carries every page link twice through the narrowed ternary. Tests are behavior-named (theVetDirectoryShouldIgnoreABlankSpecialty), use collection assertions and named constants such as SPECIALTY_CARRYING_URL_SYNTAX, and cover blank, no-match, case, prefix, encoding and pagination; mystery literals survive (is("Leary"), jsonPath id .value(2)) and the not(containsString("specialty=")) whole-page assertion is brittle. Docs are exemplary: NG-9 narrowed, REQ-VET-003/004 minted, the withdrawn-route defect row removed, threat model and open questions updated.
+> - **design-fit · placement 2** — private String narrowingSpecialty(String specialty) in VetController decides that blank means the whole directory
+> - **design-fit · model 1** — return trimmed.isEmpty() ? null : trimmed; — null string means "not narrowed" through controller and template
+> - **test-quality · proof 2** — theNarrowedVetDirectoryShouldCountEachVetOnce: filtering on "surgery" yields one row per vet, so it passes without Distinct
+> - **test-quality · gaps 2** — specialty.strip() on a padded name, JSON unmatched specialty, page number on narrowed read (any(Pageable.class)), and first/previous links are unproven
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)} repeated in five links; null branch repeated in both controller reads
+> - **maintainability · surprise 1** — Thymeleaf still emits a parameter whose value is null, so an unnarrowed directory selects the one-parameter form
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology"))
+> - **doc-fit · stale 1** — The vet repository's read methods are cached with no eviction configured.
+> - **doc-fit · missing 1** — The PRD states only the blank case; trimming spaces around a real specialty name (specialty.strip()) is stated nowhere in the documents
+> - **doc-fit · contradiction 2** — "No caller can grow it" versus the cached vetRepository.findAll(pageable) keyed by the caller's page parameter
+> - **doc-fit · noise 2** — The uncached-because-caller-supplied explanation stands in the ADR, the Contracts prose, the threat model and the repository Javadoc
+> - **doc-writing · clear 1** — Its treatment of a null value is the load-bearing detail, and it is not the intuitive one — see Consequences.
+> - **doc-writing · concise 1** — exactly as they do for the owner search, so blank never becomes an execution path of its own
+> - **doc-writing · exact 1** — The veterinarian table is small and the directory is read-only, so the cost is one query per narrowed request.
+> - **doc-writing · right-level 1** — PRD requirement prose carries change history: "(decided 2026-08-18)" twice, and "lists every veterinarian as before"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 2.25 · maintainability 2.5 · doc-fit 2 · doc-writing 2.25
 
-> Repository derived queries ( findDistinctBySpecialtiesNameIgnoreCase ) keep matching and the caching decision at the persistence seam, and the controller stays a thin adapter; the private  narrowingSpecialty  normalization is request-level, but being controller-private it can only be exercised by booting MVC, widening the pyramid gap the principles flag. The template's five duplicated ternary link forms are real, if ADR-acknowledged, debt. New tests are BDD-named ( theVetDirectoryShouldIgnoreABlankSpecialty ), phase-separated, use existing  helen() / james()  factories and named constants ( ONE_VET_PER_PAGE ,  BLANK_SPECIALTY ), and cover blank, no-match, case, prefix, dedup, and URL encoding; residual mystery literals remain ( jsonPath("$.vetList[0].id").value(2) , bare "Leary"/"Douglas"). Documentation is complete: NG-9 narrowed, REQ-VET-003/004 minted, superseded entry, known-defect row removed, threat-model row, three ADRs indexed.
+> - **design-fit · placement 2** — return trimmed.isEmpty() ? null : trimmed;  in VetController: the blank-means-unnarrowed and trimming rule sits in the web controller
+> - **design-fit · model 2** — if (narrowingSpecialty == null) ,  narrowing == null ? ... ,  narrowed=${specialty != null} : a null String stands for "not narrowed" in three places
+> - **test-quality · proof 2** — theNarrowedVetDirectoryShouldCountEachVetOnce: filtering on one specialty name joins each vet once, so it passes without Distinct
+> - **test-quality · gaps 2** — No test requests page 2 of a narrowed list, checks first/previous links, or sends a padded name; stubs accept  any(Pageable.class)
+> - **test-quality · readable 1** — jsonPath("$.vetList\[0\].id").value(2) : the id is not tied to Helen in the test
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=..., specialty=${specialty})} : @{/vets.html(page=...)}  repeated in all five page links
+> - **maintainability · surprise 1** — "Thymeleaf still emits a parameter whose value is null": the double link form is understandable only through its comment
+> - **maintainability · test-coupling 1** — containsString("/vets.html?page=2&amp;specialty=radiology")  matches raw markup and parameter order
+> - **doc-fit · stale 1** — "The vet repository's read methods are cached with no eviction configured." left standing beside the new uncached reads
+> - **doc-fit · missing 1** — specialty.strip()  makes a padded name match, but REQ-VET-004 covers only names that are "blank or all spaces"
+> - **doc-fit · contradiction 2** — "The  vets  cache key space stays closed. No caller can grow it." while cached  findAll(pageable)  takes the caller's page number
+> - **doc-fit · noise 2** — The uncached-because-caller-supplied explanation stands in the ADR, contracts prose, threat model and VetRepository Javadoc
+> - **doc-writing · clear 1** — "which is where two properties of the existing vet read path become load-bearing"; "the same gap seen from the other side"
+> - **doc-writing · concise 1** — "so blank never becomes an execution path of its own"
+> - **doc-writing · exact 1** — "so the H2-backed suite is evidence for all three": claimed without any MySQL or PostgreSQL check
+> - **doc-writing · right-level 2** — PRD carries change history: "(decided 2026-08-18)" twice, "Narrowed 2026-08-18", "lists every veterinarian as before"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

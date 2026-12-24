@@ -39,28 +39,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 5 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.39. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.30. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix is one line,  int currentPage = Math.max(1, page); , in OwnerController.processFindForm. The architecture brief counts clamping a parameter to its permitted range as binding, so it belongs in the controller; both downstream calls use the clamped value. The new test is behavior-named ( theOwnerListShouldShowTheFirstPageForZeroOrNegativePages ) and table-driven over 0, -1 and Integer.MIN_VALUE. Its expectations come from named values ( firstPage ,  firstPageIndex ) and it asserts status, view, currentPage and listOwners. One weakness: it checks the page index through a Mockito  argThat  stub rather than through an outcome, which the principles only tolerate. The new REQ-OWN-005 is added to prd.md and traced to OwnerController in system-design.md, so no stale claim remains.
+> No defect found.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix  int currentPage = Math.max(1, page);  sits in OwnerController.processFindForm. The architecture brief counts normalizing a request parameter as request binding, so the controller is the right place. It is minimal and is used for both the repository call and the pagination model. The new test is a ParameterizedTest named theOwnerListShouldShowTheFirstPageForZeroOrNegativePages, with blank-line phases and the boundary rows 0, -1 and MIN_VALUE. It checks the outcome through the currentPage and listOwners model attributes. It loses a point because the  argThat  Mockito stub is a framework stub and not a hand-written double, and  firstPage / firstPageIndex  are not named as constants. The PRD gains REQ-OWN-005 with a done-when line, and the system-design traceability row is updated, so no claim visible in the patch is left stale.
+> No defect found.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix  int currentPage = Math.max(1, page);  in  OwnerController.processFindForm  is binding normalization, which the Web controller catalog row explicitly permits. It sits at the right layer, and both downstream calls use  currentPage . The test is a parameterized web-level test with a BDD name ( theOwnerListShouldShowTheFirstPageForZeroOrNegativePages ). It derives  firstPageIndex  from  firstPage  and asserts the outcome ( currentPage ,  listOwners ). Deductions: the  argThat  stub uses the framework mock to check the argument, and the rows  0 ,  -1  and  Integer.MIN_VALUE  repeat one equivalence class beyond the 0/1 boundary. The PRD gains REQ-OWN-005 with a Done-when line, and the system-design traceability row is updated. No stale claim is left in view.
+> No defect found.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

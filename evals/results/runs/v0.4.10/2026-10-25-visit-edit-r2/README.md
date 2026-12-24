@@ -63,28 +63,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±1) | 4 (±1) | 4 (±2) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±1) | 3.5 (±1.25) | 3.5 (±0) | 3.5 (±0.25) | 3.5 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.76. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 3 · test-quality 3.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.75
 
-> The date rule moves out of the controller into  Visit.isDatedOnOrBefore(today)  with the clock injected, and  Pet.getVisit(id)  mirrors the existing owner-to-pet lookup; saving goes through the  Owner  aggregate root and a new  @InitBinder("visit")  allowlist limits binding to date/description — right layers, no duplication. Tests are behavior-named, four-phase, factory-built, with named constants, and the new unit tests ( VisitTests ,  PetTests ) sit at the pyramid base; against that,  then(owners).should().save(...)  and  hasRootCauseMessage("Visit with id ...")  assert mechanism, and  init()  holds mutable  owner / pet / bookedVisit  fixtures.  loadPetWithVisit  now branches on a nullable  visitId  for two routes and carries duplicated ordering comments plus an empty  @param petId . Docs are thorough (new ADR, README, PRD NG-5/REQ-VIS-003, open questions, design tables), but architecture's "non-future-visit-date checks live in controller methods" survives stale.
+> - **design-fit · boundaries 2** — return findVisitOfPet(pet, visitId); the persisted visit is the bound model attribute, so request input is written into it before validation
+> - **test-quality · proof 1** — theVisitCorrectionFormShouldShowTheVisitsCurrentDateAndDescription only asserts model().attribute("visit", this.bookedVisit), never the date or description shown
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"); the id test passes without it because setDisallowedFields already blocks id
+> - **test-quality · independent 1** — CORRECTED_DATE = LocalDate.now().plusDays(1) is fixed at class load; a run crossing midnight makes it today and the correction is refused
+> - **maintainability · one-place 1** — minVisitDate() returns LocalDate.now().plusDays(1), restating the date rule now owned by Visit.isDatedOnOrBefore
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit or finds an existing one, depending on an optional visitId; comments must explain it
+> - **maintainability · test-coupling 1** — .hasRootCauseMessage("Visit with id " + OTHER_PETS_VISIT_ID + " not found for pet with id " + TEST_PET_ID + ".")
+> - **doc-fit · contradiction 1** — Owner "is the entry point for adding or correcting a visit", while the code corrects the visit obtained from pet.getVisit
+> - **doc-fit · noise 1** — The missing link is stated in the ADR decision, the ADR consequences, the PRD Visits prose and the PRD open questions
+> - **doc-writing · clear 1** — "Sizes and access patterns each data-scaling path is designed against." uses the undefined term "data-scaling path"
+> - **doc-writing · right-level 1** — "Linear scan of the pet's visits, mirroring  Owner 's pet lookup; simplest readable form" puts implementation detail and reasons in the design overview
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 3
+**Sample 2** — design-fit 2.75 · test-quality 3.75 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.5
 
-> VisitController reuses the existing form and model attribute, resolves the visit through owner→pet (Pet.getVisit mirrors Owner.getPet, including the isNew guard), attaches nothing on correction so no visit is added, and lifts the non-future-date rule onto Visit.isDatedOnOrBefore with today injected — the catalog's Web controller row honored rather than widened; binding=false and setAllowedFields("date","description") close mass assignment. Tests cover every done-when item, use behavior names and factories, named constants, and whole-object recursive comparison; deductions for new Mockito then(...)/never() verifications, PetTests constructing new Pet()/new Visit() inline against the factory rule, and asserting the exact exception string. Docs move widely (ADR, README, PRD, system-design), but architecture principles' claim that the "non-future-visit-date" check lives in a controller is now stale, and Implementation Order gains no REQ-VIS-003 row.
+> - **design-fit · boundaries 2** — the bound visit is the pet's existing one, so saving the owner updates it
+> - **design-fit · fit-for-purpose 1** — dataBinder.setAllowedFields("date", "description"); beside the existing setDisallowedFields("id", "*.id")
+> - **test-quality · gaps 1** — "An absent date is not refused here." No correction request without a date is tested, nor is the binder's allow-list.
+> - **test-quality · independent 1** — private static final LocalDate CORRECTED_DATE = LocalDate.now().plusDays(1); fails if midnight passes between class load and request
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; is repeated as a literal in both new correction handlers and the booking handlers
+> - **maintainability · surprise 1** — loadPetWithVisit: "A booking route carries no visitId and receives a new visit attached to the pet; a correction route receives the pet's existing visit"
+> - **maintainability · test-coupling 1** — .hasRootCauseMessage("Visit with id " + OTHER_PETS_VISIT_ID + " not found for pet with id " + TEST_PET_ID + ".")
+> - **doc-fit · missing 1** — "An absent date is not refused here." The PRD edge cases and open questions never say a correction without a date is accepted.
+> - **doc-fit · contradiction 1** — Owner  ... "is the entry point for adding or correcting a visit of one of them", while Owner has no correction operation
+> - **doc-fit · noise 1** — "the owner's record offers no link to it yet" is repeated in the PRD open questions, ADR Decision and ADR Consequences
+> - **doc-writing · clear 1** — That ADR names the only path to narrowing the row: an explicit owner decision recorded at intake, with its own non-goal ADR.
+> - **doc-writing · concise 1** — "or null if this Pet holds no such Visit" followed by "or null if no such Visit exists for this Pet"
+> - **doc-writing · right-level 1** — Linear scan of the pet's visits, mirroring  Owner 's pet lookup; simplest readable form
 
-**Sample 3** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.5 · doc-writing 3.25
 
-> The date rule moves out of the controller onto the entity ( Visit.isDatedOnOrBefore , clock supplied by caller), so the correction route adds no new controller rule;  Pet.getVisit  mirrors the existing owner-side lookup, and the shared  loadPetWithVisit  with an optional  visitId  keeps booking untouched while attaching nothing on correction — the no-extra-visit requirement. Tests are behavior-named, factory-built ( createAVisit ,  createAPetWith ), constant-named, and two new pure unit classes push work toward the pyramid base;  then(owners).should().save(owner)  is mock verification and  hasRootCauseMessage  pins exact prose — tolerated, not ideal. Maintainability nit:  processVisitCorrectionForm  uses  @ModelAttribute(binding = false)  while  processNewVisitForm  does not, an unexplained variance between sibling handlers. Documentation is thorough: new ADR, amended NG-5, REQ-VIS-003, contract/security/scale rows, open questions.
+> - **design-fit · model 1** — Pet.getVisit: "or null if no such Visit exists for this Pet"; the caller must translate the null into a refusal
+> - **design-fit · boundaries 1** — "public Visit getVisit(Integer id)" and "public boolean isDatedOnOrBefore" are called only from within the owner package
+> - **test-quality · proof 2** — theVisitCorrectionFormShouldShowTheVisitsCurrentDateAndDescription asserts only model().attribute("visit", this.bookedVisit), the same mutable instance; no date, description or rendered value
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description") can be removed without any test failing
+> - **test-quality · independent 1** — "CORRECTED_DATE = LocalDate.now().plusDays(1)" is fixed at class load; a run crossing midnight makes it today and refused
+> - **maintainability · one-place 1** — The literal "pets/createOrUpdateVisitForm" is repeated in both new correction handlers beside the booking handlers
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit or finds an existing one; its name hides this and Javadoc must explain it
+> - **maintainability · test-coupling 1** — hasRootCauseMessage("Visit with id " + OTHER_PETS_VISIT_ID + " not found for pet with id " + TEST_PET_ID + ".") copies the full production message
+> - **doc-fit · missing 1** — "An absent date is not refused here" stands only in Javadoc; the PRD does not say what a correction without a date does
+> - **doc-fit · contradiction 1** — "entry point for adding or correcting a visit of one of them", while Owner is unchanged and the visit is resolved by Pet
+> - **doc-fit · noise 1** — The missing link to the correction form is stated in the PRD Visits text, PRD open questions, ADR Decision and ADR Consequences
+> - **doc-writing · clear 1** — "The visit-date rule: a booked or corrected visit must lie later than today" introduces a method that returns true when the rule is broken
+> - **doc-writing · concise 1** — "Return the Visit with the given id, or null if this Pet holds no such Visit" is repeated by its @return line
+> - **doc-writing · exact 1** — "simplest readable form"
+> - **doc-writing · right-level 1** — "Linear scan of the pet's visits, mirroring  Owner 's pet lookup" puts implementation detail in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

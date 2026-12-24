@@ -68,28 +68,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±1) | 2.25 (±0.25) | 3.25 (±0) | 4 (±1) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.76. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.25 · doc-fit 4 · doc-writing 3.5
 
-> VetController.java keeps the change at the right layer: blank-to-absent normalization (asAbsentWhenBlank) is binding, not a business rule, and matching moves into VetRepository as a derived query with cache impact noted in its javadoc; the duplicated if/else query selection across both handlers and the cryptic th:with="specialtyParam=${specialty == null ? {} : {specialty}}" are the only structural smells. Tests are behavior-named (theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase), use named constants and the existing helen() factory, and cover case, prefix, blank, unheld, and paging; deductions for class-level meaningful constants (LEARY, DOUGLAS_ID) that the placement rule puts method-level, and for linkCount asserting raw escaped HTML ("&amp;specialty=oral%20%26%20dental"), plus hasSize(2) over whole-object comparison. Documentation is complete: ADR, narrowed NG-9, REQ-VET-003/004, superseded note, and the stale known-defect row removed.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty;
+> - **test-quality · proof 2** — theVetDirectoryPageShouldPageTheFilteredList...: stub accepts any(Pageable.class) and returns a prebuilt page, so a wrong page request passes
+> - **test-quality · gaps 1** — Paged findDistinctBySpecialtiesNameIgnoreCase is only called with lower-case RADIOLOGY; ignoring case is unproven for the HTML page's query
+> - **test-quality · readable 1** — .andExpect(model().attribute("listVets", hasSize(2))) — the 2 depends on setup data and is unnamed
+> - **maintainability · one-place 1** — if (specialtyName == null) — the choice between all and filtered vets is written in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" — uncommented empty-list trick to drop the parameter
+> - **maintainability · test-coupling 1** — linkCount("/vets.html?page=1&amp;specialty=" + ENCODED_SPECIALTY, LINKS_TO_FIRST_PAGE) — counts raw markup, fixed to parameter order and escaping
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldNotTreatNoneAsASpecialty catches the same defect as theSpecialtyFilterShouldReturnAnEmptyListForAnUnheldSpecialty
+> - **doc-fit · noise 1** — "Limits: none recorded; the vet cache has no configured size limit" repeats the table's "No size limit or eviction is configured"
+> - **doc-writing · clear 1** — Every other row, and the pet and visit search NG-9 still declines, remains open.
+> - **doc-writing · concise 1** — Naming nothing, or only spaces, leaves the directory as it is without narrowing.
+> - **doc-writing · exact 1** — Owner decisions have since settled some rows.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.25 · maintainability 3.25 · doc-fit 3 · doc-writing 3.5
 
-> Filtering lands in the right layers: a derived  findDistinctBySpecialtiesNameIgnoreCase  on  VetRepository  (two overloads, documented as uncached) and blank-to-absent normalization in  VetController.asAbsentWhenBlank , which the catalog's Web controller row expressly calls binding, not a business rule; no new types or rules sneak in. The near-identical null-check branches in  findPaginated  and  showResourcesVetList , and the cryptic  ${specialty == null ? {} : {specialty}}  trick in vetList.html, are the two things a reviewer would question. Tests follow the BDD naming school throughout, name every value (RADIOLOGY_PREFIX, LINKS_TO_LAST_PAGE), extract  linkCount , and reuse the test-owned  helen()  factory, but lean on the tolerated  @MockitoBean  repository stub and on bare  hasSize(2) / length()==2  tied to @BeforeEach setup. Docs move everywhere the change touches: narrowing ADR plus index row, NG-9 and its preamble, fresh REQ-VET-003/004 with the withdrawn id preserved, superseded entry, open questions, overview, contracts table, security inputs/outputs, and the now-false known-defect row deleted.
+> - **test-quality · proof 2** — theVetDirectoryPageShouldPageTheFilteredList...: stub accepts any(Pageable.class) and returns a canned page, so a wrong page request still passes
+> - **test-quality · gaps 2** — "passed on exactly as given, so surrounding spaces still count": no controller test sends a padded name, so trimming there goes unnoticed
+> - **test-quality · readable 1** — model().attribute("listVets", hasSize(2)) in the blank-value tests; the two vets come from setup outside the test
+> - **maintainability · one-place 1** — if (specialtyName == null) ... findAll ... else findDistinctBySpecialtiesNameIgnoreCase, repeated in findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}": uncommented empty-list trick to omit the parameter
+> - **maintainability · test-coupling 1** — linkCount("/vets.html?page=1&amp;specialty=" + ENCODED_SPECIALTY, LINKS_TO_FIRST_PAGE) counts raw markup text, including parameter order
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldNotTreatNoneAsASpecialty catches the same defect as theSpecialtyFilterShouldReturnAnEmptyListForAnUnheldSpecialty
+> - **doc-fit · noise 2** — "uncached", "Not cached", "holds unfiltered reads only", and "Not cached: the name is request-supplied" in both Javadocs
+> - **doc-writing · clear 1** — "Searching for a pet, a visit, or a veterinarian, free-text veterinarian search included — only owners are searchable. Filtering ... is in scope"
+> - **doc-writing · concise 1** — ADR Decision "NG-9 is narrowed. Free-text veterinarian search remains a non-goal" restates option 3 and the quoted owner decision
+> - **doc-writing · right-level 1** — PRD non-goal row: "Narrowed 2026-10-25 by owner decision" puts change history in the requirement table
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 3.25 · doc-fit 4 · doc-writing 3.25
 
-> Filtering lands in the repository ( findDistinctBySpecialtiesNameIgnoreCase ), blank normalization stays binding in  VetController.asAbsentWhenBlank , and the template's URL building replaces the old  ?page=__${i}__  preprocessing hack idiomatically — right layers, no new controller rule, and the uncached request-keyed query is justified in the javadoc. Maintainability dings: the  if (specialtyName == null)  branch is duplicated in both handlers, and  th:with="specialtyParam=${specialty == null ? {} : {specialty}}"  relies on an unexplained empty-list idiom to omit the parameter. Tests name behavior well and constant-ize data, but new  VetControllerTests  cases extend Mockito stubbing without recording the sanctioned exception, lean on the shared  setup()  for  hasSize(2) , and  linkCount("...&amp;specialty=...", 3)  asserts rendered markup counts. Docs are thorough: ADR, narrowed NG-9, REQ-VET-003/004, superseded note, contracts and defect table all current.
+> - **design-fit · model 1** — return (specialty == null   specialty.isBlank()) ? null : specialty; — null then selects the query in both handlers
+> - **test-quality · proof 2** — theVetDirectoryPageShouldPageTheFilteredList... stubs any(Pageable.class) with a fixed page 2, so ignoring the requested page still passes
+> - **test-quality · gaps 2** — "surrounding spaces still count": trimming in the controller fails no test; only the repository is tested with " surgery "
+> - **test-quality · readable 1** — model().attribute("listVets", hasSize(2)) — the unexplained 2 depends on setup vets out of sight
+> - **maintainability · one-place 1** — if (specialtyName == null) choice between findAll and the filtered query appears in both findPaginated and showResourcesVetList
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty == null ? {} : {specialty}}" — unexplained empty-list trick to omit the parameter
+> - **maintainability · test-coupling 1** — containsString("href=\"/vets.html?page=2\"") and linkCount("/vets.html?page=1&amp;specialty=" ...) match raw markup and parameter order
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldNotTreatNoneAsASpecialty catches the same defect as theSpecialtyFilterShouldReturnAnEmptyListForAnUnheldSpecialty
+> - **doc-fit · noise 1** — "No size limit or eviction is configured" repeated as "the vet cache has no configured size limit"; uncached filter stated in contract, table and Javadoc
+> - **doc-writing · clear 1** — "Request-private, keyed by a request-supplied name" — "keyed" suggests a cache, yet the row ends "Not cached"
+> - **doc-writing · concise 1** — "The machine-readable list is not paged; it carries every veterinarian at once." repeats "carrying every veterinarian and their specialties at once"
+> - **doc-writing · exact 1** — "production size unrecorded, treated as bounded" — no bound or basis given
+> - **doc-writing · right-level 1** — "One distinct join query on the specialty name, ignoring case, plus a count query when paged" — query detail in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

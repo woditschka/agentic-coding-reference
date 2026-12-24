@@ -64,28 +64,69 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 3 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±1) | 2.5 (±0) | 3.75 (±0.25) | 2.5 (±0.25) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.46. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.71. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 2.25
 
-> Moving the date rule out of the booking handler into a constructor-injected, package-private VisitValidator that is added with addValidators fits the Form validator pattern, and the move is backed by an ADR. processUpdateForm's @ModelAttribute(binding = false) Owner is a careful choice. Pet.getVisit is weaker: it uses a nested-if loop and returns null, where the Java idioms ask for a Stream and Optional, and the controller then null-checks the result. The tests use BDD names, but they include an interaction assertion, verify(owners).save(owner), that adds nothing over the outcome check. They also compare owner fields one by one, and supports() tests add no coverage. The non-goal narrowing ADR is missing from the docs/adr/README.md index. architecture-principles.md still says non-future-visit-date checks live in controllers.
+> - **design-fit · model 1** — Visit visit = pet.getVisit(visitId); if (visit == null) { throw new IllegalArgumentException(
+> - **design-fit · boundaries 1** — processUpdateForm(@ModelAttribute(binding = false) Owner owner, @Valid Visit visit, — request parameters bind straight into the stored visit; public getVisit has only package callers
+> - **test-quality · proof 2** — theVisitCorrectionShouldRefuseAVisitOutsideTheNamedPet uses MISSING_ID = 999, a visit that exists nowhere, so an owner-wide lookup would still pass
+> - **test-quality · gaps 1** — theVisitCorrectionShouldRefuseABlankDescription checks errors and view only; no test verifies that a refused correction is not saved
+> - **test-quality · independent 1** — private static final LocalDate FUTURE_DATE = LocalDate.now().plusDays(1); fails when midnight passes between class loading and validation
+> - **maintainability · surprise 1** — loadPetWithVisit now either adds a new visit to the pet or looks up a booked one, depending on a nullable visitId
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldShowTheOwnersRecord repeats the same request as theVisitCorrectionShouldUpdateTheBookedVisitInPlace only to add the view name
+> - **doc-fit · missing 2** — docs/adr/README.md adds only the "Non-Future-Visit-Date Rule" row; the accepted NG-5 narrowing ADR is absent from the index
+> - **doc-fit · contradiction 1** — "which the type's bean-validation constraints cannot express" versus ADR option "A bean-validation constraint on  Visit.date "
+> - **doc-fit · noise 1** — The missing link is stated in the narrowing ADR's Context, Decision and Consequences: "the owner's record page carries no link to it"
+> - **doc-writing · clear 2** — "The validator is constructor-injected into  VisitController  and added to the binder rather than replacing its validator, so bean validation keeps running;  PetValidator 's wiring — self-construction..."
+> - **doc-writing · concise 1** — "A visible entry point to the correction page stays open for a follow-up request." repeats the Decision's last sentence
+> - **doc-writing · exact 1** — "Single eager graph load, in-place mutation of one visit, cascade save — simplest readable form"
+> - **doc-writing · right-level 1** — prd.md: "NG-5 was narrowed on 2026-12-19 — \[the narrowing ADR\]... records that decision."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 2** — design-fit 2.75 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.25 · doc-writing 2.25
 
-> The patch moves the non-future-date rule out of the controller into VisitValidator, an in-force Form validator. It is constructor-injected and added through addValidators, so PetValidator's recorded gap is not copied. processUpdateForm uses @ModelAttribute(binding = false) Owner and updates the visit in place. Pet.getVisit is an imperative loop that returns null where the idioms call for Stream/Optional. Tests use BDD names and named defaults. Weaknesses: verify(this.owners).save restates an outcome the test already asserts, several tests compare field by field rather than whole objects, and the supports() tests add little. On docs, the PRD, system-design and both ADRs are updated. Still stale: the architecture-principles claim that non-future-visit-date checks live in controllers, and the ADR README index, which lists the validator ADR but not the NG-5 narrowing ADR.
+> - **design-fit · model 1** — "Return the Visit with the given id, or null if none found for this Pet."
+> - **design-fit · boundaries 2** — processUpdateForm(... @Valid Visit visit ...) binds the request onto the booked visit from pet.getVisit(visitId) before validation; getVisit is also public without an outside caller
+> - **test-quality · proof 2** — theVisitCorrectionShouldRefuseAVisitOutsideTheNamedPet uses MISSING_ID = 999, which exists nowhere; a lookup across all the owner's pets would still pass
+> - **test-quality · gaps 1** — The refused-correction tests check errors and view only; none verifies that owners.save is not called
+> - **test-quality · independent 1** — FUTURE_DATE = LocalDate.now().plusDays(1) is fixed at class load, so theVisitValidatorShouldAcceptAFutureDate can fail across midnight
+> - **maintainability · surprise 1** — loadPetWithVisit either creates and attaches a new visit or looks up a booked one, switching on "if (visitId == null)"
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldShowTheOwnersRecord repeats the full request of theVisitCorrectionShouldUpdateTheBookedVisitInPlace to add one view assertion
+> - **doc-fit · missing 2** — docs/adr/README.md gains only the form-validator row; the NG-5 narrowing ADR is absent from the index that lists the 2026-08-08 non-goal ADR
+> - **doc-fit · contradiction 1** — "which the type's bean-validation constraints cannot express" against the ADR's option "A bean-validation constraint on Visit.date"
+> - **doc-fit · noise 2** — "reached by its address alone" and no link: stated in the narrowing ADR's Context, Decision and Consequences, and again in the PRD
+> - **doc-writing · clear 2** — "The validator is constructor-injected into VisitController and added to the binder rather than replacing its validator, so bean validation keeps running; PetValidator's wiring — self-construction..."
+> - **doc-writing · concise 1** — "The decision text above is unchanged." and "NG-4 is unchanged, and no delete flow is planned."
+> - **doc-writing · exact 1** — "Single eager graph load, in-place mutation of one visit, cascade save — simplest readable form"
+> - **doc-writing · right-level 1** — PRD: "NG-5 was narrowed on 2026-12-19 — the narrowing ADR records that decision."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 4 · doc-fit 2.5 · doc-writing 2.5
 
-> Moving the non-future-date check out of processNewVisitForm into a constructor-injected, package-private VisitValidator, recorded in an ADR, fits the Form validator pattern and keeps the controller thin. processUpdateForm uses @ModelAttribute(binding = false) Owner to block tampering. Pet.getVisit is an imperative loop that returns null, where the Java idioms ask for Stream/Optional. Tests mostly follow the{Subject}Should{Outcome} with named constants, but they pick fields inside satisfies(...), check five owner fields one by one, and add verify(owners).save alongside a behavioral check. Docs: the ADR README index lacks the new NG-5 narrowing ADR. architecture-principles' claim that non-future-visit-date checks live in controller methods is now stale. The system-design threats row still credits controller checks.
+> - **design-fit · model 1** — Pet.getVisit: "or null if none found for this Pet" ... return null; the controller must check for null
+> - **design-fit · boundaries 1** — public String processUpdateForm(@ModelAttribute(binding = false) Owner owner, @Valid Visit visit, — request binds directly into the loaded persisted visit before validation
+> - **test-quality · proof 2** — theVisitCorrectionShouldRefuseAVisitOutsideTheNamedPet uses MISSING_ID = 999, a visit that exists nowhere; an owner-wide lookup would still pass
+> - **test-quality · gaps 1** — theVisitCorrectionShouldRefuseABlankDescription checks errors and view only; no test asserts a refused correction is never saved
+> - **test-quality · independent 1** — FUTURE_DATE = LocalDate.now().plusDays(1) fixed at class load, validated against a later now(); fails across midnight
+> - **maintainability · surprise 1** — loadPetWithVisit now creates and attaches a new visit or looks up a booked one, depending on a nullable visitId
+> - **doc-fit · missing 2** — docs/adr/README.md adds only the "Non-Future-Visit-Date Rule" row; the NG-5 narrowing ADR is absent from the index that lists its predecessor
+> - **doc-fit · contradiction 1** — VisitValidator: "which the type's bean-validation constraints cannot express" versus ADR option 3, "A bean-validation constraint on Visit.date"
+> - **doc-fit · noise 1** — The narrowing ADR states the missing link and follow-up entry point in Context, Decision and Consequences
+> - **doc-writing · clear 2** — "The validator is constructor-injected into VisitController and added to the binder rather than replacing its validator, so bean validation keeps running; PetValidator's wiring — self-construction..."
+> - **doc-writing · concise 1** — "A visible entry point to the correction page stays open for a follow-up request." repeats the Decision's last sentence
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" and "simplest readable form"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
 
 ## Named-defect probes
 

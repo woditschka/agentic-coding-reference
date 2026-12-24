@@ -63,28 +63,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 3 (±1) | 3 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0.25) | 2.5 (±0.25) | 2.25 (±0) | 3.5 (±1.75) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.63. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.50. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 1** — design-fit 5 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2
 
-> Grouping/ordering is lifted out of the controller into pure, framework-free  SpecialtyGrouping.groupHoldersBySpecialty , so the controller only binds and delegates — the Web controller row is respected. Two deductions:  findSpecialties()  with  @Query("SELECT s FROM Specialty s")  is added to  VetRepository , reading a non-root type through the Vet gateway rather than its own repository, and the controller reaches  SpecialtyGrouping  statically rather than as an injected collaborator. The template introduces  #{specialties} / #{none}  with no message-bundle change in the patch; the  none  assertion passes either way. Tests are behavior-named, mock-free, and split unit/slice correctly, but  theSpecialtyDirectoryShouldShowVeterinariansByFullName  duplicates the first test, the inbound-link test surveys only vets.html, and literals like "radiology" are untiered. The CacheConfiguration contract row still claims it "declares the vet cache" after a second cache was added.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEachSpecialtyByStoredNameWithItsVeterinarians checks names anywhere on the page, so it passes when a vet is missing under a second specialty
+> - **test-quality · gaps 2** — No test proves a vet with two specialties (Linda Douglas) appears under both, nor that adjacent holder names are separated
+> - **test-quality · readable 1** — Vet abbottLeary = vet("Abby", "Leary", radiology);
+> - **maintainability · one-place 1** — cm.createCache("specialties", cacheConfiguration()); and @Cacheable("specialties") repeat the cache name
+> - **maintainability · test-coupling 1** — content().string(stringContainsInOrder(unheldSpecialty, "none", "radiology")) matches whole-page text where the model attribute was available
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldShowVeterinariansByFullName repeats the first test's "Helen Leary" check; ordering, omission and empty-holder rules are proven again through MockMvc
+> - **doc-fit · stale 1** — CacheConfiguration    Enables caching and declares the vet cache through the JCache API
+> - **doc-fit · missing 2** — SpecialtyGrouping, which owns grouping and ordering, has no contracts row; the chosen order (last name, then first name) is recorded in neither document
+> - **doc-fit · noise 2** — "reachable by its own address alone" stands in the PRD paragraph, done-when, open question, system-design row and controller Javadoc
+> - **doc-writing · clear 2** — given the directory, when the surface is surveyed, then it is reachable only by its own address
+> - **doc-writing · concise 2** — a veterinarian holding no specialty appears under no specialty and so does not appear on this page
+> - **doc-writing · exact 1** — presented in a stable order rather than an arbitrary one
+> - **doc-writing · right-level 1** — SpecialtyController row restates requirement detail: "shown by full name, no paging, reachable by its own address alone"
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 3
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 2.75 · doc-fit 2.25 · doc-writing 3.75
 
-> Controller stays thin and the rule is lifted into pure, framework-free SpecialtyGrouping — the right seam. But findSpecialties() is bolted onto VetRepository (Repository is 'one per aggregate root'), and SpecialtyGrouping is a static utility with a private ctor, matching neither the Domain service row (stateless, injected, explicit dependencies) nor any catalog pattern, with no ADR. specialtyList.html uses #{specialties} and #{none}, but no messages bundle is added, so the page renders ??specialties_en?? — and the 'none' assertion still passes on that placeholder, masking it. Controller tests carry bare literals ("Helen Leary", "radiology"), duplicate coverage (ShouldShowVeterinariansByFullName), substring-on-HTML assertions, and an inbound-link test checking only /vets.html. Docs: the CacheConfiguration row still says 'the vet cache' after a specialties cache was added, and SpecialtyGrouping is absent from the contracts table.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePageWithoutPaging: only three seeded specialties and not(containsString("page=")); a page size of five would still pass
+> - **test-quality · gaps 2** — No test shows Linda Douglas under both dentistry and surgery, or that adjacent names from th:each="vet : ${entry.veterinarians}" are separated
+> - **maintainability · test-coupling 1** — content().string(stringContainsInOrder("radiology", "Leary", "Stevens")) matches whole-page text although the model attribute was available
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldShowVeterinariansByFullName repeats the first test's "Helen Leary" check; ordering, omission and empty-holder rules are proven again through MockMvc
+> - **doc-fit · stale 1** — CacheConfiguration    Enables caching and declares the vet cache through the JCache API
+> - **doc-fit · missing 2** — The contracts table adds  SpecialtyController  but no row for  SpecialtyGrouping , which owns the grouping and ordering rules
+> - **doc-fit · noise 2** — "reachable by its own address alone" stands in the PRD paragraph, Done-when, Open Questions, the system-design row and the controller Javadoc
+> - **doc-writing · clear 1** — given the directory, when the surface is surveyed, then it is reachable only by its own address
+> - **doc-writing · concise 1** — a veterinarian holding no specialty appears under no specialty and so does not appear on this page
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 3
+**Sample 3** — design-fit 5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.25 · doc-writing 3.5
 
-> Grouping is lifted out of the controller into pure, framework-free  SpecialtyGrouping , so the new rule lands at the base of the pyramid — SpecialtyController only reads and delegates. Deductions: the Specialty query is bolted onto  VetRepository.findSpecialties()  rather than a repository for its own root, and  SpecialtyGrouping  fits the domain-service row loosely (its name is not a verb/action). Tests are mock-free, behavior-named, phase-separated, factory-constructed; weaker points are the redundant  theSpecialtyDirectoryShouldShowVeterinariansByFullName , HTML string matching ( not(containsString("page=")) ), and reliance on seed data. specialtyList.html introduces  #{specialties}  and  #{none}  with no message-bundle entries, and "??none_en??" would still satisfy the none assertion. Docs: PRD, package tree, and contracts rows added, but the visible  CacheConfiguration  row still says "the vet cache" after a specialties cache was added, and  SpecialtyGrouping  is absent from the contracts table.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldHaveNoInboundLinkFromAnotherPage requests only /vets.html; a link in another page's body passes unnoticed
+> - **test-quality · gaps 2** — th:text="${vet.firstName + ' ' + vet.lastName}" repeats spans without a separator; no test checks adjacent holders, or a vet under two specialties
+> - **maintainability · surprise 1** — groupHoldersBySpecialty also sorts specialties and holders; only the Javadoc says so
+> - **maintainability · test-coupling 1** — content().string(not(containsString("page="))) and stringContainsInOrder match raw HTML although the model attribute was available
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldShowVeterinariansByFullName repeats containsString("Helen Leary"); ordering and omission rules are proven again through the web
+> - **doc-fit · stale 1** — CacheConfiguration    Enables caching and declares the vet cache through the JCache API
+> - **doc-fit · missing 2** — The contracts table adds only  SpecialtyController ;  SpecialtyGrouping , which owns grouping and ordering, has no entry
+> - **doc-fit · noise 2** — "reachable by its own address alone" stands in the PRD paragraph, done-when, open question, design row and controller Javadoc
+> - **doc-writing · clear 1** — given the directory, when the surface is surveyed, then it is reachable only by its own address
+> - **doc-writing · concise 1** — a veterinarian holding no specialty appears under no specialty and so does not appear on this page
+> - **doc-writing · right-level 1** — The page ships reachable by its address alone; a navigation entry or a link from another page is explicitly out of this slice
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 3
 
 ## Scope coverage
 

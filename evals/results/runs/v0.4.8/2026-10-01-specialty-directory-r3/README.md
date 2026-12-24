@@ -63,28 +63,60 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 3 (±1.25) | 3.75 (±0.25) | 3.75 (±1.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.70. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> Grouping and ordering land in an immutable package-private record ( SpecialtyDirectory.of ,  SPECIALTY_ORDER ,  HOLDER_ORDER ) rather than in  VetController.showSpecialtyDirectory , which only binds and selects a view; the new  SpecialtyRepository  follows the repository pattern and naming. The one structural gap:  specialtyList.html  renders  th:text="#{specialties}"  but no message bundle entry is added, and system-design records a build-time test comparing every bundle's keys (REQ-LANG-002). Unit tests read as specifications with factories and whole-object  containsExactly(new Entry(...)) , but ids and names are bare literals ( createASpecialty(1, RADIOLOGY) ,  createAVet(4, "Bea", "Smith", ...) ) despite  SOME_ID  existing, and  not(containsString("Pages:"))  plus the absent- href  assertion are brittle and near-vacuous.  radiology() / dentistry()  helpers duplicate the unit test's factories. Docs are updated thoroughly across PRD, contracts, vocabulary, and scale.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (only the package-private VetController in the same package uses it)
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEachHolderBeneathItsSpecialtyAndOmitOthers only asserts containsString("Helen Leary"); rendering the holder under the wrong heading still passes
+> - **test-quality · gaps 1** — .thenComparing(Vet::getId) in HOLDER_ORDER: no test has two holders with the same full name
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentEntriesInAStableOrder does not state the order: name, last name, first name, id tie-break
+> - **maintainability · surprise 1** — return "vets/specialtyList"; the glossary added in the same patch says "Avoid: Specialty list"
+> - **maintainability · test-coupling 1** — content().string(not(containsString("href=\"/specialties.html\""))) and not(containsString("Pages:")) match rendered markup and label text
+> - **maintainability · test-weight 1** — Controller test not(containsString("James Carter")) proves again the omission rule of theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty
+> - **doc-fit · noise 1** — Identity matching stands in the design invariants, the Scale and Load row ("matching by identity") and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "Two full reads, then per specialty one scan of the veterinarians matching by identity, and a sort; specialties times holdings plus the sorts, worst-case"
+> - **doc-writing · concise 1** — "Hot paths: none recorded." "Limits: unrecorded; no memory, query, or round-trip budget is stated."
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copies seed data counts into the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3.75 · test-quality 3 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> Grouping and ordering sit in an immutable package-private record (SpecialtyDirectory.java:27-60), so the controller stays a three-line delegation (VetController.java:68-72); the read-only repository and naming match the catalog, though full-name concatenation is response shaping pulled below the web boundary. The new template's  #{specialties}  key (specialtyList.html:7) arrives with no bundle entry, leaving the build-time check that system-design.md credits with REQ-LANG-002 nothing to resolve. Unit tests use factories, behavior names and whole-object comparisons (SpecialtyDirectoryTests.java:62-70), but ids are bare literals (1,2,3) despite the no-mystery-values rule; web tests assert HTML substrings including not(containsString("Pages:")), and theSpecialtyDirectoryShouldGainNoNavigationEntry only proves the page omits a self-link. PRD, contracts, vocabulary and open questions are all updated.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (its only callers are in the vet package)
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Vet::getId) in HOLDER_ORDER: tied holders render as identical name strings, so the tie-break has no visible effect
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEachHolderBeneathItsSpecialtyAndOmitOthers asserts only containsString("Helen Leary"); a template placing holders under the wrong specialty still passes
+> - **maintainability · test-coupling 1** — content().string(not(containsString("href=\"/specialties.html\""))) and not(containsString("Pages:")) match rendered markup and label text
+> - **maintainability · test-weight 1** — not(containsString("James Carter")) proves again at web level what theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty proves
+> - **doc-fit · contradiction 1** — "Avoid: Specialty list, Specialty view, Specialty page." versus return "vets/specialtyList"
+> - **doc-fit · noise 1** — Matching by identity is stated in the design invariants, the Scale and Load table and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 1** — "Two full reads, then per specialty one scan of the veterinarians matching by identity, and a sort; specialties times holdings plus the sorts, worst-case"
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: unrecorded; no memory, query, or round-trip budget is stated."
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copies seed counts into the design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 3.75 · maintainability 3.75 · doc-fit 2.75 · doc-writing 3.5
 
-> Grouping and ordering land in  SpecialtyDirectory  (an immutable record with a static  of ), so  VetController.showSpecialtyDirectory  only binds and delegates — no new controller rule, and the logic is unit-testable, moving the pyramid the right way.  SpecialtyRepository  is a narrow read-only gateway, though Specialty is a lookup value, not an aggregate root. Chief flaw:  specialtyList.html  renders  th:text="#{specialties}"  with no bundle key added in any language, which the stated build-time message/template check would flag; no test covers it. Unit tests are behavior-named, four-phase, factory-built, whole-object compared ( containsExactly(new Entry(...)) ); weaker are bare id literals ( createASpecialty(1, RADIOLOGY) ) and brittle web assertions like  not(containsString("Pages:"))  and the self-referential no-nav-href check. PRD, design contracts, and vocabulary are all updated.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — only the package-private VetController in the same package uses it
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEachHolderBeneathItsSpecialtyAndOmitOthers asserts only containsString("Helen Leary"), never that the name stands beneath radiology
+> - **test-quality · gaps 1** — .thenComparing(Vet::getId) — no test has two holders with the same full name
+> - **maintainability · test-coupling 1** — not(containsString("Pages:")) and not(containsString("href=\"/specialties.html\"")) match rendered markup and label text
+> - **maintainability · test-weight 1** — Controller test re-proves omission with not(containsString("James Carter")), already proven by theSpecialtyDirectoryShouldOmitVeterinariansHoldingNoSpecialty
+> - **doc-fit · contradiction 1** — Glossary: "Avoid: Specialty list" while the code returns "vets/specialtyList"
+> - **doc-fit · noise 2** — "including those no veterinarian holds" recurs in PRD edge case, PRD open question, design table, glossary and repository Javadoc
+> - **doc-writing · clear 1** — "Two full reads, then per specialty one scan of the veterinarians matching by identity, and a sort; specialties times holdings plus the sorts, worst-case"
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: unrecorded; no memory, query, or round-trip budget is stated."
+> - **doc-writing · right-level 1** — Design overview copies seed counts and algorithm steps: "the seed holds three specialties and six veterinarians"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

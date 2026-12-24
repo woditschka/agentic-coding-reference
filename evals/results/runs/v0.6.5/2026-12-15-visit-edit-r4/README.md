@@ -64,28 +64,61 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±0.25) | 2.75 (±0.5) | 3.75 (±0) | 3.75 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.48. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.73. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 3 · test-quality 2.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> The change fits the project's structure. The new non-future date rule moves out of processNewVisitForm into an injected VisitValidator, following the Form validator pattern. Pet.getVisit(Integer) resolves a visit through the aggregate, and ClockConfiguration makes the time source injectable. The binder sets both setAllowedFields and setDisallowedFields, which is redundant. Tests use BDD names and named constants with a fixed clock. However, the integration tests change shared seed data (SAMANTHAS_RABIES_SHOT_ID) and never clean it up. Renamed tests still carry bare literals ("George", "Visit Description"), and setUp builds objects inline. The docs (ADR, PRD, system-design) are updated thoroughly. The architecture principles still say non-future-visit-date checks live in controller methods, which is now stale.
+> - **design-fit · boundaries 2** — return pet.getVisit(visitId) as the "visit" model attribute: request parameters bind straight into the stored visit before validation runs
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"), the "Your visit has been corrected" message, and a date before today have no test
+> - **test-quality · independent 1** — return LocalDate.now(clock).plusDays(1); integration tests use the real clock, so a midnight crossing turns tomorrow into a refused today
+> - **maintainability · surprise 1** — loadPetWithVisit either resolves a stored visit or creates and attaches a new one, depending on a nullable visitId
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldLeaveTheStoredVisitUnchangedWhenDatedToday catches the same save-on-error mistake as the blank-description integration test
+> - **doc-fit · contradiction 1** — PRD: "A past visit's record therefore cannot be corrected"; ADR: "a visit can be corrected only to a future date"
+> - **doc-fit · noise 1** — "the pet gains no visit" stands in the design invariants, the controller comment, and twice in the PRD in other words
+> - **doc-writing · clear 1** — Refuses a visit dated today or earlier, the one rule booking and correcting a visit share beyond the visit's own constraints.
+> - **doc-writing · concise 1** — **Limits:** none recorded beyond the deployment defaults.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.75 · test-quality 2.25 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> The change moves the future-date rule out of  processNewVisitForm  and into an injected  VisitValidator , which matches the in-force Form validator pattern. It also adds  Pet.getVisit(id)  on the aggregate and a  ClockConfiguration  in  system , so the controller shrinks. The edit path reuses  loadPetWithVisit , and  setAllowedFields("date","description")  narrows what the form can bind. Tests use behavior-style names, named constants and a fixed clock, and add a framework-free  VisitValidatorTests . However, the  PetClinicIntegrationTests  correction tests change seeded visit 1 and never clean it up, which shares mutable state. Docs are thorough, but two stale claims remain: the system-design threat row still credits controller checks for non-future visit dates, and architecture-principles still says that check lives in controllers.
+> - **design-fit · boundaries 2** — The bound visit is the one loadPetWithVisit(...) resolved inside the owner's graph, so saving the owner updates it in place
+> - **design-fit · fit-for-purpose 1** — VisitController drops its only LocalDate.now() use, yet no hunk removes the LocalDate import
+> - **test-quality · proof 1** — theVisitCorrectionShouldRefuseAPetThatDoesNotBelongToTheOwner uses UNKNOWN_PET_ID = 99, a pet no owner has
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits a forbidden field and checks it is ignored
+> - **test-quality · independent 2** — return LocalDate.now(clock).plusDays(1); real clock can cross midnight before the POST, and all four tests share seeded visit 1
+> - **maintainability · surprise 1** — loadPetWithVisit: if (visitId != null) returns the stored visit, otherwise creates one and adds it to the pet
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldLeaveTheStoredVisitUnchangedWhenDatedToday repeats the today rule already proven in validator and controller tests
+> - **doc-fit · contradiction 1** — A past visit's record therefore cannot be corrected.
+> - **doc-fit · noise 1** — Correcting a visit changes the visit resolved through its owner and pet in place; the pet gains no visit.
+> - **doc-writing · clear 1** — Refuses a visit dated today or earlier, the one rule booking and correcting a visit share beyond the visit's own constraints.
+> - **doc-writing · concise 1** — This section records the data sets and request paths that scale with stored data, with the form each one uses.
+> - **doc-writing · right-level 1** — NG-5 is narrowed to cancellation (2026-12-15) — the narrowing ADR records it.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.25
 
-> The patch moves the future-date rule out of  processNewVisitForm  into an injected  VisitValidator , which matches the in-force Form validator pattern.  ClockConfiguration  makes the clock injectable.  Pet.getVisit  resolves a visit through the aggregate, and  setAllowedFields("date","description")  narrows what the form can bind. Tests use the  the…Should…  names, are phase-structured, and include a clock-fixed unit suite for the validator. Weaknesses:  setUp  builds Visits inline,  hasProperty  checks replace whole-object comparison, and literals like "George" remain. The integration tests also change seeded DB rows and never clean up. The PRD, ADRs and system-design are thoroughly updated. However, architecture-principles still says "non-future-visit-date checks live in controller methods", which this patch makes stale.
+> - **design-fit · boundaries 2** — The bound visit is the one loadPetWithVisit(...) resolved inside the owner's graph, so saving the owner updates it in place
+> - **test-quality · gaps 2** — dataBinder.setAllowedFields("date", "description"); no test submits another field and checks that it is ignored
+> - **test-quality · independent 1** — private static final int SAMANTHAS_RABIES_SHOT_ID = 1; tests change this shared seeded row without restoring it, and tomorrow() can expire at midnight
+> - **maintainability · surprise 1** — loadPetWithVisit: if (visitId != null) returns the stored visit, otherwise creates and adds a new one; processCorrectionForm needs a comment to explain it
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldLeaveTheStoredVisitUnchangedWhenDatedToday repeats the today rule already proven in VisitValidatorTests and twice in VisitControllerTests
+> - **doc-fit · noise 1** — "in place; the pet gains no visit" stands in the design, the controller comment and the PRD's prose and criteria
+> - **doc-writing · clear 1** — Refuses a visit dated today or earlier, the one rule booking and correcting a visit share beyond the visit's own constraints.
+> - **doc-writing · concise 1** — **Hot paths:** none recorded; no request path carries a latency or throughput requirement. **Limits:** none recorded beyond the deployment defaults.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — a pet or visit is resolved by a linear scan of its parent's collection
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

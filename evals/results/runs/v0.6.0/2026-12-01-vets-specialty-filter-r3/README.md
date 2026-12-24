@@ -69,28 +69,56 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±0.25) | 3.5 (±0) | 4 (±0) | 3.5 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.79. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.63. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> Controller keeps only binding:  specialtyFilter(specialty)  normalizes a blank parameter, and the two derived  findDistinctBySpecialtiesNameIgnoreCase  repository methods put matching in the persistence seam, no new rule in the web layer;  Vets  and the paging helper are reused rather than duplicated. Tests read as specifications ( theSpecialtyFilterShouldMatchNothingWhenNamingOnlyTheStartOfASpecialty ), derive expectations ( radiologistCount / onePerPage ), and use a  @ValueSource  table for the blank cases. Weak spots:  PAGINATION_HREF  regex-scrapes rendered HTML and  link.endsWith("&specialty="...)  couples to Thymeleaf parameter order;  THREE_PAGES_OF_VETS  is passed as a total-element count;  model.addAttribute("specialty", ...orElse(null))  plus  ${specialty ?: {}}  needs its template comment to be readable. Docs move everywhere the change touches: NG-9 narrowing ADR and index, REQ-VET-003/004, superseded REQ-VET-002, contracts, threat rows, retired defect row, vocabulary.
+> - **test-quality · proof 2** — theDirectoryPageShouldListAndPageTheSpecialtyFilteredVets stubs any(Pageable.class); a filtered request that ignores the page number still passes everywhere
+> - **test-quality · gaps 2** — No web test serves an empty filtered result as HTTP 200, and none proves "passes through unchanged, spaces included"
+> - **maintainability · one-place 1** — specialty=${specialtyParam} is repeated in all five pagination link expressions of vetList.html
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty ?: {}}" needs the comment "An empty list emits no query parameter"
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchRegardlessOfLetterCase asserts the same Leary and Stevens list as theSpecialtyFilteredDirectoryShouldListOnlyVetsHoldingThatSpecialty
+> - **doc-fit · noise 1** — "specialty-filtered reads are uncached" stands in the contracts table, the threat table and the VetRepository Javadoc
+> - **doc-writing · clear 1** — "The database query filters; the page form also pages in the query, and the JSON form returns the whole match. Simplest readable form"
+> - **doc-writing · concise 1** — "NG-9 now declines free-text searching for a pet, a visit, or a veterinarian" restates the owner quote directly above it
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> Controller change stays binding-only:  specialtyFilter()  normalizes blank to absent, both surfaces delegate the match to derived Spring Data queries ( findDistinctBySpecialtiesNameIgnoreCase ), no rule added below or above its layer, no duplication; pagination moves to a Thymeleaf link expression. Tests are behavior-named ( theSpecialtyFilterShouldMatchRegardlessOfLetterCase ), phase-separated, comment-free, with repository matching tested at the JPA level and normalization at the web level; weaknesses are the regex scrape of rendered hrefs ( PAGINATION_HREF ), which couples to markup, and  theFilteredDirectoryPageLinksShouldUrlEncodeTheSpecialtyFilter , which asserts framework behavior.  THREE_PAGES_OF_VETS  names a vet count, and  ${specialty ?: {}}  plus  orElse(null)  is an obscure omit-parameter idiom. Documentation is thorough: narrowing ADR, PRD rows, superseded REQ-VET-002, vocabulary, contracts, threat and defect tables all made current.
+> - **test-quality · proof 1** — theSpecialtyFilteredDirectoryShouldPageOverTheNarrowedList: assertThat(firstPage.getContent()).hasSize(onePerPage) checks counts, never which vet is returned
+> - **test-quality · gaps 2** — No controller test requests an unmatched specialty for HTTP 200 with an empty list; filtered stubs use any(Pageable.class) and link page numbers go unchecked
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty ?: {}}" needs the comment "An empty list emits no query parameter"
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?page=\[^\"\]*)\"") with link.endsWith("&specialty=" + SPECIALTY) depends on parameter order and markup text
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldMatchRegardlessOfLetterCase asserts the same radiologists as theSpecialtyFilteredDirectoryShouldListOnlyVetsHoldingThatSpecialty and catches its defects
+> - **doc-fit · noise 1** — "specialty-filtered reads are uncached" stands in the contracts row, the threat table and the VetRepository Javadoc
+> - **doc-writing · clear 1** — "the JSON form returns the whole match. Simplest readable form"
+> - **doc-writing · concise 1** — "The ID stays withdrawn." repeats "withdrawn 2026-07-31" in the same list item
+> - **doc-writing · right-level 1** — NG-9 rationale cell: "Narrowed 2026-12-01" records change history in the requirement table beside the ADR link
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.5 · doc-fit 4 · doc-writing 3.25
 
-> Filtering lands where the catalog puts it: derived repository finders ( findDistinctBySpecialtiesNameIgnoreCase , paged overload) and a controller that only binds and normalizes, with the blank-reads-as-absent rule in one private  specialtyFilter  helper used by both routes — binding, not a business rule, so no new controller rule. Caching is reasoned about explicitly (filtered reads uncached, keyed only by page). Tests are behavior-named  the...Should... , phase-separated, loop-free, with derived expectations ( radiologistCount / onePerPage ) and named values; weak points are the regex scrape of rendered hrefs ( PAGINATION_HREF  assumes  page=  first), continued Mockito stubbing of  VetRepository , and seed-data literals ("Leary", "Douglas"). The obscure  ${specialty ?: {}}  Thymeleaf idiom needs its comment. Docs move completely: ADR plus index, NG-9 narrowing, REQ-VET-003/004, withdrawn-route defect row removed, overview JSON claim, contracts, threat rows, vocabulary, open questions.
+> - **test-quality · proof 1** — theSpecialtyFilteredDirectoryShouldPageOverTheNarrowedList: assertThat(firstPage.getContent()).hasSize(onePerPage); checks counts, never which vet is on the page
+> - **test-quality · gaps 2** — No endpoint test returns an empty filtered list with HTTP 200; "Any other value passes through unchanged, spaces included" is also untested
+> - **maintainability · surprise 1** — th:with="specialtyParam=${specialty ?: {}}" needs the comment "An empty list emits no query parameter"
+> - **maintainability · test-coupling 1** — link.endsWith("&specialty=" + SPECIALTY) and the href regex fix the query parameter order
+> - **maintainability · test-weight 1** — theFilteredDirectoryPageLinksShouldEachCarryTheSpecialtyFilter catches the same missing parameter as theFilteredDirectoryPageLinksShouldUrlEncodeTheSpecialtyFilter
+> - **doc-fit · noise 1** — Uncached filtered reads are stated in the VetRepository contract row, the cache-exhaustion threat row and the repository Javadoc
+> - **doc-writing · clear 1** — "the JSON form returns the whole match. Simplest readable form"
+> - **doc-writing · concise 1** — "The ID stays withdrawn." follows "withdrawn 2026-07-31" in the same list item
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" stands under Realistic size with no figure behind it
+> - **doc-writing · right-level 1** — NG-9 rationale: "Narrowed 2026-12-01" puts change history in the requirements table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

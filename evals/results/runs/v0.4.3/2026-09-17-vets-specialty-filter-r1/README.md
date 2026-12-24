@@ -68,28 +68,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0) | 3.25 (±1.25) | 2.75 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.77. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.72. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> VetController normalizes the parameter in the controller ( normalized ) and delegates to a derived  findBySpecialtiesNameIgnoreCase , which the catalog's Web controller row explicitly permits as binding, not a business rule; no new type, no layering break, and the uncached read is justified by its own ADR and a Javadoc note. Docs are unusually complete: NG-9 narrowed, REQ-VET-003 minted with REQ-VET-002 left withdrawn, Contracts/Overview/Threat Model updated, the obsolete Known Defects row removed, ADR index extended. Tests are behavior-named, phase-structured, factory-built ( vetHoldingRadiology ), and free of mystery values. Deductions: they extend Mockito stubbing rather than a hand-written double, assert via a  @SuppressWarnings("unchecked")  reach into  listVets , and pin exact  &amp; -ordered link substrings.
+> - **design-fit · model 1** — both reduce to null for the reads below
+> - **test-quality · proof 2** — containsString(SECOND_PAGE_LINK_NARROWED_TO_RADIOLOGY): with two pages, the numbered, next and last links are identical, so one correct link hides the others broken
+> - **test-quality · gaps 2** — findVets(normalized(specialty)): no test sends an empty, all-spaces or padded specialty to /vets
+> - **maintainability · one-place 1** — if (specialty == null) chooses between unnarrowed and narrowed reads in both findPaginated and findVets
+> - **maintainability · surprise 1** — th:with="directory=..." holds a link URL that is wrapped again in @{${directory}(page=${i})}
+> - **maintainability · test-coupling 1** — "/vets.html?specialty=radiology&amp;page=2" matched as raw markup, fixing parameter order and escaping
+> - **doc-fit · contradiction 1** — "sees one annotated method and one that is not" against "The two unnarrowed reads keep their caching unchanged"
+> - **doc-fit · noise 2** — The 2026-09-17 reinstatement of the JSON surface is told in the requirement, edge case 2, the Superseded list and two Open Questions
+> - **doc-writing · clear 1** — would reduce this to a plain consistency question. That configuration is the trigger for revisiting this record
+> - **doc-writing · concise 1** — The departure's reason is the cache's unbounded configuration, not a judgment about caching.
+> - **doc-writing · exact 1** — a dedicated cache for one query is more machinery than the capability justifies
+> - **doc-writing · right-level 1** — The machine-readable form of the directory is a supported surface, not an artifact awaiting removal.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Normalization sits in  VetController.normalized()  as request binding, which the catalog's Web controller row explicitly permits, and the narrowing is a derived Spring Data query, so no rule leaks into the controller. The JSON route reuses the paged method via  Pageable.unpaged().getContent()  rather than a plain collection finder — workable but a small seam smell, and the comment "This route is unpaged..." restates the code. Tests are behavior-named, four-phase, parameterized, and free of mystery values; construction stays behind  vetWithoutSpecialty() / vetHoldingRadiology() . They still lean on Mockito stubs ( given(this.vets.findBySpecialtiesNameIgnoreCase(...)) ) and assert literal escaped markup ( ?specialty=radiology&amp;page=2 ), which is brittle. Documentation is complete: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 kept withdrawn, contracts, threat model, and the stale known-defect row all moved.
+> - **design-fit · model 1** — both reduce to null for the reads below
+> - **test-quality · proof 2** — theNarrowedVetDirectoryShouldCarryTheSpecialtyOnItsPageLinks: one containsString match passes if only one of the number, next or last links carries the specialty
+> - **test-quality · gaps 2** — findVets(normalized(specialty)): no test requests /vets with an empty, all-spaces or padded specialty
+> - **maintainability · one-place 1** — if (specialty == null) selects between findAll and findBySpecialtiesNameIgnoreCase in both findPaginated and findVets
+> - **maintainability · surprise 1** — th:with="directory=${specialty != null} ? @{/vets.html(specialty=${specialty})} : @{/vets.html}" is a URL named directory, re-processed by @{${directory}(page=${i})}
+> - **maintainability · test-coupling 2** — "/vets.html?specialty=animal%20dentistry&amp;page=2" matched with content().string(containsString(...)); three tests match raw markup and depend on parameter order
+> - **maintainability · test-weight 1** — theNarrowedVetDirectoryShouldEncodeTheSpecialtyOnItsPageLinks also catches every mistake theNarrowedVetDirectoryShouldCarryTheSpecialtyOnItsPageLinks catches
+> - **doc-fit · contradiction 1** — "sees one annotated method and one that is not" against "The two unnarrowed reads keep their caching unchanged"
+> - **doc-fit · noise 2** — "The machine-readable form of the directory is a supported surface" repeats the requirement text, Superseded entry, two open questions and design overview
+> - **doc-writing · clear 1** — That request meets NG-9 head on: read widely, the row forbids it; read narrowly, the row forbids only search.
+> - **doc-writing · concise 1** — Pet and visit search remain wholly declined; nothing here weakens them.
+> - **doc-writing · exact 1** — a dedicated cache for one query is more machinery than the capability justifies
+> - **doc-writing · right-level 1** — PRD edge case: "is a supported surface, not an artifact awaiting removal" tells change history in a requirement
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Normalization stays in  VetController.normalized()  — binding, which the catalog's Web controller row explicitly permits — and the query is a derived  findBySpecialtiesNameIgnoreCase  on  VetRepository , with the cache departure carried by a dedicated ADR rather than left unexplained. The template now builds links via  th:with="directory=..."  instead of string concatenation. Tests are renamed to the BDD school ( theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty ), construction moves behind  vetHoldingRadiology() , and data is tiered. Deductions: new stubs extend the Mockito seam ( given(this.vets.findBySpecialtiesNameIgnoreCase(...)) ) rather than a hand-written double; page-link assertions match raw HTML including  &amp; ; constant sprawl ( SECOND_PAGE_LINK_NARROWED_TO_THE_TWO_WORD_SPECIALTY ,  FIRST_PAGE ) adds noise;  findVets  reuses the paged query with  Pageable.unpaged() . Documentation is fully current: NG-9 narrowed, REQ-VET-003 minted, the known-defect row retired.
+> - **design-fit · model 1** — both reduce to null for the reads below
+> - **test-quality · proof 2** — theNarrowedVetDirectoryShouldCarryTheSpecialtyOnItsPageLinks: containsString(SECOND_PAGE_LINK_NARROWED_TO_RADIOLOGY) passes while only one of the number, next and last links carries it
+> - **test-quality · gaps 2** — vets.getVetList().addAll(findVets(normalized(specialty))): no test requests /vets with an empty or all-spaces specialty
+> - **maintainability · one-place 1** — if (specialty == null) choosing between findAll and findBySpecialtiesNameIgnoreCase stands in both findPaginated and findVets
+> - **maintainability · surprise 1** — th:href="@{${directory}(page=${i})}" wraps an already resolved link expression in a second one; the name  directory  hides that it is a URL
+> - **maintainability · test-coupling 1** — "/vets.html?specialty=radiology&amp;page=2" matched as raw markup, fixing parameter order and escaping
+> - **maintainability · test-weight 1** — theNarrowedVetDirectoryShouldEncodeTheSpecialtyOnItsPageLinks catches every mistake theNarrowedVetDirectoryShouldCarryTheSpecialtyOnItsPageLinks catches
+> - **doc-fit · contradiction 1** — A reader of  VetRepository  sees one annotated method and one that is not
+> - **doc-fit · noise 2** — The uncached-read explanation stands in the ADR, the Contracts paragraph, the Threat Model row and the VetRepository Javadoc
+> - **doc-writing · clear 1** — would reduce this to a plain consistency question. That configuration is the trigger for revisiting this record, and it is tracked as the open question
+> - **doc-writing · concise 1** — The machine-readable form of the directory is a supported surface, not an artifact awaiting removal.
+> - **doc-writing · exact 1** — a dedicated cache for one query is more machinery than the capability justifies
+> - **doc-writing · right-level 1** — Case-insensitive matching is expressed in the query rather than in the column type, so it holds on all three vendors.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

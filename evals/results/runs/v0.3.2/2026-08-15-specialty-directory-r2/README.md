@@ -63,28 +63,75 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 3 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0) | 2.5 (±0) | 2.25 (±0.25) | 2.5 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.92. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> Pairing logic sits in an immutable, framework-free  SpecialtyDirectory  (SpecialtyDirectory.java:47-90) rather than the controller, and the catalog departure is recorded in the new ADR; minor tension is the third route bolted onto  VetController  (VetController.java:68-74) instead of a controller for the specialty surface, and a  Repository  for  Specialty , a lookup inside the Vet aggregate. Unit tests are behavior-named, four-phase, factory-built, no mocks (SpecialtyDirectoryTests.java:38-140). Controller tests scrape raw HTML ( containsSubsequence ,  doesNotContain("page=") ) and re-test ordering the unit already owns. Biggest gap: the template's  #{specialties}  and  #{none}  keys (specialtyList.html:7,20) have no bundle entries in the patch, yet a test asserts "Fachgebiete"/"keine". Docs — ADR, README, prd, system-design — are all current.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory; public static SpecialtyDirectory of(...) is called only by the package-private VetController in the same package
+> - **design-fit · fit-for-purpose 1** — requireStoredIdentity(specialty) guards against unsaved specialties, though the only caller passes rows read from the store
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians: containsSubsequence("radiology", "Helen Leary") also passes when Helen is listed under surgery
+> - **test-quality · gaps 2** — No test for .thenComparing(Person::getFirstName), the 'ORDER BY specialty.name' query against a store, or 'none' staying hidden for held specialties
+> - **test-quality · readable 1** — List\<Specialty> cachedSpecialties: the name says cached, while specialty reads are documented as uncached
+> - **maintainability · one-place 1** — 'ORDER BY specialty.name' in SpecialtyRepository and orderedSpecialties.sort(BY_NAME) in SpecialtyDirectory state the same ordering rule
+> - **maintainability · test-coupling 1** — assertThat(page).containsSubsequence("surgery", "Linda Douglas", "Rafael Ortega") matches page text where the specialtyDirectory model attribute was available
+> - **maintainability · test-weight 2** — VetControllerTests proves ordering, held-by-none and no-specialty omission again after SpecialtyDirectoryTests; "dentistry", "radiology", "surgery" is asserted in three page tests
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · contradiction 1** — "Ordering and the held-by-none case live in one type rather than in the template" versus th:if="${entry.veterinarians.isEmpty()}"
+> - **doc-fit · noise 2** — Copy-before-ordering because of the shared cache is explained in the ADR, system-design.md, the SpecialtyDirectory comment and the test comment
+> - **doc-writing · clear 1** — "It copies before ordering; the veterinarian collection it reads is the shared cached one." follows a sentence about a specialty, so "It" is unclear
+> - **doc-writing · concise 1** — "The page only reads: NG-2 stands, and nothing on it changes a specialty or a veterinarian."
+> - **doc-writing · exact 1** — "That is acceptable at this clinic's scale" gives no roster size or threshold
+> - **doc-writing · right-level 1** — system-design.md: "The pairing matches on entity identity; the persisted types define no value equality." repeats ADR reasoning in the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> The pairing rule sits in SpecialtyDirectory, not VetController.showSpecialtyDirectory, so no new rule lands in the controller, and the new type is justified by an ADR as the catalog requires. Ordering is stated twice — SpecialtyRepository's  ORDER BY specialty.name  and BY_NAME in  of()  — a small redundancy. specialtyList.html introduces  #{specialties} ,  #{vets} ,  #{none}  yet no message bundle is touched, and VetControllerTests asserts German "Fachgebiete"/"keine"; on the visible evidence those keys are unresolved. SpecialtyDirectoryTests is exemplary: behavior names, blank-line phases, real Vet/Specialty via factories, named ids. Controller tests assert over the whole rendered HTML ( doesNotContain("page=") ), a brittle proxy. Documentation moves everywhere it should: ADR, index, PRD requirement plus open question, contracts table.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>: used only inside the vet package
+> - **design-fit · fit-for-purpose 1** — requireStoredIdentity(specialty): guards a state the only caller, a repository read, never produces
+> - **test-quality · proof 1** — assertThat(page).containsSubsequence("radiology", "Helen Leary"): still passes if Helen is listed under surgery instead; unit tests catch it
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.isEmpty()}": no test proves 'none' is hidden for held specialties; first-name tie and repository query also unproven
+> - **test-quality · readable 1** — List\<Specialty> cachedSpecialties: specialty reads are explicitly uncached, so the name misleads
+> - **maintainability · one-place 2** — "ORDER BY specialty.name" in SpecialtyRepository and orderedSpecialties.sort(BY_NAME) in SpecialtyDirectory; changing the query alone has no effect
+> - **maintainability · test-coupling 1** — assertThat(page).containsSubsequence("surgery", "Linda Douglas", "Rafael Ortega"): order matched in whole-page text though the model attribute was available
+> - **maintainability · test-weight 2** — VetControllerTests theSpecialtyDirectoryShouldOrderSpecialtiesByNameAndVeterinariansByLastName repeats the unit test; omission is proven again, and the all-specialties assertion appears twice
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\]
+> - **doc-fit · contradiction 1** — "Ordering and the held-by-none case live in one type" versus "SpecialtyRepository reads the specialties in name order"
+> - **doc-fit · noise 2** — Copy-before-ordering because the vet collection is cached: explained in the ADR, system design, SpecialtyDirectory comment and test comment
+> - **doc-writing · clear 1** — "It copies before ordering; the veterinarian collection it reads is the shared cached one.": 'It' follows a sentence about a specialty
+> - **doc-writing · concise 1** — The page only reads: NG-2 stands, and nothing on it changes a specialty or a veterinarian.
+> - **doc-writing · exact 1** — That is acceptable at this clinic's scale; a filtered query is the answer if the roster grows.
+> - **doc-writing · right-level 1** — system-design.md: "The pairing matches on entity identity; the persisted types define no value equality.": ADR reasoning in the design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Pairing lives in an immutable  SpecialtyDirectory  (SpecialtyDirectory.java:47) rather than the controller, and a read-only  SpecialtyRepository  matches the Repository pattern; the departure from the catalog is recorded in an ADR. Cost: the route lands in  VetController  (now three surfaces) and ordering is done twice —  ORDER BY specialty.name  in the query plus  orderedSpecialties.sort(BY_NAME) . Unit tests are behavior-named, four-phase, real objects, with empty/held-by-none/unsaved-id boundaries; but  new Specialty()  bypasses the factory,  @MockitoBean SpecialtyRepository  adds a fresh framework stub, and slice tests assert on raw HTML substrings. Chiefly, specialtyList.html uses  #{specialties} / #{none}  and a test asserts "Fachgebiete", "Tierärzte", "keine" while no message bundle is added. Docs (PRD, ADR, contracts) are fully current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer>; its only caller is the package-private VetController
+> - **design-fit · fit-for-purpose 1** — requireStoredIdentity(specialty); the only production caller passes specialties read from the store, which always carry an id
+> - **test-quality · proof 1** — given(this.specialties.findAll()).willReturn(Lists.newArrayList(dentistry(), radiology(), surgery())); already sorted, so the controller ordering test cannot detect missing specialty sorting
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.isEmpty()}"; no test asserts "none" is absent for a held specialty; first-name tie and repository query also unproven
+> - **test-quality · readable 1** — List\<Specialty> cachedSpecialties = new ArrayList\<>(List.of(surgery, radiology)); specialty reads are uncached
+> - **maintainability · one-place 1** — ORDER BY specialty.name in SpecialtyRepository, and orderedSpecialties.sort(BY_NAME) in SpecialtyDirectory
+> - **maintainability · surprise 1** — BY_LAST_NAME = ...comparing(Person::getLastName).thenComparing(Person::getFirstName); the name omits the first-name tie-break
+> - **maintainability · test-coupling 1** — assertThat(page).doesNotContain("page="); rendered HTML matched as text throughout the controller tests
+> - **maintainability · test-weight 2** — theSpecialtyDirectoryShouldOrderSpecialtiesByNameAndVeterinariansByLastName repeats the unit test; pairing, no-specialty omission and the all-specialties check are also proven twice
+> - **doc-fit · stale 1** — ten further questions stay open
+> - **doc-fit · contradiction 1** — Ordering and the held-by-none case live in one type rather than in the template.
+> - **doc-fit · noise 2** — "It copies before ordering" repeats the ADR, the SpecialtyDirectory code comment and the test comment; one-way mapping and identity matching are also re-explained
+> - **doc-writing · clear 1** — It copies before ordering; the veterinarian collection it reads is the shared cached one.
+> - **doc-writing · concise 1** — The page only reads: NG-2 stands, and nothing on it changes a specialty or a veterinarian.
+> - **doc-writing · exact 1** — That is acceptable at this clinic's scale; a filtered query is the answer if the roster grows.
+> - **doc-writing · right-level 1** — The pairing matches on entity identity; the persisted types define no value equality.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 5
 
 ## Scope coverage
 

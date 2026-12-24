@@ -68,28 +68,68 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 5 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 2.25 (±0.25) | 3.5 (±0) | 2.75 (±0) | 3.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.73. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.72. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 5 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Matching lives in the repository as derived queries (VetRepository.findDistinctBySpecialties_NameIgnoreCase), leaving VetController thin and mirroring existing paging structure; the template switch to @{/vets.html(page=...,specialty=...)} is a genuine improvement over the old string concatenation. The blank-value rule (narrowsToASpecialty) is nonetheless a fresh rule added in a controller, and the if/else duplicates across both routes. Tests are behavior-named, phase-structured, and cover every done-when clause including case, prefix, padding, empty result, pagination carry, and template-expression injection, but bare literals "radiology"/"Leary"/"Stevens" are Tier-3 mystery values, two comments narrate intent, and the page tests reach for Mockito stubs. Docs are near-complete (ADR, PRD, superseded list, design contracts, vocabulary); the "twelve further questions" count appears one short of the 13 now listed.
+> - **design-fit · placement 1** — private boolean narrowsToASpecialty(String specialty) in VetController decides which values count as naming a specialty
+> - **test-quality · proof 2** — theVetDirectoryPageShouldStayNarrowedOnALaterPage never requests page 2; one containsString matches the number, next or last link alike
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${currentPage - 1},specialty=${specialty})}": no test renders a filtered page beyond the first, so first/previous links are unproven
+> - **maintainability · one-place 1** — if (narrowsToASpecialty(specialty)) with the filtered/findAll choice is repeated in findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology")) depends on parameter order and HTML escaping
+> - **maintainability · test-weight 1** — theMachineReadableVetDirectoryShouldCarryNoVetForAnUnheldSpecialty repeats the unheld case already proven for the repository and the page
+> - **doc-fit · contradiction 1** — "twelve further questions stay open", while three questions are added to the previous ten
+> - **doc-fit · noise 2** — "a padded name matches nothing" stands in PRD edge case 3, the open question, the VetController comment and the VetRepository Javadoc
+> - **doc-writing · clear 1** — "The endpoint exists but no consumer did, in this repository or any named client."
+> - **doc-writing · concise 1** — "Free-text veterinarian search still needs an explicit owner decision to build. This decision does not supply one."
+> - **doc-writing · exact 1** — "then it publishes every veterinarian as it does today"
+> - **doc-writing · right-level 1** — "Narrowed 2026-08-12 — \[ADR\]" puts change history in the NG-9 rationale cell
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Controller stays thin, delegating to a derived query ( findDistinctBySpecialties_NameIgnoreCase ) rather than filtering in the web layer, and the template moves to  @{/vets.html(page=...,specialty=...)} , which also closes the string-concatenation hole. The blank-is-absent rule in  narrowsToASpecialty  is still a rule resident in a controller, which the catalog's Web controller row bars for new rules. Tests are behavior-named, phase-separated, and cover case, prefix, padding, empty result, paging carry-through, and expression injection; they lean on bare literals ("radiology", "Leary", totalElements 2) that the three-tier convention calls mystery values, and two carry narrating comments. Documentation is thorough: ADR, PRD requirement and non-goal narrowing, superseded note, contracts table, and the removed known-defect row all move together.
+> - **design-fit · placement 1** — private boolean narrowsToASpecialty(String specialty) { return StringUtils.hasText(specialty); }
+> - **design-fit · model 1** — private Page\<Vet> findPaginated(int page, String specialty)
+> - **test-quality · proof 2** — theVetDirectoryPageShouldStayNarrowedOnALaterPage requests only the first page, with any(Pageable.class); no later page is ever requested
+> - **test-quality · gaps 2** — containsString("/vets.html?page=2&amp;specialty=radiology") is met by any one link; first, previous, next and last links are not proven individually
+> - **test-quality · readable 1** — new PageImpl\<Vet>(Lists.newArrayList(helen()), PageRequest.of(0, 5), 6)
+> - **maintainability · one-place 1** — if (narrowsToASpecialty(specialty)) ... else findAll, repeated in findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology"))
+> - **maintainability · test-weight 1** — theVetRepositoryShouldFindNoVetForAnUnheldSpecialty catches nothing beyond theVetRepositoryShouldNotMatchAPrefixOfASpecialtyName
+> - **doc-fit · contradiction 1** — "twelve further questions stay open", while three questions were added to the previous ten
+> - **doc-fit · noise 2** — "a padded name matches nothing" stands in PRD edge case 3, the open question, and the VetController and VetRepository Javadoc
+> - **doc-writing · clear 1** — The endpoint exists but no consumer did, in this repository or any named client.
+> - **doc-writing · concise 1** — The specialty is named in the request itself, and neither surface offers a control for choosing one
+> - **doc-writing · exact 1** — A consumer now does: the filter is its first requested capability.
+> - **doc-writing · right-level 1** — then it publishes every veterinarian as it does today
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 3.75 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.5
 
-> Query lives in VetRepository (findDistinctBySpecialties_NameIgnoreCase, with a documented reason for skipping the vets cache) and the controller stays thin, though narrowsToASpecialty puts the blank-value rule in VetController — a new controller rule the catalog's Web controller row bars, and one testable without the framework. Template links use proper @{/vets.html(page=...,specialty=...)} syntax. Tests are BDD-named and phase-structured, cover case, prefix, padding, empty result, paging and an expression-injection edge, but lean on Mockito stubs, bare literals ("radiology", "Leary", jsonPath id 2) instead of named constants, and two narrating comments. Docs are thorough: ADR, narrowed NG-9, REQ-VET-003, superseded note, contracts table, defect row removed; the "twelve further questions" count looks off against three added.
+> - **design-fit · placement 1** — private boolean narrowsToASpecialty(String specialty) { return StringUtils.hasText(specialty); }
+> - **design-fit · model 1** — private Page\<Vet> findPaginated(int page, String specialty) — nullable raw string for the glossary's new 'Specialty filter'
+> - **test-quality · proof 2** — theVetDirectoryPageShouldStayNarrowedOnALaterPage never requests a later page; one page=2 link among number, next and last satisfies it
+> - **test-quality · gaps 2** — th:href="@{/vets.html(page=${currentPage - 1},specialty=${specialty})}" — first/previous links, filtered page index, parameter-free unfiltered links and Distinct are unproven
+> - **test-quality · readable 1** — .andExpect(jsonPath("$.vetList\[0\].id").value(2)) — the id's link to helen() is not shown
+> - **maintainability · one-place 1** — if (narrowsToASpecialty(specialty)) ... findAll — the filter-or-everything choice is written in both findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 1** — content().string(containsString("/vets.html?page=2&amp;specialty=radiology"))
+> - **maintainability · test-weight 1** — theVetDirectoryPageShouldListNoVetForAnUnheldSpecialty stubs an empty result, largely repeating the narrowing test and the repository's unheld-specialty test
+> - **doc-fit · contradiction 1** — "twelve further questions stay open" while three questions were added to the former ten
+> - **doc-fit · noise 2** — "the whole name must match, so a padded name matches nothing" — repeated in PRD edge case, open question, controller Javadoc, repository Javadoc
+> - **doc-writing · clear 1** — The endpoint exists but no consumer did, in this repository or any named client.
+> - **doc-writing · concise 1** — Free-text veterinarian search still needs an explicit owner decision to build. This decision does not supply one.
+> - **doc-writing · exact 1** — A consumer now does: the filter is its first requested capability.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 5 · doc-fit 4
 
 ## Scope coverage
 

@@ -63,28 +63,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 3 (±0) | 3 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 1.5 (±0) | 2.5 (±0) | 2.5 (±1) | 3.75 (±0.25) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.50. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.42. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 1.5 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The inversion — grouping vets by specialty id, sorting holders, assembling a LinkedHashMap — sits entirely in  VetController.showSpecialtyList , a fresh business rule in an entry point that the catalog's Web controller row and the Available *Domain service* pattern would have placed lower. Repository and PRD/system-design updates are careful and current. Tests are BDD-named and use factory helpers, but carry noise comments restating code ("James Carter holds no specialty..."), Tier-3 literals ( setId(1) , "radiology"), redundant coverage ( ShouldShowVeterinariansByFullName  duplicates the first test), and  content.indexOf  position comparisons over raw HTML. The template introduces  #{specialties} ,  #{name} ,  #{vets} ,  #{none}  with no message-bundle change visible; the  containsString("none")  assertion would still pass against an unresolved  ??none_en?? .
+> - **design-fit · placement 3** — VetController.showSpecialtyList: holdersBySpecialtyId.computeIfAbsent(specialty.getId(), id -> new ArrayList\<>()).add(vet); holders.sort(byName)
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> specialties = new LinkedHashMap\<>(); the template reads entry.key.name and entry.value
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians only checks containsString("Helen Leary") page-wide; holders under the wrong specialty would pass
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") is only mocked: given(this.vets.findSpecialties()).willReturn(...)
+> - **maintainability · surprise 1** — Group holders by specialty id, not by Specialty object. BaseEntity defines no equals/hashCode
+> - **maintainability · test-coupling 1** — content.indexOf("Linda Douglas") compared with content.indexOf("Helen Leary"), although the "specialties" model attribute was available
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowVeterinariansByFullName repeats containsString("Helen Leary") from the first directory test
+> - **doc-fit · missing 1** — "presented in a stable order rather than an arbitrary one": the requirement omits the decided sort keys, which stand only under a struck-out question
+> - **doc-fit · noise 1** — "reachable by its address alone" stands in the requirement paragraph, a done-when criterion and the open question
+> - **doc-writing · clear 1** — The clinic also publishes the inverse of the veterinarian directory: a read-only page that lists every specialty ... so staff can answer ... rather than only
+> - **doc-writing · concise 1** — both sort keys are now fixed, and the shipped implementation applies them
+> - **doc-writing · right-level 1** — Answered 2026-08-23 ... the shipped implementation applies them
 
-**Sample 2** — design-fit 2 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 1.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The inversion rule — grouping holders by specialty id and sorting by last-then-first name — sits entirely in  VetController.showSpecialtyList  (VetController.java:70-95), a fresh controller rule the catalog's recorded deviation explicitly does not cover; a domain service is sanctioned and needs no ADR, and would make the mapping unit-testable.  findSpecialties()  also puts a Specialty query on  VetRepository , against one-repository-per-aggregate-root. Tests are behavior-named and factory-built, but assert through rendered HTML substrings and  content.indexOf  ordering, carry narration comments (setup and "James Carter holds no specialty"), duplicate coverage ( ShouldShowVeterinariansByFullName ), and leave bare literals ("radiology", ids 1/2). New message keys  #{specialties} / #{none}  land with no resource bundle change. PRD and contracts table are updated; the  Vet  row still claims REQ-VET-001 only.
+> - **design-fit · placement 3** — VetController.showSpecialtyList: holdersBySpecialtyId.computeIfAbsent(specialty.getId(), id -> new ArrayList\<>()).add(vet); holders.sort(byName);
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> specialties = new LinkedHashMap\<>(); passed to the template and read as entry.key / entry.value
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians: containsString("radiology"), containsString("Helen Leary"); passes if holders appear under surgery instead
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") is only mocked: given(this.vets.findSpecialties()).willReturn(...)
+> - **maintainability · surprise 1** — // Group holders by specialty id, not by Specialty object. BaseEntity defines no equals/hashCode
+> - **maintainability · test-coupling 2** — assertThat(content.indexOf("Linda Douglas")).isLessThan(content.indexOf("Helen Leary")); page text matched throughout although the model attribute was available
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowVeterinariansByFullName repeats containsString("Helen Leary") already asserted in the first directory test
+> - **doc-fit · missing 1** — Edge case says only "presented in a stable order rather than an arbitrary one"; the decided sort keys stand only under open questions
+> - **doc-fit · noise 1** — "The page is reachable by its address alone" is repeated in the last criterion and in the open question "ships reachable by its address alone"
+> - **doc-writing · clear 1** — The clinic also publishes the inverse of the veterinarian directory: a read-only page that lists every specialty ... so staff can answer ... rather than only ...
+> - **doc-writing · concise 1** — both sort keys are now fixed, and the shipped implementation applies them
+> - **doc-writing · right-level 1** — ~~What order should the specialty directory use?~~ Answered 2026-08-23: ... the shipped implementation applies them
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 1.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 3.5 · doc-writing 3.25
 
-> The inversion, grouping and sorting all sit in VetController.showSpecialtyList (VetController.java:70-95), new logic in an entry point the catalog's Web controller row excludes, and findSpecialties() bolts a second aggregate onto VetRepository despite the one-repository-per-root rule; no ADR notes either. Tests are behavior-named and phase-shaped, but assert through rendered HTML with content.indexOf comparisons, repeat setup-only cases (theSpecialtyDirectoryShouldShowVeterinariansByFullName duplicates the first test's assertion), carry narrating comments the principles forbid, and use bare literals ("radiology", ids 1/2) rather than named tiers. specialtyList.html introduces #{specialties}/#{name}/#{vets}/#{none} with no bundle update visible, and containsString("none") would pass even on an unresolved key. PRD and contracts table are otherwise updated accurately.
+> - **design-fit · placement 3** — holdersBySpecialtyId.computeIfAbsent(specialty.getId(), id -> new ArrayList\<>()).add(vet); holders.sort(byName); in VetController.showSpecialtyList
+> - **design-fit · model 2** — Map\<Specialty, List\<Vet>> specialties = new LinkedHashMap\<>(); passed to the template as entry.key and entry.value
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyWithItsVeterinarians only checks containsString("radiology"), containsString("Helen Leary"); holders under the wrong specialty still pass
+> - **test-quality · gaps 2** — @Query("SELECT s FROM Specialty s ORDER BY s.name") is only mocked; vet-to-specialty pairing and first-name tie are also unproven
+> - **maintainability · surprise 1** — "Group holders by specialty id, not by Specialty object. BaseEntity defines no equals/hashCode", yet the result map is keyed by Specialty
+> - **maintainability · test-coupling 2** — assertThat(content.indexOf("surgery")).isLessThan(content.indexOf("radiology")) matches page text although the "specialties" model attribute was available
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldShowVeterinariansByFullName repeats the containsString("Helen Leary") assertion of the first directory test
+> - **doc-fit · stale 1** — "Spring Data repository for veterinarians; results are cached." stands although findSpecialties() is not cached
+> - **doc-fit · missing 1** — "presented in a stable order rather than an arbitrary one": the requirement omits the sort keys, which stand only under open questions
+> - **doc-fit · noise 1** — "Every specialty renders on a single page, without pagination" is repeated by "all of them appear on one page, with no pagination"
+> - **doc-writing · clear 1** — "The clinic also publishes the inverse of the veterinarian directory: a read-only page that lists every specialty ... so staff can answer ... rather than only ..."
+> - **doc-writing · concise 1** — "both sort keys are now fixed, and the shipped implementation applies them"
+> - **doc-writing · exact 1** — "The specialties are presented in a stable order rather than an arbitrary one"
+> - **doc-writing · right-level 1** — "~~What order should the specialty directory use?~~ Answered 2026-08-23 ... the shipped implementation applies them" puts change history in the PRD
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
 
 ## Scope coverage
 

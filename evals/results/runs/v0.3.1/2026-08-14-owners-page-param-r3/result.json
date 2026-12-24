@@ -27,6 +27,50 @@
     "insertions": 36,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5482,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The clamp is correct and applied at both call sites (findPaginatedForOwnersLastName(requestedPage) and addPaginationModel(requestedPage)), but it adds a fresh rule to a controller the catalog says holds none \u2014 Math.max(page, FIRST_PAGE) is pure logic testable without booting the framework, so it belongs below the web layer with a unit test. `requestedPage` misnames the value: page=0 was requested, 1 is effective. The two-line comment narrates what the code says. Tests use behavior names correctly, but are near-identical copies that the parameterized-test convention covers, stub via the mock framework, and call `new Owner()` directly instead of a factory, leaving an unexplained second element in the PageImpl. PRD adds acceptance criteria but the REQ-OWNERSPAGEPARAM-001 anchor has no defining prose and breaks the REQ-OWN-nnn naming.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix clamps at the web boundary with a named FIRST_PAGE constant and a single requestedPage passed to both findPaginatedForOwnersLastName and addPaginationModel, so the query and the rendered currentPage cannot diverge; that is request normalization rather than a new business rule, so the Web controller row is not clearly breached, though a lower seam would have been cleaner. Tests are BDD-named and assert the observable outcome (status, view, currentPage=1), but they violate several stated principles: `new Owner()` is a direct production constructor with no factory, `page=0`/`page=-7` are Tier-3 mystery literals, the two methods are near-duplicates that the parameterized-test convention covers, and Mockito stubbing is reached for by default. The PRD gains done-when entries, but `REQ-OWNERSPAGEPARAM-001` departs from the `REQ-OWN-00N` vocabulary and a stray blank line is left behind.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The clamp is minimal and correctly applied to both the query and addPaginationModel, with a named FIRST_PAGE constant, but it adds a rule the patch itself records as REQ-OWNERSPAGEPARAM-001 in prd.md directly to OwnerController.processFindForm \u2014 pure logic that could sit below the web layer and be unit-tested, which the catalog's Web controller row and the pyramid guidance both push against. Tests are behavior-named and phase-structured, yet they call the production constructor `new Owner()` instead of an anonymous factory, leave `page=-7` as a mystery literal, and duplicate a single scenario that the stated parameterized-test convention covers. The PRD gains done-when clauses, but the new anchor's requirement marker never appears in the prose paragraph and the ID departs from the REQ-OWN-00N scheme.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-14T16:18:31+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,238 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5482,
+    "cost_usd": 0.3179,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The clamp is correct and applied at both call sites (findPaginatedForOwnersLastName(requestedPage) and addPaginationModel(requestedPage)), but it adds a fresh rule to a controller the catalog says holds none \u2014 Math.max(page, FIRST_PAGE) is pure logic testable without booting the framework, so it belongs below the web layer with a unit test. `requestedPage` misnames the value: page=0 was requested, 1 is effective. The two-line comment narrates what the code says. Tests use behavior names correctly, but are near-identical copies that the parameterized-test convention covers, stub via the mock framework, and call `new Owner()` directly instead of a factory, leaving an unexplained second element in the PageImpl. PRD adds acceptance criteria but the REQ-OWNERSPAGEPARAM-001 anchor has no defining prose and breaks the REQ-OWN-nnn naming.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page for the query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAskedForThePageBeforeIt"
+          },
+          {
+            "condition": "Page below 1 yields currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAskedForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page above 1 passes through unchanged to query and model",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The lowest page the owner listing accepts",
+            "why_false": "The listing accepts lower values such as 0 and -7 and treats them as page 1."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(anyString(), any(Pageable.class)): tests named ShowTheFirstPage never check which page was queried",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): tests use only page=1, 0 and -7; always returning page 1 would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page beside FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "page=0 and page=-7 tests have identical setup and assertions and exercise the same clamp",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "The listing of matched owners is asked for one page at a time. A page asked for below the first is treated",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "then the first page is listed and the error page is not shown",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The lowest page the owner listing accepts; page numbers are one-based.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix clamps at the web boundary with a named FIRST_PAGE constant and a single requestedPage passed to both findPaginatedForOwnersLastName and addPaginationModel, so the query and the rendered currentPage cannot diverge; that is request normalization rather than a new business rule, so the Web controller row is not clearly breached, though a lower seam would have been cleaner. Tests are BDD-named and assert the observable outcome (status, view, currentPage=1), but they violate several stated principles: `new Owner()` is a direct production constructor with no factory, `page=0`/`page=-7` are Tier-3 mystery literals, the two methods are near-duplicates that the parameterized-test convention covers, and Mockito stubbing is reached for by default. The PRD gains done-when entries, but `REQ-OWNERSPAGEPARAM-001` departs from the `REQ-OWN-00N` vocabulary and a stray blank line is left behind.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page 0 is treated as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAskedForThePageBeforeIt"
+          },
+          {
+            "condition": "Negative page values are treated as page 1",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAskedForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Pagination model receives the corrected page as currentPage",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAskedForThePageBeforeIt"
+          },
+          {
+            "condition": "Repository is queried for exactly the first page after correction",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page values above 1 pass through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "The lowest page the owner listing accepts; page numbers are one-based.",
+            "why_false": "The listing accepts lower values too and treats them as the first page."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page; no assertion shows the first page was queried",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "@RequestParam(defaultValue = \"1\") int page beside FIRST_PAGE = 1",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "int requestedPage = Math.max(page, FIRST_PAGE); the name says requested, but it holds the corrected page",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "get(\"/owners?page=-7\") repeats the page=0 test with identical setup and assertions",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The lowest page the owner listing accepts\" versus \"a page below the first is treated as the first page\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "A page asked for below the first is treated as the first page: the listing is shown rather than the error page",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "when the listing is asked for a page several below the first",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The clamp is minimal and correctly applied to both the query and addPaginationModel, with a named FIRST_PAGE constant, but it adds a rule the patch itself records as REQ-OWNERSPAGEPARAM-001 in prd.md directly to OwnerController.processFindForm \u2014 pure logic that could sit below the web layer and be unit-tested, which the catalog's Web controller row and the pyramid guidance both push against. Tests are behavior-named and phase-structured, yet they call the production constructor `new Owner()` instead of an anonymous factory, leave `page=-7` as a mystery literal, and duplicate a single scenario that the stated parameterized-test convention covers. The PRD gains done-when clauses, but the new anchor's requirement marker never appears in the prose paragraph and the ID departs from the REQ-OWN-00N scheme.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 (zero) is raised to the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAskedForThePageBeforeIt"
+          },
+          {
+            "condition": "Page several below 1 (negative) is raised to the first page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAskedForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page above 1 passes through Math.max unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "The query receives the clamped page, not the raw one",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAskedForThePageBeforeIt"
+          },
+          {
+            "condition": "Pagination model currentPage receives the clamped page",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAskedForThePageBeforeIt"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "The lowest page the owner listing accepts",
+            "why_false": "The listing now accepts lower values too and treats them as the first page."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): new tests request only page=0 and page=-7; none shows a page above 1 stays unchanged",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") in the same class still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "A page asked for below the first is treated as the first page: the listing is shown rather than the error page",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The lowest page the owner listing accepts; page numbers are one-based.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.5,
+      "test_quality": 1.25
     }
   },
   "run": "2026-08-14-owners-page-param-r3",

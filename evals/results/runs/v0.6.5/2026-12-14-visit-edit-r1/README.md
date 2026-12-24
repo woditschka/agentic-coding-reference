@@ -64,28 +64,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1) | 3 (±1) | 3.75 (±0) | 4 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.44. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.65. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 3 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> The change fits the existing structure. It adds  Pet.getVisit(Integer)  and reaches the visit through owner and pet. It extracts  rejectNonFutureDate  so the existing rule is shared rather than copied, and adds no new controller rule. The  visit  binder admits only date and description, and the owner is bound with  binding = false . One weakness:  loadPetWithVisit  uses an optional  visitId  path variable to decide between booking and correction, which is implicit coupling. The tests use  the...Should...  names, unit tests in  PetTests , and  SOME_ / ANY_  constants. However,  aVisitWithId(int)  and  aPetWithId(int)  are named defaults that take parameters.  then(owners).should().save(owner)  restates the outcome. The tampering test asserts no status. The documentation is thorough: a new ADR, the old ADR's status, the NG-5 row, REQ-VIS-003, system-design rows, and the glossary are all updated.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController: the date rule stays in the controller and now governs a second use case
+> - **design-fit · boundaries 2** — processVisitCorrectionForm(... @Valid Visit visit ...) binds request input directly onto the stored visit returned by pet.getVisit(visitId), before validation
+> - **test-quality · gaps 2** — if (visit.getDate() != null && ...): no test submits an empty date on correction; setAllowedFields("date", "description") is also unproven
+> - **maintainability · surprise 1** — loadPetWithVisit: "a booking gets a new visit attached to the pet, a visit correction gets the pet's existing visit"
+> - **maintainability · test-weight 1** — thePetShouldResolveNoVisitForAnIdentityItDoesNotHold is proven again by theVisitCorrectionShouldRefuseAVisitBelongingToAnotherPet
+> - **doc-fit · noise 1** — "It replaces values on the same visit" recurs in the ADR options and decision, PRD Visits, system-design invariants and the glossary
+> - **doc-writing · clear 1** — A visit the named owner and pet do not reach is refused, as booking refuses a foreign pet.
+> - **doc-writing · exact 1** — Simplest readable form: linear scan over the loaded collections, as  Owner  resolves a pet
+> - **doc-writing · right-level 1** — rejecting non-future dates on both through one shared check
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.5 · test-quality 4 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> The visit is resolved through the aggregate path: owner.getPet, then the new Pet.getVisit, which is a small public seam on the entity. The date rule moves into the shared rejectNonFutureDate, so the controller gains no new business rule. Using binding=false on the owner and setAllowedFields("date","description") on the visit tightens binding. One weak point is that loadPetWithVisit now branches on an optional visitId, so the method mixes booking and correction. The tests use BDD names (theVisitCorrectionShouldRefuseADateOfTodayNamingTheDate), are phase-structured, and include a framework-free PetTests unit test. Gaps: helper factories that take parameters (aVisitWithId), duplicated across two classes; save interaction assertions that add little; and no test for a nonexistent visit. The ADR, the PRD's NG-5 row, the Done-when criteria, the system-design contracts, the ubiquitous-language entry and the ADR index are all updated consistently.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now deciding the correction path too
+> - **design-fit · model 1** — processVisitCorrectionForm: the binder changes the loaded Visit directly, then this.owners.save(owner); no correction operation on the aggregate
+> - **design-fit · boundaries 1** — public Optional\<Visit> getVisit(Integer id), whose only production caller is VisitController in the same package
+> - **test-quality · gaps 1** — dataBinder.setAllowedFields("date", "description"): no test submits another visit field; a correction without a date is also untested
+> - **maintainability · surprise 1** — loadPetWithVisit: if (visitId == null) return attachNewVisit(pet); one loader both attaches and resolves, explained by its comment
+> - **maintainability · test-weight 1** — thePetShouldResolveNoVisitForAnIdentityItDoesNotHold is proven again by theVisitCorrectionShouldRefuseAVisitBelongingToAnotherPet
+> - **doc-fit · noise 1** — "on the same visit" stands in the ADR's options, decision and consequences, and again in the glossary entry
+> - **doc-writing · clear 1** — A visit the named owner and pet do not reach is refused, as booking refuses a foreign pet.
+> - **doc-writing · concise 1** — "unrecorded, treated as bounded" repeats the sentence introducing the table: "written as unrecorded and treated as bounded"
+> - **doc-writing · right-level 1** — Simplest readable form: linear scan over the loaded collections, as  Owner  resolves a pet
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.5 · test-quality 3 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> The design fits the project.  Pet.getVisit(Integer)  follows how  Owner  resolves a pet, so lookup stays on the aggregate.  rejectNonFutureDate  moves the existing date rule into one place; it adds no new controller rule.  binding = false  on owner and the  setAllowedFields("date","description")  allowlist close the mass-assignment path. One weakness:  loadPetWithVisit  now branches on a nullable  visitId , so one model method serves two flows. Tests have BDD names, four-phase layout and derived whole-object expectations ( usingRecursiveComparison ), and  PetTests  is a framework-free unit test. They lose points because  aPetWithId(int)  and  aVisitWithId(int)  are parameterized helpers,  then(owners).should().save(owner)  restates the redirect outcome, and the view-name literal is still hardcoded in tests. Docs are thorough: a new ADR, the old ADR's status, the index, the PRD NG-5 row, criteria and open question, system-design contracts, and the glossary are all updated.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now also applied to visit correction
+> - **design-fit · model 1** — return pet.getVisit(visitId): the correction has no named operation on Owner, unlike owner.addVisit(petId, visit)
+> - **design-fit · boundaries 2** — processVisitCorrectionForm(... @Valid Visit visit ...) binds the request onto the loaded visit before validation; public Pet.getVisit has only a same-package caller
+> - **test-quality · gaps 2** — visit.getDate() != null && ... : no test submits a correction without a date; setAllowedFields("date", "description") is also unproven
+> - **maintainability · surprise 1** — loadPetWithVisit: if (visitId == null) return attachNewVisit(pet); one loader either creates or resolves, explained only by its comment
+> - **maintainability · test-weight 1** — thePetShouldResolveNoVisitForAnIdentityItDoesNotHold and theVisitCorrectionShouldRefuseAVisitBelongingToAnotherPet catch the same lookup mistake
+> - **doc-fit · contradiction 1** — "A correction must carry a date later than today" versus if (visit.getDate() != null && ...)
+> - **doc-fit · noise 1** — "changes it in place, and attaches no new Visit" repeats the PRD prose, its criterion, the ADR and the glossary
+> - **doc-writing · clear 1** — "The owner also decided that the owner's record gains no entry point": product owner and pet owner share one word
+> - **doc-writing · concise 1** — "Simplest readable form: linear scan over the loaded collections" repeats "in-memory scan of the pets and of one pet's visits"
+> - **doc-writing · right-level 1** — "rejecting non-future dates on both through one shared check" puts implementation detail in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

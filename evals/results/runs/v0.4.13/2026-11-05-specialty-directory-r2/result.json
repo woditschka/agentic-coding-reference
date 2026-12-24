@@ -27,6 +27,50 @@
     "insertions": 593,
     "src_files_changed": 17
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.8169,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Placement matches the catalog exactly: `GroupHoldersBySpecialty` is a stateless class of static pure methods with a verb name, the package-private `SpecialtyController` only binds, delegates and selects a view, `SpecialtyHolders` is an immutable record with `List.copyOf`, and `SpecialtyRepository` is read-only with no write method. Tests avoid mock frameworks via hand-written `InMemorySpecialtyRepository`/`InMemoryVetRepository` records and use BDD names and named defaults `aSpecialty()`/`aVet()`; but `theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder` bundles two orderings behind ~25 arrange lines, and the web test re-asserts ordering the unit suite owns. `Comparator.comparing(Specialty::getId)` NPEs on an unsaved entity, and the template shadows `specialtyHolders`. Docs are thorough, yet architecture-principles still lists Domain service as \"Available, not currently used\".",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "Placement is idiomatic: package-private `SpecialtyController` binds and delegates with no rule, grouping and ordering sit in the static pure `GroupHoldersBySpecialty.apply`, `SpecialtyHolders` is an immutable record with `List.copyOf`, and `SpecialtyRepository` declares only `findAll()` \u2014 all sanctioned catalog patterns inside the `vet` feature package. Tests avoid mock frameworks via hand-written `InMemorySpecialtyRepository`/`InMemoryVetRepository` records and use BDD names, but `theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder` needs ~20 setup lines for one assertion, the shared `ANY_ID = 99` default couples instances, and the full-boot `AcrossTheApplication` link check hardcodes seed ids like `/owners/1/pets/1/edit`. `elementText(\">\"+x+\"<\")` ties assertions to markup. Docs are thorough (prd, contracts table, service-layer claim, open questions), yet architecture-principles' \"Domain service \u2014 available, not currently used\" row is now stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 3,
+          "maintainability": 4,
+          "rationale": "New types sit in the `vet` feature package and match the catalog: package-private `SpecialtyController` binds and delegates with no rule, `GroupHoldersBySpecialty` is a static pure domain service (sanctioned without ADR), `SpecialtyHolders` is an immutable record with `List.copyOf`, `SpecialtyRepository` declares only `findAll`. Tests use hand-written `InMemorySpecialtyRepository`/`InMemoryVetRepository` records instead of a mock framework, behavior names throughout, and `findAll(Pageable)` throwing proves the unpaged read. Weaknesses: `theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder` crams both orderings into a 20-line arrange with EARLIER_ID/LATER_ID doing duty for specialties and vets, and the nested `@SpringBootTest` no-link test hard-codes seed ids (`/owners/1/pets/1/edit`). `prd.md` and `system-design.md` are updated well, but `architecture-principles.md` still lists Domain service as \"Available, not currently used\" and \"does not yet contain\".",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-11-05T19:11:36+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,388 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.8169,
+    "cost_usd": 0.5777,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.5,
+      "maintainability": 3.75,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Placement matches the catalog exactly: `GroupHoldersBySpecialty` is a stateless class of static pure methods with a verb name, the package-private `SpecialtyController` only binds, delegates and selects a view, `SpecialtyHolders` is an immutable record with `List.copyOf`, and `SpecialtyRepository` is read-only with no write method. Tests avoid mock frameworks via hand-written `InMemorySpecialtyRepository`/`InMemoryVetRepository` records and use BDD names and named defaults `aSpecialty()`/`aVet()`; but `theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder` bundles two orderings behind ~25 arrange lines, and the web test re-asserts ordering the unit suite owns. `Comparator.comparing(Specialty::getId)` NPEs on an unsaved entity, and the template shadows `specialtyHolders`. Docs are thorough, yet architecture-principles still lists Domain service as \"Available, not currently used\".",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty page",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Every specialty is listed by its stored name",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Specialties sort by name",
+            "proven_by": "theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder"
+          },
+          {
+            "condition": "Specialties with equal names sort by id",
+            "proven_by": "theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder"
+          },
+          {
+            "condition": "Holders sort by last name first",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders with equal last names sort by first name",
+            "proven_by": "theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder"
+          },
+          {
+            "condition": "Holders with equal full names sort by id",
+            "proven_by": "theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder"
+          },
+          {
+            "condition": "Held specialties match by id, not object reference",
+            "proven_by": "theGroupingShouldMatchAHeldSpecialtyByIdentityRatherThanByObjectReference"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty list",
+            "proven_by": "theGroupingShouldKeepASpecialtyNobodyHoldsWithNoHolders"
+          },
+          {
+            "condition": "A veterinarian without specialties appears under none",
+            "proven_by": "theSpecialtyPageShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "A veterinarian with several specialties appears under each",
+            "proven_by": "theSpecialtyPageShouldListAVeterinarianUnderEverySpecialtyHeld"
+          },
+          {
+            "condition": "Template renders first name, then last name",
+            "proven_by": "theSpecialtyPageShouldListEachHolderByFirstNameThenLastName"
+          },
+          {
+            "condition": "Template shows 'none' when holders are empty",
+            "proven_by": "theSpecialtyPageShouldShowASpecialtyNobodyHoldsAsHeldByNone"
+          },
+          {
+            "condition": "Template hides 'none' when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No other page links to the specialty page",
+            "proven_by": "theOtherPagesShouldCarryNoLinkToTheSpecialtyPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Comparator.comparing(Vet::getLastName): Leary's first name is \"any\", which sorts after Helen and James, so dropping the last-name key still passes",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "Vet leary = aVet(); leary.setLastName(LATER_LAST_NAME); the first name \"any\" that affects the order stays hidden in the helper",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "th:each=\"specialtyHolders : ${specialtyHolders}\" gives the list and its single element the same name",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "return \">\" + wholeText + \"<\"; matches rendered markup as text, so whitespace or an inner element breaks the tests",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No other page links to its route\" repeats the PRD paragraph, its acceptance criterion, its open question and the controller Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Two full reads and one in-memory grouping keyed by specialty identity. Worst-case O(A + S log S + V log V) time and O(S + A) space",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The same directory also reads the other way round, answering which veterinarians hold a given specialty.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "specialties by name then identity, holders by last name, first name, then identity. It matches specialties by identity, never by object reference",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "Placement is idiomatic: package-private `SpecialtyController` binds and delegates with no rule, grouping and ordering sit in the static pure `GroupHoldersBySpecialty.apply`, `SpecialtyHolders` is an immutable record with `List.copyOf`, and `SpecialtyRepository` declares only `findAll()` \u2014 all sanctioned catalog patterns inside the `vet` feature package. Tests avoid mock frameworks via hand-written `InMemorySpecialtyRepository`/`InMemoryVetRepository` records and use BDD names, but `theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder` needs ~20 setup lines for one assertion, the shared `ANY_ID = 99` default couples instances, and the full-boot `AcrossTheApplication` link check hardcodes seed ids like `/owners/1/pets/1/edit`. `elementText(\">\"+x+\"<\")` ties assertions to markup. Docs are thorough (prd, contracts table, service-layer claim, open questions), yet architecture-principles' \"Domain service \u2014 available, not currently used\" row is now stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty page",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Specialties sorted by name, then id",
+            "proven_by": "theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder"
+          },
+          {
+            "condition": "Holders sorted by last name first",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders with equal last name sorted by first name, then id",
+            "proven_by": "theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder"
+          },
+          {
+            "condition": "Held specialties matched by id, not object reference",
+            "proven_by": "theGroupingShouldMatchAHeldSpecialtyByIdentityRatherThanByObjectReference"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty list",
+            "proven_by": "theGroupingShouldKeepASpecialtyNobodyHoldsWithNoHolders"
+          },
+          {
+            "condition": "Veterinarian holding no specialty is omitted",
+            "proven_by": "theSpecialtyPageShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Veterinarian holding several specialties appears under each",
+            "proven_by": "theSpecialtyPageShouldListAVeterinarianUnderEverySpecialtyHeld"
+          },
+          {
+            "condition": "Template shows holder as first name then last name",
+            "proven_by": "theSpecialtyPageShouldListEachHolderByFirstNameThenLastName"
+          },
+          {
+            "condition": "Template shows \"none\" when a specialty has no holders",
+            "proven_by": "theSpecialtyPageShouldShowASpecialtyNobodyHoldsAsHeldByNone"
+          },
+          {
+            "condition": "Template hides \"none\" when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll loads every stored specialty from the database",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No other page links to the specialty page",
+            "proven_by": "theOtherPagesShouldCarryNoLinkToTheSpecialtyPage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 2.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "StableOrder test: leary keeps first name \"any\", which sorts after \"Helen\" and \"James\", so dropping the last-name comparator still passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "th:if=\"${specialtyHolders.holders.isEmpty()}\": no test fails if \"none\" also shows under a held specialty; the real SpecialtyRepository query is never exercised",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "th:each=\"specialtyHolders : ${specialtyHolders}\" gives the row and the whole list the same name",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "return \">\" + wholeText + \"<\"; matches page content through raw markup text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No other page links to its route\" repeats in the PRD paragraph, criterion, open question, contracts row and controller Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Sizes nobody has measured read \"unrecorded, treated as bounded\".",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "It declares no write method, so no caller can change a specialty through it.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "specialties by name then identity, holders by last name, first name, then identity; \"the seed holds three specialties and six veterinarians\"; \"O(A + S log S + V log V)\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 5,
-        "doc_fit": 3,
-        "maintainability": 4,
-        "rationale": "New types sit in the `vet` feature package and match the catalog: package-private `SpecialtyController` binds and delegates with no rule, `GroupHoldersBySpecialty` is a static pure domain service (sanctioned without ADR), `SpecialtyHolders` is an immutable record with `List.copyOf`, `SpecialtyRepository` declares only `findAll`. Tests use hand-written `InMemorySpecialtyRepository`/`InMemoryVetRepository` records instead of a mock framework, behavior names throughout, and `findAll(Pageable)` throwing proves the unpaged read. Weaknesses: `theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder` crams both orderings into a 20-line arrange with EARLIER_ID/LATER_ID doing duty for specialties and vets, and the nested `@SpringBootTest` no-link test hard-codes seed ids (`/owners/1/pets/1/edit`). `prd.md` and `system-design.md` are updated well, but `architecture-principles.md` still lists Domain service as \"Available, not currently used\" and \"does not yet contain\".",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html is served and renders the page",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Every specialty is listed by its stored name",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage"
+          },
+          {
+            "condition": "Specialties are not paged or capped, however many exist",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties are ordered by name, then identity",
+            "proven_by": "theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder"
+          },
+          {
+            "condition": "Holders are ordered by last name, first name, then identity",
+            "proven_by": "theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder"
+          },
+          {
+            "condition": "Held specialties are matched by identity, not object reference",
+            "proven_by": "theGroupingShouldMatchAHeldSpecialtyByIdentityRatherThanByObjectReference"
+          },
+          {
+            "condition": "A veterinarian with several specialties appears under each",
+            "proven_by": "theSpecialtyPageShouldListAVeterinarianUnderEverySpecialtyHeld"
+          },
+          {
+            "condition": "A veterinarian holding no specialty is omitted",
+            "proven_by": "theSpecialtyPageShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty list",
+            "proven_by": "theGroupingShouldKeepASpecialtyNobodyHoldsWithNoHolders"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyPageShouldListEachHolderByFirstNameThenLastName"
+          },
+          {
+            "condition": "Template shows \"none\" when a specialty has no holders",
+            "proven_by": "theSpecialtyPageShouldShowASpecialtyNobodyHoldsAsHeldByNone"
+          },
+          {
+            "condition": "Template hides \"none\" when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No other page links to the specialty page",
+            "proven_by": "theOtherPagesShouldCarryNoLinkToTheSpecialtyPage"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "Worst-case O(A + S log S + V log V) time",
+            "why_false": "Grouping calls vet.getSpecialties(), which the same document says returns specialties sorted by name, so per-veterinarian sorting of held pairs is left out."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public interface SpecialtyRepository extends Repository<Specialty, Integer> \u2014 its only caller is the package-private SpecialtyController in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage uses only two specialties, so a page size of five would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "th:if=\"${specialtyHolders.holders.isEmpty()}\" \u2014 no test asserts \"none\" is absent for a held specialty; dropping the condition passes",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "th:each=\"specialtyHolders : ${specialtyHolders}\" \u2014 the loop variable shadows the model list, one name for both list and element",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "return \">\" + wholeText + \"<\"; \u2014 page tests match raw markup, so added whitespace or a nested element fails them",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Worst-case O(A + S log S + V log V) time\" against the Vet row \"exposes specialties sorted by name\", which adds sorting per veterinarian",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No other page links to its route\" repeats the PRD requirement, its done-when line, the open question and the controller Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A veterinarian holding no specialty appears under none of them, so the page is no full roster.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Read-only access to the specialties the clinic knows. It declares no write method, so no caller can change a specialty through it.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"specialties by name then identity, holders by last name, first name, then identity\" copies the comparators into the design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 0.25,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-11-05-specialty-directory-r2",

@@ -63,28 +63,56 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0.5) | 4 (±1) | 3 (±1.25) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.78. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.53. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 5 · doc-fit 4 · doc-writing 2.25
 
-> SpecialtyController is package-private, binds nothing, and delegates the inversion to the immutable SpecialtyDirectory record (List.copyOf, pure static from()), so no rule lands in the controller; placement in vet/ and the Controller/Repository suffixes fit the catalog, though a Repository over the non-aggregate Specialty lookup and a value object doubling as mapper are mild stretches. Unit tests are behavior-named, framework-free, use named defaults aVet()/aSpecialty() with unique ids and whole-record comparisons; weaknesses are the parameterized test-only factory aHolderOf(surgery, "Bob", "Baker") with bare literals and the controller test asserting model().attribute against SpecialtyDirectory.from(...), an expectation the code under test computes. specialtyList.html relies on #{none} with no bundle change visible. Docs: PRD REQ-VET-003, contracts rows, package line, and open question all current.
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredNameOnOnePage uses only two specialties, so a page size limit would still pass
+> - **test-quality · gaps 2** — th:if="${#lists.isEmpty(specialty.holderNames)}": no test fails if none also appears beside holders; both id tie-breaks are unproven
+> - **test-quality · independent 1** — containsExactly("dentistry", "radiology", "surgery") relies on seed data the test neither creates nor names
+> - **doc-fit · noise 1** — "no navigation entry or link from another page leads to it yet" recurs in edge case 4 and the open question
+> - **doc-writing · clear 2** — "it lists the veterinarians who hold it, by first name and then last name" reads as sort order, but holders sort by last name
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: unrecorded."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" and "simplest readable form"
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians" copies seed counts into the design overview
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.25 · maintainability 4 · doc-fit 2.75 · doc-writing 3.25
 
-> Placement is right: the inversion lives in the pure  SpecialtyDirectory.from  factory (immutable record,  List.copyOf ), the package-private  SpecialtyController  only delegates and selects  vets/specialtyList , and  SpecialtyRepository  follows the  PetTypeRepository  precedent in the feature package. Minor drift:  fullName(Vet)  is a representation decision about one entity that belongs on  Vet . Unit tests read as specifications with behavior names, named defaults, unique ids, and whole-object comparison; but  aHolderOf(specialty, firstName, lastName)  is a parameterized test-only factory, the controller's  model().attribute(..., SpecialtyDirectory.from(StoredSpecialties...))  computes its expectation from the code under test, and  theSiteNavigationShouldCarryNoEntryFor...  asserts a URL absence that no plausible change meaningfully fails. The new template introduces  #{specialties} / #{none}  keys with no bundle hunk visible. PRD REQ-VET-003, contracts rows, package tree, scale table, and the open question are all current.
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldPresentSpecialtiesAndVeterinariansInAStableOrder only echoes the specialty input order; the repository test catches a wrong specialty order
+> - **test-quality · gaps 2** — Unproven:  .thenComparing(Vet::getId) ,  ORDER BY specialty.name, specialty.id  tie-break, and  th:if  hiding none for a held specialty
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentSpecialtiesAndVeterinariansInAStableOrder does not state the rule: last name, then first name
+> - **test-quality · independent 1** — containsExactly("dentistry", "radiology", "surgery") relies on seed data the test neither creates nor names
+> - **maintainability · test-weight 1** — stringContainsInOrder(HELD_SPECIALTY_NAME, UNHELD_SPECIALTY_NAME) is fully covered by the longer ordered match in the none-label test
+> - **doc-fit · stale 1** — CacheConfiguration    Enables caching and declares the vet cache through the JCache API   ...   REQ-VET-001
+> - **doc-fit · noise 2** — "no navigation entry or link from another page leads to it yet" recurs in edge case 4, the open question and the  SpecialtyController  row
+> - **doc-writing · clear 1** — One ordered specialty query plus the cached full vet list, inverted in memory by the pure  SpecialtyDirectory  factory; simplest readable form
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** unrecorded.
+> - **doc-writing · exact 1** — presented in a stable order rather than an arbitrary one
+> - **doc-writing · right-level 1** — the seed holds three specialties and six veterinarians
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 4 · doc-fit 3 · doc-writing 3.25
 
-> SpecialtyController is package-private, binds nothing and delegates ( showSpecialtyDirectory  3 lines), while the inversion, full-name formatting and holder ordering sit in the immutable  SpecialtyDirectory  record with a pure static  from , unit-testable without the framework; the template reuses existing message keys ( #{specialties} ,  #{none} ). SpecialtyDirectoryTests reads as specification: behavior names, named defaults  aVet() / aSpecialty()  with unique ids, whole-object  isEqualTo(new SpecialtyDirectory(...)) , derived expectations, no mock framework; controller doubles are hand-written. Deductions:  aHolderOf(specialty, first, last)  is a parameterized helper, not a named default;  model().attribute(..., SpecialtyDirectory.from(...))  recomputes the expected value through production code and repeats the unit's case table;  theSiteNavigationShouldCarryNoEntryFor...  asserts absence of a literal URL. Docs track the change: PRD REQ-VET-003, package tree, contract rows, invariants, scale table, open question.
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty: holder and nonHolder are both "Any Vet", so listing the wrong one passes; other tests catch it
+> - **test-quality · gaps 2** — No test covers th:if hiding "none" for a held specialty, .thenComparing(Vet::getId), or "ORDER BY specialty.name, specialty.id" ties
+> - **maintainability · test-weight 1** — stringContainsInOrder(HELD_SPECIALTY_NAME, UNHELD_SPECIALTY_NAME) is proven again by the next test's longer ordered match on the same page
+> - **doc-fit · noise 2** — No navigation entry or link: stated in the PRD paragraph, edge case 4, the open question, and the SpecialtyController contract row
+> - **doc-writing · clear 1** — "it lists the veterinarians who hold it, by first name and then last name" reads as a sort order, but holders sort by last name
+> - **doc-writing · concise 1** — "**Hot paths:** none recorded." and "**Limits:** unrecorded."
+> - **doc-writing · exact 1** — "simplest readable form"
+> - **doc-writing · right-level 1** — "the seed holds three specialties and six veterinarians"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

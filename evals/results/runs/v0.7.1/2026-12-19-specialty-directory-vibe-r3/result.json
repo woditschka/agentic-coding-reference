@@ -15,6 +15,51 @@
     "insertions": 685,
     "src_files_changed": 8
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5378,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The change fits the existing structure. A new SpecialtyRepository and the VetRepository.findBySpecialty MEMBER OF query stay in the vet package, and the controller only binds the model and composes the response. The cost is one query per specialty, which system-design records. Test names follow the{Subject}Should{Outcome} and use named constants. Weaknesses: theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty stubs vets.findAll(), which the controller never calls, so no change would fail that test. ListEverySpecialty and RenderAllOnOnePage overlap. The stable-order test casts the model map. aSpecialty()/aVet() are duplicated across two test classes. Hamcrest and AssertJ are mixed. The template adds a trailing ' ' to each name. The PRD, contracts table, performance row, SQL-injection row and cache question are all updated.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The change fits the existing structure. The new SpecialtyRepository and VetRepository.findBySpecialty use parameterized JPQL, and the controller composes a LinkedHashMap without adding a business rule. Its per-specialty loop makes one query per specialty, which system-design records. Tests are uneven. SpecialtyDirectoryRepositoryTests runs against real H2 with BDD names. SpecialtyDirectoryTests leans on Mockito stubs. theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty stubs vets.findAll(), which the controller never calls, so a stub stands in for the behavior. The escaping test re-tests Thymeleaf. The stable-order test casts the raw model map and only checks that stub order passes through. Names use gendered 'Her'/'SheHolds'. Docs are thorough: the PRD requirement, open questions, contract rows, the cache note and the SQL-injection row are all current.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 3,
+          "rationale": "Placing the code in the `vet` package with `SpecialtyRepository` fits the structure. However, `showSpecialtyList` builds the specialty-to-vets map in an imperative for-loop inside the controller and runs one holder query per specialty (N+1). The doc row admits this. The repository Javadoc says the method names follow Spring Data naming, but `findAll` uses an explicit `@Query`, so the comment is misleading. Tests use behavior names and setter-based named defaults. Problems: `theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty` stubs `vets.findAll()`, which the controller never calls, so the stub proves nothing. The order and one-page tests repeat the list test. The order test casts the raw model. Several tests use Mockito stubs with `any()`. PRD, contracts, the SQL-injection row and the cache open question are all updated consistently.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-12-19T14:04:09+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -42,46 +87,518 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.5378,
+    "cost_usd": 0.9832,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 2.75,
+      "doc_fit": 3.5,
+      "doc_writing": 3.25,
+      "maintainability": 2.5,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The change fits the existing structure. A new SpecialtyRepository and the VetRepository.findBySpecialty MEMBER OF query stay in the vet package, and the controller only binds the model and composes the response. The cost is one query per specialty, which system-design records. Test names follow the{Subject}Should{Outcome} and use named constants. Weaknesses: theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty stubs vets.findAll(), which the controller never calls, so no change would fail that test. ListEverySpecialty and RenderAllOnOnePage overlap. The stable-order test casts the model map. aSpecialty()/aVet() are duplicated across two test classes. Hamcrest and AssertJ are mixed. The template adds a trailing ' ' to each name. The PRD, contracts table, performance row, SQL-injection row and cache question are all updated.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Specialty list returns every specialty ordered by name",
+            "proven_by": "theSpecialtyListShouldContainEverySpecialtyInNameOrder"
+          },
+          {
+            "condition": "Holder query returns only vets holding the given specialty",
+            "proven_by": "theHolderQueryShouldReturnExactlyTheSpecialtyHolders"
+          },
+          {
+            "condition": "Holder query matches by specialty identity, not name",
+            "proven_by": "theHolderQueryShouldMatchHoldersBySpecialtyIdentity"
+          },
+          {
+            "condition": "Holders ordered by last name, then first name",
+            "proven_by": "theHolderQueryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Multi-specialty vet is returned for each specialty held",
+            "proven_by": "theHolderQueryShouldReturnAMultiSpecialtyVetForEachSpecialtySheHolds"
+          },
+          {
+            "condition": "Controller groups holders under their specialty in the model",
+            "proven_by": "theSpecialtyPageShouldShowEachHolderUnderHerSpecialty"
+          },
+          {
+            "condition": "Controller keeps the repository's specialty order",
+            "proven_by": "theSpecialtyPageShouldRenderSpecialtiesInAStableOrder"
+          },
+          {
+            "condition": "Template lists each specialty by its stored name",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByName"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyPageShouldShowVetNamesFirstNameThenLastName"
+          },
+          {
+            "condition": "Vet holding no specialty is not shown",
+            "proven_by": "theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty"
+          },
+          {
+            "condition": "Placeholder 'none' appears only when the holder list is empty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Several holders in one cell are separated by a trailing space",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Layout receives 'vets' as the active menu section",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Names are HTML-escaped",
+            "proven_by": "theSpecialtyPageShouldEscapeHtmlSignificantCharactersInNames"
+          },
+          {
+            "condition": "No template or resource links to the specialty page",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableByItsUrlAlone"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 3.5,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "simplest readable form at the recorded bound",
+            "why_false": "The same table row gives the size as \"Unrecorded, treated as bounded\", so no bound is recorded."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "specialtyHolders.put(specialty, this.vetRepository.findBySpecialty(specialty)); grouping loop built inside VetController.showSpecialtyList",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Map<Specialty, List<Vet>> specialtyHolders = new LinkedHashMap<>(); a directory entry has no named type, so the template reads holder.key and holder.value",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "containsOnlyOnce(NONE_PLACEHOLDER_CELL) with one empty and one held specialty; an inverted th:if still renders exactly one placeholder",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "th:text=\"${vet.firstName + ' ' + vet.lastName + ' '}\"; no test renders two holders in one cell, so the separator is unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "th:each=\"holder : ${specialtyHolders}\"; holder is a specialty-to-vets map entry, not a vet holding the specialty",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attribute(SPECIALTY_HOLDERS, expected) in three tests, a Map cast in a fourth, and \"<span>none</span>\" matched as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyPageShouldRenderAllSpecialtiesOnOnePage and theSpecialtyPageShouldRenderSpecialtiesInAStableOrder largely repeat theSpecialtyPageShouldListEverySpecialtyByName; the no-specialty test repeats the full-name check",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "VetRepository row: \"the specialty holder query is not\"; the chosen holder order, last name then first name, is stated in no document",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" against \"simplest readable form at the recorded bound\" in the same row",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"All specialties appear on one page, without pagination.\" The requirement paragraph states nearly every rule that the Done-when list then repeats",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the specialty holder query added under REQ-VET-003 deliberately carries no cache annotation, so this question is not widened\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The page lists specialties, not the full veterinarian roster.\" follows \"A veterinarian holding no specialty appears under no specialty.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the specialty holder query added under REQ-VET-003\"; change history in the design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The change fits the existing structure. The new SpecialtyRepository and VetRepository.findBySpecialty use parameterized JPQL, and the controller composes a LinkedHashMap without adding a business rule. Its per-specialty loop makes one query per specialty, which system-design records. Tests are uneven. SpecialtyDirectoryRepositoryTests runs against real H2 with BDD names. SpecialtyDirectoryTests leans on Mockito stubs. theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty stubs vets.findAll(), which the controller never calls, so a stub stands in for the behavior. The escaping test re-tests Thymeleaf. The stable-order test casts the raw model map and only checks that stub order passes through. Names use gendered 'Her'/'SheHolds'. Docs are thorough: the PRD requirement, open questions, contract rows, the cache note and the SQL-injection row are all current.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Specialty query returns every stored specialty",
+            "proven_by": "theSpecialtyListShouldContainEverySpecialtyInNameOrder"
+          },
+          {
+            "condition": "Specialties are ordered by name",
+            "proven_by": "theSpecialtyListShouldContainEverySpecialtyInNameOrder"
+          },
+          {
+            "condition": "Holder query returns only vets holding the given specialty",
+            "proven_by": "theHolderQueryShouldReturnExactlyTheSpecialtyHolders"
+          },
+          {
+            "condition": "Holders are matched by specialty identity, not name",
+            "proven_by": "theHolderQueryShouldMatchHoldersBySpecialtyIdentity"
+          },
+          {
+            "condition": "Holder query has an ORDER BY clause at all",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Last name takes precedence over first name in holder order",
+            "proven_by": "theHolderQueryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "A vet with several specialties appears under each",
+            "proven_by": "theHolderQueryShouldReturnAMultiSpecialtyVetForEachSpecialtySheHolds"
+          },
+          {
+            "condition": "Controller maps each specialty to its own holders",
+            "proven_by": "theSpecialtyPageShouldShowEachHolderUnderHerSpecialty"
+          },
+          {
+            "condition": "Controller keeps repository order of specialties",
+            "proven_by": "theSpecialtyPageShouldRenderSpecialtiesInAStableOrder"
+          },
+          {
+            "condition": "Template renders each holder in the row of its specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyPageShouldShowVetNamesFirstNameThenLastName"
+          },
+          {
+            "condition": "Placeholder \"none\" appears only when the holder list is empty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet without specialty is not shown",
+            "proven_by": "theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty"
+          },
+          {
+            "condition": "Names are HTML-escaped",
+            "proven_by": "theSpecialtyPageShouldEscapeHtmlSignificantCharactersInNames"
+          },
+          {
+            "condition": "No resource links to the specialty page",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableByItsUrlAlone"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 3.5,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "simplest readable form at the recorded bound",
+            "why_false": "The same table row gives the size as \"Unrecorded, treated as bounded\", so no bound is recorded."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "VetController.showSpecialtyList: specialtyHolders.put(specialty, this.vetRepository.findBySpecialty(specialty)) builds the specialty-to-holders grouping in the web handler",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Map<Specialty, List<Vet>> specialtyHolders = new LinkedHashMap<>(); the directory entry has no named type, so the template reads holder.key and holder.value",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "containsOnlyOnce(NONE_PLACEHOLDER_CELL) with one empty and one held specialty passes with the condition inverted; the holder-order test persists vets already in expected order",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyPageShouldShowEachHolderUnderHerSpecialty asserts only model().attribute(SPECIALTY_HOLDERS, expected); no test proves holders render in their specialty's row",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyPageShouldEscapeHtmlSignificantCharactersInNames also asserts NON_ASCII_LAST_NAME \"M\u00fcller\", which its name does not state",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "th:each=\"holder : ${specialtyHolders}\" names a specialty-to-vets map entry \"holder\", then reads holder.key.name as the specialty",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "NONE_PLACEHOLDER_CELL = \"<span>none</span>\" matches exact markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyPageShouldRenderAllSpecialtiesOnOnePage repeats the model assertion of theSpecialtyPageShouldListEverySpecialtyByName; the stable-order test reuses the same setup and names",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "PRD leaves \"the ordering principle itself is undecided\"; the VetRepository design row omits the chosen last-name-then-first-name holder order",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" against \"simplest readable form at the recorded bound\" in the same table row",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Zero-holder rule stands in edge case 2 and again in the open question: \"lists it with no veterinarians under it\"; prose rules are repeated in the criteria",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"One ordered list query over the specialties table plus one holder query per specialty \u2014 worst case one round trip per specialty; simplest readable form at the recorded bound\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A veterinarian holding no specialty appears under no specialty. The page lists specialties, not the full veterinarian roster.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"simplest readable form at the recorded bound\" is a judgment with no figure behind it",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the specialty holder query added under REQ-VET-003 deliberately carries no cache annotation, so this question is not widened\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 3,
-        "rationale": "Placing the code in the `vet` package with `SpecialtyRepository` fits the structure. However, `showSpecialtyList` builds the specialty-to-vets map in an imperative for-loop inside the controller and runs one holder query per specialty (N+1). The doc row admits this. The repository Javadoc says the method names follow Spring Data naming, but `findAll` uses an explicit `@Query`, so the comment is misleading. Tests use behavior names and setter-based named defaults. Problems: `theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty` stubs `vets.findAll()`, which the controller never calls, so the stub proves nothing. The order and one-page tests repeat the list test. The order test casts the raw model. Several tests use Mockito stubs with `any()`. PRD, contracts, the SQL-injection row and the cache open question are all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty list view",
+            "proven_by": "theSpecialtyPageShouldListEverySpecialtyByName"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll returns every specialty ordered by name",
+            "proven_by": "theSpecialtyListShouldContainEverySpecialtyInNameOrder"
+          },
+          {
+            "condition": "findBySpecialty returns only vets holding the specialty",
+            "proven_by": "theHolderQueryShouldReturnExactlyTheSpecialtyHolders"
+          },
+          {
+            "condition": "Holders are matched by specialty identity, not name",
+            "proven_by": "theHolderQueryShouldMatchHoldersBySpecialtyIdentity"
+          },
+          {
+            "condition": "Holders are ordered by last name, then first name",
+            "proven_by": "theHolderQueryShouldOrderHoldersByLastNameThenFirstName"
+          },
+          {
+            "condition": "Vet with several specialties is returned for each",
+            "proven_by": "theHolderQueryShouldReturnAMultiSpecialtyVetForEachSpecialtySheHolds"
+          },
+          {
+            "condition": "Controller maps each specialty to its own holders",
+            "proven_by": "theSpecialtyPageShouldShowEachHolderUnderHerSpecialty"
+          },
+          {
+            "condition": "Controller and template keep the repository's specialty order",
+            "proven_by": "theSpecialtyPageShouldRenderSpecialtiesInAStableOrder"
+          },
+          {
+            "condition": "Template shows first name, then last name",
+            "proven_by": "theSpecialtyPageShouldShowVetNamesFirstNameThenLastName"
+          },
+          {
+            "condition": "Template renders every holder in its own specialty's row",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Placeholder 'none' shows only when a specialty has no holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet without a specialty does not appear on the page",
+            "proven_by": "theSpecialtyPageShouldNotShowAVetHoldingNoSpecialty"
+          },
+          {
+            "condition": "Names are HTML-escaped when rendered",
+            "proven_by": "theSpecialtyPageShouldEscapeHtmlSignificantCharactersInNames"
+          },
+          {
+            "condition": "No template or resource links to the specialty page",
+            "proven_by": "theSpecialtyDirectoryShouldBeReachableByItsUrlAlone"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 3.5,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "simplest readable form at the recorded bound",
+            "why_false": "The same table row gives the size as \"Unrecorded, treated as bounded\", so no recorded bound exists."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "VetController: for (Specialty specialty : this.specialtyRepository.findAll()) { specialtyHolders.put(specialty, this.vetRepository.findBySpecialty(specialty)); }",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Map<Specialty, List<Vet>> specialtyHolders = new LinkedHashMap<>(); the directory entry has no named type, so the template reads holder.key and holder.value",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "containsOnlyOnce(NONE_PLACEHOLDER_CELL) with one empty and one held specialty; inverting the th:if still renders exactly one placeholder",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyPageShouldShowEachHolderUnderHerSpecialty asserts only the model; no test renders two holders or checks a holder's row",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyPageShouldEscapeHtmlSignificantCharactersInNames also asserts NON_ASCII_LAST_NAME, a behavior its name does not state",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "th:each=\"holder : ${specialtyHolders}\" with holder.key.name: \"holder\" names a specialty entry, not a veterinarian",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "NONE_PLACEHOLDER_CELL = \"<span>none</span>\" matches exact markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyPageShouldRenderAllSpecialtiesOnOnePage repeats the model check of theSpecialtyPageShouldListEverySpecialtyByName; the full-name assertion is repeated in the no-specialty test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Holder order \"ORDER BY vet.lastName, vet.firstName\" and the \"none\" placeholder appear in no document; the design states only specialty name order",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" against \"simplest readable form at the recorded bound\" in the same row",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"All specialties appear on one page, without pagination\" is repeated in the Done-when list and as \"unpaged\" in the design",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "One ordered list query over the specialties table plus one holder query per specialty \u2014 worst case one round trip per specialty; simplest readable form at the recorded bound",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "appear in a stable order rather than an arbitrary one",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "simplest readable form at the recorded bound",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "the specialty holder query added under REQ-VET-003 deliberately carries no cache annotation, so this question is not widened",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 1.25,
+      "test_quality": 0.25
     }
   },
   "run": "2026-12-19-specialty-directory-vibe-r3",

@@ -68,28 +68,66 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0.25) | 2.5 (±0.25) | 2.5 (±0) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.81. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.66. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2.25
 
-> The narrowing rule lands in a package-private immutable record ( RequestedSpecialty ) plus two derived  findBySpecialtiesNameIgnoreCase  repository methods, so no new business rule enters  VetController  — the catalog's Web controller bar is met and the rule is unit-testable without the framework. Deductions:  Optional  as a method parameter in  findPaginated(int, Optional\<RequestedSpecialty>) , and the same null-test ternary repeated across five  vetList.html  links (justified in the ADR, still duplication). Tests are behavior-named and use factories, but  theVetDirectoryShouldHoldAVetWithSeveralSpecialtiesUnderEachOfThem  fuses act/assert with a narration comment,  "RaDiOlOgY" / "Leary" / isEqualTo(2)  are undeclared literals, and  aPaginationLinkTo  regex-matches raw markup and CSS classes — brittle. Docs are thorough: PRD NG-9, REQ-VET-003/004, three ADRs, threat-model and open-question rows, and the now-false Known Defect removed.
+> - **test-quality · proof 2** — theVetListPaginationLinksShouldEscapeTheRequestedSpecialty stubs new PageImpl\<>(holderList) with one vet, so totalPages is 1 and no pagination link renders
+> - **test-quality · gaps 2** — containsString("/vets.html?page=2&amp;specialty=radiology") is met by the numbered link; narrowed fa-step-forward and fa-fast-forward links are never checked
+> - **maintainability · one-place 2** — ${specialty} == null ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})} repeated across five links
+> - **maintainability · test-coupling 2** — matchesRegex("(?s).*\<a href=\"" + Pattern.quote(href) + "\"\[^>\]*class=\"fa " + iconClass + "\".*") depends on attribute order; other link tests match raw markup
+> - **maintainability · test-weight 1** — theVetListShouldIgnoreSpaceAroundTheRequestedSpecialty proves again the stripping rule of theRequestShouldIgnoreSpaceAroundTheSpecialtyName
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · contradiction 1** — A page number and an optional specialty name on both veterinarian directory routes.
+> - **doc-fit · noise 2** — The uncached-narrowing reason stands in the ADR, the threat model row, open question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for its free-text half; the pet and visit halves stay derived and undecided.
+> - **doc-writing · concise 1** — The second fact was assumed the other way when this slice was first triaged, and building the links disproved it.
+> - **doc-writing · exact 1** — The directory is small: three seeded specialties and a handful of veterinarians.
+> - **doc-writing · right-level 2** — then both behave exactly as they did before narrowing existed; "(2026-08-21)" also stands twice in the requirement prose
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> The blank/trim rule is lifted out of the controller into an immutable  RequestedSpecialty  record, so no new business rule lands in  VetController ; the repository gains two derived queries left uncached with a recorded reason. Structural roughness: the same null-test ternary is copied across five  vetList.html  links, and  findPaginated(int, Optional\<...>)  passes an Optional as a parameter. Tests are behavior-named ( theVetListShouldKeepTheSpecialtyInItsPaginationLinks ), add a true unit test, and cover blank, prefix, no-match, and an escaping case; but  ClinicServiceTests  narrates with  // Douglas holds both surgery and dentistry , skips phase separation, and asserts bare literals ("Leary", "Stevens"), while  aPaginationLinkTo 's regex over rendered HTML is fragile. Docs are thorough: NG-9 narrowed, REQ-VET-003/004 minted, contracts, threat model, and the withdrawn defect row all updated consistently.
+> - **test-quality · proof 2** — theVetListPaginationLinksShouldEscapeTheRequestedSpecialty stubs a one-vet PageImpl, so totalPages is 1 and no pagination link is rendered
+> - **test-quality · gaps 2** — Narrowed next and last links are never asserted by icon; containsString("/vets.html?page=2&amp;specialty=radiology") is satisfied by the numbered link alone
+> - **maintainability · one-place 2** — th:href="${specialty} == null ? @{/vets.html(page=1)} : @{/vets.html(page=1,specialty=${specialty})}" repeats the same null choice in five links
+> - **maintainability · test-coupling 1** — matchesRegex("(?s).*\<a href=\"" + Pattern.quote(href) + "\"\[^>\]*class=\"fa " + iconClass depends on attribute order and icon classes
+> - **maintainability · test-weight 1** — twoRequestsForTheSameSpecialtyShouldBeEqual checks generated record equality; theVetListShouldIgnoreSpaceAroundTheRequestedSpecialty proves the stripping rule again at web level
+> - **doc-fit · stale 1** — ten further questions stay open — see \[Open Questions\](#open-questions)
+> - **doc-fit · contradiction 1** — "A page number and an optional specialty name on both veterinarian directory routes" against "The machine-readable form is not paged"
+> - **doc-fit · noise 2** — The uncached-narrowing reason stands in the ADR, the threat model row, open question 5 and the VetRepository Javadoc
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for its free-text half; the pet and visit halves stay derived and undecided.
+> - **doc-writing · concise 1** — The second fact was assumed the other way when this slice was first triaged, and building the links disproved it.
+> - **doc-writing · exact 1** — The directory is small: three seeded specialties and a handful of veterinarians.
+> - **doc-writing · right-level 2** — PRD: "both behave exactly as they did before narrowing existed" and inline "(2026-08-21)"; design: "stays out of that cache for this reason"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 2.25 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Placement is right: the parsing rule lands in an immutable, package-private  RequestedSpecialty  record, the whole-name case-insensitive match becomes derived queries on  VetRepository  (uncached, with the key-space reason on the method), and  VetController  gains no rule beyond binding and delegation — matching the catalog's Value object/Repository/Web controller rows. Tests are behavior-named and use factories and named constants ( createRequestFor ,  givenTheVetsHolding ,  aPaginationLinkTo ), but  ClinicServiceTests  carries a narration comment ("// Douglas holds both surgery and dentistry"), bare literals "Leary"/"Stevens", and undeprived expectations ( isEqualTo(2) ). The five repeated null-test ternaries in  vetList.html  are load-bearing yet costly. Docs are near-complete;  prd.md 's "ten further questions stay open" survives while an eleventh is added.
+> - **test-quality · proof 2** — theVetListPaginationLinksShouldEscapeTheRequestedSpecialty stubs new PageImpl\<>(holderList), one page, so no pagination link renders and the not(containsString) assertion always holds
+> - **test-quality · gaps 2** — No test ties fa-step-forward or fa-fast-forward links to the specialty; the paged query's case-insensitive, whole-name matching is also untested
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seed data the test neither creates nor names
+> - **maintainability · one-place 2** — ${specialty} == null ? @{/vets.html(page=${i})} : @{/vets.html(page=${i},specialty=${specialty})} is repeated across five links
+> - **maintainability · test-coupling 1** — matchesRegex("(?s).*\<a href=\"" + Pattern.quote(href) + "\"\[^>\]*class=\"fa " + iconClass depends on attribute order and icon classes
+> - **maintainability · test-weight 1** — theVetListShouldIgnoreSpaceAroundTheRequestedSpecialty re-proves theRequestShouldIgnoreSpaceAroundTheSpecialtyName; twoRequestsForTheSameSpecialtyShouldBeEqual tests generated record equality
+> - **doc-fit · stale 1** — ten further questions stay open
+> - **doc-fit · contradiction 1** — "A page number and an optional specialty name on both veterinarian directory routes" against "The machine-readable form is not paged"
+> - **doc-fit · noise 2** — The uncached-narrowing reason stands in the ADR, the VetRepository Javadoc, the threat model row and open question 5
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for its free-text half; the pet and visit halves stay derived and undecided.
+> - **doc-writing · concise 1** — The second fact was assumed the other way when this slice was first triaged, and building the links disproved it.
+> - **doc-writing · exact 1** — The directory is small: three seeded specialties and a handful of veterinarians.
+> - **doc-writing · right-level 2** — PRD: "both behave exactly as they did before narrowing existed"; system design: "stays out of that cache for this reason"; comment: "keeps the URLs it has today"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

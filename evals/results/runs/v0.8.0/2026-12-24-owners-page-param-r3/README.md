@@ -39,28 +39,37 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 3.75 (±0) | 5 (±0) | 4 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.33. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> page = Math.max(page, 1)  sits at the top of  processFindForm , exactly where the Web controller row places parameter normalization, so query and navigation both use the corrected value. Tests are behavior-named, parameterized over 0, -1 and the integer minimum, and use argument-matching stubs that prove which page was requested. Weaknesses: new tests add Mockito stubs rather than a hand-written double,  givenOwnersOnSeveralPages  mixes stubbing with returned data,  /owners?page=0  stays a bare literal in three tests, and the navigation test asserts raw href strings coupled to markup. The page-two stub setup largely duplicates the helper. Reassigning the parameter with an explanatory comment is slightly rough. Docs add REQ-OWN-005 with acceptance bullets and update the  OwnerController  contract row; no visible stale claim survives.
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/owners?page=2\" title=\"Next\"")) depends on attribute order, beside the currentPage model assertion
+> - **maintainability · test-weight 1** — theSearchShouldOpenTheOnlyMatchForAPageNumberBelowOne and theSearchShouldReportNoOwnerFoundForAPageNumberBelowOne catch the same missing Math.max as the listing test
+> - **doc-writing · concise 1** — The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 5
 
-> page = Math.max(page, 1)  at the top of  processFindForm  normalizes the request parameter in the controller, exactly where the Web controller row places it, so query and navigation agree. Tests are behavior-named, phase-separated and parameterized over 0, -1 and the minimum integer;  firstPage()  matches the pageable argument, so stubs prove which page was requested. Weaknesses: new Mockito stubs and an  argThat  helper extend a recorded gap, bare literals remain ( /owners?page=0 ,  "/owners?page=2" ), href string matching is brittle, and the only-match and no-match tests largely repeat the same normalization. Reassigning a parameter plus an explanatory comment is slightly rough. Docs move together: REQ-OWN-005 gains prose, anchor and acceptance bullets in prd.md, and the  OwnerController  row in system-design.md is updated; no stale claim is visible.
+> - **maintainability · test-coupling 1** — containsString("href=\"/owners?page=2\" title=\"Next\"") matches attribute order and spacing as text, beside the available currentPage value
+> - **maintainability · test-weight 1** — theSearchShouldOpenTheOnlyMatchForAPageNumberBelowOne and theSearchShouldReportNoOwnerFoundForAPageNumberBelowOne catch the same missing Math.max as the listing test
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> page = Math.max(page, 1)  at the top of  processFindForm  normalizes the parameter in the web controller, which the catalog explicitly calls binding, and covers both query and navigation. Tests are behavior-named, phase-separated and data-driven ( 0 ,  -1 ,  -2147483648 ), and the argument-specific  firstPage()  matcher proves which page was requested. Weaknesses: new Mockito stubs where a hand-written double is preferred, bare literals ( "/owners?page=0" ,  currentPage  1), brittle href string checks, and duplicated stubbing in the page-two test beside  givenOwnersOnSeveralPages() . Reassigning a parameter and an explanatory comment are slightly rough, and the  argThat  helpers returning  Pageable  hide matcher semantics. Docs add REQ-OWN-005 with acceptance bullets and update the  OwnerController  row; no stale claim is visible.
+> - **maintainability · test-coupling 1** — content().string(containsString("href=\"/owners?page=2\" title=\"Next\"")) depends on attribute order and exact markup
+> - **maintainability · test-weight 1** — theSearchShouldOpenTheOnlyMatchForAPageNumberBelowOne and theSearchShouldReportNoOwnerFoundForAPageNumberBelowOne catch the same missing clamp as the listing test
+> - **doc-writing · exact 1** — then the first page of owners is listed normally instead of an error page
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

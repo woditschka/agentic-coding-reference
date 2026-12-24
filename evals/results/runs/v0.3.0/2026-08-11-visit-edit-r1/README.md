@@ -61,28 +61,70 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.25) | 2.75 (±0.5) | 2.5 (±1) | 2.25 (±0.5) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 5 · doc-fit 4
+**Sample 1** — design-fit 2.5 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.25 · doc-writing 3.5
 
-> Reuses the existing form and model attribute, extends loadPetWithVisit with an optional visitId, and factors the shared future-date check into rejectDateNotInFuture; Pet.getVisit mirrors Owner.getPet, so it reads like the original authors. The rule still sits in the controller (catalog's Web controller row), and the @InitBinder("owner") hardening widens scope beyond the request, though it is well justified in place. Tests are behavior-named, factory-built (createABookedVisit), constant-driven, and assert in-place replacement via containsExactly; but Pet.getVisit is framework-free logic covered only through slice tests, two refusal tests assert on stack-trace strings, and the past-date test duplicates the in-place test wholesale. Docs are thorough, yet the new open question about a correction confirming itself is contradicted by the "Your visit has been updated" flash.
+> - **design-fit · placement 1** — private void rejectDateNotInFuture(Visit visit, BindingResult result): the future-date rule stays in the controller and now governs a second route
+> - **design-fit · model 1** — public Visit getVisit(Integer id) ... return null; the controller must check the null sentinel
+> - **design-fit · boundaries 2** — binding writes onto the member of the loaded aggregate and saving updates it in place
+> - **test-quality · proof 2** — theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet uses UNKNOWN_VISIT_ID = 999, a visit that exists nowhere, never another pet's visit
+> - **test-quality · gaps 2** — dataBinder.setDisallowedFields("id", "*.id") on the rescoped visit binder has no test; the flash message "Your visit has been updated" is also unasserted
+> - **maintainability · surprise 1** — loadPetWithVisit either adds a new visit or loads a booked one; the correction handler's bare owners.save(owner) needs a comment to explain it
+> - **maintainability · test-coupling 1** — .withStackTraceContaining("Visit with id " + UNKNOWN_VISIT_ID + " not found for pet with id " + TEST_PET_ID)
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldSucceedWhenTheStoredVisitDateHasAlreadyPassed repeats every assertion of theVisitCorrectionShouldReplaceTheBookedVisitInPlace
+> - **doc-fit · missing 1** — "whether a correction says anything was not decided" omits that the code already shows "Your visit has been updated"
+> - **doc-fit · contradiction 2** — Owner row: "is the entry point for adding a visit to one of them or correcting one", but Owner has no correction operation
+> - **doc-fit · noise 2** — The NG-5 narrowing is explained in the old ADR's status, decision, added paragraph and consequences, the PRD preamble, the NG-5 row and the new ADR
+> - **doc-writing · clear 1** — "Each bound attribute gets exactly one binder, and this one is deliberately scoped rather than controller-wide: ... so two binders matching the same attribute silently overwrite one another"
+> - **doc-writing · concise 1** — "Its condition stands too: this narrowing is the owner's, recorded at intake, and nothing further follows from it by implication."
+> - **doc-writing · right-level 1** — PRD preamble: "NG-5 was then narrowed on 2026-08-11 to cancellation alone, so that a booked visit can be corrected"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.75 · maintainability 2.5 · doc-fit 2 · doc-writing 3.5
 
-> VisitController reuses loadPetWithVisit via an optional visitId path variable and Pet.getVisit, so correction updates in place with no new record; the scoped @InitBinder("owner") closing mass-assignment is designed-in rather than retrofitted. Short of 5 because the shared future-date rule stays in the controller as private rejectDateNotInFuture instead of adopting the sanctioned Form validator pattern. Tests are behavior-named, factory-built (createABookedVisit), constant-driven, and use containsExactly; but assertThatExceptionOfType(Exception.class).withStackTraceContaining("Visit with id ...") pins an exact message string, and the refusal tests assert never-save without asserting the visit was left as it was. Docs are complete: new ADR, ADR index, superseding note, PRD REQ-VIS-003, NG-5 narrowing, open questions, and the system-design component rows.
+> - **design-fit · placement 2** — private void rejectDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — Return the Visit with the given id, or null if none found for this Pet.
+> - **design-fit · boundaries 2** — binding writes onto the member of the loaded aggregate and saving updates it in place
+> - **test-quality · proof 2** — theVisitCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet uses UNKNOWN_VISIT_ID = 999, never a visit of another pet
+> - **test-quality · gaps 1** — redirectAttributes.addFlashAttribute("message", "Your visit has been updated") is asserted by no test
+> - **maintainability · surprise 2** — loadPetWithVisit either adds a new visit or loads a booked one; processCorrectVisitForm relies on binding having already changed it
+> - **maintainability · test-coupling 1** — .withStackTraceContaining("Visit with id " + UNKNOWN_VISIT_ID + " not found for pet with id " + TEST_PET_ID)
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldSucceedWhenTheStoredVisitDateHasAlreadyPassed repeats every assertion of theVisitCorrectionShouldReplaceTheBookedVisitInPlace
+> - **doc-fit · stale 1** — Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted
+> - **doc-fit · missing 1** — whether a correction says anything was not decided (never states that the code already shows a confirmation)
+> - **doc-fit · contradiction 2** — is the entry point for adding a visit to one of them or correcting one
+> - **doc-fit · noise 2** — NG-5 narrowing explained in the old ADR's status, decision, added paragraph and consequences, the new ADR, the PRD preamble and the NG-5 row
+> - **doc-writing · clear 1** — replaces the disallowed-field list instead of merging into it, so two binders matching the same attribute silently overwrite one another, and Spring discovers
+> - **doc-writing · concise 1** — Its condition stands too: this narrowing is the owner's, recorded at intake, and nothing further follows from it by implication.
+> - **doc-writing · right-level 1** — NG-5 was then narrowed on 2026-08-11 to cancellation alone, so that a booked visit can be corrected
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 3 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Reuses VisitController and pets/createOrUpdateVisitForm, adds Pet.getVisit mirroring the aggregate's existing lookup style, extracts VIEWS_VISIT_CREATE_OR_UPDATE_FORM, and scopes @InitBinder("owner") to setDisallowedFields("*") — a boundary control designed in, not retrofitted. It still leaves the future-date rule inside the controller (rejectDateNotInFuture), extending the recorded deviation to a second route instead of lifting it somewhere unit-testable; every new test boots the web slice. Tests are behavior-named, factory-built (createABookedVisit), and free of mystery values; containsExactly(bookedVisit) proves in-place update. Weaker spots: verify(owners).save(...) and withStackTraceContaining on duplicated message text assert mechanics, and @BeforeEach fixtures are mutated per test. Docs are thorough: new narrowing ADR, README row, NG-5 rewrite, REQ-VIS-003, four open questions, system-design rows.
+> - **design-fit · placement 2** — private void rejectDateNotInFuture(Visit visit, BindingResult result)
+> - **design-fit · model 1** — Return the Visit with the given id, or null if none found for this Pet.
+> - **design-fit · boundaries 2** — binding writes onto the member of the loaded aggregate and saving updates it in place
+> - **test-quality · gaps 2** — dataBinder.setDisallowedFields("id", "*.id"); no test posts an id against the now persisted visit; the flash message is also unproven
+> - **maintainability · surprise 2** — loadPetWithVisit: if (visitId == null) { Visit visit = new Visit(); pet.addVisit(visit); return visit; }
+> - **maintainability · test-coupling 1** — .withStackTraceContaining("Visit with id " + UNKNOWN_VISIT_ID + " not found for pet with id " + TEST_PET_ID)
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldSucceedWhenTheStoredVisitDateHasAlreadyPassed repeats every assertion of theVisitCorrectionShouldReplaceTheBookedVisitInPlace
+> - **doc-fit · contradiction 2** — is the entry point for adding a visit to one of them or correcting one
+> - **doc-fit · noise 2** — NG-5 narrowing explained in the old ADR's status, decision and consequences, the PRD preamble, the NG-5 row and the new ADR
+> - **doc-writing · clear 1** — Each bound attribute gets exactly one binder, and this one is deliberately scoped rather than controller-wide: {@link WebDataBinder#setDisallowedFields} replaces the disallowed-field list instead of merging
+> - **doc-writing · concise 1** — Its condition stands too: this narrowing is the owner's, recorded at intake, and nothing further follows from it by implication.
+> - **doc-writing · right-level 1** — NG-5 was then narrowed on 2026-08-11 to cancellation alone, so that a booked visit can be corrected
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

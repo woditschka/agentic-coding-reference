@@ -27,6 +27,50 @@
     "insertions": 47,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4665,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 5,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix lands exactly where the catalog puts it: `int currentPage = Math.max(page, FIRST_PAGE)` in OwnerController.processFindForm is parameter normalization, explicitly binding rather than a business rule, so no new controller rule and no duplication; both call sites (findPaginatedForOwnersLastName, addPaginationModel) use the clamped value. The overflow comment earns its place \u2014 Integer.MIN_VALUE would wrap in page-1. Docs move with the code: REQ-OWN-005 in prd.md with a Done-when row, and the OwnerController traceability row updated. The test is behavior-named, parameterized over 0/-1/MIN_VALUE, uses named constants and factories (anOwner, aFirstPageOfMoreOwnersThanFit) with a derived total, no phase comments. Deduction: argThat(pageable -> getPageNumber() == 0) couples to the stub's Pageable when model attribute currentPage already proves the clamp.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The fix clamps at the web boundary (`int currentPage = Math.max(page, FIRST_PAGE)` in OwnerController.processFindForm), which the catalog's Web controller row explicitly calls binding, not a business rule; the named FIRST_PAGE constant and the overflow rationale comment earn their space rather than restating code, and both call sites are switched consistently. The test is behavior-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), parameterized over 0, -1, and Integer.MIN_VALUE, phase-separated without narration, and builds data through `anOwner()` / `aFirstPageOfMoreOwnersThanFit` with derived totals. It loses a point for encoding the expectation inside a Mockito `argThat` stub \u2014 an unmatched page yields a null page and an opaque 500 instead of a clear assertion failure. Docs move in step: REQ-OWN-005 with anchor, done-when clause, and the OwnerController traceability row.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The clamp sits in OwnerController.processFindForm (`int currentPage = Math.max(page, FIRST_PAGE)`), exactly where the catalog places request normalization, with both call sites switched to `currentPage` and no new layer or type; the lone comment earns its place by explaining the Integer.MIN_VALUE overflow the clamp order prevents. Docs move in step: REQ-OWN-005 gains prose, an anchor, and a Done-when row in prd.md, and system-design.md's OwnerController row lists it, leaving no visible stale claim. The test is behavior-named, four-phase, parameterized over PAGE_ZERO/A_NEGATIVE_PAGE/Integer.MIN_VALUE, and asserts the model whole. It loses a point for verifying through a Mockito `argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE_INDEX)` stub, so a regression surfaces as an unstubbed null rather than a clear expectation failure.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-30T17:42:13+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,129 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4665,
+    "cost_usd": 0.3064,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 5,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 4.0,
+      "test_quality": 5.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix lands exactly where the catalog puts it: `int currentPage = Math.max(page, FIRST_PAGE)` in OwnerController.processFindForm is parameter normalization, explicitly binding rather than a business rule, so no new controller rule and no duplication; both call sites (findPaginatedForOwnersLastName, addPaginationModel) use the clamped value. The overflow comment earns its place \u2014 Integer.MIN_VALUE would wrap in page-1. Docs move with the code: REQ-OWN-005 in prd.md with a Done-when row, and the OwnerController traceability row updated. The test is behavior-named, parameterized over 0/-1/MIN_VALUE, uses named constants and factories (anOwner, aFirstPageOfMoreOwnersThanFit) with a derived total, no phase comments. Deduction: argThat(pageable -> getPageNumber() == 0) couples to the stub's Pageable when model attribute currentPage already proves the clamp.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to first page for the owner query",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page value below 1 is shown as currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Integer.MIN_VALUE is clamped before subtraction, so no overflow",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page value of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; beside the unchanged @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The fix clamps at the web boundary (`int currentPage = Math.max(page, FIRST_PAGE)` in OwnerController.processFindForm), which the catalog's Web controller row explicitly calls binding, not a business rule; the named FIRST_PAGE constant and the overflow rationale comment earn their space rather than restating code, and both call sites are switched consistently. The test is behavior-named (`theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage`), parameterized over 0, -1, and Integer.MIN_VALUE, phase-separated without narration, and builds data through `anOwner()` / `aFirstPageOfMoreOwnersThanFit` with derived totals. It loses a point for encoding the expectation inside a Mockito `argThat` stub \u2014 an unmatched page yields a null page and an opaque 500 instead of a clear assertion failure. Docs move in step: REQ-OWN-005 with anchor, done-when clause, and the OwnerController traceability row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page value below 1 is clamped to the first page",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Clamp happens before subtraction, so Integer.MIN_VALUE does not overflow",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Model's currentPage shows the clamped page, not the requested value",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page value above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { PAGE_ZERO, A_NEGATIVE_PAGE, Integer.MIN_VALUE }); no test requests a page above 1, so always using FIRST_PAGE would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The clamp sits in OwnerController.processFindForm (`int currentPage = Math.max(page, FIRST_PAGE)`), exactly where the catalog places request normalization, with both call sites switched to `currentPage` and no new layer or type; the lone comment earns its place by explaining the Integer.MIN_VALUE overflow the clamp order prevents. Docs move in step: REQ-OWN-005 gains prose, an anchor, and a Done-when row in prd.md, and system-design.md's OwnerController row lists it, leaving no visible stale claim. The test is behavior-named, four-phase, parameterized over PAGE_ZERO/A_NEGATIVE_PAGE/Integer.MIN_VALUE, and asserts the model whole. It loses a point for verifying through a Mockito `argThat(pageable -> pageable.getPageNumber() == FIRST_PAGE_INDEX)` stub, so a regression surfaces as an unstubbed null rather than a clear expectation failure.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page for the owner query",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 is shown as page 1 in the listing model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Clamp precedes arithmetic, so Integer.MIN_VALUE does not overflow",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 1.0,
+      "test_quality": 2.0
     }
   },
   "run": "2026-09-30-owners-page-param-r4",

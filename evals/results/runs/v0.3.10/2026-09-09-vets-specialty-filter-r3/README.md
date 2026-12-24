@@ -68,28 +68,71 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±1) | 2.5 (±0) | 2 (±0.25) | 2.75 (±0) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.68. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.67. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.5 · maintainability 2 · doc-fit 2.75 · doc-writing 3.25
 
-> Narrowing lands in the repository as derived reads ( findDistinctBySpecialtiesNameIgnoreCase ), leaving the controller only binding and normalization ( specialtyToNarrowBy  returning null for blank) — the Web controller row is respected and no rule moves upward; the uncached choice is argued in an ADR against the unbounded  vets  cache. Tests replace the Mockito bean with a hand-written  InMemoryVetRepository , use  the{Subject}Should{Outcome}  names, factories ( aVeterinarianHolding ), named data ( SPECIALTY_NEEDING_ENCODING ,  PAGE_AFTER_THE_LAST ), and pin real matching in  ClinicServiceTests ; only  theVetDirectoryPageShouldPageTheFilteredListWithLinksCarryingTheSpecialty  runs two act/assert cycles. Maintainability dips on  vetList.html , where the same  ${narrowed} ? @{...} : @{...}  ternary is copied across five links. Docs move everywhere: NG-9 narrowed, NG-10 added, REQ-VET-003 minted, the Known Defects row removed, threat table extended.
+> - **design-fit · placement 2** — return StringUtils.hasText(requestedSpecialty) ? requestedSpecialty : null; — ADR: "Whether a value narrows at all is decided in the controller."
+> - **design-fit · model 1** — The specialty to narrow the directory by, or {@code null} when it is not narrowed.
+> - **test-quality · proof 1** — assertThat(firstPage.getContent()).hasSize(theFirstPageOfOneMatch.getPageSize()); checks counts, never which veterinarians the page holds
+> - **test-quality · gaps 2** — Only paginationLinkTo(SECOND_PAGE, ...) is asserted from page 1; first and previous links, and next and last individually, could drop the specialty unnoticed
+> - **test-quality · readable 1** — theVetDirectoryPageShouldMatchASpecialtyNameCarryingSurroundingSpacesAsWritten says "ShouldMatch" but asserts List.of(); the JSON twin does the same
+> - **maintainability · one-place 2** — "${narrowed} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" is repeated in five pagination links
+> - **maintainability · test-coupling 2** — return "/vets.html?page=" + page + "&amp;specialty=" + percentEncoded(specialty); plus "Mirrors the page size" PAGE_SIZE = 5
+> - **maintainability · test-weight 2** — Case and partial-name rules proven in ClinicServiceTests are repeated for both surfaces against a double using equalsIgnoreCase
+> - **doc-fit · contradiction 1** — "Three rows have since been decided ... For every other row ... is still unknown" disagrees with the newly decided NG-10 row
+> - **doc-fit · noise 2** — The uncached-read explanation stands in the ADR, the VetRepository Javadoc, the contracts row and the threat row; query case folding is repeated likewise
+> - **doc-writing · clear 1** — Narrowing NG-10 later is a recorded owner decision with its own non-goal ADR, per the table's convention.
+> - **doc-writing · concise 1** — Whether surrounding spaces should be removed first is an open question in the PRD, and this decision does not settle it.
+> - **doc-writing · exact 1** — Every character here has to be percent-encoded to survive a URL query string.
+> - **doc-writing · right-level 1** — given no specialty, when either form is requested, then it behaves as it did before this capability.
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 2.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Matching lands in the repository as derived finders ( findDistinctBySpecialtiesNameIgnoreCase ), leaving the controller only binding/normalization — the layer the design doc assigns it;  specialtyToNarrowBy  adds no business rule. Tests follow the BDD school ( theVetDirectoryPageShouldNotMatchAPartialSpecialtyName ), replace the Mockito stub with a hand-written  InMemoryVetRepository , and use factories ( aVeterinarianHolding ) and named data. But that double reimplements the case-folding rule, so the controller's case-insensitivity tests assert the double, not production; the class comment admits this. Shared static  nextId /fixture lists and  PAGE_SIZE = 5  mirroring the controller's private literal are drift risks, as is the five-times-repeated  ${narrowed} ? @{...} : @{...}  ternary in vetList.html. Docs are exhaustive: NG-9 narrowed, NG-10 and REQ-VET-003 minted, the Known Defects row retired, threat rows added.
+> - **design-fit · placement 1** — ADR: "Whether a value narrows at all is decided in the controller"; specialtyToNarrowBy in VetController
+> - **design-fit · model 1** — return StringUtils.hasText(requestedSpecialty) ? requestedSpecialty : null; null then steers findPaginated, findVets and the template
+> - **test-quality · proof 2** — containsString(paginationLinkTo(SECOND_PAGE, RADIOLOGY)) passes if any one of the number, next or last links keeps the specialty
+> - **test-quality · gaps 2** — Paged database read is only called with lowercase RADIOLOGY; first and previous links on a narrowed later page are never asserted
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five pagination links
+> - **maintainability · test-coupling 1** — "Mirrors the page size VetController paginates with" PAGE_SIZE = 5; links matched as "&amp;specialty=" markup text
+> - **maintainability · test-weight 2** — Case and partial-name tests on both surfaces run against InMemoryVetRepository's own equalsIgnoreCase, repeating rules ClinicServiceTests proves
+> - **doc-fit · contradiction 1** — "Three rows have since been decided" and "For every other row ... still unknown", while new row NG-10 is a recorded decision
+> - **doc-fit · noise 2** — The uncached, unbounded-cache explanation stands in the ADR, the VetRepository contract row, the threat table and the repository Javadoc
+> - **doc-writing · clear 1** — "A specialty no veterinarian holds narrows the list to nothing rather than failing, and asking for no specialty leaves both forms as they were"
+> - **doc-writing · concise 1** — "Three facts of the existing code constrain the choice."
+> - **doc-writing · exact 1** — "Every character here has to be percent-encoded to survive a URL query string."
+> - **doc-writing · right-level 1** — "given no specialty, when either form is requested, then it behaves as it did before this capability"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 2 · doc-fit 2.75 · doc-writing 3.25
 
-> Matching lands in derived repository finders (findDistinctBySpecialtiesNameIgnoreCase), leaving the controller only binding/normalization (specialtyToNarrowBy), which system-design assigns to the web layer; naming, the uncached choice, and both ADRs fit the catalog. Tests are renamed to the BDD school, replace the Mockito bean with a hand-written InMemoryVetRepository, and use factories (aVeterinarianHolding, aSpecialty) with named data; deductions for static mutable shared fixtures plus the nextId counter, and for theVetDirectoryPageShouldPageTheFilteredListWithLinksCarryingTheSpecialty performing two act/assert cycles. Maintainability loses a point to vetList.html, where the same narrowed/unnarrowed ternary is copied across five links. Documentation is thorough: NG-9 narrowed, NG-10 added, REQ-VET-003 minted, contracts, security table, and the Known Defects row all updated.
+> - **design-fit · placement 1** — return StringUtils.hasText(requestedSpecialty) ? requestedSpecialty : null; (rule for when a value narrows sits in VetController)
+> - **design-fit · model 1** — return narrowingSpecialty == null ? this.vetRepository.findAll(pageable) (null String stands for 'not narrowed')
+> - **test-quality · proof 1** — assertThat(firstPage.getContent()).hasSize(theFirstPageOfOneMatch.getPageSize()); checks a count, never which vet is returned
+> - **test-quality · gaps 2** — containsString(paginationLinkTo(SECOND_PAGE, RADIOLOGY)) is met by any one link; first, previous, next and last could each drop the specialty
+> - **test-quality · readable 1** — theVetDirectoryPageShouldMatchASpecialtyNameCarryingSurroundingSpacesAsWritten asserts an empty list, so the name suggests a match
+> - **maintainability · one-place 2** — ${narrowed} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five pagination links
+> - **maintainability · surprise 1** — Thymeleaf renders a null parameter as a bare "specialty=", so an unnarrowed directory picks the link without the parameter
+> - **maintainability · test-coupling 1** — Mirrors the page size {@link VetController} paginates with. private static final int PAGE_SIZE = 5;
+> - **maintainability · test-weight 2** — Case, partial-name and padded-name matrices run on both surfaces against InMemoryVetRepository, re-proving rules the double itself implements
+> - **doc-fit · contradiction 1** — Three rows have since been decided... For every other row... still unknown; yet NG-10 is recorded as a decision
+> - **doc-fit · noise 2** — The uncached-because-unbounded explanation stands in the ADR, the VetRepository row, the threat table and the repository Javadoc
+> - **doc-writing · clear 1** — Narrowing NG-10 later is a recorded owner decision with its own non-goal ADR, per the table's convention.
+> - **doc-writing · concise 1** — A request to narrow the veterinarian directory to one specialty lands squarely on that row.
+> - **doc-writing · exact 1** — Every character here has to be percent-encoded to survive a URL query string.
+> - **doc-writing · right-level 1** — given no specialty, when either form is requested, then it behaves as it did before this capability.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

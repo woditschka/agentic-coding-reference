@@ -27,6 +27,50 @@
     "insertions": 59,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4847,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands exactly where the catalog puts it: `int pageToShow = Math.max(page, FIRST_PAGE)` in OwnerController is request normalization, explicitly binding rather than a business rule, and both the query and `addPaginationModel(pageToShow, ...)` read the one normalized value, so no second code path appears. Tests are strong specifications: `theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage` and its search twin are BDD-named, `@ValueSource(ints = { 0, -1 })` covers both boundary shapes, `createAnOwner()` is a counter-backed anonymous factory, and phases are separated by blank lines with no narration. Maintainability slips only on the two-line comment above `Math.max`, which restates self-evident code, and on reusing `FIRST_PAGE` as the offset delta in `page - FIRST_PAGE`. Docs move fully: REQ-OWN-005, done-when rows, edge case 4, the open question, and the OwnerController contract row.",
+          "test_quality": 5
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Normalization sits in OwnerController.processFindForm as `int pageToShow = Math.max(page, FIRST_PAGE)` and feeds both the query and `addPaginationModel`, which the catalog explicitly classes as binding rather than a business rule; `PageRequest.of(page - FIRST_PAGE, ...)` reuses the same constant coherently. Tests are behavior-named (`theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage`), parameterized over 0 and -1, phase-separated without comments, and assert the normalized `currentPage` rather than only status 200. Deductions: `private static int ownerSequence` is shared mutable test state, and the new tests reach for a Mockito stub without the conscious-exception reasoning the policy asks of new tests; the three-line inline comment above `pageToShow` largely restates the code. Docs move fully: REQ-OWN-005, done-when rows, edge case 4, open question, and the updated contract row.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix lands exactly where the catalog puts it: `Math.max(page, FIRST_PAGE)` in `OwnerController.processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and both the query and `addPaginationModel(pageToShow, ...)` read the normalized value, so no second path can drift. Tests are behavior-named (`theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage`), parameterized over 0 and -1, phase-separated, and construct through `createAnOwner()`; against that, `static int ownerSequence` is shared mutable fixture state, and the new tests still stub the repository via the mock framework rather than a hand-written double. The two-line comment above `pageToShow` restates what `Math.max` already says, and `page - FIRST_PAGE` overloads the constant as an index base. Docs move fully: REQ-OWN-005, two done-when rows, edge case 4, the open question, and the `OwnerController` contract row.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-09-17T19:32:17+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,221 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4847,
+    "cost_usd": 0.3472,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 4.0,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands exactly where the catalog puts it: `int pageToShow = Math.max(page, FIRST_PAGE)` in OwnerController is request normalization, explicitly binding rather than a business rule, and both the query and `addPaginationModel(pageToShow, ...)` read the one normalized value, so no second code path appears. Tests are strong specifications: `theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage` and its search twin are BDD-named, `@ValueSource(ints = { 0, -1 })` covers both boundary shapes, `createAnOwner()` is a counter-backed anonymous factory, and phases are separated by blank lines with no narration. Maintainability slips only on the two-line comment above `Math.max`, which restates self-evident code, and on reusing `FIRST_PAGE` as the offset delta in `page - FIRST_PAGE`. Docs move fully: REQ-OWN-005, done-when rows, edge case 4, the open question, and the OwnerController contract row.",
-        "test_quality": 5
+        "conditions": [
+          {
+            "condition": "Page below 1 is normalized to the first page (no error page)",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Pagination model shows the normalized page as currentPage",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Normalization also applies when a last name is searched",
+            "proven_by": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Repository query requests the first page (index 0) for a normalized page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(anyString(), any(Pageable.class)) \u2014 both new tests pass even if the query fetches the second page",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage exercises the same normalization line with the same assertions as the listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A listing asked for at page zero and one asked for at a negative page are treated alike, as the first page.\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"given a search matching more than one owner asked for at a page below the first, when it runs\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"and the query and the pagination model both read the normalized value\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Normalization sits in OwnerController.processFindForm as `int pageToShow = Math.max(page, FIRST_PAGE)` and feeds both the query and `addPaginationModel`, which the catalog explicitly classes as binding rather than a business rule; `PageRequest.of(page - FIRST_PAGE, ...)` reuses the same constant coherently. Tests are behavior-named (`theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage`), parameterized over 0 and -1, phase-separated without comments, and assert the normalized `currentPage` rather than only status 200. Deductions: `private static int ownerSequence` is shared mutable test state, and the new tests reach for a Mockito stub without the conscious-exception reasoning the policy asks of new tests; the three-line inline comment above `pageToShow` largely restates the code. Docs move fully: REQ-OWN-005, done-when rows, edge case 4, open question, and the updated contract row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is normalized to first page in the pagination model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with a last name search is normalized to first page",
+            "proven_by": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Repository query requests the first page (index 0) for pages below 1",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "given(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) returns the first page whichever page is queried",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "private static int ownerSequence; incremented by createAnOwner() across tests",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; copied from OwnerController into OwnerControllerTests",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage repeats the same values, code path and assertions as the listing test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "A listing asked for at page zero and one asked for at a negative page are treated alike, as the first page.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "given a search matching more than one owner asked for at a page below the first, when it runs",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "is treated as asking for the first page, not as a failure: the listing is shown as normal",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix lands exactly where the catalog puts it: `Math.max(page, FIRST_PAGE)` in `OwnerController.processFindForm` is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and both the query and `addPaginationModel(pageToShow, ...)` read the normalized value, so no second path can drift. Tests are behavior-named (`theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage`), parameterized over 0 and -1, phase-separated, and construct through `createAnOwner()`; against that, `static int ownerSequence` is shared mutable fixture state, and the new tests still stub the repository via the mock framework rather than a hand-written double. The two-line comment above `pageToShow` restates what `Math.max` already says, and `page - FIRST_PAGE` overloads the constant as an index base. Docs move fully: REQ-OWN-005, two done-when rows, edge case 4, the open question, and the `OwnerController` contract row.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 for the pagination model",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 no longer makes the repository query throw",
+            "proven_by": "theOwnerListingShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Page below 1 with a last-name search shows the first page",
+            "proven_by": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage"
+          },
+          {
+            "condition": "Repository is asked for zero-based page 0 after normalization",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page above 1 passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(anyString(), any(Pageable.class)) returns the stub for any page; querying the second page would still pass both tests",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "private static int ownerSequence; incremented by createAnOwner() and shared across all tests",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldTreatAPageBelowTheFirstAsTheFirstPage repeats the listing test's values and assertions over the same normalization line",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "A listing asked for at page zero and one asked for at a negative page are treated alike, as the first page.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "given a search matching more than one owner asked for at a page below the first, when it runs",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.25
     }
   },
   "run": "2026-09-17-owners-page-param-r1",

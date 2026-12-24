@@ -63,28 +63,72 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.25) | 2.5 (±0.25) | 2.5 (±1) | 2.5 (±0.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.97. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.62. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> VisitController reuses the existing @ModelAttribute seam (loadPetWithVisit with an optional visitId) and Pet.getVisit mirrors the established Owner.getPet lookup, so the edit route lands at the right layer; the extracted rejectDateThatIsNotInTheFuture removes the copy that a second route would have created, though the new foreign-visit guard adds controller logic the architecture brief's Web-controller row places elsewhere and no deviation is recorded. Tests cover prefill, in-place update, count-unchanged, both refusals, and a real-store integration check that a refused correction writes nothing — but the VisitControllerTests names (processEditVisitFormUpdatesVisitInPlace, initEditVisitFormShowsCurrentVisitDetails) mirror production methods rather than the{Subject}Should{Outcome}, init() constructs Owner/Pet/Visit without factories, and several comments narrate the assertions. Documentation is current throughout: ADR, index, PRD row, contracts, threat model, vocabulary.
+> - **design-fit · placement 1** — private void rejectDateThatIsNotInTheFuture(Visit visit, BindingResult result) in VisitController, now also governing corrections
+> - **design-fit · model 1** — Visit bookedVisit = pet.getVisit(visitId); if (bookedVisit == null) — null sentinel, and no correction operation on the Owner root
+> - **design-fit · boundaries 2** — return bookedVisit; from @ModelAttribute("visit") — "the form binder writes the submitted values onto the loaded visit before validation refuses them"
+> - **test-quality · proof 2** — VISIT_ID_OF_ANOTHER_PET = 99 belongs to no pet in the fixture; a lookup across all the owner's pets would still pass
+> - **test-quality · gaps 2** — visit.getDate() != null — no test submits a correction with a blank date, which skips the rule and proceeds to save
+> - **maintainability · surprise 1** — loadPetWithVisit either adds a new visit or returns the stored one; processEditVisitForm's in-place update is understood only through its comment
+> - **maintainability · test-coupling 1** — verify(this.owners, never()).save(any(Owner.class)); interaction checks on the mocked repository
+> - **maintainability · test-weight 1** — refusedCorrections() repeats the blank-description and today's-date refusals already proven in VisitControllerTests
+> - **doc-fit · contradiction 2** — Owner "is the entry point for adding a visit to one of them or correcting one" — Owner has no such operation in the change
+> - **doc-fit · noise 2** — "the pet's history keeps the same number of visits" stands in the ADR, PRD prose, PRD criterion, glossary and controller comment
+> - **doc-writing · clear 1** — so a lookup that carries none must not match it by their shared absence
+> - **doc-writing · concise 1** — That is the property the narrowing preserves, and the reason cancellation stays out.
+> - **doc-writing · exact 1** — The sample still corrects records forward and destroys nothing
+> - **doc-writing · right-level 1** — One form-backing lookup serves both routes, keyed on whether the address carries a visit identifier
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 3.25
 
-> VisitController reuses the existing @ModelAttribute seam, extracts VIEWS_VISIT_CREATE_OR_UPDATE_FORM and rejectDateThatIsNotInTheFuture rather than copying the rule, and Pet.getVisit mirrors Owner.getPet; the dual-purpose loader branching on visitId presence is a small hidden mode, though documented in system-design.md. Tests cover prefill, in-place update, visit-count invariance, both refusals, and a foreign visitId, plus a real-store integration test proving a refused correction persists nothing — genuinely strong coverage. But the new VisitControllerTests names (initEditVisitFormShowsCurrentVisitDetails, processEditVisitFormUpdatesVisitInPlace) mirror production methods rather than the required the{Subject}Should{Outcome} school, construction stays on raw new Owner()/new Pet()/new Visit() instead of factories, and several comments narrate the assertions. Documentation is complete: ADR, ADR index, NG-5 row, REQ-VISITEDIT-001, threat model, vocabulary.
+> - **design-fit · placement 1** — private void rejectDateThatIsNotInTheFuture(Visit visit, BindingResult result) in VisitController
+> - **design-fit · model 1** — Pet.getVisit: "Return the Visit with the given id, or null if none found for this Pet."
+> - **design-fit · boundaries 2** — processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) binds request input onto the loaded owner and visit, then owners.save(owner)
+> - **test-quality · proof 2** — processEditVisitFormRejectsVisitThatIsNotTheNamedPetsVisit uses VISIT_ID_OF_ANOTHER_PET = 99, but no other pet or visit exists in the fixture
+> - **test-quality · gaps 2** — visit.getDate() != null: no test submits a correction with an empty date, which passes this check and reaches save
+> - **maintainability · surprise 2** — loadPetWithVisit creates or looks up by nullable visitId; edit relies on binding side effect explained by comment "so the bound visit is the pet's existing one"
+> - **maintainability · test-coupling 1** — verify(this.owners, never()).save(any(Owner.class));
+> - **maintainability · test-weight 1** — processEditVisitFormKeepsVisitCountUnchanged repeats the request of processEditVisitFormUpdatesVisitInPlace for one hasSize(1) assertion also made in initEditVisitFormShowsCurrentVisitDetails
+> - **doc-fit · contradiction 2** — "is the entry point for adding a visit to one of them or correcting one", yet Owner has no correction operation and the controller uses pet.getVisit
+> - **doc-fit · noise 2** — "the pet's history keeps the same number of visits" stands in the ADR, PRD prose, PRD criterion, glossary and controller comment
+> - **doc-writing · clear 1** — "a lookup that carries none must not match it by their shared absence"
+> - **doc-writing · concise 1** — "replacing them in place rather than adding a second record ... Correcting a Visit leaves the Pet's number of Visits unchanged."
+> - **doc-writing · exact 1** — "That is the property the narrowing preserves, and the reason cancellation stays out." The quoted owner decision gives no such reason
+> - **doc-writing · right-level 1** — system-design.md: "One form-backing lookup serves both routes, keyed on whether the address carries a visit identifier"
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.25 · doc-writing 3.25
 
-> Reuses the existing @ModelAttribute loader with an optional visitId, so the correction binds the pet's own Visit and adds none — the in-place requirement is met at the right seam, and Pet.getVisit mirrors the existing by-id lookup. The date rule stays in the controller (rejectDateThatIsNotInTheFuture) rather than moving to the sanctioned Form validator, and the dual-purpose loader is implicit. Tests cover every done-when plus the foreign-visit edge, but the new VisitControllerTests methods (processEditVisitFormUpdatesVisitInPlace, initEditVisitFormShowsCurrentVisitDetails) are implementation-named against the the{Subject}Should{Outcome} school, lean on verify(owners, never()).save interaction assertions, and carry narrating comments the principles ask be removed; fixtures use new Pet()/new Visit() directly. Documentation is exhaustive and leaves no visible stale claim.
+> - **design-fit · placement 1** — private void rejectDateThatIsNotInTheFuture(Visit visit, BindingResult result)
+> - **design-fit · model 2** — Visit bookedVisit = pet.getVisit(visitId); if (bookedVisit == null)
+> - **design-fit · boundaries 2** — public String processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, BindingResult result)
+> - **test-quality · proof 2** — VISIT_ID_OF_ANOTHER_PET = 99; no other pet or visit 99 is created, so an owner-wide lookup would still pass
+> - **test-quality · gaps 1** — visit.getDate() != null: no test submits a correction with an empty date
+> - **maintainability · surprise 2** — public Visit loadPetWithVisit(...): adds a new visit or returns the stored one; in-place update is explained only by a comment
+> - **maintainability · test-coupling 1** — verify(this.owners, never()).save(any(Owner.class));
+> - **maintainability · test-weight 1** — processEditVisitFormKeepsVisitCountUnchanged repeats the request of processEditVisitFormUpdatesVisitInPlace for one further assertion
+> - **doc-fit · stale 1** — The date offered by default is the earliest date that would be accepted.
+> - **doc-fit · contradiction 2** — is the entry point for adding a visit to one of them or correcting one
+> - **doc-fit · noise 2** — "the pet's history keeps the same number of visits" stands in the ADR, PRD prose, PRD criterion, glossary and a code comment
+> - **doc-writing · clear 1** — a lookup that carries none must not match it by their shared absence
+> - **doc-writing · concise 1** — whether the owner's record gains a visible way in is an open question, not a decision
+> - **doc-writing · exact 1** — The sample still corrects records forward and destroys nothing
+> - **doc-writing · right-level 1** — One form-backing lookup serves both routes, keyed on whether the address carries a visit identifier
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

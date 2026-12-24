@@ -68,28 +68,58 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 3 (±0) | 3.5 (±0.25) | 2.5 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.72. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 3 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Filtering lands where it belongs: a derived repository query ( findDistinctBySpecialtiesNameIgnoreCase ) with the controller doing only binding/normalization ( narrowingOf ), matching the Web controller row; no new type, no business rule added. Deduction:  vetList.html  hand-concatenates  '&specialty=' + #uris.escapeQueryParam(...)  onto  @{/vets.html(page=...)}  instead of passing the parameter into the link expression, and the JSON path routes through  Pageable.unpaged() . Tests are BDD-named, mock-framework-free, and use the sanctioned MockMvc harness with named constants, but they pick fields apart via  hasProperty  rather than whole-object comparison, build fixtures from concatenated H2-specific SQL ( SYSTEM_RANGE ) rather than factories, and duplicate  PAGE_SIZE , whose comment overstates the coupling. Docs are thorough: ADR, PRD narrowing, REQ-VET-003/004, defect row retired, contracts, threats, open questions.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null;
+> - **test-quality · gaps 2** — ${#uris.escapeQueryParam(specialty)} — link tests use only "radiology"; no value with a space, & or % proves the encoding
+> - **maintainability · one-place 1** — if (narrowedTo == null) return vetRepository.findAll — the same branch stands in findPaginated and findVets
+> - **maintainability · surprise 1** — th:with="narrowing=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''" — hand-built query fragment instead of a link parameter
+> - **maintainability · test-coupling 1** — PAGE_LINK = Pattern.compile("href=\"(/vets\\.html\\?\[^\"\]*)\"") with containsExactly on link order and "&amp;specialty="
+> - **doc-fit · contradiction 2** — "The value enters links only as a Thymeleaf link-expression parameter ... string concatenation do not touch it" versus template '&specialty=' + ... + ${narrowing}
+> - **doc-fit · noise 2** — "The narrowed read is uncached; the vet cache holds unnarrowed reads only" recurs in invariants, contracts row, scale table, limits, threat row and Javadoc
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for veterinarians; the Non-Goals preamble names it decided.
+> - **doc-writing · concise 1** — ADR Decision quotes the owner's words, then restates the narrowing already given in option 3
+> - **doc-writing · right-level 1** — ~~**Known defect.** A second route returns the same list...~~ Resolved 2026-09-29: the owner reinstated the machine-readable form
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.5
 
-> Logic lands in the right layers: a derived  findDistinctBySpecialtiesNameIgnoreCase  on  VetRepository  carries the whole-name case-folded match, while  VetController.narrowingOf  only normalizes a blank parameter — binding, not a business rule, so no new controller rule is added. Deductions: the template threads the parameter by string-concatenating  '&specialty=' + #uris.escapeQueryParam(...)  onto  @{/vets.html(page=...)}  (vetList.html:27) rather than passing it as a link parameter, and the JSON path reuses the paged query via  Pageable.unpaged() . Tests are behavior-named, framework-harness only, tiered constants, derived expectations; but  PAGE_LINK  regex assertions couple to rendered markup and ordering, and fixtures are H2-specific concatenated SQL ( SYSTEM_RANGE ). Docs are complete: ADR, PRD non-goal narrowing, REQ-VET-003/004, retired defect row, contracts, threats, open questions.
+> - **design-fit · model 1** — @return the specialty to narrow to, or {@code null} for the whole list
+> - **test-quality · gaps 2** — ${#uris.escapeQueryParam(specialty)} — link tests use only "radiology", so removing the escaping breaks no test
+> - **maintainability · surprise 1** — th:with="narrowing=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''"
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?\[^\"\]*)\""); private static final int PAGE_SIZE = 5;
+> - **doc-fit · contradiction 2** — The value enters links only as a Thymeleaf link-expression parameter \[...\] Expression preprocessing and string concatenation do not touch it
+> - **doc-fit · noise 2** — "The narrowed read is uncached; the vet cache holds unnarrowed reads only" — in invariants, contracts row, load table, limits, threat table and Javadoc
+> - **doc-writing · clear 1** — NG-9 leaves the open provenance consultation for veterinarians; the Non-Goals preamble names it decided.
+> - **doc-writing · concise 1** — ADR states the narrowing in option 3, again in the owner's quote, and again in the paragraph after it
+> - **doc-writing · right-level 1** — ~~**Known defect.** A second route returns the same list in a machine-readable form.~~ Resolved 2026-09-29
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 3 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.5
 
-> Filtering lands in the right layer: one derived repository query ( findDistinctBySpecialtiesNameIgnoreCase ) plus controller-level binding, with blank-to-null normalization in  narrowingOf  — binding, not a business rule, so no new controller rule. No new types,  PAGE_SIZE  hoisted,  Pageable.unpaged()  reuses one query for the JSON surface. Weak spot is the template:  @{/vets.html(page=${i})} + ${narrowing}  hand-concatenates  '&specialty=' + #uris.escapeQueryParam(...) , which silently depends on  page  always emitting the  ? , and the tests pin that exact  &amp;specialty=  form. Tests are behavior-named, constants tiered ( RADIOLOGY_IN_CAPITALS ,  ALL_SPACES ,  UNHELD_SPECIALTY ), and the blank case derives its expectation by comparing rendered output; but fixtures are string-concatenated H2-specific SQL ( SYSTEM_RANGE ) rather than factories, and  hasProperty  reflection replaces whole-object comparison. Documentation is exhaustive and leaves nothing stale.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty : null; — null means the whole list and is passed through three private methods
+> - **test-quality · gaps 2** — #uris.escapeQueryParam(specialty) — link tests use only "radiology", so removing the encoding for spaces or '&' fails no test
+> - **maintainability · one-place 1** — if (narrowedTo == null) — the choice between whole and narrowed read stands in both findPaginated and findVets
+> - **maintainability · surprise 1** — th:with="narrowing=${specialty != null} ? '&specialty=' + ${#uris.escapeQueryParam(specialty)} : ''" — hand-built query suffix instead of a link parameter, unexplained
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; "stated here so a production change fails visibly"
+> - **doc-fit · contradiction 2** — "Expression preprocessing and string concatenation do not touch it" versus th:href="@{/vets.html(page=${i})} + ${narrowing}"
+> - **doc-fit · noise 2** — "The narrowed read is uncached; the vet cache holds unnarrowed reads only" — repeated in invariants, contracts row, Scale table, Limits, threat table and Javadoc
+> - **doc-writing · clear 1** — "NG-9 leaves the open provenance consultation for veterinarians; the Non-Goals preamble names it decided."
+> - **doc-writing · concise 1** — "No successor, and the ID is not reused... under a fresh requirement,  REQ-VET-004 ; this withdrawal stands."
+> - **doc-writing · right-level 1** — "~~**Known defect.** A second route returns the same list...~~ Resolved 2026-09-29: the owner reinstated" — change history among requirement edge cases
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

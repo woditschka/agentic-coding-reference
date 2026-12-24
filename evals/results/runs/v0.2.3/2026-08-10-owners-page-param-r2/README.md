@@ -38,28 +38,37 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 3 (±0) | 4 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±2) | 4 (±0) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.36. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.27. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix lands at the right seam:  int requestedPage = Math.max(page, FIRST_PAGE)  normalizes once and is threaded to both  findPaginatedForOwnersLastName(requestedPage, lastName)  and  addPaginationModel(requestedPage, ...) , leaving no unclamped use of  page ; the named  FIRST_PAGE  constant avoids a magic literal. It is input normalization rather than a genuine domain rule, so the no-rules-in-controllers bar is arguably respected, though the arch brief's controller-deviation record is not revisited. The comment "the page number arrives unchecked..." restates  Math.max , which the no-narration rule forbids. The test name  theOwnerSearchShouldClampPageBelowOneToFirstPage  is properly behavioral and asserts  currentPage , but  new Owner()  bypasses the factory rule,  tasks  misnames a page of owners, and the internal  owners  repository is stubbed with a mock framework.
+> - **test-quality · gaps 2** — @ValueSource(strings = { "0", "-3" }) — no test in the patch shows a page above 1 is kept by Math.max(page, FIRST_PAGE)
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside @RequestParam(defaultValue = "1"), so the first page is stated twice
+> - **doc-writing · clear 1** — "the page number arrives unchecked; below the first page it shows the first page" — unclear what "it" refers to
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The clamp is correct and minimal, but it sits in processFindForm rather than in findPaginatedForOwnersLastName where PageRequest.of(page - 1, ...) actually breaks, so the normalization is not centralized and is only reachable by booting the web layer — a new rule in a controller the catalog's Web controller row disallows. FIRST_PAGE is a good named constant, yet the comment 'the page number arrives unchecked; below the first page it shows the first page' restates the Math.max line and violates the no-narration rule. The test name theOwnerSearchShouldClampPageBelowOneToFirstPage follows the BDD school and parameterization is apt, but it calls new Owner() instead of a factory, reuses the misleading fixture name 'tasks', stubs the repository with a mock framework, and asserts a bare 1 rather than a named first-page value. No documentation visible in the patch is made stale.
+> - **maintainability · one-place 1** — private static final int FIRST_PAGE = 1; alongside @RequestParam(defaultValue = "1") int page
+> - **doc-writing · clear 1** — // the page number arrives unchecked; below the first page it shows the first page
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5 · doc-writing 4
 
-> The fix is minimal and lands at the web boundary: FIRST_PAGE plus a clamped requestedPage threaded into findPaginatedForOwnersLastName and addPaginationModel, no duplication and no signature churn — though normalizing the page value is a rule the catalog's Web controller row would push lower, and no ADR or design note accompanies it. The added comment ("the page number arrives unchecked; below the first page it shows the first page") restates the Math.max line and is exactly the narration the principles ban. The test is well named (theOwnerSearchShouldClampPageBelowOneToFirstPage), parameterized over 0 and -3, and asserts the currentPage model attribute rather than only status; but it calls new Owner() directly instead of a factory, names its fixture tasks for a Page\<Owner>, and reaches for a mock-framework stub, all against the post-2026-07-31 rules. Nothing documented in the visible evidence is left stale.
+> - **test-quality · gaps 2** — findByLastNameStartingWith(anyString(), any(Pageable.class)) accepts any page; no new test shows which page is queried or that higher pages stay unchanged
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 stands beside the literal @RequestParam(defaultValue = "1")
+> - **doc-writing · clear 1** — the page number arrives unchecked; below the first page it shows the first page
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

@@ -61,28 +61,66 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±1) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.25) | 3.75 (±1.5) | 4 (±0.25) | 2.75 (±0.25) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.35. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 2.25 · test-quality 4 · maintainability 4 · doc-fit 2.75 · doc-writing 2.25
 
-> The controller reuses the existing  @ModelAttribute  loader with an optional  visitId , extracts  VIEWS_VISIT_CREATE_OR_UPDATE_FORM , and shares  rejectDateNotLaterThanToday  — it mirrors PetController's create-or-update shape well. But  findVisit  puts a new path-scoping rule in the controller when  Pet  already has a sibling seam ( Owner#getPet ), and the new handler knowingly extends the mass-assignment class (documented, deferred). Tests are BDD-named, phase-structured, mock-free, and assert persisted state; weaker points: field-by-field assertions in  theVisitCorrectionFormShouldOfferTheStoredDateAndDescription  instead of whole-object comparison, bare literals ("Harold", "Nero") inside  anOwnerWithAVisitOn , and persistent owners written with no registered cleanup, leaking rows into a shared context. Docs are thorough (NG-5 narrowing ADR, REQ-VIS-003, Deferred Risks), yet the  Visit  and  Pet  contract rows still omit REQ-VIS-003 while siblings gained it.
+> - **design-fit · placement 2** — private static void rejectDateNotLaterThanToday(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — private static Visit findVisit(Pet pet, Integer visitId) looks up a child visit in the controller instead of through an operation on Pet
+> - **design-fit · boundaries 2** — processVisitCorrectionForm(@ModelAttribute Owner owner, ... ) then this.owners.save(owner): request parameters bind onto the stored owner graph
+> - **test-quality · gaps 1** — redirectAttributes.addFlashAttribute("message", "Your visit has been updated") is asserted by no test
+> - **maintainability · surprise 1** — loadPetWithVisit both attaches a new visit and returns a stored one; comment needed: "Adding it again would give the pet a second visit."
+> - **doc-fit · stale 1** — Visit    Persisted appointment record against a pet; defaults its date forward on construction   ...   REQ-VIS-001
+> - **doc-fit · noise 2** — "No privilege boundary is crossed" and the binder containment argument stand in both ADR and Deferred Risks; risk also in threat table and open question 8
+> - **doc-writing · clear 1** — "Booking a visit carries no visit identifier and gets a new visit attached to the pet."
+> - **doc-writing · concise 1** — "That omission is a decision, not an oversight; a visible entry point is a separate request."
+> - **doc-writing · exact 1** — "makes the codebase harder to reason about without reducing exposure"
+> - **doc-writing · right-level 2** — system-design.md: " REQ-VIS-003  widened the class by one handler rather than introducing it." plus review history, reasons and remedy detail
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 2.5 · maintainability 3.75 · doc-fit 2.5 · doc-writing 2.25
 
-> The new GET/POST edit pair reuses the existing  loadPetWithVisit  @ModelAttribute with an optional  visitId , mirroring PetController's create/update shape;  findVisit  scopes resolution to the path's pet, and the date rule is extracted rather than duplicated. Point off:  processVisitCorrectionForm  takes a bound  @ModelAttribute Owner , knowingly widening the mass-assignment class by a handler when  binding = false  was one token away. Tests are behavior-named, four-phase, mock-free, and assert persisted state ( theVisitCorrectionShouldNotAddASecondVisitToThePet ), but  anOwnerWithAVisitOn  embeds mystery literals ("Harold", "Nero", "Madison"), uses  findPetTypes().get(0) , and registers no cleanup for rows persisted outside a transaction. Documentation is exemplary: NG-5 narrowed, REQ-VIS-003 with criteria, two ADRs, contract table, and the security row corrected to "Partial".
+> - **design-fit · placement 2** — private static void rejectDateNotLaterThanToday(Visit visit, BindingResult result) and findVisit(Pet pet, Integer visitId), both in VisitController
+> - **design-fit · boundaries 2** — public String processVisitCorrectionForm(@ModelAttribute Owner owner, @Valid Visit visit, ... this.owners.save(owner);
+> - **test-quality · gaps 2** — "Your visit has been updated" is never asserted;  visit.getDate() != null  has no missing-date correction test; tomorrow is untested
+> - **test-quality · readable 1** — theVisitCorrectionShouldBeRefusedWhenTheStoredDateHasAlreadyPassed: refusal depends on the submitted date, not the stored one
+> - **test-quality · independent 1** — return owners.save(owner); runs in @BeforeEach with no cleanup, leaving owners in the shared database
+> - **maintainability · surprise 1** — loadPetWithVisit: "gets the stored visit back, deliberately without attaching anything, so that binding updates that visit in place"
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldBeRefusedWhenTheStoredDateHasAlreadyPassed exercises the same submitted-date check as theVisitCorrectionShouldBeRefusedWhenTheDateIsNotLaterThanToday
+> - **doc-fit · stale 1** — Visit    Persisted appointment record against a pet; defaults its date forward on construction   ...   REQ-VIS-001
+> - **doc-fit · contradiction 1** — "the exposure is unchanged by  REQ-VIS-003 " versus " REQ-VIS-003  widened the class by one handler"
+> - **doc-fit · noise 2** — The mass-assignment exposure is explained in the ADR, the threat table, Deferred Risks and open question 8; containment reasons are repeated nearly verbatim
+> - **doc-writing · clear 1** — Booking a visit carries no visit identifier and gets a new visit attached to the pet. Correcting one carries the identifier and gets the stored visit back
+> - **doc-writing · concise 1** — That omission is a decision, not an oversight; a visible entry point is a separate request.
+> - **doc-writing · exact 1** — which makes the codebase harder to reason about without reducing exposure
+> - **doc-writing · right-level 2** — system-design.md: "Raised by the security review of  REQ-VIS-003 , 2026-08-27"; "widened the class by one handler rather than introducing it"; field list  city ,  address ,  firstName
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 5 · doc-fit 4
+**Sample 3** — design-fit 2.25 · test-quality 3.75 · maintainability 4 · doc-fit 2.75 · doc-writing 2.25
 
-> VisitController reuses the existing @ModelAttribute loader via an optional visitId, extracting VIEWS_VISIT_CREATE_OR_UPDATE_FORM and rejectDateNotLaterThanToday instead of copy-pasting, and findVisit scopes the visit to the path's pet. The non-future-date rule stays in the controller and the new handler binds @ModelAttribute Owner like its siblings; both are consciously recorded in ADRs and the new Deferred Risks section, though the sanctioned Form validator pattern would have moved the rule to a unit-testable seam. Tests are behavior-named (theVisitCorrectionShouldNotAddASecondVisitToThePet), phase-structured, factory-built with named constants, but assert field-by-field rather than whole Visits, assert on IllegalArgumentException root cause, and leave persisted rows uncleaned. Docs are thorough; system-design's Visit row still implements only REQ-VIS-001.
+> - **design-fit · placement 2** — private static void rejectDateNotLaterThanToday(Visit visit, BindingResult result) in VisitController, now also deciding corrections
+> - **design-fit · model 1** — private static Visit findVisit(Pet pet, Integer visitId): the controller streams the pet's visits instead of asking the aggregate
+> - **design-fit · boundaries 2** — processVisitCorrectionForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) then this.owners.save(owner)
+> - **test-quality · proof 1** — theVisitCorrectionShouldBeRefusedWhenTheVisitBelongsToAnotherPet uses anotherOwner's visit, so owner-wide lookup across sibling pets would still pass
+> - **test-quality · gaps 1** — redirectAttributes.addFlashAttribute("message", "Your visit has been updated") is asserted by no test; an empty correction date is also untested
+> - **maintainability · surprise 1** — loadPetWithVisit either attaches a new visit or returns the stored one; comment needed: "binding has already applied the correction to it"
+> - **doc-fit · stale 1** — Visit    Persisted appointment record against a pet; defaults its date forward on construction   ...   REQ-VIS-001
+> - **doc-fit · noise 2** — Mass-assignment exposure is explained in the ADR, the threat table, Deferred Risks and open question 8; containment and remedy are repeated
+> - **doc-writing · clear 1** — "The owner-edit route writes the nested  pets\[*\]  scalars its own form never offers.  REQ-VIS-003  widened the class by one handler"
+> - **doc-writing · concise 1** — "That omission is a decision, not an oversight; a visible entry point is a separate request."
+> - **doc-writing · exact 1** — "which makes the codebase harder to reason about without reducing exposure"
+> - **doc-writing · right-level 2** — system-design.md: "Raised by the security review of  REQ-VIS-003 , 2026-08-27"; "widened the class by one handler rather than introducing it"; per-handler source table
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

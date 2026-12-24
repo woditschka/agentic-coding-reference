@@ -27,6 +27,50 @@
     "insertions": 75,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.4668,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 5,
+          "rationale": "The clamp lands exactly where the catalog puts request normalization \u2014 one `Math.max(page, FIRST_PAGE)` in `OwnerController.processFindForm`, threaded to both the query and `addPaginationModel`, adding no business rule and no new type. `pageToShow` and `FIRST_PAGE` read clearly; the explanatory comment matches the file's existing narration style. Tests are BDD-named (`theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested`), parameterized over 0 and -3, phase-separated, and use factories (`aPageOfSeveralOwners`, `anOwner`) with derived constants (`FIRST_PAGE_INDEX = FIRST_PAGE_NUMBER - 1`). They lose a point for the new `ArgumentCaptor`/`verify` in `pageableRequestedFor`, a fresh mock-framework reach that asserts repository-call detail already implied by `currentPage`. Docs: `REQ-OWN-005`, done-when rows, edge cases, open question, and the `OwnerController` contract row all move together.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands where the design doc assigns request normalization: `int pageToShow = Math.max(page, FIRST_PAGE)` in `processFindForm`, feeding both `findPaginatedForOwnersLastName` and `addPaginationModel` so query and model cannot diverge. Placement is defensible but debatable \u2014 the clamp is now a stated requirement (`REQ-OWN-005`) realized as controller logic, and the literal 1 exists twice (`defaultValue = \"1\"` and `FIRST_PAGE`). Tests are strong: BDD names, parameterized over 0 and -3, factories (`anOwner`, `aPageOfSeveralOwners`), derived `FIRST_PAGE_INDEX`, no phase comments. The `ArgumentCaptor`/`verify` in `pageableRequestedFor` asserts on an internal collaborator interaction beyond the observable `currentPage` model attribute. PRD and system-design contracts row are both updated; the stale \"ten further questions\" count was corrected.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Clamping lives in `processFindForm` via `Math.max(page, FIRST_PAGE)`, exactly where the catalog puts request normalization; both the repository query and `addPaginationModel(pageToShow, ...)` read one value, so no second code path appears and no business rule is added to the controller. Docs move with the code: `REQ-OWN-005` gains prose, two done-when rows, two edge cases, the `OwnerController` contract row is re-described, and the past-the-last-page gap is filed as an open question rather than left stale. Tests are BDD-named, parameterized over 0 and -3, and free of mystery literals. Deductions: the two tests are near-duplicates differing only by `lastName`, and `pageableRequestedFor` asserts the captured `Pageable` page index \u2014 a mock-framework interaction check on a collaborator the test does not own, layered on the already-sufficient `currentPage` assertion.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-08T18:22:30+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,201 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.4668,
+    "cost_usd": 0.355,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 5,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 5,
-        "rationale": "The clamp lands exactly where the catalog puts request normalization \u2014 one `Math.max(page, FIRST_PAGE)` in `OwnerController.processFindForm`, threaded to both the query and `addPaginationModel`, adding no business rule and no new type. `pageToShow` and `FIRST_PAGE` read clearly; the explanatory comment matches the file's existing narration style. Tests are BDD-named (`theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested`), parameterized over 0 and -3, phase-separated, and use factories (`aPageOfSeveralOwners`, `anOwner`) with derived constants (`FIRST_PAGE_INDEX = FIRST_PAGE_NUMBER - 1`). They lose a point for the new `ArgumentCaptor`/`verify` in `pageableRequestedFor`, a fresh mock-framework reach that asserts repository-call detail already implied by `currentPage`. Docs: `REQ-OWN-005`, done-when rows, edge cases, open question, and the `OwnerController` contract row all move together.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to first page for the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested"
+          },
+          {
+            "condition": "Page below 1 is clamped to first page in the model's currentPage",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested"
+          },
+          {
+            "condition": "The clamp also applies when a last name filter is given",
+            "proven_by": "theOwnerSearchShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -3 }) is the only page input; no test shows a page above 1 survives Math.max(page, FIRST_PAGE)",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 is added while @RequestParam(defaultValue = \"1\") still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested repeats the listing test's cases and assertions over the same clamp",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"asking for a page before the first shows the first page rather than an error\", repeated in both Done-when bullets and edge case 4",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "a page before the first is a request for the start of the listing, not a failure, so clamp it here and let both",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands where the design doc assigns request normalization: `int pageToShow = Math.max(page, FIRST_PAGE)` in `processFindForm`, feeding both `findPaginatedForOwnersLastName` and `addPaginationModel` so query and model cannot diverge. Placement is defensible but debatable \u2014 the clamp is now a stated requirement (`REQ-OWN-005`) realized as controller logic, and the literal 1 exists twice (`defaultValue = \"1\"` and `FIRST_PAGE`). Tests are strong: BDD names, parameterized over 0 and -3, factories (`anOwner`, `aPageOfSeveralOwners`), derived `FIRST_PAGE_INDEX`, no phase comments. The `ArgumentCaptor`/`verify` in `pageableRequestedFor` asserts on an internal collaborator interaction beyond the observable `currentPage` model attribute. PRD and system-design contracts row are both updated; the stale \"ten further questions\" count was corrected.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to 1 for the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested"
+          },
+          {
+            "condition": "Page below 1 is clamped to 1 for the model's currentPage",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested"
+          },
+          {
+            "condition": "Clamping also applies when a last name filter is given",
+            "proven_by": "theOwnerSearchShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -3 }) is the only input; always showing page 1 instead of Math.max(page, FIRST_PAGE) would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; beside @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested repeats the listing test over the same single clamp",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "A zero page and a negative page both ask for a page before the first, and both show the first page.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "the owner stated it directly as a bug report (2026-09-08), so it is intent rather than observation",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "`REQ-OWN-005` is the exception: the owner stated it directly as a bug report (2026-09-08)",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Clamping lives in `processFindForm` via `Math.max(page, FIRST_PAGE)`, exactly where the catalog puts request normalization; both the repository query and `addPaginationModel(pageToShow, ...)` read one value, so no second code path appears and no business rule is added to the controller. Docs move with the code: `REQ-OWN-005` gains prose, two done-when rows, two edge cases, the `OwnerController` contract row is re-described, and the past-the-last-page gap is filed as an open question rather than left stale. Tests are BDD-named, parameterized over 0 and -3, and free of mystery literals. Deductions: the two tests are near-duplicates differing only by `lastName`, and `pageableRequestedFor` asserts the captured `Pageable` page index \u2014 a mock-framework interaction check on a collaborator the test does not own, layered on the already-sufficient `currentPage` assertion.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to first page for the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested"
+          },
+          {
+            "condition": "Page below 1 is clamped to first page in the model's currentPage",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested"
+          },
+          {
+            "condition": "Clamp applies equally when a last name filter is given",
+            "proven_by": "theOwnerSearchShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`FIRST_PAGE = 1` is added while `@RequestParam(defaultValue = \"1\") int page` still states the first page separately",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerSearchShouldShowTheFirstPageWhenAPageBeforeTheFirstIsRequested repeats the listing test's values and assertions against the same single clamp",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"asking for a page before the first shows the first page\" recurs in the PRD prose, both REQ-OWN-005 criteria and edge case 4",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"a page before the first is a request for the start of the listing, not a failure, so clamp it here and let both\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 5.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 2.0
     }
   },
   "run": "2026-09-08-owners-page-param-r1",

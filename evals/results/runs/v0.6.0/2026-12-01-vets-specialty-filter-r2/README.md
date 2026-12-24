@@ -69,28 +69,67 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0) | 3.5 (±0.25) | 2.75 (±1.25) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.84. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.76. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.75 · doc-writing 3.25
 
-> Filter lands in the right seams: whole-name case-insensitive matching as a  VetRepository  derived query ( findDistinctBySpecialtiesNameIgnoreCase ), only trim/blank normalization in  VetController.normalizedSpecialtyName , which the Web controller row explicitly calls binding; no new package or type, caching deliberately withheld with an ADR. Tests are renamed to the BDD school, phase-separated, use  aVet()  with unique ids, collection-aware matchers and table-driven rows for blank and partial names. Deductions:  VetRepositoryTests  puts its static  assertThat  import first and  jupiter.params  before  jupiter.api , breaking the project's import order;  RADIOLOGISTS / DENTIST  literals copy seed data; link assertions on raw  href="/vets.html?page=1"  couple to markup; the controller's private  findAll(String)  shadows the repository name and uses null as an absent-filter sentinel.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty.strip() : null; — null means 'no filter' and is passed on to findPaginated and findAll
+> - **test-quality · proof 1** — theFilteredDirectoryPagesShouldSplitTheFilteredList: assertThat(firstPage.getContent()).hasSize(ONE_VET_PER_PAGE) checks counts, never which vets or a second page
+> - **test-quality · gaps 2** — eq(RADIOLOGY), any(Pageable.class) — requested page reaching the filtered read is unproven; so are the uncached rule and 'each listed once'
+> - **maintainability · one-place 1** — if (specialtyName == null) { return vetRepository.findAll... — the filter-or-all choice is repeated in findPaginated and findAll
+> - **maintainability · surprise 1** — th:with="specialtyParameter=${specialtyFilter == null ? {} : {specialtyFilter}}" — empty-list trick needs the comment above it
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;" + SPECIALTY_PARAMETER — links matched as raw markup, dependent on parameter order and escaping
+> - **doc-fit · contradiction 1** — "Every filtered request costs one database query" against "associations that a view needs are fetched eagerly at the mapping level"
+> - **doc-fit · noise 2** — "The filtered reads are uncached; only the unfiltered reads use the veterinarian cache" — repeated in ADR, invariants, VetRepository row, Scale rows and Javadoc
+> - **doc-writing · clear 1** — "Uncached, as the whole form."
+> - **doc-writing · concise 1** — "The one machine-readable surface is the second form of the veterinarian directory, a supported surface."
+> - **doc-writing · exact 1** — "Unrecorded, treated as bounded" under Realistic size; "At the directory's bounded size this is acceptable"
+> - **doc-writing · right-level 1** — "paging links carry the filter as link-expression parameters, which encode it; no preprocessed template expression contains the filter"
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.5 · doc-writing 3.25
 
-> The filter stays in the vet package: matching lives in  VetRepository.findDistinctBySpecialtiesNameIgnoreCase , and the controller only normalizes ( normalizedSpecialtyName ), which the Web-controller row counts as binding; the cache choice carries an ADR. Deductions: the normalizer returns a null sentinel that  findPaginated  and  findAll  each branch on, duplicating the same if/else against the Optional/fluent idiom. Tests are behavior-named, phase-separated, with named constants, and a real  @DataJpaTest  covers matching at the owning layer; but web tests assert raw  href="/vets.html?page=..."  substrings and pick JSON fields instead of whole objects, and  VetRepositoryTests  places its static import first and  params  before  api , which the format check rejects. Docs are complete: REQ-VET-003/004, NG-9 narrowing, superseded entry, removed defect row, contracts, vocabulary.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty.strip() : null; — null String means 'no filter' and is passed through findPaginated and findAll
+> - **test-quality · proof 1** — theFilteredDirectoryPagesShouldSplitTheFilteredList: assertThat(firstPage.getContent()).hasSize(ONE_VET_PER_PAGE) checks counts, never which vets are on the page
+> - **test-quality · gaps 2** — No test proves case-insensitive or whole-name matching on the paged query, the Distinct rule, or that filtered reads stay uncached
+> - **maintainability · one-place 1** — if (specialtyName == null) is repeated in findPaginated and findAll; specialty=${specialtyParameter} is repeated in five links
+> - **maintainability · surprise 1** — th:with="specialtyParameter=${specialtyFilter == null ? {} : {specialtyFilter}}" — empty-list trick, understood only through the comment above it
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;" + SPECIALTY_PARAMETER + "=" + encodedFilter — links matched as raw markup, fixing parameter order
+> - **doc-fit · missing 1** — "A filter with spaces before or after the specialty name matches as if the spaces were absent" — author's own choice, not recorded as an open question
+> - **doc-fit · contradiction 1** — "Every filtered request costs one database query" versus "associations that a view needs are fetched eagerly at the mapping level"
+> - **doc-fit · noise 2** — "The filtered reads are uncached" stands in the ADR, the invariants paragraph, the VetRepository row and both Javadocs, and is implied in Scale and Load
+> - **doc-writing · clear 1** — "Uncached, as the whole form."; "no preprocessed template expression contains the filter"
+> - **doc-writing · concise 1** — "The one machine-readable surface is the second form of the veterinarian directory, a supported surface."
+> - **doc-writing · exact 1** — "holds alike on every supported vendor" — nothing in the patch backs it; the tests run only on the embedded database
+> - **doc-writing · right-level 1** — "paging links carry the filter as link-expression parameters, which encode it; no preprocessed template expression contains the filter" — template mechanics in the design overview
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 3.25 · doc-fit 3.75 · doc-writing 3.25
 
-> Matching lives in the repository as a derived query ( findDistinctBySpecialtiesNameIgnoreCase ), the controller only strips/blank-checks the parameter, which the Web controller row calls binding; placement, package, and naming all fit. Minor debt: the null-branch is repeated in  findPaginated  and a private  findAll(String)  whose name collides with the repository's. Tests are behavior-named, phase-separated, use named constants and a  aVet()  default, and exercise the real DB in  VetRepositoryTests ; weaker spots are raw-HTML substring matching via  linkToFilteredPage  and  theFilteredDirectoryPageShouldEncodeTheFilterInItsLinks , which asserts framework URL encoding, plus  RADIOLOGISTS  coupling to seed data. The  {} : {specialtyFilter}  link-parameter trick needs its comment to be readable. Docs are thorough: NG-9 narrowed with ADR, REQ-VET-003/004 minted, the withdrawn-route defect row and "pending removal" claim both removed, contracts and overview updated.
+> - **design-fit · model 1** — return StringUtils.hasText(specialty) ? specialty.strip() : null; the null sentinel then passes into findPaginated and findAll
+> - **test-quality · proof 1** — theFilteredDirectoryPagesShouldSplitTheFilteredList: assertThat(firstPage.getContent()).hasSize(ONE_VET_PER_PAGE) checks a count, never which veterinarian is on the page
+> - **test-quality · gaps 2** — findDistinctBySpecialtiesNameIgnoreCase(eq(RADIOLOGY), any(Pageable.class)): requested page unproven; paged query's case and whole-name matching and uncached reads also untested
+> - **maintainability · one-place 1** — if (specialtyName == null) is repeated in findPaginated and findAll to choose filtered or unfiltered reads
+> - **maintainability · surprise 1** — th:with="specialtyParameter=${specialtyFilter == null ? {} : {specialtyFilter}}" needs the comment about empty lists to be understood
+> - **maintainability · test-coupling 1** — return "href=\"/vets.html?page=" + page + "&amp;" + SPECIALTY_PARAMETER matches raw markup, parameter order and escaping as text
+> - **maintainability · test-weight 1** — theMachineReadableListShouldListNoVeterinarianForASpecialtyNoneHolds only passes through a stubbed empty list, on the path the filtered JSON test already covers
+> - **doc-fit · contradiction 1** — "A filter on a pet or a visit ... still meets NG-9" against "NG-9 declines free-text search for a pet, a visit, or a veterinarian"
+> - **doc-fit · noise 1** — "The filtered reads are uncached" stands in the ADR, the invariants paragraph, the VetRepository row and the repository Javadoc
+> - **doc-writing · clear 1** — "Uncached, as the whole form." and "no preprocessed template expression contains the filter"
+> - **doc-writing · concise 1** — "The one machine-readable surface is the second form of the veterinarian directory, a supported surface."
+> - **doc-writing · exact 1** — "holds alike on every supported vendor" has nothing behind it; the tests run only on the embedded database
+> - **doc-writing · right-level 1** — "The directory page's paging links carry the filter as link-expression parameters, which encode it" is template detail in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

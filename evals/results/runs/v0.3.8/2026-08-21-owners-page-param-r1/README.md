@@ -38,28 +38,48 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.75 (±1.25) | 3.75 (±0) | 4 (±0) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.62. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.34. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> The clamp lives at the web boundary where the one-based page parameter is bound ( int pageToShow = Math.max(page, FIRST_PAGE) ), is applied once, and feeds both the query and  addPaginationModel , so the widget and result set agree — a minimal, correctly-layered fix with no duplication. Tests are behavior-named ( theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst ), parameterized over 0 and -1, phase-separated, and assert the 200/view/ currentPage  contract rather than internals; they lose a point for  new Owner()  — a direct production constructor and an unnamed irrelevant value where the principles require a factory for new tests — plus a Javadoc that narrates what the assertions already state. Docs are fully current, though the invented  REQ-OWNERSPAGEPARAM-001  id breaks the  REQ-OWN-00N  scheme beside it.
+> - **test-quality · proof 1** — findByLastNameStartingWith(eq(""), any(Pageable.class)) accepts any page index, so the first page being queried is not asserted
+> - **maintainability · one-place 1** — @RequestParam(defaultValue = "1") int page stands beside private static final int FIRST_PAGE = 1
+> - **maintainability · test-weight 1** — theOwnerSearchShouldShowTheFirstPageWhenThePageIsBelowTheFirst repeats the listing test's assertions over the same single normalization line
+> - **doc-fit · noise 1** — "A zero page and a negative page are each treated as the first page" repeats the requirement paragraph and both Done-when entries
+> - **doc-writing · right-level 1** — "The bug report named only the owner listing, so the directory is untouched."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The fix normalizes once at the web boundary ( int pageToShow = Math.max(page, FIRST_PAGE) ) and threads it to both  findPaginatedForOwnersLastName  and  addPaginationModel , so query and widget cannot diverge — right layer for request adaptation, no duplication, though the patch's own PRD elevates it to  REQ-OWNERSPAGEPARAM-001 , a rule now living in a controller. That ID also breaks the established  REQ-OWN-00n  scheme. Tests are genuine specifications: BDD names ( theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowTheFirst ),  @ValueSource(ints = {0, -1})  covering both boundaries, named  FIRST_PAGE . They slip on the post-2026-07-31 rules:  new Owner()  is a raw production constructor rather than a factory,  "Franklin"  and  ""  are unnamed literals, and the Javadoc largely narrates the assertions. Docs move everywhere the change touches, including two honest open questions.
+> - **test-quality · proof 1** — when(this.owners.findByLastNameStartingWith(eq(""), any(Pageable.class))) accepts any page index, so the queried page is never checked to be the first
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): only 0 and -1 are tested; no new test shows page 2 still yields page 2
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
+> - **maintainability · test-weight 1** — theOwnerSearchShouldShowTheFirstPageWhenThePageIsBelowTheFirst repeats the listing test through the same clamp, differing only in lastName
+> - **doc-fit · noise 1** — "A zero page and a negative page are each treated as the first page" repeats the requirement sentence and the acceptance criteria
+> - **doc-writing · clear 1** — "together pin both consumers of the page parameter: the paged query, which rejects a page index below zero, and the pagination widget, which renders off"
+> - **doc-writing · right-level 1** — "The bug report named only the owner listing, so the directory is untouched."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The fix is minimal and lands at the right seam:  int pageToShow = Math.max(page, FIRST_PAGE)  normalizes once so both  findPaginatedForOwnersLastName  and  addPaginationModel  agree, with no duplication. It stays a boundary clamp rather than a business rule, though the pure  max  could have been lifted into a framework-free unit; instead both new tests boot MockMvc, widening the pyramid gap the principles warn about. Test names read as specifications and the  @ValueSource(ints = { 0, -1 })  boundary pairing is apt, but  new Owner()  bypasses the factory rule,  "Franklin" / ""  are unnamed literals, and a new test reaches for a mock-framework stub. Docs are complete: PRD requirement, done-when rows, edge case 4, open questions for the vet listing and non-numeric pages, plus the contract row.
+> - **test-quality · proof 1** — findByLastNameStartingWith(eq(""), any(Pageable.class)) accepts any page index, so the first page being queried is never asserted
+> - **test-quality · gaps 2** — Math.max(page, FIRST_PAGE): only 0 and -1 are tested; always using FIRST_PAGE would pass every new test
+> - **maintainability · one-place 1** — FIRST_PAGE = 1 is added while @RequestParam(defaultValue = "1") still states the first page separately
+> - **maintainability · test-weight 1** — theOwnerSearchShouldShowTheFirstPageWhenThePageIsBelowTheFirst repeats the listing test's assertions over the same single clamp
+> - **doc-fit · noise 1** — "A zero page and a negative page are each treated as the first page" repeats the requirement prose and its done-when criteria
+> - **doc-writing · clear 1** — "together pin both consumers of the page parameter: the paged query, which rejects a page index below zero, and the pagination widget, which renders off"
+> - **doc-writing · right-level 1** — "The bug report named only the owner listing, so the directory is untouched." is change history in the requirements document
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -38,28 +38,34 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±2.25) | 5 (±0) | 5 (±0) | 5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.47. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.30. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix is a one-line clamp in  processFindForm  ( int currentPage = Math.max(page, 1) ), with both downstream uses switched to it — exactly the 'normalizing a request parameter to its permitted range is binding, not a business rule' allowance in the Web controller catalog row, so no rule leaks into the controller and the web-level test is correct placement, not pyramid drift. Docs move completely: PRD gains REQ-OWN-005 plus its Done-when row, and the system-design OwnerController row lists it; no visible claim is left stale. The test name  theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne  is BDD-shaped, boundaries are named constants, and  listOwners  is compared whole. Weaker points: verification rides on  argThat(pageable -> ... == FIRST_PAGE_INDEX)  inside a Mockito stub, so a regression fails obscurely rather than as a page-number mismatch, and the production comment restates  Math.max .
+> - **test-quality · gaps 2** — @ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE, MOST_NEGATIVE_PAGE }) : no page above 1, so always using page 1 would pass
+> - **test-quality · readable 1** — List.of(george(), anyOwner()) : nothing says a second owner is needed to reach the list view
+> - **doc-writing · concise 1** — "then the response matches a request for the first page, not the error page": the last clause adds no fact
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix lands exactly where the catalog puts it:  Math.max(page, 1)  in  OwnerController.processFindForm  is parameter normalization, which the Web controller row explicitly calls binding rather than a business rule, and  currentPage  threads cleanly through both call sites with no duplication. Docs move with it —  REQ-OWN-005  gains prose, a done-when clause, and the  OwnerController  traceability row; no visible claim is left stale. The test is BDD-named, parameterized over PAGE_ZERO/NEGATIVE_PAGE/MOST_NEGATIVE_PAGE, and free of mystery literals. It loses a point for reaching for Mockito  given / argThat  — a tolerated exception, not a first choice — and for matching on  pageable.getPageNumber() == FIRST_PAGE_INDEX , which binds the stub to repository indexing detail.
+> No defect found.
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix clamps the bound parameter in  OwnerController.processFindForm  ( int currentPage = Math.max(page, 1); ) and threads it into both call sites, which the architecture brief explicitly classifies as request binding rather than a business rule, so no new controller rule and no new type are introduced. The new test carries a proper BDD name ( theOwnerListShouldShowTheFirstPageForAPageNumberBelowOne ), covers the 0/-1/Integer.MIN_VALUE boundary via  @ValueSource , names every value ( PAGE_ZERO ,  UNSEARCHED_LAST_NAME_PREFIX ), and asserts status, view,  currentPage , and the whole  listOwners  list. It loses a point for encoding an implementation detail — the repository receiving page index 0 — into the  argThat  stub rather than asserting observable behavior alone. Both  prd.md  (REQ-OWN-005 plus done-when) and the  system-design.md  OwnerController row are updated; no visible claim is left stale.
+> No defect found.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

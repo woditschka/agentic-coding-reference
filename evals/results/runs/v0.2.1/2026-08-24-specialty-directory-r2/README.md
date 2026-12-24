@@ -63,28 +63,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.75 (±0) | 2.5 (±0.5) | 2.5 (±0) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.75. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.59. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 2.25 · doc-fit 2.5 · doc-writing 2.25
 
-> SpecialtyDirectory is a genuine value object (List.copyOf, equals/hashCode, defensive copies) and keeps grouping out of the controller; SpecialtyRepository extends Repository with one read, honoring minimal surface, and the ADR justifies the projection. Deduction: the specialty surface is bolted onto VetController.showSpecialtyDirectory rather than a SpecialtyController, which the naming table ('prefixed by the domain noun or surface it serves') points at. Unit tests are BDD-named, factory-built, four-phase, and use a hand-written StoredSpecialties double over a mock stub. But ClinicServiceTests.shouldFindSpecialtiesOrderedByName ignores the BDD school and asserts bare seed ids containsExactly(3, 1, 2) — a mystery value the comment excuses rather than derives. Docs are complete: PRD REQ-VET-003, ubiquitous-language, system-design rows, ADR index.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory — its only production caller is the package-private VetController in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldProjectTheSameOrderEveryTime passes identical input order twice, so it passes with sorting removed; the ordering tests catch that
+> - **test-quality · gaps 2** — No test covers the id tie-breaks, nullsLast ordering, requireNonNull rejection, or absence of "none" beside a held specialty
+> - **maintainability · one-place 2** — Specialty name order is stated in both findAllByOrderByNameAsc() and BY_STORED_NAME; changing the query alone has no effect
+> - **maintainability · test-coupling 1** — stringContainsInOrder("radiology", "Helen Leary", "surgery", "none") matches rendered page text, including the message wording
+> - **maintainability · test-weight 2** — Verbatim names, empty directory, unheld specialty and the /vets.html no-link check are each proven in two test classes
+> - **doc-fit · contradiction 2** — PRD: "shows an unheld specialty with nothing under it, and adds no wording"; template: th:if="${entry.veterinarians.empty}" th:text="#{none}"
+> - **doc-fit · noise 2** — "Specialty carries no collection back" is explained in ADR Context, ADR Decision, system-design and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 2** — A fourth entity mapping does not change, so the cached veterinarian reads keep their fetch plan.
+> - **doc-writing · concise 1** — The association stays one-directional.  Specialty  remains a lookup value with no collection and no second consistency surface to keep aligned.
+> - **doc-writing · exact 1** — small enough at clinic scale that reading them whole costs less than the grouped join it replaces
+> - **doc-writing · right-level 1** — system-design: "The persistence-entity exception does not reach it: it is immutable and copies its collections defensively."
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> SpecialtyDirectory is an immutable projection with defensive copies and id-based matching (SpecialtyDirectory.java  holdersBySpecialtyId ), keeping grouping out of the controller; SpecialtyRepository correctly narrows to one read. Mild fit cost: a third surface bolted onto VetController rather than a SpecialtyController, and the two-repository composition sits in  showSpecialtyDirectory . Unit tests are exemplary — behavior names, factories ( createASpecialty ), named constants, collection assertions, a hand-written  StoredSpecialties  instead of a mock stub. But the new  shouldFindSpecialtiesOrderedByName  (ClinicServiceTests) breaks the  the{Subject}Should{Outcome}  school and pins ids  containsExactly(3, 1, 2) ; several tests carry explanatory prose the principles discourage. specialtyList.html introduces  #{specialties} / #{none}  keys with no messages.properties change visible. Docs (PRD, system-design, vocabulary, ADR index) are fully current.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory  is used only by the package-private VetController and tests in the same package
+> - **design-fit · fit-for-purpose 1** — .thenComparing(Specialty::getId, Comparator.nullsLast(Comparator.naturalOrder()))  handles null ids and names that stored rows never supply
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldProjectTheSameOrderEveryTime passes identical lists twice, so it passes with sorting removed; the ordering tests catch that
+> - **test-quality · gaps 2** — Id tie-breaks for specialties and veterinarians, nullsLast ordering, and  requireNonNull(value, "the directory reads no null entry")  have no test
+> - **maintainability · one-place 1** — Specialty name order is stated in both  findAllByOrderByNameAsc()  and  BY_STORED_NAME , which re-sorts the query result
+> - **maintainability · test-coupling 1** — stringContainsInOrder("radiology", "Helen Leary", "surgery", "none")  matches whole-page text, including a message wording
+> - **maintainability · test-weight 2** — Empty directory, unheld specialty, verbatim names and the /vets.html no-link check are each proven twice across test classes
+> - **doc-fit · contradiction 2** — PRD: "shows an unheld specialty with nothing under it, and adds no wording"; template:  th:text="#{none}"
+> - **doc-fit · noise 2** — " Specialty  carries no collection back" is explained in ADR Context, ADR Decision, system-design.md and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 2** — "A fourth entity mapping does not change, so the cached veterinarian reads keep their fetch plan."
+> - **doc-writing · concise 1** — "The association stays one-directional.  Specialty  remains a lookup value with no collection and no second consistency surface to keep aligned."
+> - **doc-writing · exact 1** — "small enough at clinic scale that reading them whole costs less than the grouped join it replaces"
+> - **doc-writing · right-level 1** — system-design.md: "The persistence-entity exception does not reach it: it is immutable and copies its collections defensively."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 2.75 · doc-fit 2.5 · doc-writing 2.25
 
-> Grouping lives in an immutable, defensively-copying value object (SpecialtyDirectory.java:60-92), the controller only reads and delegates (VetController.java:75-79), and SpecialtyRepository narrows to one read — right layer, catalog-conformant, unit-testable without the framework. Two gaps: specialtyList.html introduces #{specialties}, #{name}, #{vets}, #{none} with no messages*.properties hunk anywhere, so the page likely renders ??specialties_en?? (and the 'none' assertion in VetControllerTests would still pass); serving /specialties.html from VetController stretches the controller-per-surface naming rule. SpecialtyDirectoryTests read as specifications with factories and named constants, but the new ClinicServiceTests.shouldFindSpecialtiesOrderedByName ignores the the{Subject}Should{Outcome} school and pins bare ids 3,1,2 behind a narration comment. Docs are fully current.
+> - **design-fit · boundaries 1** — public final class SpecialtyDirectory; its only production caller is the package-private VetController in the same package
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldProjectTheSameOrderEveryTime projects identical lists twice, so it passes with sorting removed; the ordering tests catch that
+> - **test-quality · gaps 2** — No test covers the id tie-breaks, nullsLast ordering, requireNonNull rejection, or "none" staying hidden for a held specialty
+> - **maintainability · one-place 1** — Specialty name order is stated in both findAllByOrderByNameAsc() and the BY_STORED_NAME comparator that sorts the result again
+> - **maintainability · test-weight 2** — Name order, empty directory, unheld specialty, verbatim names and the missing vets-page link are each proven in two test classes or tests
+> - **doc-fit · contradiction 2** — PRD: "shows an unheld specialty with nothing under it, and adds no wording"; template: th:if="${entry.veterinarians.empty}" th:text="#{none}"
+> - **doc-fit · noise 2** — " Specialty  carries no collection back" is explained in the ADR context, ADR decision, system-design and the SpecialtyDirectory Javadoc
+> - **doc-writing · clear 2** — "A fourth entity mapping does not change, so the cached veterinarian reads keep their fetch plan."; "fails during rendering with the open session closed"
+> - **doc-writing · concise 1** — "The association stays one-directional.  Specialty  remains a lookup value with no collection and no second consistency surface to keep aligned."
+> - **doc-writing · exact 1** — "small enough at clinic scale that reading them whole costs less than the grouped join it replaces"
+> - **doc-writing · right-level 1** — system-design: "The persistence-entity exception does not reach it: it is immutable and copies its collections defensively."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

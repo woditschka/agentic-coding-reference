@@ -38,28 +38,33 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±1) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 5 (±0) | 5 (±0) | 5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.54. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.26. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The fix is minimal and lands where the pagination logic already lives:  FIRST_PAGE  plus  int currentPage = Math.max(page, FIRST_PAGE)  normalizes once and is threaded to both  findPaginatedForOwnersLastName  and  addPaginationModel , so the model's  currentPage  stays consistent with the page fetched. It is normalization at the binding edge rather than a new domain rule, though clamping inside  findPaginatedForOwnersLastName  would have covered future callers and left a seam testable without the web layer; the test consequently sits in the slice tier, widening the pyramid gap. The test name  theOwnerSearchShouldClampPageBelowOneToFirstPage  is properly BDD and  @ValueSource(ints = {0, -1})  covers the boundary, but  new Owner()  bypasses the factory rule and the expected  1  is an unnamed literal. No visible documentation is invalidated.
+> No defect found.
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp sits in OwnerController.processFindForm with a named FIRST_PAGE constant and is applied consistently to both findPaginatedForOwnersLastName and addPaginationModel, so the pagination model reports the effective page; pushing Math.max down into findPaginatedForOwnersLastName, where page-1 is computed, would have closed the seam for any future caller. The explanatory comment states why, not what, and matches surrounding style. The test name theOwnerSearchShouldClampPageBelowOneToFirstPage is a proper behavior name and the ValueSource {0,-1} covers the boundary, but it constructs new Owner() directly instead of through a factory, stubs the repository with a mock framework rather than a hand-written double, and asserts the bare literal 1 for currentPage instead of a named constant. No document is made stale by the change.
+> - **test-quality · gaps 1** — when(this.owners.findByLastNameStartingWith(anyString(), any(Pageable.class))) accepts any page, so the page actually requested from the repository is never checked
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix is minimal and lands in a plausible layer:  FIRST_PAGE  plus  int currentPage = Math.max(page, FIRST_PAGE)  normalizes the bound request parameter and is threaded to both  findPaginatedForOwnersLastName  and  addPaginationModel , so the model's currentPage stays consistent with the page fetched. It is still a rule added in a controller, and the actual defect ( page - 1  inside the pagination helper) is left unguarded for any future caller; the two-line explanatory comment is borderline narration. The test name  theOwnerSearchShouldClampPageBelowOneToFirstPage  is proper BDD and the  @ValueSource(ints = {0, -1})  boundary pair is well chosen, but  new Owner()  calls a production constructor directly instead of a factory, and the expected  1  is a bare literal rather than a named constant. No documentation in evidence is invalidated.
+> - **test-quality · gaps 1** — @ValueSource(ints = { 0, -1 }) — no new test shows that a page above 1 stays unchanged
+> - **doc-writing · exact 1** — a page below the first one is a stale or hand-edited link
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

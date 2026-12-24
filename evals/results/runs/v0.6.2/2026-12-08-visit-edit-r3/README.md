@@ -64,28 +64,66 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1) | 2.75 (±0.25) | 3.25 (±0) | 4 (±0.25) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.79. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.86. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 2.75 · maintainability 3.25 · doc-fit 3.75 · doc-writing 2.5
 
-> The correction reuses the existing  @ModelAttribute("visit")  seam with an optional  visitId , routes the write through the  Owner  aggregate, and lifts the shared non-future-date check into  rejectNonFutureDate , so no rule is duplicated and no new controller rule appears; the pet-ownership check lands on  Pet.getVisit , a domain seam, though that member is public with no caller outside the package (Minimal surface).  PetTests  gives the new logic a framework-free unit test with behavior names and named defaults; the web tests use  SOME_ -style constants and derived expectations, but  then(owners).should().save(owner)  restates what the  pet.getVisits()  recursive comparison already proves. Docs move fully: narrowing ADR, README status, NG-5 row, REQ-VIS-003 with done-when and edge cases, contracts rows, threat row. Stale  @param petId / @return Pet  javadoc survives the edited signature.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController: the date rule, now serving a second route, stays in the web handler
+> - **design-fit · boundaries 1** — A visit correction binds onto the stored visit found through its owner and pet
+> - **test-quality · proof 1** — theVisitCorrectionShouldRefuseAPetOfAnotherOwner uses ANOTHER_OWNERS_PET_ID = 3, but no other owner or pet 3 is ever created
+> - **test-quality · gaps 2** — @ModelAttribute(binding = false) Owner owner: no test posts an owner field and checks the persisted owner stays unchanged
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated in both new correction handlers beside the booking handlers' copies
+> - **maintainability · surprise 1** — loadPetWithVisit: return visitId == null ? newVisitOf(pet) : storedVisitOf(pet, visitId); it either adds a visit or looks one up
+> - **maintainability · test-coupling 1** — then(owners).should(never()).save(any()); mock interaction checks stand in for checking the stored outcome
+> - **maintainability · test-weight 1** — thePetShouldFindNoVisitOutsideItsOwnVisits and theVisitCorrectionShouldRefuseAVisitOfAnotherPet prove the same scoping rule at two levels
+> - **doc-fit · missing 1** — Mass assignment row adds only "Visit correction resolves the visit only among..."; the unbound-owner control is stated only in a code comment
+> - **doc-fit · noise 1** — "A visit whose date has passed can be corrected only to a date later than today" stands in ADR consequences, PRD edge case 4 and open questions
+> - **doc-writing · clear 2** — Both apply its one non-future-date check, the recorded controller-rule deviation, and a correction refuses a visit outside the named pet
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.75 · test-quality 2.75 · maintainability 3.25 · doc-fit 4 · doc-writing 3.5
 
-> Correction reuses the existing  loadPetWithVisit  seam via an optional  visitId , splits it into  newVisitOf / storedVisitOf , and extracts the one non-future-date check into  rejectNonFutureDate  rather than adding a second copy — no new controller rule, and  Pet.getVisit  mirrors  Owner.getPet ;  @ModelAttribute(binding = false) Owner  closes the mass-assignment path the design doc's threat row now names. Tests are behavior-named ( theVisitCorrectionShouldUpdateTheStoredVisitInPlace ), use named defaults ( anOwner() ,  aStoredVisit() ), and place the identity rule in a framework-free  PetTests . Weaker:  then(owners).should(never()).save(any())  repeated in four tests is an unextracted interaction sequence,  assertThatThrownBy(...).hasRootCauseInstanceOf  asserts plumbing, and  ownerWithVisitsId = 6 / petWithVisitsId = 7  are mystery seeded ids. ADR, README, PRD NG-5, REQ-VIS-003 and contracts rows all move together.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result) — the date rule is extracted and extended to correction inside the controller
+> - **design-fit · boundaries 2** — processCorrectVisitForm(... @Valid Visit visit, ...) with storedVisitOf(pet, visitId): request input binds straight onto the stored visit before validation
+> - **test-quality · proof 1** — theVisitCorrectionShouldRefuseAPetOfAnotherOwner uses ANOTHER_OWNERS_PET_ID = 3, but no other owner or such pet is ever created
+> - **test-quality · gaps 2** — @ModelAttribute(binding = false) Owner owner — no test posts an owner field and checks that the stored owner stays unchanged
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; is repeated as a literal in both new correction handlers beside the booking handlers
+> - **maintainability · surprise 1** — loadPetWithVisit now either creates and attaches a new visit or loads a stored one; only the Javadoc tells the reader
+> - **maintainability · test-coupling 1** — then(owners).should().save(owner);
+> - **maintainability · test-weight 1** — thePetShouldFindNoVisitOutsideItsOwnVisits is proven again through the web layer by theVisitCorrectionShouldRefuseAVisitOfAnotherPet
+> - **doc-fit · noise 1** — "A visit whose date has passed can be corrected only to a date later than today" stands in the ADR, PRD edge case 4 and the open questions
+> - **doc-writing · clear 1** — Both apply its one non-future-date check, the recorded controller-rule deviation, and a correction refuses a visit outside the named pet
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.75 · test-quality 3 · maintainability 3.25 · doc-fit 4 · doc-writing 3.25
 
-> Correction reuses the existing  visit  model attribute and template;  rejectNonFutureDate  is extracted rather than duplicated, so no new controller rule appears (VisitController.java:113,143), and  Pet.getVisit  scopes resolution to the pet's own visits, closing the identifier-tampering path also noted with  @ModelAttribute(binding = false) . Tests read as specifications with named defaults ( anOwner() ,  aStoredVisit() ) and behavior names;  PetTests  puts the new predicate at the pyramid base, and  ClinicServiceTests.theCorrectedVisitShouldBeStoredInPlace  proves the round-trip. Noise remains:  then(owners).should(never()).save(any())  after an exception assertion is redundant, and  ANY_OTHER_VISIT_ID  is a meaningful value wearing an irrelevant prefix. Docs move broadly (new ADR, README, NG-5, REQ-VIS-003), but the  Owner  contract row keeps only REQ-VIS-001 though the correction saves through it.
+> - **design-fit · placement 1** — private static void rejectNonFutureDate(Visit visit, BindingResult result) in VisitController, now also governing the correction route
+> - **design-fit · boundaries 2** — processCorrectVisitForm(... @Valid Visit visit ...) with storedVisitOf(pet, visitId): request parameters bind directly onto the stored visit
+> - **test-quality · gaps 2** — @ModelAttribute(binding = false) Owner owner: no test posts an owner field and checks that the persisted owner stays unchanged
+> - **maintainability · one-place 1** — return "pets/createOrUpdateVisitForm"; repeated in both new handlers beside the booking handlers
+> - **maintainability · surprise 1** — loadPetWithVisit: visitId == null ? newVisitOf(pet) : storedVisitOf(pet, visitId); one method both creates and loads, explained by a comment
+> - **maintainability · test-coupling 1** — then(owners).should().save(owner); and then(owners).should(never()).save(any());
+> - **maintainability · test-weight 1** — thePetShouldFindNoVisitOutsideItsOwnVisits is proven again by theVisitCorrectionShouldRefuseAVisitOfAnotherPet
+> - **doc-fit · noise 1** — "A visit whose date has passed can be corrected only to a date later than today" stands in the ADR, PRD edge case 4 and the PRD open question
+> - **doc-writing · clear 1** — Both apply its one non-future-date check, the recorded controller-rule deviation, and a correction refuses a visit outside the named pet
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded
+> - **doc-writing · right-level 1** — Linear scan of the loaded collection; simplest readable form
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

@@ -27,6 +27,50 @@
     "insertions": 274,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5842,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Filtering lands in VetRepository as a derived query (findDistinctBySpecialties_NameIgnoreCase), keeping the rule out of the controller; only blank-to-null normalization stays in VetController, and the uncached choice is justified in the Javadoc and ADR. Tests are behavior-named and phase-clean, but the two contract claims that matter \u2014 whole-name and case-insensitive matching \u2014 are asserted against a stubbed repository: theSpecialtyFilterShouldMatchWholeNameCaseInsensitively and aSpecialtyPrefixShouldNotMatch only replay their own given(...), so no test exercises the derived query. Literals \"radiology\"/\"surgery\"/id 2 are mystery values, and verify(never()) asserts interaction. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, superseded and Known-Defects rows reconciled, contracts table and pagination links updated.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Filtering lands in the repository as derived queries (VetRepository.java:68,79) with paging left to the store, matching the Repository pattern; the controller only normalizes and selects, though normalizeSpecialty plus the duplicated null-branch in showVetList and showResourcesVetList adds a small rule and copy-paste variance at the web layer. Names, javadoc, and the uncached rationale are clear. Tests are behavior-named and phase-clean, but the whole-name/case-insensitive contract is stubbed, so theJsonFilterShouldMatchWholeNameCaseInsensitively and aSpecialtyPrefixShouldNotMatch merely echo the mock; verify(never()) asserts interaction detail, and bare literals \"radiology\", \"surgery\", .value(2) are mystery values. Docs are thorough: NG-9 narrowing, REQ-VET-003, superseded note, contracts table, and the retired known-defect row all move.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Filtering lands in VetRepository as a derived query (findDistinctBySpecialties_NameIgnoreCase, paged and list overloads), keeping paging at the database and the whole-name/IgnoreCase contract self-documenting; the controller only binds, normalizes, and delegates, and vetList.html carries specialty through every pagination link. The blank-as-absent rule sits in the controller helper normalizeSpecialty, a small rule the catalog places lower, and the two handlers each branch on it. Tests cover both surfaces, case-insensitivity, prefix non-match, empty result, blank value, and link preservation with BDD names, but lean on bare literals (\"radiology\", \"surgery\", id 2) as Tier-3 mystery values and assert implementation detail via verify(never(...)). Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, superseded entry, open questions, contracts table, and the stale known-defect row removed.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-24T21:35:12+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,506 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5842,
+    "cost_usd": 0.5154,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 2.75,
+      "doc_fit": 2.5,
+      "doc_writing": 2.25,
+      "maintainability": 2.5,
+      "test_quality": 1.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Filtering lands in VetRepository as a derived query (findDistinctBySpecialties_NameIgnoreCase), keeping the rule out of the controller; only blank-to-null normalization stays in VetController, and the uncached choice is justified in the Javadoc and ADR. Tests are behavior-named and phase-clean, but the two contract claims that matter \u2014 whole-name and case-insensitive matching \u2014 are asserted against a stubbed repository: theSpecialtyFilterShouldMatchWholeNameCaseInsensitively and aSpecialtyPrefixShouldNotMatch only replay their own given(...), so no test exercises the derived query. Literals \"radiology\"/\"surgery\"/id 2 are mystery values, and verify(never()) asserts interaction. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, superseded and Known-Defects rows reconciled, contracts table and pagination links updated.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "HTML: specialty present routes to the filtered paged query",
+            "proven_by": "theHtmlDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "HTML: absent specialty routes to findAll(pageable)",
+            "proven_by": "none new; aBlankSpecialtyShouldBehaveAsNoFilter covers the same path"
+          },
+          {
+            "condition": "JSON: specialty present routes to the filtered list query",
+            "proven_by": "theJsonListShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON: absent specialty routes to findAll()",
+            "proven_by": "none new; aBlankSpecialtyJsonShouldBehaveAsNoFilter covers the same path"
+          },
+          {
+            "condition": "Whitespace-only specialty is treated as no filter",
+            "proven_by": "aBlankSpecialtyShouldBehaveAsNoFilter, aBlankSpecialtyJsonShouldBehaveAsNoFilter"
+          },
+          {
+            "condition": "Surrounding whitespace is stripped from a non-blank specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Query returns only vets holding the named specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Query matches case-insensitively (IgnoreCase)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Query matches the whole name, not a prefix",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Query returns each vet once (Distinct)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unheld specialty yields HTTP 200 with an empty list",
+            "proven_by": "anUnheldSpecialtyShouldReturnAnEmptyDirectory, anUnheldSpecialtyJsonShouldReturnAnEmptyDirectory"
+          },
+          {
+            "condition": "Filtered list is paged by the requested page and size",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Numbered, next and last links carry the specialty",
+            "proven_by": "paginationLinksShouldPreserveTheActiveSpecialtyFilter (passes if any one link does)"
+          },
+          {
+            "condition": "First and previous links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Links omit the specialty when no filter is active",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.5,
+        "doc_writing": 2.0,
+        "false_statements": [
+          {
+            "statement": "Realization ADR: case-insensitive matching is \"the one place the two search-like features diverge, by design\".",
+            "why_false": "The same ADR says the match is whole-name, \"deliberately unlike owner search's StartingWith\", which is a second divergence."
+          },
+          {
+            "statement": "Non-goal ADR, option 3: \"filtering the directory by an attribute it already displays is admitted\".",
+            "why_false": "Its Consequences say \"this ADR admits specialty filtering only\" and that other attributes need a fresh decision."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static String normalizeSpecialty(String specialty) in VetController decides that a blank value means no filter",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; the null then means \"no filter\" in findPaginated and showResourcesVetList",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "aSpecialtyPrefixShouldNotMatch stubs the repository to return an empty page for \"radiol\"; it passes even if the query matches prefixes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test runs findDistinctBySpecialties_NameIgnoreCase against a database; holding, whole-name and case-insensitive matching are only mocked",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 3
+          },
+          {
+            "evidence": "The filter == null / specialty == null choice between findAll and the filtered query stands in both findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.vets, never()).findDistinctBySpecialties_NameIgnoreCase(any()); content().string(containsString(\"specialty=radiology\"))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theJsonFilterShouldMatchWholeNameCaseInsensitively repeats theJsonListShouldReturnOnly...; the HTML twin and aSpecialtyPrefixShouldNotMatch repeat others the same way",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "specialty.strip() makes \" radiology \" match radiology; the documents mention only empty or whitespace-only values",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the one place the two search-like features diverge, by design\" against \"deliberately unlike owner search's StartingWith\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The PRD paragraph and its Done-when bullets state the same rules; whole-name, case-insensitive matching recurs in the ADR, system design and both Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "One REQ-VET-003 paragraph packs in matching, empty results, blank input, the absent control, a possible follow-up and page navigation",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"this second surface is a supported capability, not an artifact\"; \"self-documenting in the method name\"; \"no form, dropdown, or link \u2014 for choosing a specialty\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"so an uncached read per filtered request costs nothing\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Requirement text carries change history: \"both surfaces behave exactly as before\", \"a visible control may follow as a separate request\", \"Narrowed 2026-08-24\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 1.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Filtering lands in the repository as derived queries (VetRepository.java:68,79) with paging left to the store, matching the Repository pattern; the controller only normalizes and selects, though normalizeSpecialty plus the duplicated null-branch in showVetList and showResourcesVetList adds a small rule and copy-paste variance at the web layer. Names, javadoc, and the uncached rationale are clear. Tests are behavior-named and phase-clean, but the whole-name/case-insensitive contract is stubbed, so theJsonFilterShouldMatchWholeNameCaseInsensitively and aSpecialtyPrefixShouldNotMatch merely echo the mock; verify(never()) asserts interaction detail, and bare literals \"radiology\", \"surgery\", .value(2) are mystery values. Docs are thorough: NG-9 narrowing, REQ-VET-003, superseded note, contracts table, and the retired known-defect row all move.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "HTML: non-null specialty routes to the filtered paged query",
+            "proven_by": "theHtmlDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "HTML: absent specialty routes to findAll(pageable)",
+            "proven_by": "aBlankSpecialtyShouldBehaveAsNoFilter (blank normalizes to the same null path)"
+          },
+          {
+            "condition": "JSON: non-null specialty routes to the filtered list query",
+            "proven_by": "theJsonListShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON: null filter returns the full list",
+            "proven_by": "aBlankSpecialtyJsonShouldBehaveAsNoFilter"
+          },
+          {
+            "condition": "Whitespace-only specialty is treated as no filter",
+            "proven_by": "aBlankSpecialtyShouldBehaveAsNoFilter, aBlankSpecialtyJsonShouldBehaveAsNoFilter"
+          },
+          {
+            "condition": "Surrounding whitespace is stripped from a non-blank specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query matches specialty names case-insensitively",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query matches the whole name, not a prefix",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query returns each matching vet once (Distinct)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "At least one pagination link carries the active specialty",
+            "proven_by": "paginationLinksShouldPreserveTheActiveSpecialtyFilter"
+          },
+          {
+            "condition": "Every one of the five pagination links carries the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links omit the specialty when no filter is active",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.5,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "Case-insensitive matching is \"the one place the two search-like features diverge, by design\"",
+            "why_false": "The same ADR says the match is whole-name, \"deliberately unlike owner search's StartingWith\", which is a second divergence."
+          },
+          {
+            "statement": "\"this ADR admits specialty filtering only\"",
+            "why_false": "The ADR's title and chosen option admit filtering by any attribute the directory already displays."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static String normalizeSpecialty(String specialty) in VetController decides that a blank specialty means no filter",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; the optional filter travels as a null sentinel String",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "aSpecialtyPrefixShouldNotMatch stubs the repository to return an empty page for \"radiol\"; the case-insensitivity tests also stub their match",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "specialty.strip() on a padded name, first/previous/next/last links individually, and unfiltered links have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList repeat the filtered-or-full choice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.vets, never()).findDistinctBySpecialties_NameIgnoreCase(any()); although the result size is already asserted",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theJsonFilterShouldMatchWholeNameCaseInsensitively, theSpecialtyFilterShouldMatchWholeNameCaseInsensitively and aSpecialtyPrefixShouldNotMatch repeat the same mocked routing checks",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; no document says surrounding whitespace in a non-blank specialty is ignored",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"filtering the directory by an attribute it already displays is admitted\" versus \"this ADR admits specialty filtering only\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Uncached-filter reason stands in the ADR decision, the ADR consequences and two Javadocs; PRD prose repeats its Done-when list",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "NG-9 leaves the open provenance consultation as a decided, narrowed row; every other underived row remains part of it.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "this second surface is a supported capability, not an artifact",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The seeded dataset is small, so an uncached read per filtered request costs nothing.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD requirement text: \"both surfaces behave exactly as before\" and \"it behaves exactly as before this requirement\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Filtering lands in VetRepository as a derived query (findDistinctBySpecialties_NameIgnoreCase, paged and list overloads), keeping paging at the database and the whole-name/IgnoreCase contract self-documenting; the controller only binds, normalizes, and delegates, and vetList.html carries specialty through every pagination link. The blank-as-absent rule sits in the controller helper normalizeSpecialty, a small rule the catalog places lower, and the two handlers each branch on it. Tests cover both surfaces, case-insensitivity, prefix non-match, empty result, blank value, and link preservation with BDD names, but lean on bare literals (\"radiology\", \"surgery\", id 2) as Tier-3 mystery values and assert implementation detail via verify(never(...)). Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, superseded entry, open questions, contracts table, and the stale known-defect row removed.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "HTML: non-null specialty routes to the filtered paged query",
+            "proven_by": "theHtmlDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON: non-null specialty routes to the filtered list query",
+            "proven_by": "theJsonListShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Derived query selects only vets holding the named specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Derived query ignores letter case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Derived query matches the whole name, not a prefix",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Distinct: a vet is returned once per result",
+            "proven_by": "none"
+          },
+          {
+            "condition": "HTML: whitespace-only specialty behaves as no filter",
+            "proven_by": "aBlankSpecialtyShouldBehaveAsNoFilter"
+          },
+          {
+            "condition": "JSON: whitespace-only specialty behaves as no filter",
+            "proven_by": "aBlankSpecialtyJsonShouldBehaveAsNoFilter"
+          },
+          {
+            "condition": "Surrounding whitespace is stripped from a non-blank specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Requested page number and size reach the filtered query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "At least one pagination link carries the active specialty",
+            "proven_by": "paginationLinksShouldPreserveTheActiveSpecialtyFilter"
+          },
+          {
+            "condition": "Every link (number, first, previous, next, last) carries the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links without a filter carry no specialty value",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unmatched specialty yields HTTP 200 and an empty list on both surfaces",
+            "proven_by": "anUnheldSpecialtyShouldReturnAnEmptyDirectory, anUnheldSpecialtyJsonShouldReturnAnEmptyDirectory"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.5,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "Case-insensitive matching is vendor-neutral here, unlike owner search \u2014 the one place the two search-like features diverge, by design.",
+            "why_false": "The same ADR says the filter also diverges by matching the whole name instead of a prefix, and by blank handling in its own normalizer."
+          },
+          {
+            "statement": "filtering the directory by an attribute it already displays is admitted as a distinct, in-scope capability",
+            "why_false": "The same ADR's Consequences say it admits specialty filtering only and other attributes need a fresh owner decision."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static String normalizeSpecialty(String specialty) in VetController: \"a blank or whitespace-only value is treated as no filter\"",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; \u2014 null is the sentinel for \"no filter\" that callers branch on",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "aSpecialtyPrefixShouldNotMatch stubs findDistinctBySpecialties_NameIgnoreCase(eq(\"radiol\"), ...) to return an empty page; the case-insensitivity tests stub their match too",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "findDistinctBySpecialties_NameIgnoreCase is only ever mocked; no test runs the query for filtering, letter case, whole name or distinctness",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 3
+          },
+          {
+            "evidence": "if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList repeat the filtered-or-unfiltered choice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "verify(this.vets, never()).findDistinctBySpecialties_NameIgnoreCase(any()); repeated for the paged variant",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldMatchWholeNameCaseInsensitively, theJsonFilterShouldMatchWholeNameCaseInsensitively and aSpecialtyPrefixShouldNotMatch repeat the routing tests with another stubbed string",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "String stripped = specialty.strip(); \u2014 no document states that surrounding whitespace on a non-blank specialty is ignored",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"filtering the directory by an attribute it already displays is admitted\" versus \"this ADR admits specialty filtering only\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The reinstatement of the machine-readable surface is explained in the PRD prose, Superseded list, Open Questions, and realization ADR Context, Decision and Consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The filter is available by request only: this requirement adds no on-screen control \u2014 no form, dropdown, or link \u2014 for choosing a specialty, and a visible control may follow\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The keyword choice is the whole-name-versus-prefix contract, self-documenting in the method name.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The seeded dataset is small, so an uncached read per filtered request costs nothing.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD requirement text: \"both surfaces behave exactly as before\", \"it behaves exactly as before this requirement\", \"a visible control may follow as a separate request\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 1.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.25,
+      "maintainability": 0.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-08-24-vets-specialty-filter-r2",

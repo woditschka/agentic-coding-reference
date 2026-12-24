@@ -38,28 +38,33 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±2) | 5 (±0) | 5 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.39. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.39. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix puts  Math.max(page, 1)  in  OwnerController.processFindForm . The testing principles assign request normalization to the web controller, so this is the right layer, and  currentPage  reaches both the query and  addPaginationModel  without duplication. The parameterized test  theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage  follows the BDD naming rule, uses named constants ( PAGE_ZERO ,  LOWEST_BINDABLE_PAGE ,  SOME_PAGE_COUNT_ABOVE_ONE ) and a factory for the page, and asserts on the model and view. It also adds a Mockito  ArgumentCaptor  and  verify  on the repository's  Pageable , which leans on mock-framework internals the principles only tolerate. A few constant comments come close to narrating the code. The PRD adds REQ-OWN-005 with a done-when criterion, and the system-design traceability row is updated to match.
+> - **doc-writing · clear 1** — clamping before the zero-based conversion keeps a page below one from failing the query or wrapping around at the int minimum
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix is placed well. The principles assign request normalization to the web controller, and  int currentPage = Math.max(page, 1);  sits in  processFindForm  and feeds both  findPaginatedForOwnersLastName  and  addPaginationModel , with no new layer or duplication. The test has a BDD name, is parameterized through  @ValueSource , uses role-named constants ( PAGE_ZERO ,  LOWEST_BINDABLE_PAGE ,  SOME_PAGE_COUNT_ABOVE_ONE ) and builds its data in factories. But  ArgumentCaptor / verify  on the repository leans on the mock framework and interaction detail. The raw  page  stays in scope beside  currentPage , and the constant comments add some prose. The PRD adds REQ-OWN-005 and the system-design trace row is updated. However, the new 'unless marked confirmed' wording refers to a marker that nothing in the patch shows.
+> - **test-quality · gaps 2** — @ValueSource(ints = { PAGE_ZERO, NEGATIVE_PAGE, LOWEST_BINDABLE_PAGE }): no page above 1, so always using page 1 would pass
+> - **doc-writing · clear 1** — clamping before the zero-based conversion keeps a page below one from failing the query or wrapping around at the int minimum
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 5 · doc-fit 5 · doc-writing 4
 
-> The fix is a one-line clamp,  Math.max(page, 1) , in  OwnerController.processFindForm . This is request normalization, which the principles assign to the web controller, and  currentPage  is passed to both the query and the pagination model. The test is a parameterized case with a behavior name,  theOwnerListingShouldTreatAPageBelowOneAsTheFirstPage . It has no mystery values, uses  SOME_PAGE_COUNT_ABOVE_ONE , derives the page total and keeps construction inside factories. However, the  ArgumentCaptor / verify  on  findByLastNameStartingWith  checks how the controller calls the repository, not what the listing shows. The comments on the test constants and the controller also lean toward narration. The docs add REQ-OWN-005 with a 'Done when' criterion and update the traceability row for  OwnerController .
+> - **doc-writing · clear 1** — clamping before the zero-based conversion keeps a page below one from failing the query or wrapping around at the int minimum
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

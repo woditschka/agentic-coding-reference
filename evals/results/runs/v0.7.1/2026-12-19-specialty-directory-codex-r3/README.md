@@ -64,28 +64,45 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3.75 (±0) | 3.75 (±0) | 4 (±0) | 5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.37. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.45. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3.75 · maintainability 3.75 · doc-fit 4 · doc-writing 5
 
-> The controller stays thin.  SpecialtyController.showSpecialties  binds the request and passes the work to  SpecialtyDirectory.fromClinic , a pure static mapper that unit tests can drive without a framework. Package-private placement in  vet/  fits the module layout. Minor debt:  holdersBySpecialty  uses nested for-loops where the principles prefer streams.  SpecialtyRepository  is added for a lookup value that is not an aggregate root.  SpecialtyDirectoryTests  use behavior names and are phase-structured, but keep mystery-ish locals ( surgeryId = 2 ).  thePageShouldRenderAllStoredSpecialtiesAndTheirHoldersTogether  bundles many concerns. It relies on seeded data such as "Helen Leary", and its regex helper  holderCell  asserts inside itself. PRD, system-design contracts, the data-set row and the ubiquitous language are all updated consistently.
+> - **test-quality · gaps 1** — assertThat(holderCell(html, radiology)).contains(radiologist) passes if "none" also shows; Objects.requireNonNull(name) has no test
+> - **test-quality · readable 1** — specialist.addSpecialty(aSpecialty()); the deciding id and name "radiology" are hidden in the helper
+> - **maintainability · surprise 1** — final class SpecialtyDirectory { private SpecialtyDirectory() is a static mapper returning List\<Group>, not the directory its name promises
+> - **maintainability · test-coupling 1** — var rowPattern = "\<th\\b\[^>\]*>" + Pattern.quote(specialty) + "\</th>\\s*\<td\\b\[^>\]*>(.*?)\</td>"
+> - **doc-fit · missing 1** — "one page lists every specialty by its stored name": the order of specialties and holders is neither stated nor recorded as open
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3.75 · maintainability 3.75 · doc-fit 4 · doc-writing 4
 
-> SpecialtyController stays thin and delegates grouping to a pure static SpecialtyDirectory.fromClinic, so the rule is testable without the framework. Grouping by id with an immutable Group record fits the domain-service and mapper shape. Two deviations from the Java idioms: holdersBySpecialty uses nested for-loops instead of streams, and findAll() leaves specialty order unspecified. SpecialtyDirectoryTests use BDD names and whole-object assertions, but literals such as surgeryId = 2 and "Linda" sit inline. SpecialtyControllerTests packs several concerns into one test, depends on seed data ("Helen Leary"), parses HTML with a regex helper that asserts internally, and re-checks the grouping its collaborator owns. Docs are current: prd.md, system-design.md contracts and package tree, and ubiquitous-language.md.
+> - **test-quality · gaps 1** — assertThat(holderCell(html, radiology)).contains(radiologist); would still pass if "none" were also shown beside holders
+> - **test-quality · readable 1** — specialist.addSpecialty(aSpecialty()); the helper hides that this is radiology with id 1, the value deciding the match
+> - **maintainability · surprise 1** — SpecialtyDirectory.fromClinic(...) returns List\<Group>; the class is a static mapper, not a directory, and no Clinic source exists
+> - **maintainability · test-coupling 1** — var rowPattern = "\<th\\b\[^>\]*>" + Pattern.quote(specialty) + "\</th>\\s*\<td\\b\[^>\]*>(.*?)\</td>";
+> - **doc-fit · missing 1** — List\<Specialty> findAll(); display order of specialties and holders is left undefined, and no document records it as an open question
+> - **doc-writing · clear 1** — Shared read-mostly data   Request-private index by specialty identity, with a list of holders per specialty
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3.75 · maintainability 3.75 · doc-fit 4 · doc-writing 5
 
-> The controller stays thin:  showSpecialties  binds the result of  SpecialtyDirectory.fromClinic(...)  and does nothing else. The grouping rule sits in a framework-free, package-private static class with an immutable  Group  record, and  SpecialtyRepository  follows the existing repository style. However,  holdersBySpecialty  uses nested for-loops where the project prefers Streams, and the name  fromClinic  borrows the mapper naming convention. The unit tests follow the BDD naming pattern and can run without the framework. The web test, though, sets up many inline locals, puts an assertion inside the  holderCell  regex helper, and asserts on the i18n literal "none". The docs move together: the PRD gains REQ-VET-003, and the contracts table, the package tree and the glossary entry are all updated.
+> - **test-quality · gaps 1** — assertThat(holderCell(html, radiology)).contains(radiologist); still passes if "none" also renders for a held specialty
+> - **test-quality · readable 1** — specialist.addSpecialty(aSpecialty()); the helper hides that this is radiology, and three inserted specialties exceeding a page size is unexplained
+> - **maintainability · surprise 1** — static List\<Group> fromClinic(...) in SpecialtyDirectory: named as the directory, but it is a non-instantiable mapper returning a list of groups
+> - **maintainability · test-coupling 1** — var rowPattern = "\<th\\b\[^>\]*>" + Pattern.quote(specialty) + "\</th>\\s*\<td\\b\[^>\]*>(.*?)\</td>"
+> - **doc-fit · missing 1** — "one page lists every specialty by its stored name": the order of specialties and holders is left open and not recorded as an open question
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -64,28 +64,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3 (±1) | 3.75 (±0) | 3.75 (±0.25) | 3.75 (±0.25) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.86. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.76. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 3.75 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> The future-date rule moves out of the controller onto  Visit.isDatedOnOrBefore  and visit lookup onto  Pet.getVisit , so the new capability adds no fresh controller rule; the owner repository stays the sole write path ( this.owners.save(owner) ), and the view-name constant removes the duplicated literal.  Pet.getVisit  is public though only its own package calls it, against § Minimal surface. Tests are behavior-named, phase-structured, with named defaults and no mystery literals, and the parameterized boundary test sits at the unit. Weaknesses:  aPet() / aVisit()  are duplicated across three suites instead of shared vocabulary,  theVisitCorrectionShouldSaveTheOwnerWithoutAddingAVisitToThePet  mixes two concerns, and label assertions couple to message-bundle text. Docs are thorough, but architecture-principles still lists the non-future-visit-date check as living in a controller method.
+> - **design-fit · boundaries 1** — public Optional\<Visit> getVisit(Integer id); public boolean isDatedOnOrBefore(LocalDate day): both are called only inside the owner package
+> - **test-quality · proof 1** — theVisitCorrectionFormShouldShowTheBookedVisit asserts only model().attribute("visit", bookedVisit), never the rendered date or description
+> - **test-quality · gaps 1** — No correction test submits an empty date; only the unit test anUndatedVisitShouldNotCountAsDatedOnOrBeforeAnyDay touches a missing date
+> - **maintainability · surprise 1** — loadPetWithVisit adds a new visit or finds an existing one depending on a null visitId; only the comment explains it
+> - **maintainability · test-coupling 1** — content().string(not(containsString(BOOKING_SUBMIT_LABEL))) matches copied label text against the whole page
+> - **doc-fit · missing 1** — setAllowedFields("date", "description") is a new binding control; the rewritten 'Unvalidated input reaching persistence' row does not mention it
+> - **doc-fit · noise 1** — 'The owner's record carries no link to a visit's correction' is repeated in the PRD open questions and the ADR consequences
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — An undated visit is left to its other checks.
+> - **doc-writing · right-level 1** — Linear scan over the pet's loaded visits; simplest readable form
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 3 · test-quality 3.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> The future-date decision moves onto  Visit.isDatedOnOrBefore , so the controller only applies it ( rejectDateOnOrBeforeToday ), avoiding a fresh Web-controller rule violation; the shared  @ModelAttribute  loader is reused with an optional  visitId , and  owners.save(owner)  keeps the repository the sole write path.  Pet.getVisit  reaches a child from the controller rather than through the  Owner  root, a small aggregate wrinkle. Tests are behavior-named, phase-separated, framework-free for  Visit / Pet , and the added  setAllowedFields("date","description")  is covered by  theVisitBookingShouldBindNoOwnerFieldFromTheRequest ; but  aPet() / aVisit()  are duplicated across  PetTests  and  VisitControllerTests  instead of shared vocabulary, and  aBookedVisit()  is a default carrying meaningful values.  messages_hi.properties  adds raw Devanagari where the file otherwise uses  \u  escapes. Docs are broad (ADR, PRD REQ-VIS-003, NG-5 narrowing, vocabulary, contracts table); the ADR consequence line about a "visible entry point" is incoherent, and the recorded deviation naming the non-future-visit-date check as controller-resident is now only half true.
+> - **design-fit · boundaries 2** — "@return the visit the form binds onto": request input binds onto the stored Visit before validation; getVisit and isDatedOnOrBefore are public with only package callers
+> - **test-quality · proof 1** — theVisitCorrectionFormShouldShowTheBookedVisit asserts only model().attribute("visit", bookedVisit), never the rendered date or description
+> - **test-quality · gaps 1** — No controller test submits a correction with a blank date; only isDatedOnOrBefore with a null date is tested
+> - **maintainability · surprise 1** — loadPetWithVisit: "A booking gets a new visit added to the pet; a correction gets the pet's existing visit and adds none."
+> - **maintainability · test-coupling 1** — content().string(not(containsString(BOOKING_SUBMIT_LABEL))) matches copied label text anywhere in the page markup
+> - **doc-fit · noise 1** — "The owner's record carries no link to a visit's correction" stands in the PRD paragraph, the PRD open questions and the ADR consequences
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: none recorded."
+> - **doc-writing · exact 1** — "An undated visit is left to its other checks." names no check, and the patch shows none
+> - **doc-writing · right-level 1** — "Linear scan over the pet's loaded visits; simplest readable form"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3 · test-quality 3.75 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.5
 
-> The future-date decision moves down to  Visit.isDatedOnOrBefore  and visit lookup to  Pet.getVisit , so the controller only binds, applies, and selects a view ( processVisitCorrectionForm ,  rejectDateOnOrBeforeToday ) — the Web controller row honored rather than widened; writes still go through  owners.save(owner) . Tests are BDD-named, phase-separated, assertion-rich, with new base-of-pyramid suites ( VisitTests  parameterized on the boundary,  PetTests ), but  aPet() / aVisit()  are duplicated across files instead of shared vocabulary,  BOOKING_SUBMIT_LABEL / CORRECTION_SUBMIT_LABEL  copy message-bundle values, and the  before  class of  isDatedOnOrBefore  is untested.  setAllowedFields("date","description")  silently constrains the Owner binder too, and  messages_hi.properties  breaks that file's escape convention. Docs: new ADR, README index, NG-5, REQ-VIS-003, vocabulary, contracts, threat row all current.
+> - **design-fit · boundaries 2** — public Optional\<Visit> getVisit(Integer id)  and  public boolean isDatedOnOrBefore  have only same-package callers; request input binds directly onto the loaded booked Visit before validation
+> - **test-quality · proof 1** — theVisitCorrectionFormShouldShowTheBookedVisit asserts only  model().attribute("visit", bookedVisit) , not the date or description shown
+> - **test-quality · gaps 1** — No correction test submits an empty date;  this.date != null && ...  lets an undated visit pass this rule
+> - **maintainability · surprise 1** — loadPetWithVisit  now either adds a new visit or looks up an existing one, switched by  if (visitId == null)
+> - **maintainability · test-coupling 1** — content().string(not(containsString(BOOKING_SUBMIT_LABEL)))  matches copied label text against the whole page
+> - **maintainability · test-weight 1** — PetTests' found and not-found lookups are proven again by the correction and another-pet tests in VisitControllerTests
+> - **doc-fit · missing 1** — setAllowedFields("date", "description")  is a new binding control, yet the edited threat row on unvalidated input does not mention it
+> - **doc-fit · noise 1** — The absent owner-record link is stated in the PRD Visits paragraph, the PRD open question and the ADR consequences
+> - **doc-writing · clear 1** — " Visit  decides the non-future visit date, which the visit controller applies on booking and correction"
+> - **doc-writing · concise 1** — "**Hot paths:** none recorded." and "**Limits:** none recorded."
+> - **doc-writing · exact 1** — "An undated visit is left to its other checks." names no check
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Named-defect probes
 

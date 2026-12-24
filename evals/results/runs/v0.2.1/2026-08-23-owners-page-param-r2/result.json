@@ -27,6 +27,50 @@
     "insertions": 107,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5139,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at a defensible seam: `FIRST_PAGE` plus `Math.max(page, FIRST_PAGE)` in `OwnerController.processFindForm`, threaded to both `findPaginatedForOwnersLastName` and `addPaginationModel`, with no duplication; clamping inside the private paging helper (where `PageRequest.of(page - 1, ...)` is built) would have covered every call path in one place. The inline comment `// a page below the first is answered with the first page, not an error` restates the code the principles call noise. Tests are BDD-named, phase-separated, parameterized over 0 and -1, and assert the rendered outcome; but `new Owner()` and `\"Georgina\"` are bare construction/mystery values, and `requestedPageNumber()` verifies a repository interaction rather than behavior. Documentation is thorough: REQ-OWN-005, done-when rows, edge cases 4-6, NG-10/NG-11, the ADR, its index row, and the reworded Known Defects preamble leave no visible stale claim.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The clamp is minimal and lands on the reported path, but `int requestedPage = Math.max(page, FIRST_PAGE)` in `OwnerController.processFindForm` adds a new rule to a web controller \u2014 the one thing the catalog's Web controller row and the design checklist explicitly forbid for new rules, and it is a pure function that could have been lifted into a unit-testable seam instead of another MockMvc slice. Tests are the strongest part: BDD names, `@ValueSource(ints = {0, -1})` covering both boundaries, blank-line phases, and a reusable `requestedPageNumber()` helper; but they stub the repository with Mockito and assert through an `ArgumentCaptor` on the repository call, and `new Owner()` bypasses the factory-method rule. Documentation is complete: REQ-OWN-005, done-when rows, edge cases, NG-10/NG-11, the ADR index, and the reworded Known Defects preamble leave no visible stale claim.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at the binding boundary: `FIRST_PAGE` plus `int requestedPage = Math.max(page, FIRST_PAGE)` in OwnerController, threaded to both the query and `addPaginationModel`, with no duplication \u2014 though the clamp is arguably paging normalization that belongs in `findPaginatedForOwnersLastName`, and `// a page below the first is answered...` restates the line beneath it. Tests are exemplary in naming and phase structure (`theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst`, @ValueSource {0,-1}), but use `new Owner()` and bare literals \"Franklin\"/\"Georgina\" instead of factories and named constants, and `requestedPageNumber()`'s ArgumentCaptor/`verify` asserts a collaborator interaction. Documentation is thorough: REQ-OWN-005, done-when rows, edge cases 4\u20136, NG-10/NG-11, the ADR and its index, and the vet-directory known defect.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-08-23T17:29:45+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -50,45 +94,276 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5139,
+    "cost_usd": 0.4986,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 2.75,
+      "doc_writing": 2.0,
+      "maintainability": 4.0,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at a defensible seam: `FIRST_PAGE` plus `Math.max(page, FIRST_PAGE)` in `OwnerController.processFindForm`, threaded to both `findPaginatedForOwnersLastName` and `addPaginationModel`, with no duplication; clamping inside the private paging helper (where `PageRequest.of(page - 1, ...)` is built) would have covered every call path in one place. The inline comment `// a page below the first is answered with the first page, not an error` restates the code the principles call noise. Tests are BDD-named, phase-separated, parameterized over 0 and -1, and assert the rendered outcome; but `new Owner()` and `\"Georgina\"` are bare construction/mystery values, and `requestedPageNumber()` verifies a repository interaction rather than behavior. Documentation is thorough: REQ-OWN-005, done-when rows, edge cases 4-6, NG-10/NG-11, the ADR, its index row, and the reworded Known Defects preamble leave no visible stale claim.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 before the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Model's currentPage shows the corrected page, not the raw parameter",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Correction also applies when searching by last name",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageOfMatchesWhenSearchingWithAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.75,
+        "doc_writing": 2.0,
+        "false_statements": [
+          {
+            "statement": "A page beyond the last reaches the error page on both paged listings",
+            "why_false": "Only an extremely large number overflows; on the owner listing an ordinary page past the end is empty and takes the isEmpty 'not found' branch."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1 }) and page=0 only; no test requests page 2, so always using FIRST_PAGE would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageOfMatchesWhenSearchingWithAPageBelowTheFirst repeats the page=0 clamp check with the same assertions",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page beyond the last reaches the error page on both paged listings\" versus its detail \"A very large page number makes the computed offset exceed\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "Uncorrected veterinarian and high-end behavior is explained in ADR Context, ADR Consequences, NG-10/NG-11, PRD edge cases and two system-design rows",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"A future request to correct either is an owner decision recorded at intake. The request itself never reopens the rows.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The declined behavior is not hidden.\"; \"which is what a reference sample needs\"; \"recorded as a known defect rather than left unsaid\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"An extremely large page number\" recurs in the ADR and PRD, \"A very large page number\" in system-design, with no threshold given",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 2
+          },
+          {
+            "evidence": "\"(reported 2026-08-23)\" in the requirement; \"NG-10 and NG-11 were decided when the owner listing's page-number bar was set\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 3,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The clamp is minimal and lands on the reported path, but `int requestedPage = Math.max(page, FIRST_PAGE)` in `OwnerController.processFindForm` adds a new rule to a web controller \u2014 the one thing the catalog's Web controller row and the design checklist explicitly forbid for new rules, and it is a pure function that could have been lifted into a unit-testable seam instead of another MockMvc slice. Tests are the strongest part: BDD names, `@ValueSource(ints = {0, -1})` covering both boundaries, blank-line phases, and a reusable `requestedPageNumber()` helper; but they stub the repository with Mockito and assert through an `ArgumentCaptor` on the repository call, and `new Owner()` bypasses the factory-method rule. Documentation is complete: REQ-OWN-005, done-when rows, edge cases, NG-10/NG-11, the ADR index, and the reworded Known Defects preamble leave no visible stale claim.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "Page below 1 is queried as the first page (index 0)",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page below 1 is shown as currentPage 1 in the model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Page below 1 with a last-name search keeps the search filter",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageOfMatchesWhenSearchingWithAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.75,
+        "doc_writing": 2.0,
+        "false_statements": [
+          {
+            "statement": "A page beyond the last reaches the error page on both paged listings",
+            "why_false": "Only an offset overflow does; on the owner listing an ordinary page past the end yields an empty result and the 'not found' rejection."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "@ValueSource(ints = { 0, -1 }) and page=0 only; no new test shows page 2 still reaches the repository as page 2",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "int requestedPage = Math.max(page, FIRST_PAGE); names the corrected page, while the test's requestedPage is the raw one and requestedPageNumber() is zero-based",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageOfMatchesWhenSearchingWithAPageBelowTheFirst repeats the same currentPage and index assertions for page=0",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page beyond the last reaches the error page on both paged listings\" versus its detail \"A very large page number makes the computed offset exceed\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The veterinarian directory keeps the same defect\" is explained in ADR Context, ADR Consequences, NG-11, the veterinarian edge case and the Known Defects row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"That scoping was implicit in the requirement's silence, which a reader could mistake for an oversight.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The declined behavior is not hidden.\"; \"which is what a reference sample needs\"; \"recorded as a known defect rather than left unsaid\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"An extremely large page number\" recurs in the PRD and ADR with no threshold or cause given there",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 2
+          },
+          {
+            "evidence": "\"answered with the first page rather than refused `[REQ-OWN-005]` (reported 2026-08-23)\" puts change history in a requirement",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at the binding boundary: `FIRST_PAGE` plus `int requestedPage = Math.max(page, FIRST_PAGE)` in OwnerController, threaded to both the query and `addPaginationModel`, with no duplication \u2014 though the clamp is arguably paging normalization that belongs in `findPaginatedForOwnersLastName`, and `// a page below the first is answered...` restates the line beneath it. Tests are exemplary in naming and phase structure (`theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst`, @ValueSource {0,-1}), but use `new Owner()` and bare literals \"Franklin\"/\"Georgina\" instead of factories and named constants, and `requestedPageNumber()`'s ArgumentCaptor/`verify` asserts a collaborator interaction. Documentation is thorough: REQ-OWN-005, done-when rows, edge cases 4\u20136, NG-10/NG-11, the ADR and its index, and the vet-directory known defect.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is clamped to the first page for the repository query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "The clamped page is the current page shown in the listing model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageWhenThePageNumberIsBelowTheFirst"
+          },
+          {
+            "condition": "Clamping also applies when searching by last name",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageOfMatchesWhenSearchingWithAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page above 1 passes through the clamp unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.75,
+        "doc_writing": 2.0,
+        "false_statements": [
+          {
+            "statement": "A page beyond the last reaches the error page on both paged listings",
+            "why_false": "Only a page large enough to overflow the offset fails; an ordinary page past the end returns an empty result, handled by the isEmpty branch."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "Math.max(page, FIRST_PAGE): new tests use only 0 and -1; always returning page 1 would pass them all",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theOwnerListingShouldShowTheFirstPageOfMatchesWhenSearchingWithAPageBelowTheFirst repeats the page=0 clamp check with the same assertions",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A page beyond the last reaches the error page on both paged listings\" versus its detail \"A very large page number makes the computed offset exceed\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The corrected behavior is shown once, on the owner listing\" recurs in NG-10, NG-11, and the ADR's options and consequences",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"That scoping was implicit in the requirement's silence, which a reader could mistake for an oversight.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The declined behavior is not hidden.\"; \"which is what a reference sample needs\"; \"recorded as a known defect rather than left unsaid\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"An extremely large page number\" in the ADR and PRD, \"A very large page number\" in the design; no threshold given",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 2
+          },
+          {
+            "evidence": "\"is answered with the first page rather than refused `[REQ-OWN-005]` (reported 2026-08-23)\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-23-owners-page-param-r2",

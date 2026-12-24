@@ -68,28 +68,64 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.75 (±0.25) | 3 (±0) | 2.5 (±0.5) | 2.75 (±1.25) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.68. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.66. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 3.75 · test-quality 3 · maintainability 2.25 · doc-fit 2.5 · doc-writing 3.25
 
-> Matching sits in derived repository queries ( findDistinctBySpecialtiesNameIgnoreCase , pageable and whole-list). Only blank-normalization stays in  VetController.narrowingSpecialty , which is the controller's allowed request normalization. Two ADRs record the case-folding and cache-bypass choices. There is some structural debt:  Optional  is passed as a method parameter, and  vetList.html  repeats the same  ${specialty != null} ? ... : ...  ternary on five links. The tests move off  @MockitoBean  to the real repository. They follow  the…Should…  naming, use named constants and  insertAVetHolding  factories, and cover prefix, wildcard, blank, empty and paging cases. Some tests assert view name and content type alongside filtering, and  "totalPages" / "Holder"  are bare literals. The docs are thorough: NG-9 ADR, REQ-VET-004, superseded REQ-VET-002, contracts, threat model and known-defects updates.
+> - **design-fit · placement 1** — Optional.ofNullable(specialty).filter(name -> !name.isBlank()) in VetController decides the rule that a blank name narrows nothing
+> - **design-fit · model 1** — model.addAttribute("specialty", specialty.orElse(null));
+> - **test-quality · gaps 2** — No test covers uncached narrowed reads, a name with surrounding spaces, distinct JSON results, or unnarrowed first/previous links
+> - **maintainability · one-place 2** — th:href="${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" is repeated in all five pagination links
+> - **maintainability · surprise 1** — It is left out when not narrowed, because a null parameter renders as a bare name.
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; Pattern.compile("href=\"(/vets\\.html\\?\[^\"\]*)\"")
+> - **maintainability · test-weight 1** — @ValueSource(strings = { SURGERY, SURGERY_IN_CAPITALS, SURGERY_CAPITALIZED }) on both surfaces; the two case variants catch the same defect
+> - **doc-fit · contradiction 2** — It matches identically on all three vendors, whatever the column's type or collation.
+> - **doc-fit · noise 2** — "Not cached, so a caller-chosen name never becomes a cache key" stands in two Javadocs, and again in the ADR, contracts row and threat row
+> - **doc-writing · clear 1** — only owners are searchable. Filtering the veterinarian directory by an attribute it already shows is not excluded (narrowed 2026-09-11)
+> - **doc-writing · concise 1** — The intake record states no reason beyond the decision, and this ADR adds none.
+> - **doc-writing · exact 1** — The specialty table holds a handful of rows, so a scan costs nothing measurable.
+> - **doc-writing · right-level 1** — A fourth confirmed defect has since left the table. The machine-readable veterinarian route served no requirement; since 2026-09-11 it serves  REQ-VET-004 .
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 3 · maintainability 2.75 · doc-fit 2.75 · doc-writing 3.25
 
-> The blank-value check sits in the controller as  narrowingSpecialty , which counts as request normalization and is allowed there. Matching uses a Spring Data derived query,  findDistinctBySpecialtiesNameIgnoreCase , left uncached on purpose, and both choices have ADRs. Two things cost points:  vetList.html  repeats the same  ${specialty != null} ? ... : ...  ternary in five links, and  Optional  is used as a private parameter type. VetControllerTests now runs against the real repository instead of MockitoBean, uses  the...Should...  names, named constants and factories, and derives its expectations ( fullPages * PAGE_SIZE + 1 ). It still has bare "totalPages"/"totalItems" strings, and the blank-filter test calls  perform  inside its assertion. The docs cover the NG-9 ADR, REQ-VET-003/004, the REQ-VET-002 note, the contracts, threat model and defects table.
+> - **design-fit · placement 1** — private static Optional\<String> narrowingSpecialty(String specialty) — the REQ-VET-003 blank-name rule sits in VetController
+> - **test-quality · gaps 2** — No test for "Narrowed veterinarian reads are not cached", for a value "kept exactly as sent", or for unnarrowed first/previous links
+> - **maintainability · one-place 2** — th:href="${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}" repeated in five pagination links
+> - **maintainability · test-coupling 1** — private static final int PAGE_SIZE = 5; copies the controller's pageSize
+> - **doc-fit · contradiction 1** — It matches identically on all three vendors, whatever the column's type or collation.
+> - **doc-fit · noise 2** — "Not cached, so a caller-chosen name never becomes a cache key" in two Javadocs, again in the ADR, threat model and contracts row
+> - **doc-writing · clear 1** — neither form offers a control for choosing a specialty — "form" means representation but reads as a web form
+> - **doc-writing · concise 1** — The intake record states no reason beyond the decision, and this ADR adds none.
+> - **doc-writing · exact 1** — so a scan costs nothing measurable; Neither surface is on a hot path.
+> - **doc-writing · right-level 1** — A fourth confirmed defect has since left the table. The machine-readable veterinarian route served no requirement; since 2026-09-11 it serves  REQ-VET-004 .
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 3 · maintainability 2.5 · doc-fit 3.75 · doc-writing 2.25
 
-> The filter uses a derived Spring Data query ( findDistinctBySpecialtiesNameIgnoreCase ) in  VetRepository , and the web controller only handles blank-value normalization in  narrowingSpecialty , which is the right layer. It loses a point for passing  Optional\<String>  as a parameter and for choosing between the two repository methods separately in both endpoints.  vetList.html  repeats the same  ${specialty != null} ? ... : ...  choice in five links, which is copy-paste variance. The tests follow  the...Should... , drop Mockito, name their constants, build data through factories ( insertAVetHolding ,  listedVet ), and derive expectations from inputs. They still use bare model keys ("totalPages", "totalItems") and rely on heavy regex link parsing. The docs are thorough: NG-9 ADR, README index, PRD requirements, Superseded entry, open questions, and system-design contracts, threat model and defects.
+> - **design-fit · placement 1** — Optional.ofNullable(specialty).filter(name -> !name.isBlank()) in VetController
+> - **design-fit · model 1** — model.addAttribute("specialty", specialty.orElse(null));
+> - **test-quality · gaps 2** — No test proves "Not cached, so a caller-chosen name never becomes a cache key", untrimmed names, or distinct vets in the JSON query
+> - **maintainability · one-place 2** — ${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)} repeated in five page links
+> - **maintainability · surprise 1** — It is left out when not narrowed, because a null parameter renders as a bare name.
+> - **maintainability · test-coupling 1** — Pattern.compile("href=\"(/vets\\.html\\?\[^\"\]*)\""); private static final int PAGE_SIZE = 5;
+> - **doc-fit · contradiction 1** — "It does not depend on the column's collation" versus "MySQL compares it through a case-insensitive default collation"
+> - **doc-fit · noise 1** — "Not cached, so a caller-chosen name never becomes a cache key" in two Javadocs, restated in the ADR and threat model
+> - **doc-writing · clear 1** — Matching text ignoring letter case in a query is a separate mechanism from the schema's.
+> - **doc-writing · concise 1** — The intake record states no reason beyond the decision, and this ADR adds none.
+> - **doc-writing · exact 2** — "holds a handful of rows, so a scan costs nothing measurable"; "Neither surface is on a hot path"
+> - **doc-writing · right-level 1** — A fourth confirmed defect has since left the table. The machine-readable veterinarian route served no requirement; since 2026-09-11 it serves REQ-VET-004.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

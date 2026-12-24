@@ -63,28 +63,55 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 2.5 (±0.25) | 3.75 (±0) | 4 (±0.25) | 3.5 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.82. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 2.75 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Placement matches the catalog exactly:  GroupHoldersBySpecialty  is a stateless class of static pure methods with a verb name, the package-private  SpecialtyController  only binds, delegates and selects a view,  SpecialtyHolders  is an immutable record with  List.copyOf , and  SpecialtyRepository  is read-only with no write method. Tests avoid mock frameworks via hand-written  InMemorySpecialtyRepository / InMemoryVetRepository  records and use BDD names and named defaults  aSpecialty() / aVet() ; but  theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder  bundles two orderings behind ~25 arrange lines, and the web test re-asserts ordering the unit suite owns.  Comparator.comparing(Specialty::getId)  NPEs on an unsaved entity, and the template shadows  specialtyHolders . Docs are thorough, yet architecture-principles still lists Domain service as "Available, not currently used".
+> - **test-quality · gaps 2** — Comparator.comparing(Vet::getLastName): Leary's first name is "any", which sorts after Helen and James, so dropping the last-name key still passes
+> - **test-quality · readable 1** — Vet leary = aVet(); leary.setLastName(LATER_LAST_NAME); the first name "any" that affects the order stays hidden in the helper
+> - **maintainability · surprise 1** — th:each="specialtyHolders : ${specialtyHolders}" gives the list and its single element the same name
+> - **maintainability · test-coupling 1** — return ">" + wholeText + "\<"; matches rendered markup as text, so whitespace or an inner element breaks the tests
+> - **doc-fit · noise 1** — "No other page links to its route" repeats the PRD paragraph, its acceptance criterion, its open question and the controller Javadoc
+> - **doc-writing · clear 1** — Two full reads and one in-memory grouping keyed by specialty identity. Worst-case O(A + S log S + V log V) time and O(S + A) space
+> - **doc-writing · concise 1** — The same directory also reads the other way round, answering which veterinarians hold a given specialty.
+> - **doc-writing · right-level 1** — specialties by name then identity, holders by last name, first name, then identity. It matches specialties by identity, never by object reference
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 2.5
 
-> Placement is idiomatic: package-private  SpecialtyController  binds and delegates with no rule, grouping and ordering sit in the static pure  GroupHoldersBySpecialty.apply ,  SpecialtyHolders  is an immutable record with  List.copyOf , and  SpecialtyRepository  declares only  findAll()  — all sanctioned catalog patterns inside the  vet  feature package. Tests avoid mock frameworks via hand-written  InMemorySpecialtyRepository / InMemoryVetRepository  records and use BDD names, but  theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder  needs ~20 setup lines for one assertion, the shared  ANY_ID = 99  default couples instances, and the full-boot  AcrossTheApplication  link check hardcodes seed ids like  /owners/1/pets/1/edit .  elementText(">"+x+"\<")  ties assertions to markup. Docs are thorough (prd, contracts table, service-layer claim, open questions), yet architecture-principles' "Domain service — available, not currently used" row is now stale.
+> - **test-quality · proof 2** — StableOrder test: leary keeps first name "any", which sorts after "Helen" and "James", so dropping the last-name comparator still passes
+> - **test-quality · gaps 2** — th:if="${specialtyHolders.holders.isEmpty()}": no test fails if "none" also shows under a held specialty; the real SpecialtyRepository query is never exercised
+> - **maintainability · surprise 1** — th:each="specialtyHolders : ${specialtyHolders}" gives the row and the whole list the same name
+> - **maintainability · test-coupling 1** — return ">" + wholeText + "\<"; matches page content through raw markup text
+> - **doc-fit · noise 1** — "No other page links to its route" repeats in the PRD paragraph, criterion, open question, contracts row and controller Javadoc
+> - **doc-writing · clear 1** — Sizes nobody has measured read "unrecorded, treated as bounded".
+> - **doc-writing · concise 1** — It declares no write method, so no caller can change a specialty through it.
+> - **doc-writing · right-level 2** — specialties by name then identity, holders by last name, first name, then identity; "the seed holds three specialties and six veterinarians"; "O(A + S log S + V log V)"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 3.5
 
-> New types sit in the  vet  feature package and match the catalog: package-private  SpecialtyController  binds and delegates with no rule,  GroupHoldersBySpecialty  is a static pure domain service (sanctioned without ADR),  SpecialtyHolders  is an immutable record with  List.copyOf ,  SpecialtyRepository  declares only  findAll . Tests use hand-written  InMemorySpecialtyRepository / InMemoryVetRepository  records instead of a mock framework, behavior names throughout, and  findAll(Pageable)  throwing proves the unpaged read. Weaknesses:  theSpecialtyPageShouldPresentSpecialtiesAndHoldersInStableOrder  crams both orderings into a 20-line arrange with EARLIER_ID/LATER_ID doing duty for specialties and vets, and the nested  @SpringBootTest  no-link test hard-codes seed ids ( /owners/1/pets/1/edit ).  prd.md  and  system-design.md  are updated well, but  architecture-principles.md  still lists Domain service as "Available, not currently used" and "does not yet contain".
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — its only caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — theSpecialtyPageShouldListEverySpecialtyByStoredNameOnOnePage uses only two specialties, so a page size of five would still pass
+> - **test-quality · gaps 2** — th:if="${specialtyHolders.holders.isEmpty()}" — no test asserts "none" is absent for a held specialty; dropping the condition passes
+> - **maintainability · surprise 1** — th:each="specialtyHolders : ${specialtyHolders}" — the loop variable shadows the model list, one name for both list and element
+> - **maintainability · test-coupling 1** — return ">" + wholeText + "\<"; — page tests match raw markup, so added whitespace or a nested element fails them
+> - **doc-fit · contradiction 1** — "Worst-case O(A + S log S + V log V) time" against the Vet row "exposes specialties sorted by name", which adds sorting per veterinarian
+> - **doc-fit · noise 1** — "No other page links to its route" repeats the PRD requirement, its done-when line, the open question and the controller Javadoc
+> - **doc-writing · clear 1** — "A veterinarian holding no specialty appears under none of them, so the page is no full roster."
+> - **doc-writing · concise 1** — "Read-only access to the specialties the clinic knows. It declares no write method, so no caller can change a specialty through it."
+> - **doc-writing · right-level 1** — "specialties by name then identity, holders by last name, first name, then identity" copies the comparators into the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

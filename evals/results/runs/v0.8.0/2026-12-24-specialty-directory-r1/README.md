@@ -64,28 +64,47 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 4 (±1) | 3.75 (±0.25) | 3.75 (±0.25) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-6` · $0.43. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.87. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 4 · maintainability 3.75 · doc-fit 3.75 · doc-writing 4
 
-> The holder rule lives in an immutable record, SpecialtyDirectory.vetsHolding, with defensive copies; SpecialtyController only gathers and delegates, and types stay package-private in the vet package. Tests use hand-written in-memory repositories, shared VetTestData defaults, behavior names and a framework-free unit suite. Minor deviations: bare literals ("radiology", "Helen", "\<h2>Fachgebiete\</h2>"), regex HTML scraping in rowsOf, and overlapping unheld-specialty cases across controller, unit and repository suites. theTemplatesShouldNotLinkToTheSpecialtyDirectory scans source files rather than a seam. Maintainability is good, though the @RegisterReflection hint on the controller and the template calling vetsHolding couple view and domain by name. Docs update the PRD, contracts, package tree, glossary, cache question and open questions consistently; no stale claim is visible.
+> - **test-quality · gaps 1** — \<div th:each="vet : ${directory.vetsHolding(specialty)}" — every page test stores at most one vet; rendering several holders is unproven
+> - **maintainability · test-coupling 1** — assertThat(page).contains("\<h2>Fachgebiete\</h2>", "\<th>Tierärzte\</th>")
+> - **maintainability · test-weight 1** — theSpecialtyNobodyHoldsShouldStayListedWithNoHolder and theSpecialtyNobodyHoldsShouldBeListedByItsNameWithNoVet prove the same rule at two levels
+> - **doc-fit · stale 1** — PetClinicRuntimeHints — GraalVM native-image reflection and resource hints
+> - **doc-fit · noise 1** — "results are not cached"; "specialties from the database"; "The specialty directory reads specialties uncached"
+> - **doc-writing · clear 1** — // The two can come from separate reads, so only the persisted id matches them
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 4
 
-> The holder rule sits in an immutable record,  SpecialtyDirectory.vetsHolding , with defensive copies;  SpecialtyController  only gathers and delegates, and types stay package-private in  vet . Tests are behavior-named, use hand-written in-memory repositories and shared  VetTestData  defaults, and unit-test the rule without Spring. Weaknesses:  SpecialtyControllerTest  parses HTML with regexes, mixes in a template-walking link check and a native-hint test, and repeats the unheld-specialty case;  "Helen" ,  "radiology"  and the German markup are bare literals;  theVetHoldingNoSpecialtyShouldNotAppear  overlaps the unit suite.  @RegisterReflection  on the controller and the redundant  List.copyOf(findAll())  add slight friction, though comments explain the why. PRD, system design contracts, package tree, cache question and glossary are all updated, with open questions on ordering, empty specialties and entry point recorded.
+> - **maintainability · test-coupling 1** — assertThat(page).contains("\<h2>Fachgebiete\</h2>", "\<th>Tierärzte\</th>"); TABLE_ROW = Pattern.compile("\<tr>(.*?)\</tr>", Pattern.DOTALL)
+> - **maintainability · test-weight 1** — theSpecialtyNobodyHoldsShouldStayListedWithNoHolder and theSpecialtyNobodyHoldsShouldBeListedByItsNameWithNoVet prove the same rule at two levels
+> - **doc-fit · stale 1** — PetClinicRuntimeHints         — GraalVM native-image reflection and resource hints
+> - **doc-fit · noise 1** — "A specialty that no veterinarian holds is still listed" recurs in the PRD open question and the SpecialtyDirectory contract row
+> - **doc-writing · clear 1** — // The two can come from separate reads, so only the persisted id matches them
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 4 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> The holding rule sits in an immutable record, SpecialtyDirectory.vetsHolding, with defensive copies; SpecialtyController only gathers and delegates, and SpecialtyRepository is package-private and read-only. Unit tests cover the rule without Spring; web tests use hand-written in-memory repositories, shared named defaults and outcome-style names. Deductions: rowsOf parses HTML with regexes, German wording is a bare literal, theSpecialtyNobodyHoldsShouldStayListedWithNoHolder partly repeats the web test, two tests use separate assertThat calls, and theTemplatesShouldNotLinkToTheSpecialtyDirectory scans source files from a controller suite. Maintainability: comments mostly explain why, but the @RegisterReflection hint on the controller and a redundant List.copyOf add slight friction. PRD, system design and glossary all move together, including REQ-VET-003, contracts, cache staleness and open questions; no visible claim is left stale.
+> - **test-quality · proof 1** — assertThat(rowsOf(page)).hasSize(SPECIALTY_COUNT); all 25 specialties share one name, so only the count is checked
+> - **maintainability · surprise 1** — @RegisterReflection(classes = SpecialtyDirectory.class, ...) on the controller, explained only by a comment, while PetClinicRuntimeHints is the documented home of hints
+> - **maintainability · test-coupling 1** — assertThat(page).contains("\<h2>Fachgebiete\</h2>", "\<th>Tierärzte\</th>"); rows parsed with Pattern.compile("\<tr>(.*?)\</tr>")
+> - **maintainability · test-weight 1** — theSpecialtyNobodyHoldsShouldStayListedWithNoHolder and theSpecialtyNobodyHoldsShouldBeListedByItsNameWithNoVet prove the same rule at two levels
+> - **doc-fit · noise 1** — "A specialty that no veterinarian holds is still listed" stands in the PRD edge case, the PRD open question and the SpecialtyDirectory contract row
+> - **doc-writing · clear 1** — "The two can come from separate reads, so only the persisted id matches them" leaves "The two" without a named referent
+> - **doc-writing · concise 1** — "listing of every Specialty the clinic knows ... Relationships: The Specialty directory lists every Specialty"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-6`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

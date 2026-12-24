@@ -16,6 +16,51 @@
     "insertions": 350,
     "src_files_changed": 6
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.3662,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The controller stays thin: `showSpecialties` binds and delegates. The grouping lives in a static `SpecialtyDirectoryMapper.toDirectory`, which returns an immutable `Entry` record with `List.copyOf`. Everything is package-private inside `vet`. One idiom slip: `holdersBySpecialtyId` uses nested for-loops where the principles prefer Stream pipelines. The mapper unit tests are behavior-named and phase-separated, but they carry unnamed literal values (`\"Helen\"`, `\"Leary\"`, ids `1` and `2`, `\"surgery\"`), and the `aVet()` helper sits between tests. `theRadiologyRowShouldShowOnlyItsHoldersByFullName` cuts HTML apart with `substring` and a regex split, and depends on unnamed seed names, which makes it fragile. The PRD, the contracts table, the package tree, the scaling table and the ubiquitous language were all updated together.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The design fits the project's catalog. SpecialtyController is package-private and thin; it delegates to a static, pure SpecialtyDirectoryMapper.toDirectory, which is the sanctioned mapper home for a view model, and the immutable Entry record copies its list with List.copyOf. One small drift: holdersBySpecialtyId uses nested for-loops where the Java idioms prefer streams. The mapper tests are framework-free, behavior-named, and compare whole objects. They use the named defaults aSpecialty() and aVet(), but still carry bare literals (setId(2), \"dentistry\"), and aVet sits between the tests. SpecialtyControllerTests checks the radiology row by slicing with substring and a regex split, which is fragile and leaves \"Helen Leary\" as a mystery value. The docs are current: the PRD gains REQ-VET-003, and system-design, the package tree and the ubiquitous-language glossary are all updated.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The design fits the project. SpecialtyController is package-private and only binds and delegates. The grouping and full-name composition are in a static pure SpecialtyDirectoryMapper.toDirectory, which follows the anti-corruption mapper pattern for view-model mapping. One gap: holdersBySpecialtyId uses nested for-loops, but the Java idioms prefer Stream pipelines. The mapper tests are unit-level and named the{Subject}Should{Outcome}, but they use bare literals: setId(1), \"Helen\", \"Leary\", \"surgery\", otherId = 2. Also, the aVet() helper sits between test methods. SpecialtyControllerTests splits the HTML with substring and a regex and branches on blank lines with a filter. It also hardcodes seeded names like \"Helen Leary\", which makes it brittle. The PRD, system-design contracts, package tree and glossary were all updated consistently.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 1
+      }
+    }
+  ],
   "finished": "2026-12-19T02:06:39+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -43,46 +88,287 @@
     "route_rule": "feature-complete"
   },
   "quality_judge": {
-    "cost_usd": 0.3662,
+    "cost_usd": 0.4456,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 3.75,
+      "test_quality": 3.5
     },
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The controller stays thin: `showSpecialties` binds and delegates. The grouping lives in a static `SpecialtyDirectoryMapper.toDirectory`, which returns an immutable `Entry` record with `List.copyOf`. Everything is package-private inside `vet`. One idiom slip: `holdersBySpecialtyId` uses nested for-loops where the principles prefer Stream pipelines. The mapper unit tests are behavior-named and phase-separated, but they carry unnamed literal values (`\"Helen\"`, `\"Leary\"`, ids `1` and `2`, `\"surgery\"`), and the `aVet()` helper sits between tests. `theRadiologyRowShouldShowOnlyItsHoldersByFullName` cuts HTML apart with `substring` and a regex split, and depends on unnamed seed names, which makes it fragile. The PRD, the contracts table, the package tree, the scaling table and the ubiquitous language were all updated together.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyWithoutPagination"
+          },
+          {
+            "condition": "Every stored specialty is listed by its stored name on one page",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyWithoutPagination"
+          },
+          {
+            "condition": "Specialty without holders stays listed with an empty holder list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "Holders are matched to specialties by identifier, not instance or name",
+            "proven_by": "theDirectoryShouldMatchSpecialtiesByIdAcrossSeparateReads"
+          },
+          {
+            "condition": "Vet holding several specialties appears under each",
+            "proven_by": "theDirectoryShouldListAVetUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet without a specialty appears under none",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Vet is shown as first name, then last name",
+            "proven_by": "theRadiologyRowShouldShowOnlyItsHoldersByFullName"
+          },
+          {
+            "condition": "Each rendered row shows only the holders of its specialty",
+            "proven_by": "theRadiologyRowShouldShowOnlyItsHoldersByFullName"
+          },
+          {
+            "condition": "Page heading and column headers resolve from message keys",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Entry copies its veterinarian list defensively",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "<h2 th:text=\"#{specialties}\">Specialties</h2> \u2014 no test checks the heading or column labels",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "namesake.setId(otherId); the deciding id 1 of the stored specialty is hidden in aSpecialty() at the end of the class",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "expectedRow = new String[] { specialty, \"Helen Leary\", \"Henry Stevens\" } relies on seed data the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "record Entry(String specialty, List<String> veterinarians) \u2014 a generic name; 'specialty' holds only the name",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var cells = row.substring(0, row.indexOf(endOfRow)).split(markup);",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"one page lists every specialty by its stored name\" \u2014 the order of specialties and holders is neither stated nor recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"including those without a veterinarian\"; \"preserves specialties with no holders\"; \"A specialty appears even when no veterinarian holds it\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The design fits the project's catalog. SpecialtyController is package-private and thin; it delegates to a static, pure SpecialtyDirectoryMapper.toDirectory, which is the sanctioned mapper home for a view model, and the immutable Entry record copies its list with List.copyOf. One small drift: holdersBySpecialtyId uses nested for-loops where the Java idioms prefer streams. The mapper tests are framework-free, behavior-named, and compare whole objects. They use the named defaults aSpecialty() and aVet(), but still carry bare literals (setId(2), \"dentistry\"), and aVet sits between the tests. SpecialtyControllerTests checks the radiology row by slicing with substring and a regex split, which is fragile and leaves \"Helen Leary\" as a mystery value. The docs are current: the PRD gains REQ-VET-003, and system-design, the package tree and the ubiquitous-language glossary are all updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory page",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyWithoutPagination"
+          },
+          {
+            "condition": "Every stored specialty is listed by its stored name",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyWithoutPagination"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyWithoutPagination"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "Holders are matched to specialties by identifier, not by name or instance",
+            "proven_by": "theDirectoryShouldMatchSpecialtiesByIdAcrossSeparateReads"
+          },
+          {
+            "condition": "A vet holding several specialties appears under each",
+            "proven_by": "theDirectoryShouldListAVetUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "A vet without a specialty appears under none",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Several vets holding one specialty all appear in its row",
+            "proven_by": "theRadiologyRowShouldShowOnlyItsHoldersByFullName"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theRadiologyRowShouldShowOnlyItsHoldersByFullName"
+          },
+          {
+            "condition": "Page title and column headings resolve from message keys",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "<h2 th:text=\"#{specialties}\">Specialties</h2> \u2014 no test checks the title or column headings",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theDirectoryShouldMatchSpecialtiesByIdAcrossSeparateReads: the matching id 1 is hidden in aSpecialty() at the end of the file",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "var expectedRow = new String[] { specialty, \"Helen Leary\", \"Henry Stevens\" }; relies on seed data the test neither creates nor names as seeded",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "record Entry(String specialty, List<String> veterinarians) \u2014 generic name that the naming rules reject in favor of a domain term",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var endOfRow = \"</tr>\"; var markup = \"<[^>]+>\"; \u2014 the row is cut out of the HTML as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "List<Specialty> findAll(); \u2014 display order is left undefined, and no document records it as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The design fits the project. SpecialtyController is package-private and only binds and delegates. The grouping and full-name composition are in a static pure SpecialtyDirectoryMapper.toDirectory, which follows the anti-corruption mapper pattern for view-model mapping. One gap: holdersBySpecialtyId uses nested for-loops, but the Java idioms prefer Stream pipelines. The mapper tests are unit-level and named the{Subject}Should{Outcome}, but they use bare literals: setId(1), \"Helen\", \"Leary\", \"surgery\", otherId = 2. Also, the aVet() helper sits between test methods. SpecialtyControllerTests splits the HTML with substring and a regex and branches on blank lines with a filter. It also hardcodes seeded names like \"Helen Leary\", which makes it brittle. The PRD, system-design contracts, package tree and glossary were all updated consistently.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyWithoutPagination"
+          },
+          {
+            "condition": "Every stored specialty is listed by its stored name on one page",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyWithoutPagination"
+          },
+          {
+            "condition": "Specialty without holders falls back to an empty holder list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "Holders are matched to specialties by identifier, not name or instance",
+            "proven_by": "theDirectoryShouldMatchSpecialtiesByIdAcrossSeparateReads"
+          },
+          {
+            "condition": "Vet holding several specialties appears under each one",
+            "proven_by": "theDirectoryShouldListAVetUnderEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet holding no specialty appears nowhere",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Full name is first name, space, last name",
+            "proven_by": "theRadiologyRowShouldShowOnlyItsHoldersByFullName"
+          },
+          {
+            "condition": "Template row renders the specialty with only its own holders",
+            "proven_by": "theRadiologyRowShouldShowOnlyItsHoldersByFullName"
+          },
+          {
+            "condition": "Entry copies its veterinarian list defensively",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`holder.addSpecialty(aSpecialty());` in the match-by-id test: the deciding `specialty.setId(1)` sits hidden in a helper at the file's end",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "`var expectedRow = new String[] { specialty, \"Helen Leary\", \"Henry Stevens\" };` relies on seeded holders the test neither creates nor identifies as seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "`row.substring(0, row.indexOf(endOfRow)).split(markup)` parses the rendered table as text, tying the test to row markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "`one page lists every specialty by its stored name`: the order of specialties and holders is left unspecified, and no open question records it",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "`unrecorded, treated as bounded` gives no bound or basis for the size claim",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 1
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 1.0,
+      "maintainability": 0.25,
+      "test_quality": 0.25
     }
   },
   "run": "2026-12-19-specialty-directory-codex-r1",

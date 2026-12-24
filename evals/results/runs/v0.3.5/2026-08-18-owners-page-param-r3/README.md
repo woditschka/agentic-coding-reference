@@ -38,28 +38,44 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±2) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±2) | 5 (±1) | 4 (±0) | 3.5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.61. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.33. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 4 · doc-writing 3.5
 
-> The fix is minimal and lands at one seam:  FIRST_PAGE  plus  int pageToShow = Math.max(page, FIRST_PAGE)  feeds both  findPaginatedForOwnersLastName  and  addPaginationModel , so rows and paging controls cannot diverge. But it adds a behavioral rule to  OwnerController.processFindForm  — the PRD itself tags it  REQ-OWNERSPAGEPARAM-001  — and the catalog's Web controller row plus the 'a new rule added to a controller is a fresh violation' clause put clamping below the web layer, where it would be unit-testable; hence the framework-booting slice test. The test name reads as a specification, is parameterized over 0 and -3, and the captor helper's Javadoc justifies rather than narrates;  new Owner()  bypasses the factory rule for new tests. PRD and system-design updates leave no visible stale claim.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -3 }) — no test requests a page above 1, so always serving page 1 would pass
+> - **doc-fit · stale 1** — Every derived requirement remains provisional, and ten further questions stay open
+> - **doc-writing · clear 1** — that attribute drives the paging controls, while the rows the reader sees come from the stubbed page, so under @WebMvcTest the captured Pageable is the only place
+> - **doc-writing · concise 1** — This is deliberately not redundant with the currentPage model assertion
+> - **doc-writing · right-level 1** — It is also where the defect lived — the zero-based offset page - 1 went negative for a page before the first.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 4 · doc-fit 4 · doc-writing 3.5
 
-> The fix clamps at the request boundary with a named FIRST_PAGE constant and threads pageToShow into both findPaginatedForOwnersLastName and addPaginationModel, so rows and paging controls agree — right layer for input normalization, minimal diff, no duplication; the two-line comment above it edges toward narration. The test is BDD-named, parameterized over 0 and -3, four-phase with no phase comments, and names its irrelevant fixture well, but it constructs  new Owner()  and  new PageImpl\<>  directly instead of behind a factory as required for tests written from 2026-07-31 on, and the ArgumentCaptor javadoc is long prose in a suite that bans narration. Docs move well (PRD requirement, anchor, Done-when bullets, system-design row), yet the retained "ten further questions stay open" is stale after two are added.
+> - **maintainability · one-place 1** — FIRST_PAGE = 1  stands beside  @RequestParam(defaultValue = "1") int page , so the first page number is stated twice
+> - **doc-fit · stale 1** — "ten further questions stay open" while the patch adds two more open questions
+> - **doc-writing · clear 1** — "that attribute drives the paging controls, while the rows the reader sees come from the stubbed page, so under {@code @WebMvcTest} the captured {@link Pageable} is the only place"
+> - **doc-writing · concise 1** — "This is deliberately not redundant with the {@code currentPage} model assertion"
+> - **doc-writing · right-level 1** — "It is also where the defect lived — the zero-based offset {@code page - 1} went negative for a page before the first."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 4 · doc-writing 3.5
 
-> The fix is minimal and lands at the request boundary:  FIRST_PAGE  plus  int pageToShow = Math.max(page, FIRST_PAGE)  in OwnerController.processFindForm, threaded through both findPaginatedForOwnersLastName and addPaginationModel so rows and paging controls agree — no duplication, no leakage into the repository. It is still a new rule inside a controller, untestable without booting the web layer, widening the pyramid gap the principles flag. The test name follows the BDD school, is parameterized over 0 and -3, uses blank-line phases with no phase comments, and names its fixture meaningfully, but it constructs  new Owner()  directly rather than behind a factory as required for new tests, and the queriedPage() Javadoc is long narration. Docs are complete: PRD prose, anchor, two Done-when bullets, provenance carve-out, two new open questions, and the system-design component row.
+> - **test-quality · gaps 2** — @ValueSource(ints = { 0, -3 }) — no test requests page 2, so always serving page 1 would pass; ArgumentCaptor is newly imported
+> - **doc-fit · stale 1** — Every derived requirement remains provisional, and ten further questions stay open
+> - **doc-writing · clear 1** — that attribute drives the paging controls, while the rows the reader sees come from the stubbed page, so under {@code @WebMvcTest} the captured {@link Pageable} is
+> - **doc-writing · concise 1** — This is deliberately not redundant with the {@code currentPage} model assertion
+> - **doc-writing · right-level 1** — It is also where the defect lived — the zero-based offset {@code page - 1} went negative for a page before the first.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

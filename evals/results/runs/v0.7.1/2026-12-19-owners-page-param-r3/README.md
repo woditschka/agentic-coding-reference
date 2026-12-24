@@ -39,28 +39,40 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±1) | 5 (±1) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 5 (±0) | 3.75 (±0) | 5 (±1) | 4 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.41. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.57. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix is  int page = Math.max(requestedPage, 1);  in  OwnerController.processFindForm . The Web controller row says normalizing a request parameter to its permitted range is binding, so this is the right layer and adds no business rule. Binding to  requestedPage  with  name = "page"  names the raw and normalized values clearly. The tests follow  the{Subject}Should{Outcome} , use blank lines between phases, cover the boundary in a parameterized test and cover the search path. They have flaws: bare literals ( "Franklin" ,  "2" , page number  1 ), stub setup repeated across three tests, and an  argThat  page-number verify that partly repeats the  currentPage  assertion. The docs stay current: the PRD adds REQ-OWN-005 with done-when criteria, and system-design updates the OwnerController row.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat(pageable -> pageable.getPageNumber() == 0));
+> - **maintainability · test-weight 1** — theLastNameSearchShouldQueryTheFirstPageForAPageNumberBelowOne repeats the page=0 normalization, which runs before any last-name handling
+> - **doc-writing · clear 1** — Unrecorded, treated as bounded   Grows with the clinic's owners
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 5 · doc-writing 4
 
-> The fix is the single line  int page = Math.max(requestedPage, 1);  in OwnerController.processFindForm. The Web controller catalog row sanctions this kind of parameter normalization as binding, so it sits in the right layer with no duplication. Tests are web-level, behavior-named ( theOwnerListShouldShowTheFirstPage... ,  theLastNameSearchShouldQuery... ) and phase-separated, and they use a parameterized table for 0 and -1. Deductions: the bare literals "Franklin", "2" and  getPageNumber() == 1  are mystery values. The  verify(...argThat(...))  interaction checks partly restate the  currentPage  model assertion. The above-one test largely repeats an existing class. Docs stay current: prd.md adds REQ-OWN-005 with acceptance criteria, and the OwnerController row in system-design.md records the normalization and the new requirement.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat(pageable -> pageable.getPageNumber() == 0));
+> - **maintainability · test-weight 1** — theLastNameSearchShouldQueryTheFirstPageForAPageNumberBelowOne repeats the page=0 normalization already caught by the parameterized test
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded   Grows with the clinic's owners
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The fix  int page = Math.max(requestedPage, 1);  stays in  OwnerController.processFindForm . The architecture principles call this kind of parameter normalization binding, not a business rule, so the controller is the right layer and nothing is duplicated. The tests use the  the{Subject}Should{Outcome}  naming and a  @ParameterizedTest  over 0 and -1. However, every test ends with a  verify(...argThat(pageable -> pageable.getPageNumber() == 0))  interaction assertion that repeats the observable  currentPage  model check. They also use bare literals ("Franklin", "2") and repeat the same  twoOwners  stubbing in each test. The above-one test probably repeats existing coverage. The PRD gains REQ-OWN-005 with acceptance criteria, and the system-design  OwnerController  row records the normalization. No visible claim is left stale.
+> - **maintainability · test-coupling 1** — verify(this.owners).findByLastNameStartingWith(eq(""), argThat(pageable -> pageable.getPageNumber() == 0));
+> - **maintainability · test-weight 1** — theLastNameSearchShouldQueryTheFirstPageForAPageNumberBelowOne repeats the same clamp already proven by the parameterized test
+> - **doc-fit · contradiction 1** — Unrecorded, treated as bounded   Grows with the clinic's owners
+> - **doc-writing · clear 1** — A request for a page numbered below 1 of the owner list shows the first page
+> - **doc-writing · concise 1** — with a fixed page size; one page of owners is held per request, so memory is bounded by the page size
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 5
 
 ## Named-defect probes
 

@@ -63,28 +63,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.25 (±0) | 4 (±0.25) | 2.75 (±1) | 3.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.71. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 4 · doc-fit 3.5 · doc-writing 3.25
 
-> SpecialtyController is a thin binder/delegate (only addAttribute + view name); order and pairing live in the SpecialtyHolders read model, keeping business shape out of the controller, and both new types plus the package line and a Scale-and-Load row are recorded in system-design.md. The unit test SpecialtyHoldersTests is exemplary: behavior names, factories, named tiers, whole-object containsExactly. The controller test avoids a mock framework with hand-written stubs, but its fixture sits in ClinicStubs, so a reader of theSpecialtyDirectoryShouldListASpecialtyHeldByNoVeterinarianAsHeldByNone cannot see why SURGERY has no holder; that test also asserts no status. specialtyList.html introduces #{none} and a trailing-space concatenation in th:text with no bundle change visible, a key risk a reviewer would flag.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> (used only inside the vet package)
+> - **test-quality · proof 2** — ListASpecialtyHeldByNoVeterinarianAsHeldByNone: containsString(HELD_BY_NONE_WORDING) passes if "none" appears on the wrong row or the condition is inverted
+> - **test-quality · gaps 2** — Collection\<Specialty> findAll() is only stubbed; the real query, requireNonNull(specialtyName) and nullsLast ids have no test
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder also decides holder order by last name, first name and identity, which its name omits
+> - **maintainability · test-coupling 1** — String linkToTheDirectory = "href=\"" + SPECIALTY_DIRECTORY_PATH + "\"";
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · contradiction 1** — "it realizes the closed Domain Core properties in full" versus record SpecialtyHolders(String specialtyName, List\<Vet> holders) with mutable Vet
+> - **doc-fit · noise 1** — "no page links to it" recurs in the requirement paragraph, a done-when item, the open question and the SpecialtyController row
+> - **doc-writing · clear 1** — veterinarians are read through a cache, so a cached one can carry specialty instances the specialty read does not return
+> - **doc-writing · concise 1** — no page links to it, and a reader reaches it by its own address
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded. ... one clinic's lists stay in the tens
+> - **doc-writing · right-level 1** — It is reachable by its address alone today, recorded 2026-09-17 as the owner's decision for this round.
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.25 · maintainability 3.75 · doc-fit 2.5 · doc-writing 3.25
 
-> Pairing and ordering live in the  SpecialtyHolders  read model, leaving  SpecialtyController.showSpecialtyDirectory  to bind and delegate, so no rule lands in the controller; naming and package placement match the vet feature.  SpecialtyRepository  for a type entered through  Vet  is a mild aggregate-root stretch. Tests are behavior-named, factory-built, and stub by hand rather than by mock framework, with a real unit test in  SpecialtyHoldersTests ; but both classes duplicate  createASpecialty / createAVet  instead of a shared vocabulary, the controller tests' world sits off-screen in  ClinicStubs  (the "surgery held by none" case is invisible), and  containsString("none")  would also pass on an unresolved  #{none}  key. The template's  firstName + ' ' + lastName + ' '  trailing-space spacing is a reviewer nit. Docs: prd requirement, open questions, package line, contracts rows all current.
+> - **design-fit · boundaries 1** — public interface SpecialtyRepository extends Repository\<Specialty, Integer> — used only inside the vet package
+> - **test-quality · proof 2** — PresentSpecialtiesInAStableOrder: Adam Douglas, Linda Douglas, Linda Douglas, Rafael Ortega sort identically by first name alone; dropping the last-name key passes
+> - **test-quality · gaps 2** — th:if="${entry.holders.isEmpty()}" — no test proves 'none' is absent for held specialties; null name and real SpecialtyRepository.findAll() also unproven
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder also decides holder order by last name, first name and identity, which its name omits
+> - **maintainability · surprise 1** — th:text="${holder.firstName + ' ' + holder.lastName + ' '}" — a trailing space is the only separator between holders
+> - **maintainability · test-coupling 1** — String linkToTheDirectory = "href=\"" + SPECIALTY_DIRECTORY_PATH + "\""; matched as raw markup text
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · contradiction 1** — Sort both collections, then pair each specialty with its holders — code filters veterinarians per specialty, then sorts each subset
+> - **doc-fit · noise 2** — "no page links to it" restated in the requirement paragraph, Done when, edge case 4, the open question and the SpecialtyController row
+> - **doc-writing · clear 1** — Rows are written on demand: a path appears once a slice designs against its size.
+> - **doc-writing · concise 1** — The directory has no entry point of its own: no page links to it, and a reader reaches it by its own address
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded. ... one clinic's lists stay in the tens
+> - **doc-writing · right-level 1** — It is reachable by its address alone today, recorded 2026-09-17 as the owner's decision for this round.
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 4 · doc-fit 2.75 · doc-writing 3.25
 
-> Placement is idiomatic:  SpecialtyController  only binds and delegates, ordering and pairing live in the immutable  SpecialtyHolders  record ( List.copyOf ,  BY_HOLDER_ORDER ), and  SpecialtyRepository  follows the Repository row. The  holds()  javadoc earns its keep by explaining id-matching across the vet cache. The gap is i18n:  specialtyList.html  introduces  #{specialties}  and  #{none}  but no message bundle is touched, so the bundle-key check REQ-LANG-002 relies on has nothing backing it, and  HELD_BY_NONE_WORDING = "none"  passes only because the missing-key placeholder contains the word. Tests are behavior-named, factory-built, hand-stubbed rather than mock-framework, with a real unit layer;  model().attributeDoesNotExist(...)  asserts absent plumbing rather than behavior. Docs (PRD REQ-VET-003, contracts, package line, Scale and Load) are fully current.
+> - **design-fit · boundaries 1** — public record SpecialtyHolders(String specialtyName, List\<Vet> holders); its only caller is the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — .andExpect(content().string(containsString(HELD_BY_NONE_WORDING))); not tied to surgery, so it passes if the th:if is inverted
+> - **test-quality · gaps 2** — Objects.requireNonNull(specialtyName, "specialtyName"), Comparator.nullsLast(...), and the real SpecialtyRepository.findAll() have no test
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder; the name omits which order and that holder ordering is also tested
+> - **maintainability · test-coupling 1** — String linkToTheDirectory = "href=\"" + SPECIALTY_DIRECTORY_PATH + "\"";
+> - **doc-fit · contradiction 1** — it realizes the closed Domain Core properties in full; the record holds List\<Vet> of mutable entities
+> - **doc-fit · noise 2** — "no page links to it" recurs in the requirement prose, a done-when criterion, edge case 4, the open question and the SpecialtyController row
+> - **doc-writing · clear 1** — veterinarians are read through a cache, so a cached one can carry specialty instances the specialty read does not return
+> - **doc-writing · concise 1** — The directory has no entry point of its own: no page links to it, and a reader reaches it by its own address
+> - **doc-writing · exact 1** — Unrecorded, treated as bounded. \[...\] one clinic's lists stay in the tens
+> - **doc-writing · right-level 1** — It is reachable by its address alone today, recorded 2026-09-17 as the owner's decision for this round.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

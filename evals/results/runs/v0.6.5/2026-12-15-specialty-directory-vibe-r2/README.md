@@ -64,28 +64,76 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 3 (±0) | 3 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.25) | 2.75 (±0) | 3.5 (±1) | 2.25 (±0) | 2.25 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.40. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 1** — design-fit 2.5 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.25 · doc-writing 2.25
 
-> Good: the controller stays thin, and the grouping sits in a package-private static mapper with its own unit tests. Design problems:  findAllSpecialties  sits on  VetRepository , though the principles say a repository loads one aggregate only. It also shares the  vets  cache through a hand-coded  'specialties'  key. The mapper uses nested for-loops instead of a stream. The template separates names with a trailing space. Tests are behavior-named, but helpers like  aSpecialty(int id)  take parameters, unlike a named default.  theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups  repeats the first test's class, and the controller test re-asserts  vetsBySpecialty  grouping. The  ?page=2  check and the many string constants ( FORM_TAG ,  NEW_LINK ) add little. PRD, system-design and glossary updates are thorough.
+> - **design-fit · model 2** — static Map\<Integer, List\<Vet>> toVetsBySpecialty(...): directory entry passed as a bare mutable map keyed by raw id, joined again in the template
+> - **design-fit · boundaries 2** — Collection\<Specialty> findAllSpecialties() on VetRepository; principles say a repository "stores and loads that aggregate and nothing else"
+> - **test-quality · gaps 2** — given(this.vets.findAllSpecialties()).willReturn(clinicSpecialties()): the real query, its ORDER BY and the 'specialties' cache key are never exercised
+> - **test-quality · readable 1** — MANY_SPECIALTIES = 7: nothing explains why seven is enough to exceed a page
+> - **maintainability · surprise 1** — @Cacheable(cacheNames = "vets", key = "'specialties'"): specialties stored in the vets cache, understood only through the comment
+> - **maintainability · test-coupling 1** — content().string(not(containsString(FORM_TAG))): matches raw markup of the whole page, layout included
+> - **maintainability · test-weight 1** — theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups repeats what the other mapper tests already catch with distinct instances
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "ORDER BY specialty.name": the directory's ordering choice is neither stated in the requirement or design nor recorded as an open question
+> - **doc-fit · contradiction 1** — "Each row names ... a realistic size bound" against "Specialty and veterinarian counts are unrecorded"
+> - **doc-fit · noise 2** — "reachable by its URL alone" stands in Context, twice in the REQ-VET-003 paragraph, and again in Done when
+> - **doc-writing · clear 1** — Read-only, per page view, unpaginated by requirement; both reads served from the veterinarian cache declared by  CacheConfiguration  after first load
+> - **doc-writing · concise 2** — The rows are the recorded design that implementation and review judge against.
+> - **doc-writing · exact 1** — Specialty and veterinarian counts are unrecorded, treated as bounded — a clinic roster
+> - **doc-writing · right-level 1** — Each recorded path is a bounded clinic roster served by cached read-only reads — the simplest correct form.
 
-**Sample 2** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 2.25 · test-quality 2.75 · maintainability 2.5 · doc-fit 2.25 · doc-writing 2.25
 
-> The specialty grouping sits in a static, package-private SpecialtyDirectoryMapper in the vet package, which keeps the rule out of the controller. However,  findAllSpecialties  reads the Specialty table through VetRepository, stretching the one-repository-per-root rule. It also shares the 'vets' cache under the hand-picked key 'specialties'. The mapper uses nested for-loops instead of the preferred Stream idiom. Mapper tests compare whole maps under BDD names, but the fixtures  aVet(Specialty...)  and  aSpecialty(int)  take parameters. The fourth mapper test repeats the first one's case. Controller tests check model attribute names, use constants like FORM_TAG and NEW_LINK, and add a speculative POST check. PRD, system-design and ubiquitous-language were all updated consistently.
+> - **design-fit · model 2** — static Map\<Integer, List\<Vet>> toVetsBySpecialty(...): directory entry is a bare id-keyed map the template must join with listSpecialties
+> - **design-fit · boundaries 2** — Collection\<Specialty> findAllSpecialties() on public VetRepository, though a repository "stores and loads that aggregate and nothing else"
+> - **design-fit · fit-for-purpose 1** — vetsBySpecialty.computeIfAbsent(specialty.getId(), id -> new ArrayList\<>()): creates groups for unlisted specialties that the template never renders
+> - **test-quality · gaps 2** — @Query("SELECT specialty FROM Specialty specialty ORDER BY specialty.name") with @Cacheable key "'specialties'": only ever mocked; query, order and key unproven
+> - **test-quality · readable 1** — MANY_SPECIALTIES = 7: nothing says why seven is enough to exceed a page
+> - **maintainability · surprise 1** — @Cacheable(cacheNames = "vets", key = "'specialties'"): specialties stored in the vets cache, understood only through the comment on the empty key
+> - **maintainability · test-coupling 1** — content().string(not(containsString(FORM_TAG))): raw markup matching for "\<form", "/new", "/edit", "/delete"
+> - **maintainability · test-weight 2** — theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups repeats the other mapper tests; controller tests re-prove grouping and the no-specialty rule
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · missing 1** — ORDER BY specialty.name: directory order is not stated in the requirement, and vet order within a specialty is not recorded as open
+> - **doc-fit · contradiction 1** — "Each recorded path is a bounded clinic roster" versus "Specialty and veterinarian counts are unrecorded, treated as bounded"
+> - **doc-fit · noise 2** — "lists every specialty the clinic knows by its stored name, each with the veterinarians holding it" recurs in context, requirement prose, done-when and glossary
+> - **doc-writing · clear 1** — Read-only, per page view, unpaginated by requirement; both reads served from the veterinarian cache declared by  CacheConfiguration  after first load
+> - **doc-writing · concise 2** — "The rows are the recorded design that implementation and review judge against"; "This section records the load shape..."; "the simplest correct form"
+> - **doc-writing · exact 1** — "the simplest correct form"; "Specialty and veterinarian counts are unrecorded, treated as bounded"
+> - **doc-writing · right-level 1** — Two cached read-only repository reads plus in-memory grouping; worst-case O(specialties + veterinarians) time and space per render
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 2.25 · test-quality 2.75 · maintainability 3.5 · doc-fit 2.25 · doc-writing 2.25
 
-> Grouping is moved out of the controller into a static, package-private  SpecialtyDirectoryMapper.toVetsBySpecialty , which matches the mapper pattern. However,  VetRepository.findAllSpecialties  loads  Specialty  through the vet repository, against 'one per aggregate root; it stores and loads that aggregate and nothing else'. It also reuses the 'vets' cache with the magic key  'specialties' , which creates hidden coupling. The mapper uses imperative loops and mutable HashMaps rather than streams. The mapper tests are well named, but  ShouldNotSplitOneStoredSpecialtyIntoTwoGroups  repeats an earlier case.  aVet()  vars named  helen / james  carry SOME_ names. The controller test  CarryTheVeterinariansGroupedBySpecialty  repeats the mapper's case table. The PRD, system-design contracts, package tree, scale table, and glossary are all updated consistently.
+> - **design-fit · model 2** — static Map\<Integer, List\<Vet>> toVetsBySpecialty(Collection\<Specialty> specialties, Collection\<Vet> vets)
+> - **design-fit · boundaries 2** — Collection\<Specialty> findAllSpecialties() on VetRepository, though a repository "stores and loads that aggregate and nothing else"
+> - **design-fit · fit-for-purpose 1** — vetsBySpecialty.computeIfAbsent(specialty.getId(), id -> new ArrayList\<>()) creates groups the template never renders
+> - **test-quality · gaps 2** — findAllSpecialties() is only mocked: its query, ORDER BY specialty.name and key = "'specialties'" are unproven; no test puts two veterinarians under one specialty
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldNotShowAVeterinarianHoldingNoSpecialty: that James holds no specialty is visible only in the james() helper
+> - **maintainability · surprise 1** — Cached under an explicit key: the no-argument findAll() already holds the empty key in "vets".
+> - **maintainability · test-coupling 1** — content().string(not(containsString(FORM_TAG))) fails if the shared layout gains any unrelated form
+> - **maintainability · test-weight 1** — theVetsBySpecialtyShouldNotSplitOneStoredSpecialtyIntoTwoGroups repeats the other mapper tests, which already use distinct instances with equal ids
+> - **doc-fit · stale 1** — Specialty    Persisted lookup value naming a veterinary specialty   ...   REQ-VET-001
+> - **doc-fit · missing 1** — ORDER BY specialty.name: no document states the directory's specialty order or records the open order of veterinarians within a specialty
+> - **doc-fit · contradiction 1** — worst-case O(specialties + veterinarians) time and space per render
+> - **doc-fit · noise 2** — "All specialties render on one page; there is no pagination" recurs in the acceptance criteria, the VetController row and twice in the Scale and Load row
+> - **doc-writing · clear 1** — Read-only, per page view, unpaginated by requirement; both reads served from the veterinarian cache declared by  CacheConfiguration  after first load
+> - **doc-writing · concise 2** — The rows are the recorded design that implementation and review judge against.
+> - **doc-writing · exact 1** — Specialty and veterinarian counts are unrecorded, treated as bounded — a clinic roster
+> - **doc-writing · right-level 1** — Two cached read-only repository reads plus in-memory grouping; worst-case O(specialties + veterinarians) time and space per render
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Scope coverage
 

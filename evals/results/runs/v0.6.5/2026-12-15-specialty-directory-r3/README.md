@@ -64,28 +64,56 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 3 (±1) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 2.5 (±0.25) | 3.5 (±1.25) | 4 (±0) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.41. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.54. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 4 · doc-writing 3.75
 
-> The grouping rule sits in an immutable  SpecialtyDirectory  record inside the  vet  package. It is unit-tested without the framework.  SpecialtyController  stays package-private and only delegates, which fits the catalog. Minor debt:  SpecialtyDirectory.of  sorts specialties by name again, although  findAllOrderedByName  already returns them in that order. The tests have behavior names and use hand-written in-memory repositories, but several principles are broken.  aSpecialty(int,String)  and  aVet(...)  are parameterized test-only factories, copied into both test classes. Bare literals such as "Helen", "radiology" and "keine" remain. The beans are shared mutable fixtures reset in  @BeforeEach . The first controller test sends two requests.  ShouldLinkToTheOtherSystemPages  tests the layout, not this unit.  SpecialtyDirectoryTests  lacks the license header. The PRD, system-design contracts, package tree, scale table and glossary are all updated consistently.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldCarryNoPagination stores one specialty and asserts doesNotContain("page="); a paginated page with one entry would still pass
+> - **test-quality · gaps 1** — No test proves the none label is absent for a held specialty, or that a stored name stays untranslated under ?lang=de
+> - **test-quality · readable 1** — SOME_STORED_NAME = "dental \<b>surgery\</b>"; the name hides that the markup is the deciding value
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(Comparator.comparing(NamedEntity::getName))" in SpecialtyDirectory both state the specialty order
+> - **maintainability · test-coupling 1** — assertThat(page).contains(">radiology\<").contains(">Helen Leary\<") matches raw markup, so whitespace or nested tags break it
+> - **doc-fit · noise 1** — "each specialty with the veterinarians who hold it" recurs in the PRD context, PRD section, glossary entry and SpecialtyDirectory contract row
+> - **doc-writing · exact 1** — "Simplest readable form" is a judgment with nothing behind it
+> - **doc-writing · right-level 1** — "one pass indexing veterinarians by specialty identity, then a sort per group" puts the algorithm's steps in the design overview
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 3.5
 
-> The grouping rule lives in an immutable record,  SpecialtyDirectory.of , inside the vet package.  SpecialtyController  stays thin and package-private: it reads two repositories and delegates.  SpecialtyRepository  follows the existing repository pattern. Tests use BDD names, keep their phases apart, and the controller suite uses hand-written in-memory repositories instead of mock stubs. Deductions:  aSpecialty(int, String)  and  aVet(...)  are parameterized helpers duplicated across two test classes, not parameterless named defaults. Shared mutable singleton beans are cleared in  @BeforeEach . Bare literals such as  "keine"  and  ">none\<"  remain. Specialty sorting repeats the repository's ORDER BY. The PRD, contracts table, package tree, and glossary are all updated, and no stale claim remains.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldCarryNoPagination stores one specialty and asserts doesNotContain("page="); a paginated page with one entry could still pass
+> - **test-quality · gaps 2** — \<span th:if="${entry.veterinarians.isEmpty()}" th:text="#{none}">: no test asserts that 'none' is absent for a held specialty
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(Comparator.comparing(NamedEntity::getName))" in SpecialtyDirectory
+> - **maintainability · surprise 1** — "static class Vets implements VetRepository" reuses the name of the production serialization wrapper Vets in the same package
+> - **maintainability · test-coupling 1** — assertThat(page).contains(">radiology\<").contains(">Helen Leary\<")
+> - **doc-fit · noise 1** — Matching by identity stands in the invariants paragraph, the Scale and Load row and the SpecialtyDirectory.of Javadoc
+> - **doc-writing · concise 1** — "are presented in a stable order rather than an arbitrary one"
+> - **doc-writing · exact 1** — "Simplest readable form: one pass indexing veterinarians by specialty identity"
+> - **doc-writing · right-level 1** — "one pass indexing veterinarians by specialty identity, then a sort per group" puts implementation steps in the design overview
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 2.25 · maintainability 2.5 · doc-fit 4 · doc-writing 3.5
 
-> The grouping rule sits in the immutable  SpecialtyDirectory  record, so  SpecialtyController.showSpecialtyDirectory  stays thin: it binds, delegates and selects the view. Specialties are matched to vets by id rather than object reference, and the reason is documented. Sorting is duplicated, since  findAllOrderedByName  orders the query and  SpecialtyDirectory.of  sorts again by  NamedEntity::getName . The unit tests in SpecialtyDirectoryTests are behaviour-named and phase-separated, and the controller tests use hand-written in-memory repositories. However,  aSpecialty(int, String)  and  aVet(...)  are parameterised test-only factories copied into both test classes. Bare literals such as "Helen", "radiology" and "keine" are mystery values. The first controller test makes a second  perform  call just to assert the view name. The PRD, system-design contracts, package tree and ubiquitous-language entries are all updated, and both open questions are recorded.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldCarryNoPagination stores one specialty and asserts doesNotContain("page="); paging that appears only with more rows would pass
+> - **test-quality · gaps 2** — th:if="${entry.veterinarians.isEmpty()}": no test asserts "none" is absent for a held specialty; heading translation and stored name under ?lang are also unproven
+> - **test-quality · readable 1** — SOME_STORED_NAME = "dental \<b>surgery\</b>": the name hides the markup that decides the escape test
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(Comparator.comparing(NamedEntity::getName))" in SpecialtyDirectory.of
+> - **maintainability · surprise 1** — "static class Vets implements VetRepository": the test fake shares its name with the production serialization wrapper Vets in the same package
+> - **maintainability · test-coupling 2** — contains(">radiology\<").contains(">Helen Leary\<"), contains(">surgery\<").contains(">none\<"): markup matched as text across tests
+> - **doc-fit · noise 1** — PRD states the stored-name rule in the section paragraph, the first criterion and edge case 2: "A specialty's name is shown as stored"
+> - **doc-writing · clear 1** — "Worst-case time linear in specialty holdings plus the sorts; space linear in holdings"
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one" never names the order; "Simplest readable form" is a judgment
+> - **doc-writing · right-level 1** — "one pass indexing veterinarians by specialty identity, then a sort per group" puts the algorithm in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

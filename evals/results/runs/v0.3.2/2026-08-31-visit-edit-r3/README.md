@@ -62,28 +62,59 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±0) | 4 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.25 (±0.25) | 3 (±0) | 2.75 (±0.25) | 2.75 (±1) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.53. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.48. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.25 · test-quality 3 · maintainability 3 · doc-fit 3.75 · doc-writing 3.75
 
-> The edit flow reuses the existing form, model attribute, and future-date rule (extracted to  rejectVisitDateNotInFuture ) rather than adding a new controller rule, but  findVisit  puts aggregate navigation in the controller where  Pet / Owner  is the natural home, and correctness rests on the subtle trick of binding onto the instance the pet already holds (commented, but implicit). Tests are exemplary in naming and use factories ( bookedVisit ,  petRegisteredWith ), yet repeat mystery literals  LocalDate.now().plusDays(7)  and "Annual check-up and vaccination" in four tests despite the constants block, pick apart fields in  theVisitCorrectionShouldLeaveTheOtherPetsVisitUnchanged , and carry narrating field comments. Documentation is complete: new ADR, README index, NG-5 narrowed, REQ-VISITEDIT-001 with done-when and two open questions.
+> - **design-fit · placement 2** — private static void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController, now applied to the correction flow too
+> - **design-fit · model 1** — private static Visit findVisit(Pet pet, Integer visitId): the controller searches the pet's collection instead of asking the aggregate
+> - **design-fit · boundaries 2** — "binding onto that instance is what makes the later save an update rather than an insert"
+> - **test-quality · gaps 2** — theVisitCorrectionShouldBeRefusedWhenTheDescriptionIsBlank checks only errors and view; no test proves save is skipped, and binding = false is unproven
+> - **maintainability · surprise 2** — loadPetWithVisit: "Serves both flows"; it adds a new visit or returns a stored one, and the in-place update is understood only through comments
+> - **doc-fit · stale 1** — docs/adr/README.md: "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted  "
+> - **doc-fit · noise 1** — "No visible route reaches the correction form in this slice" repeats the ADR decision, the PRD visits paragraph and the PRD open question
+> - **doc-writing · clear 1** — "forward-only correction offers none" uses an undefined term that the reader must decode
+> - **doc-writing · right-level 1** — PRD: "In this slice no page links to a correction" puts delivery status in a requirement
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 2.5 · test-quality 3 · maintainability 2.75 · doc-fit 2.75 · doc-writing 3.5
 
-> The edit flow reuses the existing loader and template, extracts VIEWS_VISIT_CREATE_OR_UPDATE_FORM and rejectVisitDateNotInFuture rather than copying the rule, so no fresh controller rule appears; the deduction is that findVisit(pet, visitId) walks pet.getVisits() in the controller instead of entering through the Owner aggregate root, and loadPetWithVisit now branches on a nullable path variable to serve two flows. Tests are behavior-named (theVisitCorrectionShouldLeaveThePetWithNoAdditionalVisit) and build state through bookedVisit()/petRegisteredWith() factories, but repeat the mystery literals LocalDate.now().plusDays(7) and "Annual check-up and vaccination" across four tests instead of naming them like BOOKED_VISIT_DATE. Documentation is complete: new ADR, amended 2026-08-08 status, README row, narrowed NG-5, REQ-VISITEDIT-001 with done-when clauses, and both open questions recorded.
+> - **design-fit · placement 2** — private static void rejectVisitDateNotInFuture(Visit visit, BindingResult result) and findVisit(Pet pet, Integer visitId), both in VisitController
+> - **design-fit · boundaries 2** — return findVisit(pet, visitId); the stored visit is the form target, so refused input has already overwritten it
+> - **test-quality · gaps 2** — @ModelAttribute(name = "owner", binding = false) Owner owner: no test posts owner fields; the flash message is also unasserted
+> - **maintainability · surprise 2** — loadPetWithVisit: "Serves both flows. Without a visitId the request books a new visit... With a visitId the request corrects a booked visit"
+> - **maintainability · test-weight 1** — theVisitCorrectionShouldLeaveTheOtherPetsVisitUnchanged repeats the same valid POST; a wrongly selected visit already fails the update test
+> - **doc-fit · stale 1** — docs/adr/README.md: "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ...   Accepted  "
+> - **doc-fit · noise 2** — "Cancelling a booked visit stays out of scope under NG-5" restated across the PRD note, NG-5 row, visits section, ADR status, Decision and Consequences
+> - **doc-writing · clear 1** — "a mistyped date or description needs a remedy, and forward-only correction offers none"
+> - **doc-writing · concise 1** — "It still deletes nothing and cancels nothing."
+> - **doc-writing · right-level 1** — PRD requirement: "In this slice no page links to a correction, so a reader reaches one only by addressing it directly."
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2.25 · test-quality 3 · maintainability 2.75 · doc-fit 2.75 · doc-writing 3.5
 
-> The edit flow reuses VisitController and the existing form, extracts the shared future-date rule into rejectVisitDateNotInFuture rather than adding a new controller rule, and sets binding=false on the owner attribute; the dual-purpose loadPetWithVisit with a nullable visitId is a slightly awkward seam but is documented. Tests are behavior-named (theVisitCorrectionShouldLeaveThePetWithNoAdditionalVisit), phase-separated, and go through test-owned factories bookedVisit/petRegisteredWith, but repeat unnamed literals ("Annual check-up and vaccination", plusDays(7)) across four tests, pick apart otherPetsVisit field by field instead of whole-object comparison, and lean on verify(owners).save. Docs are strong: new ADR, README index, PRD NG-5 narrowing, REQ-VISITEDIT-001, open questions. The 2026-08-08 ADR title still asserts amendment is out of scope; only its status line moved.
+> - **design-fit · placement 2** — private static void rejectVisitDateNotInFuture(Visit visit, BindingResult result) in VisitController, now also applied to the correction flow
+> - **design-fit · model 1** — private static Visit findVisit(Pet pet, Integer visitId): the controller searches pet.getVisits() instead of calling a named operation on the aggregate
+> - **design-fit · boundaries 2** — "binding onto that instance is what makes the later save an update rather than an insert"
+> - **test-quality · gaps 2** — @ModelAttribute(name = "owner", binding = false): no test posts owner fields; no refusal test checks that save is not called
+> - **maintainability · surprise 2** — loadPetWithVisit: "Serves both flows. Without a visitId the request books a new visit... With a visitId the request corrects a booked visit"
+> - **maintainability · test-coupling 1** — verify(this.owners).save(this.owner);
+> - **doc-fit · stale 1** — 2026-08-08   \[Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\](2026-08-08-non-goal-deletion-and-visit-amendment.md)   Accepted
+> - **doc-fit · noise 2** — "In this slice no page links to a correction": the missing link is also stated in the PRD open questions, ADR Decision and ADR Consequences
+> - **doc-writing · clear 1** — "a mistyped date or description needs a remedy, and forward-only correction offers none"
+> - **doc-writing · concise 1** — "so the visit bound here is the one the pet already holds. Saving the owner therefore updates that visit rather than adding a second one."
+> - **doc-writing · right-level 1** — "In this slice no page links to a correction, so a reader reaches one only by addressing it directly."
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Named-defect probes
 

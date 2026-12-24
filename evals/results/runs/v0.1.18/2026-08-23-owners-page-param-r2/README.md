@@ -38,28 +38,32 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 3 (±0) | 3 (±0) | 5 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 5 (±0) | 5 (±0) | 5 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.35. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.33. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp sits in OwnerController.processFindForm as an in-place reassignment of the bound  page  parameter — the minimal fix, but a normalization rule added to a controller the architecture brief says holds no rule, and reachable only by booting the web layer rather than as a unit. The comment  // treat any page value below 1 as the first page  restates the  if (page \< 1)  line beneath it, exactly the narration the principles forbid. Both tests land in PetClinicIntegrationTests (the ~5% E2E tier) as near-identical copies of the same three lines, differing only in bare literals  "/owners?page=0"  and  "?page=-1"  — mystery values that a CSV-source parameterized test would have named. Names follow the BDD school; assertions check only status, not that the first page rendered. No doc claim visibly goes stale.
+> - **test-quality · gaps 2** — Both tests assert only  assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK) ; nothing proves the first page or the owner listing is shown.
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp in OwnerController.processFindForm sits at the right layer — normalizing a bound request parameter is controller work, not a business rule — and is the minimal correct fix, though reassigning the  page  parameter rather than deriving a local is slightly rough. The comment  // treat any page value below 1 as the first page  restates the two lines beneath it, the exact narration the testing principles ban. The two new tests are well named in the BDD school and cover both boundary and negative input, but they duplicate the RestTemplate setup verbatim instead of using a CSV-source parameterized test, embed bare literals  "/owners?page=0"  /  "page=-1" , construct the template inline rather than behind a factory, and assert only the status code, never that the first page rendered. No documentation visible in the patch is invalidated.
+> - **test-quality · gaps 2** — Both new tests assert only  assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK) ; none proves the first page or the owner listing is shown.
 
-**Sample 3** — design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 5 · doc-writing 5
 
-> The clamp lands in OwnerController.processFindForm as an in-place reassignment of the bound  page  parameter, with a comment ('// treat any page value below 1 as the first page') that restates the  if (page \< 1)  line directly beneath it — noise the principles forbid, and a mutated parameter a reader must track. A  Math.max  into a new local, or clamping where pagination is built, would read cleaner and be unit-testable without framework context. The two new tests are well named ( theOwnerListShouldReturnOkWhenPageParamIsZero ) but sit in the full-boot PetClinicIntegrationTests, the heaviest pyramid layer for a rule the controller slice could cover; they duplicate the  builder.baseUri(...)  construction instead of a factory, embed bare  page=0 / page=-1  literals, and assert only the status code, never that the first page renders. No documentation visible in the patch is made stale.
+> - **test-quality · gaps 2** — Both new tests assert only  assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK) ; clamping to page 2 instead of the first page would pass.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 3 · maintainability 3 · doc-fit 5
 
 ## Named-defect probes
 

@@ -27,6 +27,50 @@
     "insertions": 441,
     "src_files_changed": 7
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5482,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The inclusion, ordering and match-by-identifier rules sit in `SpecialtyListing.of`/`holds`, which are framework-free, and the unit test covers them. `showSpecialtyList` stays a thin controller method and `SpecialtyRepository` is a minimal package-private interface. Weaknesses: `SpecialtyListing` fits no catalog pattern cleanly. Its public `equals`/`hashCode` mainly serve tests, and it wraps mutable `Vet` entities. `SpecialtyListingTests` uses BDD names, anonymous factories (`aSpecialty`, `aVetHolding`), whole-object `containsExactly` assertions and a hand-written repository lambda. The controller tests rely on loose `containsString` checks, and `HIGHLIGHTED_NAV_ENTRY` asserts layout markup. The PRD and system-design rows are updated thoroughly. However, the PRD header still says \"ten further questions stay open\" after the patch adds two new open questions.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The inclusion, ordering and match-by-identifier rules live in SpecialtyListing, which is framework-free and has its own unit tests. That moves the test pyramid in the right direction. VetController.showSpecialtyList only binds, delegates and returns a view, and SpecialtyRepository is thin. Minor debt: SpecialtyListing is public only because of the runtime hints, and its equals/hashCode have no production caller. SpecialtyListingTests has BDD names, anonymous factories (aSpecialty, aVetHolding) and whole-object containsExactly checks. The controller tests use a hand-written lambda double for SpecialtyRepository. Weak spots: HTML substring checks such as PAGE_SELECTOR_QUERY and HIGHLIGHTED_NAV_ENTRY are brittle, and james()/helen() keep bare ids. The PRD, the contracts table, the invariants and the open questions are all updated consistently.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "SpecialtyListing.of holds the inclusion, ordering and match-by-identifier rules outside the controller, and showSpecialtyList only binds, delegates and selects the view. That fits the Web controller row and the pyramid guidance. equals/hashCode on SpecialtyListing is unused in production and relies on entity identity, so it adds surface. SpecialtyListingTests follow the principles: BDD names, anonymous factories and whole-object containsExactly. The controller tests use a hand-written SpecialtyRepository lambda instead of Mockito. The one-page test only checks that 'page=' is absent, and the nav test asserts on layout CSS ('nav-link active'). The PRD and system-design contracts are updated, but the PRD provenance line still says 'ten further questions stay open' after this patch adds two.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-11T21:03:19+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,360 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5482,
+    "cost_usd": 0.535,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 2.75,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The inclusion, ordering and match-by-identifier rules sit in `SpecialtyListing.of`/`holds`, which are framework-free, and the unit test covers them. `showSpecialtyList` stays a thin controller method and `SpecialtyRepository` is a minimal package-private interface. Weaknesses: `SpecialtyListing` fits no catalog pattern cleanly. Its public `equals`/`hashCode` mainly serve tests, and it wraps mutable `Vet` entities. `SpecialtyListingTests` uses BDD names, anonymous factories (`aSpecialty`, `aVetHolding`), whole-object `containsExactly` assertions and a hand-written repository lambda. The controller tests rely on loose `containsString` checks, and `HIGHLIGHTED_NAV_ENTRY` asserts layout markup. The PRD and system-design rows are updated thoroughly. However, the PRD header still says \"ten further questions stay open\" after the patch adds two new open questions.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Specialty matched to a vet's held specialty by identifier, not instance",
+            "proven_by": "theSpecialtyListingShouldMatchAHeldSpecialtyByIdentifierRatherThanInstance"
+          },
+          {
+            "condition": "Vet listed under each specialty they hold",
+            "proven_by": "theSpecialtyListingShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet holding no specialty appears under none",
+            "proven_by": "theSpecialtyListingShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Specialty nobody holds is kept in the listing",
+            "proven_by": "theSpecialtyListingShouldKeepAnUnheldSpecialtyWithNoVeterinarians"
+          },
+          {
+            "condition": "Specialties sorted by name",
+            "proven_by": "theSpecialtyListingShouldOrderSpecialtiesAndVeterinariansAlphabetically"
+          },
+          {
+            "condition": "Vets sorted by last name, then first name",
+            "proven_by": "theSpecialtyListingShouldOrderSpecialtiesAndVeterinariansAlphabetically"
+          },
+          {
+            "condition": "Listing equality and hash code follow content",
+            "proven_by": "theSpecialtyListingShouldEqualAListingOfTheSameSpecialtiesAndHolders"
+          },
+          {
+            "condition": "Template shows 'none' when a specialty has no holders",
+            "proven_by": "theSpecialtyListingShouldShowAnUnheldSpecialtyAsHeldByNone"
+          },
+          {
+            "condition": "Template does not show 'none' for a held specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders first name, then last name",
+            "proven_by": "theSpecialtyListingShouldShowEachVeterinarianByFirstThenLastName"
+          },
+          {
+            "condition": "Page parameter ignored; all specialties on one page",
+            "proven_by": "theSpecialtyListingShouldShowAllSpecialtiesOnOnePage"
+          },
+          {
+            "condition": "No navigation entry points to the listing",
+            "proven_by": "theSpecialtyListingShouldCarrySiteNavigationWithoutAnEntryForItself"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll returns every stored specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Runtime hints register SpecialtyListing and ListedSpecialty for native image",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "ten further questions stay open \u2014 see Open Questions",
+            "why_false": "The patch adds two open questions to that list and leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public static SpecialtyListing of(Collection<Specialty> specialties, Collection<Vet> vets) \u2014 called only by VetController in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "th:if=\"${#lists.isEmpty(listed.vets)}\" has no test that a held specialty omits 'none'; SpecialtyRepository.findAll and the runtime hints are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "HIGHLIGHTED_NAV_ENTRY = \"nav-link active\"; OWNER_SEARCH_LINK = \"href=\\\"/owners/find\\\"\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyListingShouldOmitVeterinariansHoldingNoSpecialty proves again the holdingNone case of theSpecialtyListingShouldListAVeterinarianUnderEachSpecialtyTheyHold",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "ten further questions stay open \u2014 see [Open Questions](#open-questions)",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"By identifier, never by instance\" is explained in system-design.md, SpecialtyListing, SpecialtyListingTests and VetControllerTests",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "then all of them appear on one page, undivided",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The inclusion, ordering and match-by-identifier rules live in SpecialtyListing, which is framework-free and has its own unit tests. That moves the test pyramid in the right direction. VetController.showSpecialtyList only binds, delegates and returns a view, and SpecialtyRepository is thin. Minor debt: SpecialtyListing is public only because of the runtime hints, and its equals/hashCode have no production caller. SpecialtyListingTests has BDD names, anonymous factories (aSpecialty, aVetHolding) and whole-object containsExactly checks. The controller tests use a hand-written lambda double for SpecialtyRepository. Weak spots: HTML substring checks such as PAGE_SELECTOR_QUERY and HIGHLIGHTED_NAV_ENTRY are brittle, and james()/helen() keep bare ids. The PRD, the contracts table, the invariants and the open questions are all updated consistently.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Every known specialty is listed, sorted by name",
+            "proven_by": "theSpecialtyListingShouldOrderSpecialtiesAndVeterinariansAlphabetically"
+          },
+          {
+            "condition": "Vet appears under each specialty held; vet holding none is excluded",
+            "proven_by": "theSpecialtyListingShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Held specialty is matched by identifier, not instance",
+            "proven_by": "theSpecialtyListingShouldMatchAHeldSpecialtyByIdentifierRatherThanInstance"
+          },
+          {
+            "condition": "Vets under a specialty are sorted by last name, then first name",
+            "proven_by": "theSpecialtyListingShouldOrderSpecialtiesAndVeterinariansAlphabetically"
+          },
+          {
+            "condition": "Unheld specialty is kept with an empty vet list",
+            "proven_by": "theSpecialtyListingShouldKeepAnUnheldSpecialtyWithNoVeterinarians"
+          },
+          {
+            "condition": "Listing equality depends on specialties and holders",
+            "proven_by": "theSpecialtyListingShouldDifferFromAListingWhereTheSpecialtyHasDifferentHolders"
+          },
+          {
+            "condition": "Template shows \"none\" when a specialty has no vets",
+            "proven_by": "theSpecialtyListingShouldShowAnUnheldSpecialtyAsHeldByNone"
+          },
+          {
+            "condition": "Template hides \"none\" when a specialty has vets",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Vet is rendered as first name, then last name",
+            "proven_by": "theSpecialtyListingShouldShowEachVeterinarianByFirstThenLastName"
+          },
+          {
+            "condition": "Page ignores a page parameter and shows all specialties",
+            "proven_by": "theSpecialtyListingShouldShowAllSpecialtiesOnOnePage"
+          },
+          {
+            "condition": "No navigation entry for the page or highlighted entry",
+            "proven_by": "theSpecialtyListingShouldCarrySiteNavigationWithoutAnEntryForItself"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll returns every stored specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Native image hints register the listing types",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "prd.md: \"ten further questions stay open \u2014 see Open Questions\"",
+            "why_false": "The patch adds two open questions to that list and leaves the count at ten."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "th:if=\"${#lists.isEmpty(listed.vets)}\": no test asserts that a held specialty does not show \"none\"",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "HIGHLIGHTED_NAV_ENTRY = \"nav-link active\"; OWNER_SEARCH_LINK = \"href=\\\"/owners/find\\\"\" matched as raw page text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyListingShouldOmitVeterinariansHoldingNoSpecialty proves at web level the exclusion SpecialtyListingTests already proves with holdingNone",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"ten further questions stay open \u2014 see [Open Questions]\" stands although two questions were added",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"by identifier, never by instance\" explained in system-design.md, the holds comment, the aSeparateInstanceOf comment and the FixedSpecialties comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The owner did not state them, and a later slice can amend either.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "SpecialtyListing.of holds the inclusion, ordering and match-by-identifier rules outside the controller, and showSpecialtyList only binds, delegates and selects the view. That fits the Web controller row and the pyramid guidance. equals/hashCode on SpecialtyListing is unused in production and relies on entity identity, so it adds surface. SpecialtyListingTests follow the principles: BDD names, anonymous factories and whole-object containsExactly. The controller tests use a hand-written SpecialtyRepository lambda instead of Mockito. The one-page test only checks that 'page=' is absent, and the nav test asserts on layout CSS ('nav-link active'). The PRD and system-design contracts are updated, but the PRD provenance line still says 'ten further questions stay open' after this patch adds two.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Veterinarian is listed under every specialty they hold",
+            "proven_by": "theSpecialtyListingShouldListAVeterinarianUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Veterinarian holding no specialty appears nowhere",
+            "proven_by": "theSpecialtyListingShouldListAVeterinarianUnderEachSpecialtyTheyHold; theSpecialtyListingShouldOmitVeterinariansHoldingNoSpecialty"
+          },
+          {
+            "condition": "Held specialty is matched by identifier, not by instance",
+            "proven_by": "theSpecialtyListingShouldMatchAHeldSpecialtyByIdentifierRatherThanInstance"
+          },
+          {
+            "condition": "Specialties are sorted by name",
+            "proven_by": "theSpecialtyListingShouldOrderSpecialtiesAndVeterinariansAlphabetically"
+          },
+          {
+            "condition": "Holders are sorted by last name, then first name",
+            "proven_by": "theSpecialtyListingShouldOrderSpecialtiesAndVeterinariansAlphabetically"
+          },
+          {
+            "condition": "Unheld specialty is kept with an empty holder list",
+            "proven_by": "theSpecialtyListingShouldKeepAnUnheldSpecialtyWithNoVeterinarians"
+          },
+          {
+            "condition": "Template shows \"none\" when a specialty has no holders",
+            "proven_by": "theSpecialtyListingShouldShowAnUnheldSpecialtyAsHeldByNone"
+          },
+          {
+            "condition": "Template hides \"none\" when a specialty has holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Veterinarian is rendered as first name, then last name",
+            "proven_by": "theSpecialtyListingShouldShowEachVeterinarianByFirstThenLastName"
+          },
+          {
+            "condition": "GET /specialties.html renders the specialty list view",
+            "proven_by": "theSpecialtyListingShouldListEverySpecialtyByStoredNameWithItsVeterinarians"
+          },
+          {
+            "condition": "A page parameter is ignored and all specialties render",
+            "proven_by": "theSpecialtyListingShouldShowAllSpecialtiesOnOnePage"
+          },
+          {
+            "condition": "Navigation has no entry for the listing",
+            "proven_by": "theSpecialtyListingShouldCarrySiteNavigationWithoutAnEntryForItself"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll returns every stored specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Listing equality follows specialties and holders",
+            "proven_by": "theSpecialtyListingShouldEqualAListingOfTheSameSpecialtiesAndHolders; theSpecialtyListingShouldDifferFromAListingWhereTheSpecialtyHasDifferentHolders"
+          },
+          {
+            "condition": "Native hints register the listing types for reflection",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "PRD preamble: \"ten further questions stay open \u2014 see Open Questions\"",
+            "why_false": "The change adds two open questions to that section and leaves the count unchanged."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "SpecialtyRepository is only stubbed by a lambda; no test covers its stored read, \"none\" staying hidden for held specialties, or the native hints",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "HIGHLIGHTED_NAV_ENTRY = \"nav-link active\"; OWNER_SEARCH_LINK = \"href=\\\"/owners/find\\\"\" matched as raw markup text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyListingShouldOmitVeterinariansHoldingNoSpecialty re-proves at web level the rule SpecialtyListingTests proves with holdingNone",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"ten further questions stay open \u2014 see [Open Questions]\" stands although two questions were added",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "Separate-loading explanation stands in SpecialtyListing.holds, aSeparateInstanceOf and FixedSpecialties: \"so they never share instances\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"were chosen during scoping on 2026-09-11. The owner did not state them, and a later slice can amend either.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-09-11-specialty-directory-r2",

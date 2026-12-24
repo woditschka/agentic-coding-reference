@@ -68,28 +68,72 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 3 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 3.5 (±1) | 2.5 (±0.25) | 3.25 (±0) | 2.75 (±0.25) | 3.25 (±1) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.63. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.51. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 2.75 · test-quality 2.25 · maintainability 3.25 · doc-fit 2.5 · doc-writing 2.5
 
-> Matching is pushed into VetRepository.findBySpecialtiesNameIgnoreCase rather than the controller, which keeps the rule out of the web layer; the controller only normalizes binding (filterSpecialty), mirroring blank owner search. Minor debt: the null/filter branch is duplicated in showVetList and showResourcesVetList, and reordering addPaginationModel's parameters is gratuitous churn. Tests are behavior-named and use factories, but theVetListPageShouldFilterBySpecialtyCaseInsensitively and theVetListPageShouldNotMatchSpecialtyPrefix assert against the hand-rolled holdingSpecialty stub, so the derived query's actual case-insensitive, non-prefix semantics are never exercised; literals "RaDiOlOgY", "rad", hasSize(3) are mystery values, and the blank-specialty tests each perform two acts. Documentation is complete: ADR, narrowed NG-9, REQ-VET-003, superseded note, contracts table, and retired defect row.
+> - **design-fit · placement 2** — VetController.filterSpecialty: "return stripped.isEmpty() ? null : stripped;" places the blank-means-no-filter rule in the web controller
+> - **design-fit · model 1** — "@return the trimmed specialty, or null when no filter should apply" — a null sentinel steers both query branches
+> - **test-quality · proof 2** — theVetListPageShouldNotMatchSpecialtyPrefix asserts the test's own holdingSpecialty fake ("equalsIgnoreCase(name)"), so real query matching is never exercised
+> - **test-quality · gaps 2** — No test runs findBySpecialtiesNameIgnoreCase against a database; padded names, first/previous/next/last links and unfiltered links are also unproven
+> - **test-quality · readable 1** — "new PageImpl\<>(List.of(helen()), PageRequest.of(0, 5), 7)" — one vet with an unexplained total of 7
+> - **maintainability · one-place 1** — The null-means-unfiltered choice is repeated: "if (specialty == null)" in findVetsPaginated and "if (filter == null)" in showResourcesVetList
+> - **maintainability · surprise 1** — "private String filterSpecialty(String specialty)" filters nothing; it normalizes the request parameter
+> - **maintainability · test-coupling 1** — content().string(containsString("?page=2&amp;specialty=radiology")) fixes parameter order and HTML escaping as text
+> - **maintainability · test-weight 1** — theVetListPageShouldNotMatchSpecialtyPrefix and theVetListPageShouldReturnEmptyWhenSpecialtyMatchesNoVet take the same controller path to an empty fake result
+> - **doc-fit · missing 1** — system-design.md VetController row gains REQ-VET-003 but still reads "Serves the paged HTML vet list and a serialized vet collection", with no specialty parameter
+> - **doc-fit · contradiction 1** — "Reinstated 2026-08-26 as a supported surface" beside "The id REQ-VET-002 stays withdrawn and is not reused"
+> - **doc-fit · noise 2** — The JSON route now being supported under REQ-VET-003 stands in the requirement prose, edge case 2, the Superseded list and system-design's Settled paragraph
+> - **doc-writing · clear 2** — "given a named specialty differing from a held specialty only by letter case... then it matches; given a name that is only the beginning..." packs several criteria together
+> - **doc-writing · concise 1** — "This narrowing is a recorded owner decision, per the Non-Goals table's convention" repeats the Context's "The owner has decided the narrowing"
+> - **doc-writing · right-level 1** — system-design.md: "now serves REQ-VET-003, so its former Known-Defects row is retired" is change history in a design overview
 
-**Sample 2** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.5 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.25
 
-> Derived repository queries (VetRepository.findBySpecialtiesNameIgnoreCase) put matching at the right seam, and the template switches to proper Thymeleaf URL building; but the blank-value rule lands as new controller logic (filterSpecialty), and reordering addPaginationModel(page, model, paginated) is churn with no benefit. filterSpecialty normalizes rather than filters — a misleading name — and the two-sentence comment above model.addAttribute("specialty", filter) restates the code. Tests are BDD-named and broad, but holdingSpecialty() reimplements equalsIgnoreCase in the stub, so theVetListPageShouldFilterBySpecialtyCaseInsensitively and ...ShouldNotMatchSpecialtyPrefix assert the fake, not production; blank-value tests bundle two act/assert cycles, and "RaDiOlOgY"/hasSize(3) are unnamed literals. Docs: ADR, NG-9, REQ-VET-003, superseded entry, contracts table, and the retired defect row all move together.
+> - **design-fit · placement 1** — private String filterSpecialty(String specialty) in VetController decides that a blank name means no filter
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped;
+> - **design-fit · fit-for-purpose 1** — addPaginationModel(int page, Model model, Page\<Vet> paginated): parameters reordered with no need in the task
+> - **test-quality · proof 2** — theVetListPageShouldNotMatchSpecialtyPrefix asserts on the test's own fake: specialty.getName().equalsIgnoreCase(name)
+> - **test-quality · gaps 2** — String stripped = specialty.strip(); no test sends a padded name, a later filtered page, or checks unfiltered links
+> - **maintainability · one-place 1** — if (specialty == null) in findVetsPaginated and if (filter == null) in showResourcesVetList repeat the filter-or-all choice
+> - **maintainability · surprise 1** — filterSpecialty only normalizes the parameter and filters nothing; its name suggests otherwise
+> - **maintainability · test-coupling 1** — containsString("?page=2&amp;specialty=radiology")
+> - **maintainability · test-weight 1** — theVetListPageShouldNotMatchSpecialtyPrefix and theVetListPageShouldReturnEmptyWhenSpecialtyMatchesNoVet exercise the same controller path and assertion
+> - **doc-fit · missing 1** — VetController contract row still reads "Serves the paged HTML vet list and a serialized vet collection"; the design never states the specialty parameter
+> - **doc-fit · noise 2** — "a supported surface under REQ-VET-003" is explained in the requirement text, edge case 2, the Superseded list and system-design's Settled paragraph
+> - **doc-writing · clear 1** — given the machine-readable list, when it is requested naming a specialty, then only \[...\]; when requested naming a specialty no veterinarian holds, then \[...\]; when requested naming nothing
+> - **doc-writing · concise 1** — This narrowing is a recorded owner decision, per the Non-Goals table's convention that narrowing a row later carries its own non-goal ADR.
+> - **doc-writing · exact 1** — Free-text search over veterinarian records is genuine new surface
+> - **doc-writing · right-level 1** — The machine-readable veterinarian route now serves  REQ-VET-003 , so its former Known-Defects row is retired.
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 3.75 · test-quality 2.5 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.5
 
-> Filtering lands in the repository as a derived query (VetRepository.findBySpecialtiesNameIgnoreCase), mirroring owner search; the controller only normalizes and delegates, though the blank-is-absent rule and the null-branch are duplicated across showVetList and showResourcesVetList, the addPaginationModel parameter reorder is churn, and the 'Thread the specialty through the model' comment restates the code. Tests are behavior-named and cover both surfaces, but holdingSpecialty() re-implements the matching contract in the test, so theVetListPageShouldNotMatchSpecialtyPrefix and the case-insensitive test verify the stub rather than the query; literals like 'radiology', hasSize(3) and id 3 are unnamed Tier-3 values; two tests perform two act/assert cycles. Documentation is thorough: NG-9 narrowed, REQ-VET-003 minted, REQ-VET-002 kept withdrawn, defect row retired, open questions recorded.
+> - **design-fit · placement 1** — private String filterSpecialty(String specialty) in VetController decides that a blank specialty means no filter
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; null then means 'no filter' in both handlers and the template
+> - **test-quality · proof 2** — anyMatch(specialty -> specialty.getName().equalsIgnoreCase(name)): the case and prefix tests exercise this fake, not the repository query
+> - **test-quality · gaps 2** — findBySpecialtiesNameIgnoreCase is only mocked; no test runs the real query, its paging, padded names, or unfiltered links
+> - **maintainability · one-place 1** — if (specialty == null) in findVetsPaginated and if (filter == null) in showResourcesVetList repeat the filter-or-all choice
+> - **maintainability · surprise 1** — filterSpecialty(String specialty) filters nothing; it normalizes the request parameter
+> - **maintainability · test-coupling 1** — content().string(containsString("?page=2&amp;specialty=radiology")) matches escaped markup and parameter order
+> - **maintainability · test-weight 1** — theVetListPageShouldNotMatchSpecialtyPrefix and theVetListPageShouldReturnEmptyWhenSpecialtyMatchesNoVet both check only an empty result from the fake
+> - **doc-fit · missing 1** — system-design VetController row: 'Serves the paged HTML vet list and a serialized vet collection' omits the specialty parameter; stripping of padded names is undocumented
+> - **doc-fit · noise 2** — The JSON route's supported status under REQ-VET-003 is restated in the PRD paragraph, edge case 2, Superseded list and system-design Settled note
+> - **doc-writing · clear 1** — given the machine-readable list, when it is requested naming a specialty, then only...; when requested naming a specialty no veterinarian holds, then...; when requested naming nothing
+> - **doc-writing · concise 1** — This narrowing is a recorded owner decision, per the Non-Goals table's convention that narrowing a row later carries its own non-goal ADR.
+> - **doc-writing · right-level 1** — system-design: 'The machine-readable veterinarian route now serves REQ-VET-003, so its former Known-Defects row is retired.'
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

@@ -929,3 +929,12 @@ releases, the harness gained new test rules and a check that a new test
 catches a defect, and the fixture's testing brief was rewritten. The rise
 is not attributed to any of them. A second review round ran
 in 11 of the 12 feature runs, against 8 of 12. The bar clears 15/15."""
+
+[[note]]
+date = 2026-12-24
+text = """
+Every judged run on record is graded again by one judge model under
+rubric v2, three readings each. The rubric rates named defects and adds
+the doc-writing facet. Judge scores quoted in earlier notes are on the
+replaced scale and do not compare with the tables; each run page names
+them. The Judge spend column holds the new judgment's cost."""

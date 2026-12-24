@@ -64,28 +64,62 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0.25) | 2.5 (±0.25) | 3.5 (±0.25) | 4 (±0.25) | 3.5 (±0.5) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.80. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 4 · test-quality 2.25 · maintainability 3.75 · doc-fit 4 · doc-writing 3.5
 
-> Grouping lives in an immutable record with a named creator (SpecialtyDirectory.of), the controller stays package-private and rule-free, and the type sits in the vet feature package — a clean fit; minor debt: ordering is asserted twice (SpecialtyRepository's ORDER BY specialty.name plus Comparator.comparing(Specialty::getName)), the record is public with no outside caller, and holdersOf compares getId() so unsaved entities NPE. Tests are behavior-named, framework-free at the directory seam, and use hand-written doubles. But specialty(int,String)/vet(String,String,Specialty...) are parameterized test factories duplicated verbatim in both suites, static Specialty fixtures are shared mutable state, NONE_MARKER asserts raw HTML, and the controller suite re-tests the non-holder case the unit owns. Docs are updated broadly, yet architecture-principles still lists Value object as "not currently used".
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) — used only by the package-private SpecialtyController in the same package
+> - **test-quality · proof 2** — theDirectoryShouldMatchAHolderToItsSpecialtyByIdentity: specialty(RADIOLOGY_ID, RADIOLOGY_NAME) shares id and name, so matching by name also passes
+> - **test-quality · gaps 2** — return () -> List.of(specialty(DENTISTRY_ID, DENTISTRY), ...) stubs the repository; the findSpecialties query and hiding "none" for held specialties are unproven
+> - **test-quality · readable 1** — containsString(NONE_MARKER) — which specialty has no holder is visible only in the Doubles class at the file's end
+> - **maintainability · one-place 1** — ORDER BY specialty.name in SpecialtyRepository and .sorted(Comparator.comparing(Specialty::getName)) in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — NONE_MARKER = "\<span>none\</span>"
+> - **doc-fit · noise 1** — specialties in name order — stated in the SpecialtyRepository row, the SpecialtyDirectory row and the Javadoc of both types
+> - **doc-writing · clear 1** — Named defaults for the persistence entities of the vet package: the framework's no-argument constructor and setters are their entry point.
+> - **doc-writing · concise 1** — **Hot paths:** none recorded. **Limits:** none recorded.
+> - **doc-writing · exact 1** — Two whole-table reads, then one in-memory grouping; simplest readable form
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 3.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 4 · doc-writing 3.75
 
-> Grouping lives in  SpecialtyDirectory.of  (immutable record,  List.copyOf ), not in  SpecialtyController , which only binds, delegates and selects a view — the Web controller row is respected; the package-private controller and feature-package placement match the module layout. Minor debt: the  @Query ... ORDER BY specialty.name  in  SpecialtyRepository  is re-sorted in  of , duplicating one responsibility, and  held.getId().equals(specialty.getId())  risks NPE on unsaved entities. Tests are behavior-named, hand-doubled (no mock framework), with  VetTestData.aSpecialty()/aVet()  named defaults; but the  specialty(int,String) / vet(...)  helpers are duplicated verbatim in both test classes,  NONE_MARKER = "\<span>none\</span>"  and  NAVIGATION_MARKER  couple to layout markup, and  noTemplateShouldLinkToTheSpecialtyDirectory  walks a CWD-relative  src/main/resources/templates . Docs (PRD REQ-VET-003, contracts table, vocabulary, 10 message bundles) leave no visible stale claim.
+> - **design-fit · model 1** — "@param entries one entry per specialty, in name order": the public canonical constructor accepts any order, only of() establishes it
+> - **design-fit · boundaries 1** — "public record SpecialtyDirectory(List\<Entry> entries)": public, though its only caller is the package-private SpecialtyController
+> - **test-quality · proof 2** — theDirectoryShouldMatchAHolderToItsSpecialtyByIdentity uses the same id and same name, so matching by name still passes every test
+> - **test-quality · gaps 2** — "SELECT specialty FROM Specialty specialty ORDER BY specialty.name" is never executed; the only test replaces it with "return () -> List.of(...)"
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(Comparator.comparing(Specialty::getName))" in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — NONE_MARKER = "\<span>none\</span>" matched as raw markup in the rendered page
+> - **maintainability · test-weight 1** — Controller test's not(containsString(NON_HOLDER_FIRST_NAME ...)) proves again theDirectoryShouldOmitAVeterinarianHoldingNoSpecialty
+> - **doc-fit · noise 1** — "A veterinarian holding no specialty appears nowhere on the page" recurs in the PRD criterion, the design row and the Javadoc
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: none recorded."
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one" does not name the order; "simplest readable form" is a judgment
 
-**Sample 3** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 4 · test-quality 2.5 · maintainability 3.5 · doc-fit 3.75 · doc-writing 3.25
 
-> Grouping lives in an immutable record ( SpecialtyDirectory.of ) rather than the controller, which only binds and delegates; package-private  SpecialtyController , a  SpecialtyRepository  per the Repository/naming rules, all inside the  vet  feature package — no new rule in the web layer.  SpecialtyDirectory  is  public  with no cross-module caller (Minimal surface), and  held.getId().equals(specialty.getId())  NPEs on a transient specialty. Tests use hand-written doubles, behavior names, and a framework-free unit suite, but  specialty(id,name) / vet(first,last,...)  are parameterized test-only factories duplicated verbatim in both classes,  NONE_MARKER="\<span>none\</span>"  couples to markup and the English message, and the controller test re-asserts ordering/omission the unit suite owns. PRD, design contracts, vocabulary, and 11 locales updated; the catalog's "Available, not currently used" Value-object row is now stale.
+> - **design-fit · boundaries 1** — public record SpecialtyDirectory(List\<Entry> entries) with public static of(...), called only by the package-private SpecialtyController in the same package
+> - **test-quality · proof 1** — theDirectoryShouldMatchAHolderToItsSpecialtyByIdentity: both specialties share id and name, so matching by name would also pass
+> - **test-quality · gaps 2** — th:if="${#lists.isEmpty(entry.holders)}": no test checks a held specialty omits "none"; findSpecialties query is only replaced by a lambda double
+> - **test-quality · readable 1** — theSpecialtyDirectoryShouldShowASpecialtyHeldByNoVeterinarianAsHavingNone: the unheld dentistry fixture is visible only in Doubles at the file's end
+> - **maintainability · one-place 1** — "ORDER BY specialty.name" in SpecialtyRepository and ".sorted(Comparator.comparing(Specialty::getName))" in SpecialtyDirectory
+> - **maintainability · test-coupling 1** — NONE_MARKER = "\<span>none\</span>" matched as markup text in the response
+> - **maintainability · test-weight 1** — not(containsString(NON_HOLDER_FIRST_NAME + " " + NON_HOLDER_LAST_NAME)) repeats theDirectoryShouldOmitAVeterinarianHoldingNoSpecialty at web level
+> - **doc-fit · missing 1** — "presented in a stable order" and "shown as having none" are author choices, yet no open question is recorded as the task asked
+> - **doc-fit · noise 1** — "specialties in name order, holders by last then first name, vets without a specialty omitted" restates the SpecialtyDirectory Javadoc and requirement
+> - **doc-writing · clear 1** — "Named defaults for the persistence entities of the vet package: the framework's no-argument constructor and setters are their entry point."
+> - **doc-writing · concise 1** — "Hot paths: none recorded." "Limits: none recorded."
+> - **doc-writing · exact 1** — "presented in a stable order rather than an arbitrary one" does not name the order
+> - **doc-writing · right-level 1** — "Two whole-table reads, then one in-memory grouping; simplest readable form" puts a justification in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

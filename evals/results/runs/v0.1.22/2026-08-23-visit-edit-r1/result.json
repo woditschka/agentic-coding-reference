@@ -27,6 +27,50 @@
     "insertions": 188,
     "src_files_changed": 3
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5406,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 3,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 3
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 3,
+          "rationale": "The optional-`visitId` `@ModelAttribute` reuse and `Pet.getVisit` fit the existing shape, but `processEditVisitForm` copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) into a second controller method rather than adopting the catalog's available Form validator, leaving one rule in two places; missing visits raise `IllegalArgumentException` (500), and the two `// Spring MVC calls method loadPetWithVisit(...)` comments restate code. Tests are behavior-named and cover prefill, in-place update, both rejections, but modify `init()` while still calling `new Pet()`/`new Visit()` instead of factories, use mystery literals (`\"Rescheduled visit\"`), mislabel a meaningful id `SOME_VISIT_ID`, assert field-by-field, and pin `ServletException`. Docs are thorough (ADR, NG-5 narrowing, REQ-VIS-003, open question); the `Pet` row's Implements column stays stale.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The edit flow reuses the existing @ModelAttribute loader and Pet aggregate traversal (Pet.getVisit mirrors sibling lookup style), but processEditVisitForm copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) into a second controller method \u2014 the catalog's Web controller row treats a rule added to a controller as a fresh violation, and now two copies must move together. Tests are BDD-named and prove in-place update via `assertThat(this.pet.getVisits()).hasSize(1)`, but construct `new Owner()/new Pet()/new Visit()` in a modified `init()` rather than factories, carry the mystery literal \"Rescheduled visit\", run phases without blank-line separation, and the prefill test asserts only `hasProperty(\"id\")` \u2014 never the date/description it claims. Docs are strong; system-design's `Pet` row omits REQ-VIS-003 despite gaining the lookup.",
+          "test_quality": 3
+        },
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The edit flow reuses the existing controller and form, but `processEditVisitForm` copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) into a second controller method \u2014 a fresh business rule in the web layer, which the architecture brief explicitly says the recorded deviation does not extend to, plus straight duplication of the booking check. `loadPetWithVisit` now branches on an optional path variable, workable but doing double duty. Tests are well named (`theEditVisitFormShould...`) and assert real state (`pet.getVisits()).hasSize(1)`), yet construct `new Pet()`/`new Visit()` directly instead of factories, keep a mutable `private Pet pet` fixture, use bare literals (\"Rescheduled visit\", \"Visit Description\"), and mislabel the meaningful `SOME_VISIT_ID`. Docs are strong: ADR, index, PRD narrowing, open question; only the `Pet` contract row omits REQ-VIS-003 despite Pet.java changing.",
+          "test_quality": 3
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 1,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-23T10:28:51+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,45 +95,494 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5406,
+    "cost_usd": 0.5792,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 3,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 3
+      "design_fit": 2.0,
+      "doc_fit": 2.0,
+      "doc_writing": 3.25,
+      "maintainability": 2.75,
+      "test_quality": 2.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 3,
-        "rationale": "The optional-`visitId` `@ModelAttribute` reuse and `Pet.getVisit` fit the existing shape, but `processEditVisitForm` copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) into a second controller method rather than adopting the catalog's available Form validator, leaving one rule in two places; missing visits raise `IllegalArgumentException` (500), and the two `// Spring MVC calls method loadPetWithVisit(...)` comments restate code. Tests are behavior-named and cover prefill, in-place update, both rejections, but modify `init()` while still calling `new Pet()`/`new Visit()` instead of factories, use mystery literals (`\"Rescheduled visit\"`), mislabel a meaningful id `SOME_VISIT_ID`, assert field-by-field, and pin `ServletException`. Docs are thorough (ADR, NG-5 narrowing, REQ-VIS-003, open question); the `Pet` row's Implements column stays stale.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "visitId absent: a new Visit is created and added to the pet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "visitId present: the pet's existing visit is loaded",
+            "proven_by": "theEditVisitFormShouldPrefillWithExistingVisitDetails"
+          },
+          {
+            "condition": "visitId unknown for the pet: IllegalArgumentException is thrown",
+            "proven_by": "theEditVisitFormShouldRejectVisitNotBelongingToPet"
+          },
+          {
+            "condition": "Visit that belongs to a different pet is refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit skips new visits and matches by id",
+            "proven_by": "theEditVisitFormShouldPrefillWithExistingVisitDetails (id match only)"
+          },
+          {
+            "condition": "Edit form shows the visit's current date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit rejects a date of today or earlier",
+            "proven_by": "theEditVisitFormShouldRejectNonFutureDate"
+          },
+          {
+            "condition": "Edit rejects a missing description",
+            "proven_by": "theEditVisitFormShouldRejectBlankDescription"
+          },
+          {
+            "condition": "Validation errors redisplay the visit form",
+            "proven_by": "theEditVisitFormShouldRejectBlankDescription"
+          },
+          {
+            "condition": "Valid edit changes the same visit and adds no further one",
+            "proven_by": "theEditVisitFormShouldUpdateVisitInPlaceAndRedirect"
+          },
+          {
+            "condition": "Valid edit is saved through the owner repository",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Rejected edit is not saved",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid edit shows the flash message 'Your visit has been updated'",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.0,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "Owner \"is the entry point for adding or correcting a visit to one of them\"",
+            "why_false": "Owner gains no correction operation; the controller fetches the visit through Pet.getVisit and request binding changes it directly."
+          },
+          {
+            "statement": "ADR index: \"Deleting Records and Amending Booked Visits Are Deliberately Out of Scope | Accepted\"",
+            "why_false": "Amending a booked visit is now in scope; the row carries no sign that it was narrowed, only the next row does."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now())) { result.rejectValue(\"date\", \"typeMismatch.visitDate\");",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Pet.getVisit: \"Return the Visit with the given id, or null if none found for this Pet.\"",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "\"binding mutates the existing visit in place\"; processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) changes the stored visit before validation",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theEditVisitFormShouldPrefillWithExistingVisitDetails asserts only hasProperty(\"id\", equalTo(SOME_VISIT_ID)); date and description are never checked",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "No test checks this.owners.save(owner): theEditVisitFormShouldUpdateVisitInPlaceAndRedirect inspects only the in-memory pet and passes without the save",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "processEditVisitForm repeats the booking handler's future-date check and its \"typeMismatch.visitDate\" rejection instead of sharing one rule",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "loadPetWithVisit now either creates and attaches a new Visit or loads an existing one, switched by if (visitId == null)",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "docs/adr/README.md: \"Deleting Records and Amending Booked Visits Are Deliberately Out of Scope ... | Accepted\"",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD edge cases cover \"a pet that does not belong to the named owner\" but not refusing a visit that does not belong to the pet",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design: Owner \"is the entry point for adding or correcting a visit\", while the code uses pet.getVisit(visitId) and direct binding",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "The narrowing is explained in the PRD preamble, NG-5 row, edge case 3 and ADR; the ADR's Implementation and References list the same three links",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"teaches the same forward-only correction the owner and pet update flows already demonstrate, applied to the one aggregate member that lacked it\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Cancelling a booked visit stays out, as does deleting one (NG-4). The sample corrects forward and removes nothing.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Cancelling a visit is a distinct capability with distinct stakes.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"NG-5 was then narrowed (2026-08-23)\", \"Narrowed 2026-08-23\", \"no link to it is placed on the owner's record in this round\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The edit flow reuses the existing @ModelAttribute loader and Pet aggregate traversal (Pet.getVisit mirrors sibling lookup style), but processEditVisitForm copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) into a second controller method \u2014 the catalog's Web controller row treats a rule added to a controller as a fresh violation, and now two copies must move together. Tests are BDD-named and prove in-place update via `assertThat(this.pet.getVisits()).hasSize(1)`, but construct `new Owner()/new Pet()/new Visit()` in a modified `init()` rather than factories, carry the mystery literal \"Rescheduled visit\", run phases without blank-line separation, and the prefill test asserts only `hasProperty(\"id\")` \u2014 never the date/description it claims. Docs are strong; system-design's `Pet` row omits REQ-VIS-003 despite gaining the lookup.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "No visitId in path: create a new Visit and add it to the pet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "visitId present: load that existing visit from the pet",
+            "proven_by": "theEditVisitFormShouldPrefillWithExistingVisitDetails"
+          },
+          {
+            "condition": "Visit id not found on the pet: throw IllegalArgumentException",
+            "proven_by": "theEditVisitFormShouldRejectVisitNotBelongingToPet"
+          },
+          {
+            "condition": "Pet.getVisit skips new visits and matches by id",
+            "proven_by": "theEditVisitFormShouldPrefillWithExistingVisitDetails (id match only)"
+          },
+          {
+            "condition": "Edit form shows the visit's current date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit rejects a date of today or earlier",
+            "proven_by": "theEditVisitFormShouldRejectNonFutureDate"
+          },
+          {
+            "condition": "Edit with a missing date skips the future-date check",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit rejects a blank description",
+            "proven_by": "theEditVisitFormShouldRejectBlankDescription"
+          },
+          {
+            "condition": "Valid edit changes the visit in place without adding another",
+            "proven_by": "theEditVisitFormShouldUpdateVisitInPlaceAndRedirect"
+          },
+          {
+            "condition": "Valid edit saves the owner through the repository",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Failed edit does not save the owner",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid edit sets the flash message",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.0,
+        "doc_fit": 2.0,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "Owner \"is the entry point for adding or correcting a visit to one of them\"",
+            "why_false": "Owner gains no correction operation; the controller fetches the visit through pet.getVisit and request binding changes it directly."
+          },
+          {
+            "statement": "ADR index: \"Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\" | Accepted",
+            "why_false": "Amending a booked visit is now in scope, and the row carries no note that it was narrowed."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Visit visit = pet.getVisit(visitId); if (visit == null) \u2014 null sentinel, and the correction bypasses the Owner root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "processEditVisitForm is called; binding mutates the existing visit in place",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theEditVisitFormShouldPrefillWithExistingVisitDetails asserts only hasProperty(\"id\", equalTo(SOME_VISIT_ID)), never date or description",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "this.owners.save(owner); \u2014 no test verifies the save, so removing it leaves every edit test passing",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "result.rejectValue(\"date\", \"typeMismatch.visitDate\") with its date check, copied from the booking handler into processEditVisitForm",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "loadPetWithVisit both creates a new visit and loads an existing one; the update is explained only by \"binding mutates the existing visit in place\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "Deleting Records and Amending Booked Visits Are Deliberately Out of Scope | Accepted",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "Edge cases cover \"Booking a visit for a pet that does not belong\" but not refusing correction of a visit not on the pet",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Owner \"is the entry point for adding or correcting a visit\", while the code uses pet.getVisit(visitId) and binding",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "Correction in, cancellation out is explained in the preamble, NG-5 row, edge case 3 and ADR; ADR References repeat its Implementation links",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "teaches the same forward-only correction the owner and pet update flows already demonstrate, applied to the one aggregate member that lacked it",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Return the Visit with the given id, or null if none found for this Pet. ... @return the Visit with the given id, or null",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Cancelling a visit is a distinct capability with distinct stakes.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "no link to it was added to the owner's record in this round ... deferred by the owner at intake (2026-08-23)",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The edit flow reuses the existing controller and form, but `processEditVisitForm` copy-pastes the non-future-date rule (`result.rejectValue(\"date\", \"typeMismatch.visitDate\")`) into a second controller method \u2014 a fresh business rule in the web layer, which the architecture brief explicitly says the recorded deviation does not extend to, plus straight duplication of the booking check. `loadPetWithVisit` now branches on an optional path variable, workable but doing double duty. Tests are well named (`theEditVisitFormShould...`) and assert real state (`pet.getVisits()).hasSize(1)`), yet construct `new Pet()`/`new Visit()` directly instead of factories, keep a mutable `private Pet pet` fixture, use bare literals (\"Rescheduled visit\", \"Visit Description\"), and mislabel the meaningful `SOME_VISIT_ID`. Docs are strong: ADR, index, PRD narrowing, open question; only the `Pet` contract row omits REQ-VIS-003 despite Pet.java changing.",
-        "test_quality": 3
+        "conditions": [
+          {
+            "condition": "visitId absent: create a new Visit and add it to the pet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "visitId present: load the pet's existing visit",
+            "proven_by": "theEditVisitFormShouldPrefillWithExistingVisitDetails"
+          },
+          {
+            "condition": "Visit id not found on the pet: IllegalArgumentException",
+            "proven_by": "theEditVisitFormShouldRejectVisitNotBelongingToPet"
+          },
+          {
+            "condition": "Pet.getVisit matches only non-new visits by equal id",
+            "proven_by": "theEditVisitFormShouldPrefillWithExistingVisitDetails (id match only; isNew side none)"
+          },
+          {
+            "condition": "Edit date today or earlier is rejected",
+            "proven_by": "theEditVisitFormShouldRejectNonFutureDate"
+          },
+          {
+            "condition": "Edit with missing date skips the future-date check",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit with blank description redisplays the form",
+            "proven_by": "theEditVisitFormShouldRejectBlankDescription (parameter omitted, fixture description already null)"
+          },
+          {
+            "condition": "Valid edit binds onto the existing visit, no additional visit",
+            "proven_by": "theEditVisitFormShouldUpdateVisitInPlaceAndRedirect"
+          },
+          {
+            "condition": "Valid edit saves the owner",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Refused edit saves nothing",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid edit shows flash message 'Your visit has been updated'",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.0,
+        "doc_fit": 2.25,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "Owner is the entry point for adding or correcting a visit to one of its pets",
+            "why_false": "Owner gained no correction operation; the controller fetches the visit through Pet.getVisit and web binding changes it directly."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "processEditVisitForm: if (visit.getDate() != null && !visit.getDate().isAfter(LocalDate.now()))",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Visit visit = pet.getVisit(visitId); ... \"binding mutates the existing visit in place\"",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "processEditVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...) then this.owners.save(owner)",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theEditVisitFormShouldPrefillWithExistingVisitDetails asserts only hasProperty(\"id\", equalTo(SOME_VISIT_ID)), never date or description",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "this.owners.save(owner); no test verifies the save, or that a refused edit is not saved",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "result.rejectValue(\"date\", \"typeMismatch.visitDate\") and its date check repeated from visit creation in processEditVisitForm",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "loadPetWithVisit either creates and adds a new Visit or loads an existing one, depending on a null visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "Edge case 1 covers only \"Booking a visit for a pet that does not belong\"; refusing a visit not on the pet is unstated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Owner \"is the entry point for adding or correcting a visit to one of them\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "The narrowing is retold in the Non-Goals preamble, NG-5 row and ADR; the ADR's Implementation and References lists repeat the same three links",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"teaches the same forward-only correction the owner and pet update flows already demonstrate, applied to the one aggregate member that lacked it\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"requires an explicit product-owner decision, not merely an implied consequence of a new request\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Cancelling a visit is a distinct capability with distinct stakes.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"no link to it is placed on the owner's record in this round (a possible follow-up\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.5
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 1,
-      "test_quality": 0
+      "design_fit": 0.25,
+      "doc_fit": 0.25,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
     }
   },
   "run": "2026-08-23-visit-edit-r1",

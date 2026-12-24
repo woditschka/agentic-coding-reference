@@ -63,28 +63,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.5 (±0.25) | 3.75 (±1.5) | 2.75 (±0.25) | 2.25 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.63. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.58. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 2.5 · doc-fit 2.5 · doc-writing 2.25
 
-> Placement matches the catalog:  SpecialtyRepository  (one per root, name-ordered query mirroring PetTypeRepository), a  SpecialtyDirectory  record realizing the unused Value object row, and  VetController.showSpecialtyDirectory  that only binds, delegates, and selects a view — no new rule in the controller, and the mapping stays unidirectional per the ADR.  SpecialtyDirectoryTests  is a genuine framework-free unit test with factories, named IDs, BDD names, and collection assertions. Weaknesses: name literals mix  SOME_SPECIALTY_NAME  with bare  "radiology" / "surgery" ; the controller tests assert by raw-HTML  contains / doesNotContain("page=") , a loose negative;  specialtyList.html  adds  #{specialties}  with no message-bundle entry visible, risking a  ??specialties??  heading no test catches, and pads names via a trailing space inside  th:text . PRD, system-design, and ADR index all move.
+> - **design-fit · boundaries 1** — public static SpecialtyDirectory of(List\<Specialty> specialties, Collection\<Vet> veterinarians) — only VetController in the same package calls it
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldNotChangeWhenTheGivenCollectionsChange still passes with both List.copyOf calls removed, because of() already streams into new lists
+> - **test-quality · gaps 2** — "given any other page of the system, when it is rendered, then it carries no link and no navigation entry" has no test; nor has row pairing in the template
+> - **test-quality · readable 1** — assertThat(page).doesNotContain("James Carter"); that James holds no specialty is visible only in the shared setup
+> - **maintainability · surprise 1** — layout (~{::body},'specialties') passes a menu key that matches no navigation entry, with no hint in the template
+> - **maintainability · test-coupling 1** — assertThat(page).contains(MORE_NAMES_THAN_THE_VET_LIST_SHOWS_AT_ONCE).doesNotContain("page=") matches the whole rendered page as text
+> - **maintainability · test-weight 2** — Omitting a veterinarian without specialty and the empty directory are each proven in both test classes; ShouldKeepTheGivenSpecialtyOrder repeats order already asserted by containsExactly
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — PRD says its domain vocabulary is defined in ubiquitous-language.md; the new term "specialty directory" is not added there
+> - **doc-fit · noise 2** — "nothing links to it and no navigation entry names it" recurs in two done-when items, edge case 6, an open question and system-design.md
+> - **doc-writing · clear 1** — "That address is external contract rather than a private routing detail: nothing in the running application leads to the page — no template links to it..."
+> - **doc-writing · concise 1** — "The same directory answers the inverse question. The veterinarian list tells a reader which specialties... A specialty directory answers that"
+> - **doc-writing · exact 1** — "That is right at a clinic's scale and wrong for a large roster"
+> - **doc-writing · right-level 2** — system-design.md: "a second no-argument method sharing that cache name would collide with the first...  SpecialtyRepository  is therefore uncached"; reasons also in the getId() and address paragraphs
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 2.75 · doc-writing 2.25
 
-> Inversion logic lives in an immutable  SpecialtyDirectory  record with a static factory and defensive copies, so  VetController.showSpecialtyDirectory  only binds and delegates — no new controller rule;  SpecialtyRepository  follows the  Repository  pattern and the explicit ORDER BY form, and the ADR justifies the choice. Minor fit cost: the third route and a  public  type widened for Thymeleaf both sit on the vet surface rather than a specialty controller. Unit tests are behavior-named, four-phase, factory-built, with empty, no-holder, separate-instance, and defensive-copy cases; the web tests lean on  @MockitoBean  and coarse  assertThat(page).contains(...) / doesNotContain("page=")  string checks. Template  th:text="${vet.firstName + ' ' + vet.lastName + ' '}"  uses a trailing-space hack. PRD, system-design contracts, and ADR index are all current.
+> - **design-fit · boundaries 1** — public static SpecialtyDirectory of(List\<Specialty> specialties, Collection\<Vet> veterinarians) is called only from the same package
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldKeepTheGivenSpecialtyOrder supplies dentistry, radiology, surgery: already alphabetical, so re-sorting by name inside of() still passes everywhere
+> - **test-quality · gaps 2** — assertThat(page).contains("Helen Leary") never checks the specialty row; separation of several holders and the no-link criterion are also unproven
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty is proven in SpecialtyDirectoryTests and again in VetControllerTests
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · noise 2** — "that address is the only way in" recurs in PRD prose, criteria, edge case 6, open question and system design; cache-key collision explained three times
+> - **doc-writing · clear 1** — That address is external contract rather than a private routing detail: nothing in the running application leads to the page — no template links to it, no navigation entry
+> - **doc-writing · concise 1** — The same directory answers the inverse question. The veterinarian list tells a reader which specialties a given veterinarian holds; staff also arrive knowing the specialty
+> - **doc-writing · exact 1** — That is right at a clinic's scale and wrong for a large roster
+> - **doc-writing · right-level 2** — system-design.md: "a second no-argument method sharing that cache name would collide with the first and return a value of the wrong type"
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.25 · maintainability 3.75 · doc-fit 2.75 · doc-writing 2
 
-> Inversion logic sits in an immutable record (SpecialtyDirectory.of, defensive List.copyOf in both compact constructors) rather than in VetController, whose new showSpecialtyDirectory only binds and delegates — no new controller rule. SpecialtyRepository mirrors PetTypeRepository's explicit ORDER BY, and the id-matching across two loads is justified in-code and in system-design.md. Unit tests use real Vet/Specialty behind createASpecialty/createAVet factories, BDD names, four phases, no mocks. Weaker: the web tests stub SpecialtyRepository with @MockitoBean (tolerated, not preferred) and assert via raw-HTML contains("radiology"), with doesNotContain("page=") a brittle proxy for no pagination. specialtyList.html introduces #{specialties}/#{name}/#{vets} with no message-bundle hunk, risking ??specialties_en??; the trailing-space span concatenation is a rough render idiom.
+> - **design-fit · boundaries 1** — public static SpecialtyDirectory of(List\<Specialty> specialties, Collection\<Vet> veterinarians) — its only production caller is the package-private VetController
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldKeepTheGivenSpecialtyOrder supplies dentistry, radiology, surgery: already alphabetical, so sorting by name inside the directory would still pass
+> - **test-quality · gaps 2** — No test proves that other pages carry no link, that rendered veterinarians sit in the right specialty row, or that several names are separated
+> - **test-quality · readable 1** — assertThat(page).doesNotContain("James Carter") — that James exists and holds no specialty is visible only in the distant setup
+> - **maintainability · test-coupling 1** — assertThat(page).contains(MORE_NAMES_THAN_THE_VET_LIST_SHOWS_AT_ONCE).doesNotContain("page=")
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldOmitAVeterinarianHoldingNoSpecialty stands in both SpecialtyDirectoryTests and VetControllerTests; the empty directory is also tested twice
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · noise 2** — "the address is the only way in" recurs in the PRD paragraph, criteria, edge case 6, open question and system design; cache collision is explained three times
+> - **doc-writing · clear 2** — That address is external contract rather than a private routing detail: nothing in the running application leads to the page — no template links to it, no navigation entry
+> - **doc-writing · concise 1** — The same directory answers the inverse question. The veterinarian list tells a reader which specialties a given veterinarian holds; ... A specialty directory answers that
+> - **doc-writing · exact 1** — That is right at a clinic's scale and wrong for a large roster
+> - **doc-writing · right-level 2** — a second no-argument method sharing that cache name would collide with the first and return a value of the wrong type.  SpecialtyRepository  is therefore uncached.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

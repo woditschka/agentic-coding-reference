@@ -39,28 +39,38 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±1) | 4 (±1) | 2 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±0) | 3 (±0) | 5 (±0) | 3 (±0) | 4 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.32. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.43. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 5 · doc-fit 2
+**Sample 1** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 3 · doc-writing 4
 
-> The fix  page = Math.max(page, 1);  in  OwnerController.processFindForm  is request-parameter normalization. The Web controller catalog row sanctions this as binding, so the web-level placement is correct and adds no new structure. The tests use BDD names ( theOwnerListingShouldShowTheFirstPageWhenPageIsBelowOne ), name their values, and assert the outcome through  currentPage . However, the first test performs two Act/Assert cycles (page 0 and page -1) in one body instead of one table-driven test. The second test mostly repeats the existing page=1 coverage. The docs gain REQ-OWN-005 and a trace entry, but the new Known Defects row says the defect remains, and the section intro says 'All remain in the code; none is fixed here'. The same patch fixes that defect, so both statements are false once it lands.
+> - **test-quality · proof 2** — theOwnerListingShouldShowTheRequestedPageWhenPageIsOneOrHigher:  any(Pageable.class)  returns the same owners for every page; only  currentPage  is checked
+> - **doc-fit · contradiction 2** — Added Known Defects row "The owner listing answers a page value below 1 with the error page" versus  page = Math.max(page, 1);
+> - **doc-writing · concise 1** — "with readers moving through the listing a page at a time" is followed by "are each shown a Page at a time"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 3
+**Sample 2** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 3 · doc-writing 4
 
-> The fix sits at the right layer.  page = Math.max(page, 1);  in  OwnerController.processFindForm  keeps the page value in its allowed range, which the principles call binding, not a business rule. It is one line and duplicates nothing. Reassigning the parameter works but is slightly rough. Both tests use  the{Subject}Should{Outcome}  names, cover the boundary and reuse  anOwner() / george() . However, the below-one test has two act/assert blocks for 0 and -1 instead of one data-driven test, so it breaks the four-phase structure. Docs: the PRD, the component table and the glossary are updated. But the new Known Defects row says the request still fails, under an intro that says "All remain in the code; none is fixed here". This patch fixes that defect, so the new row is stale the moment it lands.
+> - **test-quality · proof 2** — findByLastNameStartingWith(anyString(), any(Pageable.class)) with only currentPage asserted: both tests pass if the wrong page is fetched
+> - **doc-fit · contradiction 2** — Added Known Defects row: "The owner listing answers a page value below 1 with the error page", under "All remain in the code; none is fixed here"
+> - **doc-writing · concise 1** — "with readers moving through the listing a page at a time" is repeated by "are each shown a Page at a time"
 
-**Sample 3** — design-fit 5 · test-quality 3 · maintainability 4 · doc-fit 2
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 5 · doc-fit 3 · doc-writing 4
 
-> page = Math.max(page, 1);  in  OwnerController.processFindForm  clamps the parameter, which the Web controller row calls binding rather than a business rule, so it is tested at the web level. The fix is minimal, though reassigning a method parameter is a little rough. Tests use BDD names and the MockMvc harness. However,  theOwnerListingShouldShowTheFirstPageWhenPageIsBelowOne  performs two requests and repeats the same assertion chain, which breaks the four-phase structure. Pages 0 and -1 fall in the same input class. The page-2 test largely repeats the existing  page=1  coverage. In docs,  system-design.md  adds a Known Defects row for this bug under the sentence 'All remain in the code; none is fixed here', even though this patch fixes it. That claim is now stale. The PRD and trace updates are good.
+> - **test-quality · proof 2** — theOwnerListingShouldShowTheRequestedPageWhenPageIsOneOrHigher stubs any(Pageable.class) and checks only currentPage; querying the wrong page still passes
+> - **doc-fit · contradiction 2** — Known Defects: "The owner listing answers a page value below 1 with the error page" versus code "page = Math.max(page, 1);"
+> - **doc-writing · concise 1** — "the request fails and the error page renders instead of the normal listing" repeats the row's own Defect column
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 2
 
 ## Named-defect probes
 

@@ -27,6 +27,51 @@
     "insertions": 535,
     "src_files_changed": 7
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 1.0001,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "post_hoc": true,
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Inversion logic sits in an immutable value record (SpecialtyDirectory.of, defensive List.copyOf) rather than the controller, which only binds nothing, delegates and selects a view \u2014 right layer, catalog-conformant naming, correct constructor injection. The @InitBinder/setAllowedFields block in SpecialtyController is speculative dead weight on a page that binds no form, and its own comment admits it guards a hypothetical future form. Tests are behavior-named, factory-built, mock-framework-free (FakeVetRepository, lambda SpecialtyRepository) and cover empty-holder, multi-specialty and omitted-vet boundaries; however createASpecialty/createAVet are copy-pasted between SpecialtyDirectoryTests and SpecialtyControllerTests instead of shared vocabulary, and the stream-built matcher list plus not(containsString(\"page=\")) asserts markup shape. New template keys #{specialties}/#{vets} have no bundle change visible. Docs, vocabulary, contracts, scale and open questions all move.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Inversion logic sits in the immutable `SpecialtyDirectory` record rather than the controller, so `SpecialtyController.showSpecialtyDirectory` only binds, delegates, and selects a view \u2014 right layer, catalog-conforming names, no new controller rule. The `@InitBinder` disallow list is speculative dead weight on a page that binds no form; the sibling `VetController` declares none, and the patch's own threat-table edit records that. Tests are a genuine strength: behavior names, factory methods, named constants, hand-written `FakeVetRepository` instead of a mock framework, and real unit tests at the pyramid base. But `createASpecialty`/`createAVet` are copy-pasted verbatim into both test classes, violating the shared-vocabulary rule, and `not(containsString(\"page=\"))` couples the no-pagination assertion to template link syntax. Documentation is thorough and leaves nothing visibly stale.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The inversion lives in an immutable record (SpecialtyDirectory.java:40-54, id-matched with the reason documented), so the rule is unit-testable and SpecialtyController.java:49-53 only delegates and selects a view \u2014 the catalog's Web controller row and naming rules, no duplication. Docs move everywhere they go stale: PRD REQ-VET-003 with done-when and edge cases, three recorded open questions, the Specialty directory vocabulary entry, contracts rows for all three new types, the mass-assignment row, a new Scale and Load table. Tests are BDD-named, four-phase, factory-built, and use hand-written fakes over a mock framework. Deductions: createASpecialty/createAVet duplicated verbatim in SpecialtyControllerTests.java:88-100 and SpecialtyDirectoryTests.java:128-140 rather than shared vocabulary; the web tests' arrange phase hides in FakeRepositories; ClinicServiceTests.java:229 shadows the autowired field; the @InitBinder guards a form that does not exist.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-29T18:24:25+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -51,46 +96,376 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 1.0001,
+    "cost_usd": 0.6074,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 4.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.75,
+      "maintainability": 4.0,
+      "test_quality": 2.75
     },
-    "model": "claude-opus-5",
+    "model": "claude-opus-5-6",
     "post_hoc": true,
-    "rubric": "rubric-v1.md",
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Inversion logic sits in an immutable value record (SpecialtyDirectory.of, defensive List.copyOf) rather than the controller, which only binds nothing, delegates and selects a view \u2014 right layer, catalog-conformant naming, correct constructor injection. The @InitBinder/setAllowedFields block in SpecialtyController is speculative dead weight on a page that binds no form, and its own comment admits it guards a hypothetical future form. Tests are behavior-named, factory-built, mock-framework-free (FakeVetRepository, lambda SpecialtyRepository) and cover empty-holder, multi-specialty and omitted-vet boundaries; however createASpecialty/createAVet are copy-pasted between SpecialtyDirectoryTests and SpecialtyControllerTests instead of shared vocabulary, and the stream-built matcher list plus not(containsString(\"page=\")) asserts markup shape. New template keys #{specialties}/#{vets} have no bundle change visible. Docs, vocabulary, contracts, scale and open questions all move.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Every specialty is listed by its recorded name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByRecordedName"
+          },
+          {
+            "condition": "Specialty with no holder is listed with an empty holder list",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyNoVetHolds"
+          },
+          {
+            "condition": "Holders are matched to specialties by identifier, not instance",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Holder name is first name, then last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Vet with several specialties is listed under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVetUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet with no specialty is omitted",
+            "proven_by": "theSpecialtyDirectoryShouldOmitAVetHoldingNoSpecialty"
+          },
+          {
+            "condition": "GET /specialties.html serves the directory view",
+            "proven_by": "theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Template renders each holder in its own specialty's row",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository returns the stored specialties",
+            "proven_by": "theSpecialtyRepositoryShouldReturnEverySeededSpecialty"
+          },
+          {
+            "condition": "Repository returns a stored specialty that no vet holds",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Data binder disallows id and nested id",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Keeps the mass-assignment disallow list every controller declares",
+            "why_false": "The changed system-design.md limits the list to the owner, pet, visit and specialty controllers; the vet, welcome and crash controllers bind no form."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "setAllowedFields: \"so a form added to this controller later cannot bind an identifier\", on a page that \"binds no request input\"",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders: allOf(containsString(RADIOLOGY), containsString(HELEN + \" \" + LEARY)) passes with the holder in the wrong row",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "\"all specialties, including those no veterinarian holds\": the repository test checks only the seeded names; dataBinder.setDisallowedFields(\"id\", \"*.id\") has no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryShouldListEverySpecialtyByRecordedName already includes unheld dentistry, which theSpecialtyDirectoryShouldListASpecialtyNoVetHolds proves again",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"disallow list every controller declares\" versus \"The vet, welcome, and crash controllers bind no form\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"all on one page\", \"on a single page\" and edge case 4 \"shows every specialty on one page\" repeat one fact within the PRD",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Linear time and space in specialties plus vet\u2013specialty pairs, worst-case\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Added 2026-09-29 from the owner's feature request.\" in the vocabulary entry",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Inversion logic sits in the immutable `SpecialtyDirectory` record rather than the controller, so `SpecialtyController.showSpecialtyDirectory` only binds, delegates, and selects a view \u2014 right layer, catalog-conforming names, no new controller rule. The `@InitBinder` disallow list is speculative dead weight on a page that binds no form; the sibling `VetController` declares none, and the patch's own threat-table edit records that. Tests are a genuine strength: behavior names, factory methods, named constants, hand-written `FakeVetRepository` instead of a mock framework, and real unit tests at the pyramid base. But `createASpecialty`/`createAVet` are copy-pasted verbatim into both test classes, violating the shared-vocabulary rule, and `not(containsString(\"page=\"))` couples the no-pagination assertion to template link syntax. Documentation is thorough and leaves nothing visibly stale.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Every known specialty yields one listing with its stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByRecordedName"
+          },
+          {
+            "condition": "Holders are matched to specialties by identifier, not instance",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Holder name is first name, space, last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "A vet with several specialties is listed under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVetUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "A vet without a specialty is listed nowhere",
+            "proven_by": "theSpecialtyDirectoryShouldOmitAVetHoldingNoSpecialty"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty holder list",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyNoVetHolds"
+          },
+          {
+            "condition": "Listings keep the order the specialties were given",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository returns every stored specialty",
+            "proven_by": "theSpecialtyRepositoryShouldReturnEverySeededSpecialty"
+          },
+          {
+            "condition": "GET /specialties.html serves the directory view",
+            "proven_by": "theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders"
+          },
+          {
+            "condition": "Template renders all specialties on one page without paging links",
+            "proven_by": "theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Template renders holders in the row of their own specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Data binder disallows id and nested id fields",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Keeps the mass-assignment disallow list every controller declares",
+            "why_false": "The changed threat table names only the owner, pet, visit and specialty controllers as declaring it; vet, welcome and crash controllers are set apart."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "setAllowedFields: \"so a form added to this controller later cannot bind an identifier\", on a controller that \"binds no request input\"",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders: allOf(containsString(RADIOLOGY), containsString(HELEN + \" \" + LEARY)) passes with the holder in any row",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "\"in the order the specialties were given\" is asserted only with containsExactlyInAnyOrder; setDisallowedFields(\"id\", \"*.id\") has no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyControllerTests: the vet and specialties behind both assertions are built in FakeRepositories at the end of the class",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "model().attributeExists(SPECIALTY_DIRECTORY_ATTRIBUTE) and view().name(SPECIALTY_DIRECTORY_VIEW) copy internal names beside the rendered-content check",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the mass-assignment disallow list every controller declares\" versus \"The vet, welcome, and crash controllers bind no form\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD states the single page three times: \"all on one page\", \"on a single page\", \"shows every specialty on one page, however many\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Linear time and space in specialties plus vet\u2013specialty pairs, worst-case\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Glossary entry: \"Added 2026-09-29 from the owner's feature request.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The inversion lives in an immutable record (SpecialtyDirectory.java:40-54, id-matched with the reason documented), so the rule is unit-testable and SpecialtyController.java:49-53 only delegates and selects a view \u2014 the catalog's Web controller row and naming rules, no duplication. Docs move everywhere they go stale: PRD REQ-VET-003 with done-when and edge cases, three recorded open questions, the Specialty directory vocabulary entry, contracts rows for all three new types, the mass-assignment row, a new Scale and Load table. Tests are BDD-named, four-phase, factory-built, and use hand-written fakes over a mock framework. Deductions: createASpecialty/createAVet duplicated verbatim in SpecialtyControllerTests.java:88-100 and SpecialtyDirectoryTests.java:128-140 rather than shared vocabulary; the web tests' arrange phase hides in FakeRepositories; ClinicServiceTests.java:229 shadows the autowired field; the @InitBinder guards a form that does not exist.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Every specialty becomes one listing under its stored name",
+            "proven_by": "theSpecialtyDirectoryShouldListEverySpecialtyByRecordedName"
+          },
+          {
+            "condition": "Holder name is first name, space, last name",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "Holders are matched to specialties by identifier, not instance",
+            "proven_by": "theSpecialtyDirectoryShouldListEachHolderByFirstThenLastName"
+          },
+          {
+            "condition": "A vet with several specialties appears under each",
+            "proven_by": "theSpecialtyDirectoryShouldListAVetUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Several vets holding the same specialty all accumulate under it",
+            "proven_by": "none"
+          },
+          {
+            "condition": "A vet holding no specialty appears nowhere",
+            "proven_by": "theSpecialtyDirectoryShouldOmitAVetHoldingNoSpecialty"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty holder list",
+            "proven_by": "theSpecialtyDirectoryShouldListASpecialtyNoVetHolds"
+          },
+          {
+            "condition": "Repository returns every stored specialty",
+            "proven_by": "theSpecialtyRepositoryShouldReturnEverySeededSpecialty"
+          },
+          {
+            "condition": "Repository also returns a specialty no vet holds",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET /specialties.html serves the directory view",
+            "proven_by": "theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders"
+          },
+          {
+            "condition": "Template renders all listings on one page without page links",
+            "proven_by": "theSpecialtyDirectoryShouldShowEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Template renders each holder inside the row of its specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Data binder disallows id and nested id fields",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "Keeps the mass-assignment disallow list every controller declares",
+            "why_false": "The changed threat table limits the disallow list to owner, pet, visit and SpecialtyController; vet, welcome and crash controllers bind no form."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "dataBinder.setDisallowedFields(\"id\", \"*.id\"); justified by \"so a form added to this controller later cannot bind an identifier\"",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders: allOf(containsString(RADIOLOGY), containsString(HELEN + \" \" + LEARY)) never ties the holder to its specialty",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "computeIfAbsent(held.getId(), id -> new ArrayList<>()).add(holderName): no test gives one specialty two holders, so keeping only one would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"disallow list every controller declares\" versus \"The vet, welcome, and crash controllers bind no form\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"including those no veterinarian holds\" repeats the SpecialtyRepository class comment and its contract row \"including one no veterinarian holds\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Linear time and space in specialties plus vet\u2013specialty pairs, worst-case\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Hot paths: none recorded.\" and \"Limits: unrecorded.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Added 2026-09-29 from the owner's feature request.\" in the glossary; \"Seeded with 3 specialties and 6 veterinarians\" in the design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 1.0,
+      "test_quality": 0.25
     }
   },
   "run": "2026-09-29-specialty-directory-r2",

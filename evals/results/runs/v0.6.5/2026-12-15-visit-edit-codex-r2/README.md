@@ -64,28 +64,65 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±0) | 4 (±0) | 3 (±0) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.5 (±0.5) | 2.75 (±0) | 3.25 (±0) | 2.75 (±0.25) | 3.75 (±0) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5-5` · $0.47. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.66. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 2.5 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.5 · doc-writing 3.75
 
-> Moving the visit-date rule into  Visit.isFutureDate , and the visit lookup into  Pet.findVisit , puts that logic in the domain. Pet.findVisit is the right seam. The controller adds a new rule ( MAX_DESCRIPTION_LENGTH = 255 ) that applies to edits but not to creation.  missingRecord  also switches the exception type depending on whether  visitId  is present. Both are avoidable debt. The tests use BDD names, whole-object recursive comparisons, an  aVisit()  named default and a  VisitDateTests  unit test. However,  "x".repeat(255)  copies a production constant. Two extra top-level classes sit in  VisitControllerTests.java , and  TestTransaction  plus  @DirtiesContext  add weight. The docs add an ADR, update the README, PRD and system-design. The NG-5 rationale is left as "—", and the new description-length rule is not documented in the validation row.
+> - **design-fit · placement 2** — if (form.getDescription() != null && form.getDescription().length() > MAX_DESCRIPTION_LENGTH) in VisitController.processEditVisitForm
+> - **design-fit · model 2** — booked.correct(form.getDate(), form.getDescription()); the controller changes a child visit directly instead of through the Owner root
+> - **test-quality · gaps 2** — No test for @ModelAttribute(binding = false) Owner, booking without a date (if (visitId != null)), edit with a nonexistent owner, or the Add Visit label
+> - **test-quality · independent 1** — correctedDate = LocalDate.now().plusDays(1) fails across midnight; containsExactlyInAnyOrder(expected) assumes seeded pet 1 has no visits
+> - **maintainability · one-place 1** — visit.getDate() != null && !Visit.isFutureDate(...) repeats the null decision already made in isFutureDate
+> - **maintainability · surprise 1** — missingRecord(Integer visitId, String bookingError) picks the exception type from a null visitId and drops the message on edit
+> - **maintainability · test-coupling 1** — contains(">Update Visit\</button>")
+> - **maintainability · test-weight 1** — Arguments.of(TODAY, false) in VisitDateTests and Map.of("date", LocalDate.now().toString()) in invalidDates prove the same boundary
+> - **doc-fit · missing 2** — REQ-VIS-003 lists only "a blank description or a date of today or earlier"; the 255-character refusal on edit is documented nowhere
+> - **doc-fit · contradiction 1** — "Bean validation covers required fields, length and telephone format" versus the MAX_DESCRIPTION_LENGTH check in VisitController
+> - **doc-fit · noise 1** — "search in memory" is repeated by the table's "Linear search within the loaded collections"; the NG-5 narrowing is restated in several places
+> - **doc-writing · clear 1** — NG-5   Cancelling a booked visit   — \[ADR\](...)   leaves a bare dash where the rationale belongs
+> - **doc-writing · exact 1** — The design assumes these collections are small enough to search in memory.
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 2** — design-fit 2.5 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.75
 
-> Good placement:  Visit.correct ,  Pet.findVisit  and the extracted  Visit.isFutureDate  sit on the domain types, with a framework-free unit test ( VisitDateTests ). But  processEditVisitForm  adds a new controller rule, the  MAX_DESCRIPTION_LENGTH = 255  length check, which only the edit path applies.  missingRecord  switches exception type on whether  visitId  is null, which hides coupling between the booking and edit flows. Tests use behavior names and clear phases, but  "x".repeat(255) / 256  copy a production limit,  invalidDates  mixes malformed and missing input, and the commit test arranges after building the request. The docs mostly kept up: an ADR, README and PRD requirements were added. However, the NG-5 rationale became a bare  —  and the PRD's non-goal note lost its nuance.
+> - **design-fit · placement 2** — if (form.getDescription() != null && form.getDescription().length() > MAX_DESCRIPTION_LENGTH) in VisitController.processEditVisitForm
+> - **design-fit · model 2** — var booked = findVisit(pet, visitId); ... booked.correct(form.getDate(), form.getDescription()); changes the visit without going through the root Owner
+> - **test-quality · gaps 2** — @ModelAttribute(binding = false) Owner owner: no test submits owner or pet fields; the Add Visit label and New heading are also unproven
+> - **test-quality · independent 1** — correctedDate = LocalDate.now().plusDays(1) is rejected if midnight passes before the POST; OWNER_ID = 1 and PET_ID = 1 rely on seed rows
+> - **maintainability · one-place 1** — visit.getDate() != null && !Visit.isFutureDate(...) repeats the null check already inside isFutureDate
+> - **maintainability · surprise 1** — missingRecord(Integer visitId, String bookingError) uses a null visitId as the booking/edit switch and drops the message for edits
+> - **maintainability · test-coupling 1** — contains(">Update Visit\</button>")
+> - **maintainability · test-weight 1** — Map.of("date", LocalDate.now().toString()) proves the today boundary again after VisitDateTests Arguments.of(TODAY, false)
+> - **doc-fit · missing 2** — REQ-VIS-003 lists only "a blank description or a date of today or earlier"; the 255-character limit, applied to edits only, is stated nowhere
+> - **doc-fit · noise 1** — Scale and Load: the table repeats the paragraph above it on one owner, bounded collections and in-memory search
+> - **doc-writing · clear 1** — Accepted for NG-4. \[Visit cancellation\](...) supersedes NG-5.
+> - **doc-writing · exact 1** — The design assumes these collections are small enough to search in memory.
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 3** — design-fit 3 · test-quality 2.75 · maintainability 3.25 · doc-fit 2.75 · doc-writing 3.75
 
-> The domain parts fit well.  Visit.correct(date, description)  is a named operation,  Pet.findVisit  stays package-private, and the future-date rule moved into  Visit.isFutureDate , which a plain unit test covers. The controller adds a new rule:  MAX_DESCRIPTION_LENGTH = 255  with a manual  rejectValue , applied only on edit and not on create. That puts a fresh business rule in a controller.  missingRecord(visitId, ...)  returns a different exception type depending on whether  visitId  is null, which is hidden coupling. The tests use BDD names, real objects and whole-object recursive comparisons. However,  "x".repeat(255)  copies a production constant, and  @DirtiesContext  with  TestTransaction  makes them heavy. The ADR, index, PRD and system design are updated, but the NG-5 rationale cell shrinks to an empty  — .
+> - **design-fit · placement 2** — if (form.getDescription() != null && form.getDescription().length() > MAX_DESCRIPTION_LENGTH) in VisitController.processEditVisitForm
+> - **test-quality · gaps 2** — No test for: 'Add Visit' label on booking (${newVisit} ? #{addVisit}), 404 for a nonexistent owner on edit, booking without a date
+> - **test-quality · independent 1** — correctedDate = LocalDate.now().plusDays(1) fails across midnight; containsExactlyInAnyOrder(expected) silently assumes seeded pet 1 has no visits
+> - **maintainability · one-place 1** — visit.getDate() != null && !Visit.isFutureDate(...) repeats the null rule already inside isFutureDate
+> - **maintainability · surprise 1** — missingRecord(Integer visitId, String bookingError) uses a null visitId as a booking/edit switch and drops the message on edit
+> - **maintainability · test-coupling 1** — contains(">Update Visit\</button>")
+> - **maintainability · test-weight 1** — VisitDateTests proves today and null are refused; invalidDates() proves today's date again through full-context MVC
+> - **doc-fit · missing 2** — REQ-VIS-003 names only 'a blank description or a date of today or earlier'; the edit-only 255-character limit is undocumented, and NG-5's rationale is '—'
+> - **doc-fit · contradiction 1** — 'Bean validation covers required fields, length and telephone format' versus the MAX_DESCRIPTION_LENGTH check in VisitController
+> - **doc-writing · concise 1** — Scale and Load table row repeats the paragraph above it: 'treated as bounded', 'Linear search within the loaded collections'
+> - **doc-writing · exact 1** — The design assumes these collections are small enough to search in memory.
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5-5`: design-fit 3 · test-quality 4 · maintainability 3 · doc-fit 4
 
 ## Named-defect probes
 

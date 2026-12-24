@@ -68,28 +68,73 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±0) | 4 (±1) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2.75 (±1) | 2.25 (±0.25) | 3.5 (±0) | 2.25 (±0.25) | 2.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.66. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.56. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 3 · maintainability 4 · doc-fit 4
+**Sample 1** — design-fit 3.75 · test-quality 2.5 · maintainability 3.5 · doc-fit 2.25 · doc-writing 2.5
 
-> Repository derived queries ( findDistinctBySpecialtiesNameIgnoreCase ) keep matching in the persistence layer, and the template switches to  @{/vets.html(page=...,specialty=${specialty})}  cleanly. The controller absorbs a small rule —  normalizeSpecialty  blank-to-absent — which the Web-controller row flags as a fresh deviation, and the null-branching is asymmetric (inside  findPaginated  for HTML, inline for JSON) with a blank-handling comment sitting in the method where normalization has already happened. Controller tests reuse  helen()  and read as specifications, but the new  ClinicServiceTests  cases use bare literals ( "RaDiOlOgY" ,  "Leary" ,  "Stevens" ) with no constants or factories, which the 2026-07-31 naming/construction rules bind. Docs are thorough: ADR, narrowed NG-9, REQ-VET-003, retired-id note, defect resolved; the  Vets  contract row still reads  — .
+> - **design-fit · placement 1** — private String normalizeSpecialty(String specialty) in VetController decides that a blank name means no narrowing
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; null then means "no narrowing" in findPaginated(page, activeSpecialty)
+> - **test-quality · proof 2** — containsString("page=2&amp;specialty=surgery") passes when only one of the number and next links carries it; last is unchecked
+> - **test-quality · gaps 2** — eq("surgery"), any(Pageable.class): no test requests page 2 of a filtered list; stripping " radiology " is also unproven
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (activeSpecialty == null) in showResourcesVetList repeat the filter-or-all choice
+> - **maintainability · test-coupling 1** — content().string(containsString("page=2&amp;specialty=surgery")) depends on parameter order and escaping
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldReturnAnEmptyListWhenNoVeterinarianMatches catches nothing beyond theSpecialtyFilterShouldNotMatchOnAPrefix
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element ...   —
+> - **doc-fit · missing 1** — "The name is matched in full" does not state that surrounding whitespace is stripped, as specialty.strip() does
+> - **doc-fit · contradiction 1** — "by an attribute it already shows" in the PRD note versus "by a specialty it already displays" in the NG-9 row
+> - **doc-fit · noise 2** — "reinstated as a supported surface" recurs in PRD prose, edge case 2, the Superseded list, the design defect table and the ADR
+> - **doc-writing · clear 1** — "Three rows have since been decided: NG-4 and NG-5 are confirmed deliberate ... — and NG-9 was narrowed (2026-08-26) to admit filtering"
+> - **doc-writing · concise 1** — "id retired, never reused" followed by "this withdrawn id is not revived and is never reused for the reinstated surface"
+> - **doc-writing · right-level 2** — "is a supported surface as of 2026-08-26", "this round adds no on-page control", "~~...~~ *(resolved 2026-08-26)*" put change history outside the ADR
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2.75 · test-quality 2.25 · maintainability 3.5 · doc-fit 2 · doc-writing 2.5
 
-> Matching lives in the repository as derived queries (VetRepository.findDistinctBySpecialtiesNameIgnoreCase), keeping the controller an adapter; the template switches to @{/vets.html(page=...,specialty=${specialty})} so a null attribute simply drops the param. Deductions: the blank-equals-absent policy sits in the controller's normalizeSpecialty, and the null/non-null branch is duplicated in showResourcesVetList rather than mirrored in a helper like findPaginated; both new repository methods reuse @Cacheable("vets") with no stated key reasoning. The findPaginated comment describes a blank value that normalization already excluded. Tests are behavior-named, phase-structured, and reuse helen(), but carry bare literals ("RaDiOlOgY", PageRequest.of(0,5), 12, id 2) and assert escaped markup ("page=2&amp;specialty=surgery"). Docs move broadly; system-design's  Vets  row still implements "—".
+> - **design-fit · placement 2** — private String normalizeSpecialty(String specialty) in VetController decides that blank means the full directory and strips names
+> - **design-fit · model 1** — return stripped.isEmpty() ? null : stripped; null then stands for "no narrowing" in findPaginated
+> - **test-quality · proof 2** — thePaginationLinksShouldCarryTheSpecialtyAcrossPages asserts only containsString("page=2&amp;specialty=surgery"); first, previous and last links may drop it
+> - **test-quality · gaps 2** — No test for  specialty.strip()  on a padded name, the empty value, or unfiltered links from  specialty=${specialty}
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seeded rows the test neither creates nor names
+> - **maintainability · one-place 1** — if (specialty == null) in findPaginated and if (activeSpecialty == null) in showResourcesVetList repeat the filter-or-all choice
+> - **maintainability · test-coupling 1** — content().string(containsString("page=2&amp;specialty=surgery")) depends on parameter order and escaping
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldReturnAnEmptyListWhenNoVeterinarianMatches catches nothing beyond theSpecialtyFilterShouldNotMatchOnAPrefix
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element for the non-HTML representation   ...   —
+> - **doc-fit · missing 1** — Code strips surrounding whitespace ( specialty.strip() ), but REQ-VET-003 says only "The name is matched in full"
+> - **doc-fit · contradiction 2** — "The narrowest reading honors one named specialty and does not combine several" versus  @RequestParam(required = false) String specialty , which comma-joins repeated values
+> - **doc-fit · noise 2** — Reinstatement of the endpoint after REQ-VET-002 is explained in the ADR, PRD paragraph, edge case 2, Superseded list and design defect table
+> - **doc-writing · clear 1** — "NG-9 leaves the open-provenance consultation as a narrowed, decided row; the reason on the row still holds for the free-text search it continues to decline."
+> - **doc-writing · concise 1** — "id retired, never reused" followed by "this withdrawn id is not revived and is never reused for the reinstated surface"
+> - **doc-writing · right-level 2** — Change history in PRD and design: "the latter reinstated as a supported surface", "this round adds no on-page control", "Was pending removal as an unrequested artifact"
 
-**Sample 3** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 2.75 · test-quality 2.25 · maintainability 3.5 · doc-fit 2.25 · doc-writing 2.25
 
-> Filtering lands in the Repository pattern ( findDistinctBySpecialtiesNameIgnoreCase , both paged and unpaged), and the controller only binds and delegates — but  normalizeSpecialty  puts a PRD-stated rule (blank behaves as absent) inside the controller as a private method reachable only through MockMvc, widening the pyramid gap the testing principles ask reviewers to police. Tests are BDD-named ( theSpecialtyFilterShouldNotMatchOnAPrefix ) and phase-clean, yet carry Tier-3 mystery literals:  "Leary", "Stevens" ,  jsonPath("$.vetList[0].id").value(2) , and the brittle  containsString("page=2&amp;specialty=surgery") . Mockito  eq()  stubbing continues existing debt.  findPaginated 's blank-specialty comment describes handling that happens upstream. Docs are complete: ADR, README index, NG-9 narrowing, REQ-VET-003, retired-id note, open questions, and the resolved known-defect row.
+> - **design-fit · placement 1** — private String normalizeSpecialty(String specialty) in VetController decides that a blank name means the full directory
+> - **design-fit · model 2** — return stripped.isEmpty() ? null : stripped; null then means "no narrowing" in showVetList, findPaginated and showResourcesVetList
+> - **test-quality · proof 2** — thePaginationLinksShouldCarryTheSpecialtyAcrossPages: containsString("page=2&amp;specialty=surgery") passes if next, last, first or previous links drop the specialty
+> - **test-quality · gaps 2** — No test requests page 2 of a filtered list (any(Pageable.class)), a padded specialty, a paged prefix, or unfiltered links
+> - **test-quality · independent 1** — containsExactlyInAnyOrder("Leary", "Stevens") relies on seeded veterinarians the test neither creates nor names as seed data
+> - **maintainability · one-place 1** — The null check choosing findAll or findDistinctBySpecialtiesNameIgnoreCase stands in both findPaginated and showResourcesVetList
+> - **maintainability · test-coupling 1** — content().string(containsString("page=2&amp;specialty=surgery")) fixes parameter order and HTML escaping
+> - **maintainability · test-weight 1** — theSpecialtyFilterShouldReturnAnEmptyListWhenNoVeterinarianMatches catches nothing beyond theSpecialtyFilterShouldNotMatchOnAPrefix
+> - **doc-fit · stale 1** — Vets    Serialization wrapper giving the vet collection a single root element for the non-HTML representation   ...   —
+> - **doc-fit · missing 1** — No document states that whitespace around a non-blank name is ignored, as specialty.strip() decides
+> - **doc-fit · contradiction 1** — "filtering the veterinarian directory by an attribute it already shows" versus "by a specialty it already displays is in scope"
+> - **doc-fit · noise 2** — The endpoint's reinstatement is explained in the PRD directory paragraph, edge case 2, Superseded list, system-design defect row and ADR
+> - **doc-writing · clear 2** — NG-9 leaves the open-provenance consultation as a narrowed, decided row; the reason on the row still holds for the free-text search it continues to decline.
+> - **doc-writing · concise 1** — "id retired, never reused" followed by "this withdrawn id is not revived and is never reused for the reinstated surface"
+> - **doc-writing · right-level 2** — PRD requirement text: "the latter reinstated as a supported surface", "this round adds no on-page control", "its earlier status as an unrequested artifact"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

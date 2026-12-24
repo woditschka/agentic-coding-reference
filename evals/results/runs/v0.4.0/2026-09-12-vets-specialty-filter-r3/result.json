@@ -27,6 +27,50 @@
     "insertions": 500,
     "src_files_changed": 4
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.7049,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The matching rule lives in the `VetRepository` derived queries `findDistinctBySpecialtiesNameIgnoreCase`, which are deliberately uncached, and an ADR records that choice. The controller only treats a blank value as absent through `isNarrowing`, which the principles allow at the web layer. vetList.html repeats the `activeSpecialty != null ? ... : ...` link ternary five times, which is copy-paste variance. The tests now run against the real repository and use behavior names, named constants and a reusable `VetListSurface` vocabulary. Gaps: `showVetListHtml` keeps its old name in a touched file, the Act step reads `pageLinksOn(firstPage).get(0)` by index, and the expectations rely on seeded rows. The docs are fully updated: NG-9 is narrowed with an ADR, REQ-VET-004 is minted and REQ-VET-002 stays withdrawn, the stale known-defect row is removed with the defect count corrected, and the threat model, contracts table and open questions are current.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "Matching sits in the right layer: VetRepository gains derived queries (findDistinctBySpecialtiesNameIgnoreCase, paged and unpaged, uncached). The controller only does blank-as-absent normalization through isNarrowing, which the principles place in the controller. vetList.html copies the same activeSpecialty ternary into five links, which is copy-paste variance. Tests drop Mockito for the real repository and follow the the{Subject}Should{Outcome} naming. The expectations are named constants, and the blank-value test derives its expectation from the unnarrowed response. Remaining issues: showVetListHtml is not renamed, pageLinksOn(firstPage).get(0) uses index access, assertions run in the act phase, and HOLDERS_SPANNING_TWO_PAGES is tied to pageSize=5. Docs are consistent: the NG-9 ADR, fresh REQ-VET-004, stale known-defect row removed, and contracts and threat model updated.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The matching rule sits where it belongs. It is a derived `findDistinctBySpecialtiesNameIgnoreCase` query on `VetRepository`, with paged and unpaged forms, and is left uncached for a stated reason. The controller only treats a blank value as absent (`isNarrowing`). The template repeats the `${activeSpecialty != null} ? ... : ...` ternary on five links, which is avoidable copy-paste. The tests use the real repository instead of `@MockitoBean`, follow `the...Should...` naming, and run each rule on both surfaces through the `VetListSurface` enum with named constants. Gaps: `showVetListHtml` keeps its old name, `pageLinksOn(firstPage).get(0)` uses index access, and the tests rely on seeded data. The docs are current: the NG-9 ADR, REQ-VET-004, the superseded entry, the removed known-defect row, the defect count, and the contract and threat rows.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 0,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-12T00:03:52+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,392 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.7049,
+    "cost_usd": 0.6212,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 2.5,
+      "doc_writing": 3.75,
+      "maintainability": 2.75,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The matching rule lives in the `VetRepository` derived queries `findDistinctBySpecialtiesNameIgnoreCase`, which are deliberately uncached, and an ADR records that choice. The controller only treats a blank value as absent through `isNarrowing`, which the principles allow at the web layer. vetList.html repeats the `activeSpecialty != null ? ... : ...` link ternary five times, which is copy-paste variance. The tests now run against the real repository and use behavior names, named constants and a reusable `VetListSurface` vocabulary. Gaps: `showVetListHtml` keeps its old name in a touched file, the Act step reads `pageLinksOn(firstPage).get(0)` by index, and the expectations rely on seeded rows. The docs are fully updated: NG-9 is narrowed with an ADR, REQ-VET-004 is minted and REQ-VET-002 stays withdrawn, the stale known-defect row is removed with the defect count corrected, and the threat model, contracts table and open questions are current.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Directory narrows to holders of the specialty; page count reflects the narrowed list",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON list narrows to holders of the specialty",
+            "proven_by": "theVetResourceListShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "Name matches whole and case-insensitively, not as a prefix",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Unmatched specialty yields an empty list with HTTP 200",
+            "proven_by": "theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Empty or whitespace-only specialty counts as absent",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "JSON list without the parameter returns every vet",
+            "proven_by": "theVetResourceListShouldReturnEveryVetWithTheirSpecialties"
+          },
+          {
+            "condition": "Narrowed vets keep all of their specialties",
+            "proven_by": "theFilteredVetShouldBeShownWithAllOfTheirSpecialties"
+          },
+          {
+            "condition": "Page links carry the URL-encoded specialty while narrowing",
+            "proven_by": "theVetDirectoryPageLinksShouldKeepTheSpecialtyFilter"
+          },
+          {
+            "condition": "Unnarrowed number, next and last links carry no specialty",
+            "proven_by": "theUnnarrowedVetDirectoryPageLinksShouldCarryNoSpecialty"
+          },
+          {
+            "condition": "Unnarrowed first and previous links carry no specialty and the right page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Distinct: a vet matching through two same-named specialties is listed once",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Narrowed reads are never cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Surrounding spaces in a non-blank name are passed on unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "The unbounded vet cache holds only the unnarrowed reads, whose keys the application fixes (threat model and query ADR).",
+            "why_false": "The cached findAll(Pageable) is keyed by the caller-supplied page parameter, so callers can still add distinct keys."
+          },
+          {
+            "statement": "PRD: three rows, NG-9 included, are decided; only \"every other row\" remains part of the open consultation.",
+            "why_false": "The NG-9 ADR says its pet and visit clauses remain part of the open provenance consultation."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "No test proves \"Neither is cached\", \"return each veterinarian once\", or the unnarrowed first and previous links from a later page.",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"an unnarrowed read would put the rows this test inserts into the shared vet cache, which the rollback does not clear\"",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "\"${activeSpecialty != null} ? @{/vets.html(page=...,specialty=${activeSpecialty})} : @{/vets.html(page=...)}\" is repeated in all five page links",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldNotTreatTheNoneLabelAsASpecialty repeats the no-match test; theSpecialtyFilterShouldExcludeVetsWithoutSpecialties repeats the exact-holder assertions",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"holds only the unnarrowed reads, whose keys the application fixes\", yet cached findAll(pageable) is keyed by the caller's page parameter",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"narrowed reads are never cached\" recurs in the ADR, contracts prose, VetRepository row, threat model and Javadoc; case folding repeats similarly",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The request read against the row as written: narrowing the list finds veterinarians by a criterion.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The veterinarian tables are small, so the cost is one join per request.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 2.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "Matching sits in the right layer: VetRepository gains derived queries (findDistinctBySpecialtiesNameIgnoreCase, paged and unpaged, uncached). The controller only does blank-as-absent normalization through isNarrowing, which the principles place in the controller. vetList.html copies the same activeSpecialty ternary into five links, which is copy-paste variance. Tests drop Mockito for the real repository and follow the the{Subject}Should{Outcome} naming. The expectations are named constants, and the blank-value test derives its expectation from the unnarrowed response. Remaining issues: showVetListHtml is not renamed, pageLinksOn(firstPage).get(0) uses index access, assertions run in the act phase, and HOLDERS_SPANNING_TWO_PAGES is tied to pageSize=5. Docs are consistent: the NG-9 ADR, fresh REQ-VET-004, stale known-defect row removed, and contracts and threat model updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Directory with a specialty lists only its holders, with narrowed page count",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON route with a specialty returns only its holders",
+            "proven_by": "theVetResourceListShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON route without a specialty returns every vet",
+            "proven_by": "theVetResourceListShouldReturnEveryVetWithTheirSpecialties"
+          },
+          {
+            "condition": "Name matches whole name only, letter case disregarded",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Specialty no vet holds yields an empty list with HTTP 200",
+            "proven_by": "theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Empty or whitespace-only specialty counts as absent",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "Narrowed vet keeps all of their specialties",
+            "proven_by": "theFilteredVetShouldBeShownWithAllOfTheirSpecialties"
+          },
+          {
+            "condition": "Narrowed page links carry the URL-encoded specialty",
+            "proven_by": "theVetDirectoryPageLinksShouldKeepTheSpecialtyFilter"
+          },
+          {
+            "condition": "Unnarrowed first-page links carry no specialty parameter",
+            "proven_by": "theUnnarrowedVetDirectoryPageLinksShouldCarryNoSpecialty"
+          },
+          {
+            "condition": "Unnarrowed first and previous links on a later page stay unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Distinct: a vet matching through two same-named specialties is returned once",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Narrowed reads are never cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Non-blank specialty with surrounding spaces is passed on unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "The unbounded vet cache holds only the unnarrowed reads, whose keys the application fixes (threat model and query ADR).",
+            "why_false": "The cached findAll(Pageable) is keyed by the page number, which comes from the caller's page request parameter."
+          },
+          {
+            "statement": "PRD: NG-9 is among three decided rows; only every other row remains part of the open consultation.",
+            "why_false": "The NG-9 ADR says its pet and visit clauses remain part of the open provenance consultation."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "No test proves narrowed reads stay uncached, findDistinct returns a vet once, or unnarrowed first/previous links on page 2.",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "vetList.html repeats `${activeSpecialty != null} ? @{/vets.html(page=...,specialty=...)} : @{/vets.html(page=...)}` in all five page links",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldExcludeVetsWithoutSpecialties and theSpecialtyFilterShouldNotTreatTheNoneLabelAsASpecialty catch what the exact-holder and no-match tests already catch",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The unbounded vet cache holds only the unnarrowed reads, whose keys the application fixes\", yet cached findAll(Pageable) takes the caller's page number",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "Uncached narrowed reads are explained in the ADR, the design's narrowing paragraph, the VetRepository row, the threat model and the repository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The request read against the row as written: narrowing the list finds veterinarians by a criterion.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The veterinarian tables are small, so the cost is one join per request.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The matching rule sits where it belongs. It is a derived `findDistinctBySpecialtiesNameIgnoreCase` query on `VetRepository`, with paged and unpaged forms, and is left uncached for a stated reason. The controller only treats a blank value as absent (`isNarrowing`). The template repeats the `${activeSpecialty != null} ? ... : ...` ternary on five links, which is avoidable copy-paste. The tests use the real repository instead of `@MockitoBean`, follow `the...Should...` naming, and run each rule on both surfaces through the `VetListSurface` enum with named constants. Gaps: `showVetListHtml` keeps its old name, `pageLinksOn(firstPage).get(0)` uses index access, and the tests rely on seeded data. The docs are current: the NG-9 ADR, REQ-VET-004, the superseded entry, the removed known-defect row, the defect count, and the contract and threat rows.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "HTML list with a specialty uses the narrowed paged query",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON list with a specialty uses the narrowed query",
+            "proven_by": "theVetResourceListShouldReturnOnlyVetsHoldingTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON list without a specialty returns every vet",
+            "proven_by": "theVetResourceListShouldReturnEveryVetWithTheirSpecialties"
+          },
+          {
+            "condition": "Empty or whitespace-only specialty counts as absent on both routes",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "Matching disregards letter case",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Matching is on the whole name, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Unknown specialty yields an empty list with HTTP 200",
+            "proven_by": "theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Narrowed vet keeps all of their specialties",
+            "proven_by": "theFilteredVetShouldBeShownWithAllOfTheirSpecialties"
+          },
+          {
+            "condition": "Distinct: each vet is returned once despite duplicate specialty names",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Narrowed reads are never cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page links carry the URL-encoded specialty while narrowing",
+            "proven_by": "theVetDirectoryPageLinksShouldKeepTheSpecialtyFilter"
+          },
+          {
+            "condition": "Unnarrowed number, next and last links carry no specialty",
+            "proven_by": "theUnnarrowedVetDirectoryPageLinksShouldCarryNoSpecialty"
+          },
+          {
+            "condition": "Unnarrowed first and previous links carry no specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Non-blank specialty with surrounding spaces is passed on unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "The unbounded vet cache holds only the unnarrowed reads, whose keys the application fixes",
+            "why_false": "The cached findAll(Pageable) is keyed on the page number, which the caller chooses through the page request parameter."
+          },
+          {
+            "statement": "NG-9 is among the three decided rows; only every other row remains part of the open consultation",
+            "why_false": "The NG-9 ADR says its pet and visit clauses remain part of the open provenance consultation."
+          },
+          {
+            "statement": "Matching behaves the same on H2, MySQL, and PostgreSQL, whatever the column typing or collation",
+            "why_false": "Folding case in the query does not remove MySQL collation effects such as accent-insensitive comparison."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private Page<Vet> findPaginated(int page, String specialty) \u2014 a nullable or blank string stands for 'no narrowing' and is re-checked by each user",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "No test proves 'Narrowed reads are uncached', 'return each veterinarian once' (Distinct), or the unnarrowed first and previous links",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "th:href=\"${activeSpecialty != null} ? @{/vets.html(page=1,specialty=${activeSpecialty})} : @{/vets.html(page=1)}\" \u2014 the same conditional is repeated in five links",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldExcludeVetsWithoutSpecialties (six cases) and theSpecialtyFilterShouldNotTreatTheNoneLabelAsASpecialty repeat what the exact-holder and unknown-name tests catch",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The unbounded vet cache holds only the unnarrowed reads, whose keys the application fixes\" \u2014 the cached findAll(Pageable) key comes from the caller's page parameter",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "The uncached rationale stands in the ADR, the threat model row and the Javadoc; the uncached rule also in the narrowing paragraph and VetRepository row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "The new narrowing paragraph sits before \"Detection of that violation is where they diverge\", cutting \"that violation\" off from the pet-name rule",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Matching behaves the same on H2, MySQL, and PostgreSQL, whatever the column typing or collation.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 0,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 1.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 0.25
     }
   },
   "run": "2026-09-12-vets-specialty-filter-r3",

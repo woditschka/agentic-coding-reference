@@ -63,28 +63,52 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 5 (±0) | 4 (±0) | 4 (±0) | 4 (±1) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 5 (±1) | 2.5 (±0.5) | 3.75 (±0.25) | 3.75 (±0.25) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.57. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.60. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.75
 
-> The grouping and ordering logic lives in an immutable  SpecialtyDirectory  record ( of(...) ,  List.copyOf ), so  SpecialtyController.showSpecialtyDirectory  only binds and delegates. That fits the Web controller and Value object patterns, and  SpecialtyRepository  follows the  VetRepository  idiom. The tests follow the stated principles: BDD names, hand-written in-memory doubles instead of a mock framework, and plain unit tests for the directory logic. They fall short in three places.  aSpecialty  and  aVet  are copied between both test classes. The  InMemoryRepositories  doubles are mutable and shared across tests.  theSpecialtyDirectoryShouldOpenWhenNoSpecialtyIsRecorded  never checks that the list is empty.  renderedExactly  matches the text between  >  and  \< , so it depends on the exact HTML markup. Docs are kept current: PRD Context, REQ-VET-003 done-when items, edge cases, open questions, package tree, contracts table and invariants.
+> - **design-fit · fit-for-purpose 1** — HOLDER_ORDER ".thenComparing(Vet::getId)" has no visible effect: Holder carries only names, so tied holders are equal
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage uses three specialties; a page limit of five would still pass, and no other test catches it
+> - **test-quality · gaps 2** — "assertThat(reopened).isEqualTo(opened)" passes when sorting by id alone; name order, last-name order and the real SpecialtyRepository query are unproven
+> - **maintainability · test-coupling 1** — return containsString(">" + text + "\<");
+> - **doc-fit · stale 1** — "ten further questions stay open" stands although three open questions were added
+> - **doc-fit · noise 1** — "independent of the order either repository returns" is repeated in the SpecialtyDirectory Javadoc and the SpecialtyRepository Javadoc
+> - **doc-writing · clear 1** — "The order is fixed here rather than taken from storage, because neither repository orders its read and specialty names are not unique: specialties by name, then identity"
+> - **doc-writing · right-level 1** — system-design.md: "they record design decided at triage on 2026-09-11, not behavior read off the survey"
 
-**Sample 2** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 5 · test-quality 2.5 · maintainability 3.75 · doc-fit 3.75 · doc-writing 4
 
-> The design puts the grouping and ordering rule in the immutable SpecialtyDirectory record, with defensive copies and a pure static of(). SpecialtyController only binds and delegates, and SpecialtyRepository follows the existing Repository idiom, so the rule is unit-testable. The tests use the BDD the{Subject}Should{Outcome} names, separate phases with blank lines, use hand-written in-memory repository doubles instead of a mock framework, and build data through factories and named constants. The deductions: aSpecialty and aVet are duplicated across both test classes instead of shared. The controller test shares mutable doubles across tests, reset by replaceWith. The empty-page test checks only status and view. renderedExactly depends on the exact markup. The docs are thorough, but the PRD's 'ten further questions stay open' is stale now that three open questions were added.
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldListEverySpecialtyByStoredNameOnOnePage uses only three specialties; a page size of five would still pass
+> - **test-quality · gaps 2** — assertThat(reopened).isEqualTo(opened) — sorting by identity alone passes; name order of specialties and last-name order of holders are unproven
+> - **maintainability · test-coupling 1** — return containsString(">" + text + "\<");
+> - **maintainability · test-weight 1** — @ValueSource(strings = { "en", "de", "es", ... }) repeats the stored-name check for ten languages, "en" already covered
+> - **doc-fit · stale 1** — Every individual requirement remains provisional, and ten further questions stay open
+> - **doc-fit · noise 1** — "It fixes its own order, independent of the order either repository returns" recurs in the SpecialtyDirectory and SpecialtyRepository Javadoc
+> - **doc-writing · clear 1** — The order is fixed here rather than taken from storage, because neither repository orders its read and specialty names are not unique: specialties by name, then identity;
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 5 · test-quality 3 · maintainability 3.75 · doc-fit 3.5 · doc-writing 3.75
 
-> The grouping rule sits in the immutable record  SpecialtyDirectory.of , which is unit-tested without the framework.  SpecialtyController  only delegates to it, and the new types follow the catalog's naming. The tests use BDD names and blank-line phases. They use hand-written in-memory repositories instead of mocks, factory methods, and named constants.  assertThat(reopened).isEqualTo(opened)  derives its expected value from the inputs. Two things detract. The  @TestConfiguration  doubles are shared mutable fixtures reset through  replaceWith .  renderedExactly  depends on the  >text\<  markup shape. The docs are thorough: the PRD requirement, edge cases and open questions, plus the package tree, invariants and contract rows in system-design. But three open questions were added while the PRD provenance line still says "ten further questions stay open", so that count is now stale.
+> - **test-quality · gaps 2** — assertThat(reopened).isEqualTo(opened); sorting by id alone passes, so the visible order by specialty name and holder last name is unproven
+> - **maintainability · test-coupling 1** — return containsString(">" + text + "\<");
+> - **maintainability · test-weight 1** — @ValueSource(strings = { "en", "de", "es", ... }) repeats the stored-name check; the "en" case duplicates the first test
+> - **doc-fit · stale 1** — Every individual requirement remains provisional, and ten further questions stay open
+> - **doc-fit · missing 1** — "It fixes its own order" and "the request named none"; neither document states the chosen order by name
+> - **doc-fit · noise 1** — Stable order stands in PRD edge case 4, the open question, the design invariants and the SpecialtyDirectory contract row
+> - **doc-writing · clear 1** — The order is fixed here rather than taken from storage, because neither repository orders its read and specialty names are not unique: specialties by name, then identity
+> - **doc-writing · right-level 1** — they record design decided at triage on 2026-09-11, not behavior read off the survey
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 

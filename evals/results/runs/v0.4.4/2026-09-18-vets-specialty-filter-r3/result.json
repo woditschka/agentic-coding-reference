@@ -27,6 +27,50 @@
     "insertions": 377,
     "src_files_changed": 5
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.5835,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 5,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The filter sits in the right layer. `VetRepository` gains two derived queries, `findDistinctBySpecialtiesNameIgnoreCase`, paged in the database, and the controller only normalizes the blank value in `namedSpecialty()`, which counts as binding under the Web controller row. The template's shared `pageLink` fragment removes five nearly identical links. Tests use BDD names and named constants, derive expectations such as `RADIOLOGY_VET_LAST_NAMES.size() / oneVetPerPage`, and cover whole-name matching, letter case, prefixes, empty results, blank values, and paging. Weaknesses: the `@ValueSource` literals (\"%\", \"radiolog_\") have no names, a comment explains the six expected link matches, `SECOND_PAGE` and `MIDDLE_PAGE` duplicate the value 2, and the private `findAll` reuses the repository method's name. On docs, the PRD's NG-9 row, the Superseded entry, the contracts table, the threat model and Known Defects are all updated, with no stale claim left.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The change fits the existing structure. VetController only normalizes the blank parameter (namedSpecialty via StringUtils.hasText), which the catalog classes as binding. Matching is done by derived queries in VetRepository (findDistinctBySpecialtiesNameIgnoreCase), and the ADR explains why those reads skip the cache. The Thymeleaf pageLink fragment removes repeated links, though its null branch adds some complexity. Tests follow the BDD naming style, derive expected values (RADIOLOGY_VET_LAST_NAMES.size()) and cover case, prefix, wildcard and blank edge cases. However, the new controller tests still use Mockito stubs, some tests check both surfaces at once, a comment explains the six-link count, and \"everyFilteredVetDirectoryPageLink...\" breaks the naming pattern. The docs are complete: NG-9 narrowed with its ADR, REQ-VET-004 added while REQ-VET-002 stays withdrawn, the known-defect row removed, and the contracts, threat model and open questions updated.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 5,
+          "maintainability": 4,
+          "rationale": "The design is sound. The filter lives in derived `VetRepository` queries (`findDistinctBySpecialtiesNameIgnoreCase`), paged in the database and deliberately uncached, with an ADR explaining why. The controller only normalizes blank values through `namedSpecialty`, which the catalog counts as binding. The main weakness is that each handler now branches between `findAll` and the filtered query. The `pageLink` template fragment removes duplicated link markup but is fairly intricate. Tests use behavior names and cover case-insensitivity, the prefix case, empty results, blank values and page-link preservation. However, `@ValueSource` literals such as \"%\" and \"radiolog_\" are unnamed, several tests assert on both surfaces at once, and one test carries a narrating comment. The docs are thorough: NG-9 is narrowed with its own ADR, REQ-VET-004 is minted, the superseded REQ-VET-002 entry is annotated, the obsolete known-defect row is removed, and the contracts and threat model are updated.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 0,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-09-18T05:15:46+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -52,45 +96,472 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.5835,
+    "cost_usd": 0.5961,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 5,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 4.0,
+      "doc_fit": 2.75,
+      "doc_writing": 3.25,
+      "maintainability": 3.25,
+      "test_quality": 3.0
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 5,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The filter sits in the right layer. `VetRepository` gains two derived queries, `findDistinctBySpecialtiesNameIgnoreCase`, paged in the database, and the controller only normalizes the blank value in `namedSpecialty()`, which counts as binding under the Web controller row. The template's shared `pageLink` fragment removes five nearly identical links. Tests use BDD names and named constants, derive expectations such as `RADIOLOGY_VET_LAST_NAMES.size() / oneVetPerPage`, and cover whole-name matching, letter case, prefixes, empty results, blank values, and paging. Weaknesses: the `@ValueSource` literals (\"%\", \"radiolog_\") have no names, a comment explains the six expected link matches, `SECOND_PAGE` and `MIDDLE_PAGE` duplicate the value 2, and the private `findAll` reuses the repository method's name. On docs, the PRD's NG-9 row, the Superseded entry, the contracts table, the threat model and Known Defects are all updated, with no stale claim left.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Blank or whitespace-only specialty is treated as absent on both routes",
+            "proven_by": "VetControllerTests.theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "Non-blank specialty is passed on exactly as bound, without trimming",
+            "proven_by": "none"
+          },
+          {
+            "condition": "HTML route uses the filtered query when a specialty is named",
+            "proven_by": "VetControllerTests.theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "HTML route uses the unfiltered query when no specialty is named",
+            "proven_by": "VetControllerTests.theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "Filtered HTML route passes the requested page number to the query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "JSON route uses the filtered query when a specialty is named",
+            "proven_by": "VetControllerTests.theVetJsonListShouldReturnOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON route returns all vets when no specialty is named",
+            "proven_by": "VetControllerTests.theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "Query matches the whole specialty name, ignoring case, not a prefix",
+            "proven_by": "ClinicServiceTests.theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Unknown specialty, 'none' and wildcard characters match no vet",
+            "proven_by": "ClinicServiceTests.theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsIt"
+          },
+          {
+            "condition": "Page totals count only the matching vets",
+            "proven_by": "ClinicServiceTests.theFilteredVetDirectoryShouldPageOnlyTheMatchingVets"
+          },
+          {
+            "condition": "Filtered reads bypass the vets cache",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page links carry the URL-encoded specialty when filtered",
+            "proven_by": "VetControllerTests.everyFilteredVetDirectoryPageLinkShouldKeepTheSpecialty"
+          },
+          {
+            "condition": "Page links omit the specialty parameter when unfiltered",
+            "proven_by": "VetControllerTests.theUnfilteredVetDirectoryPageLinksShouldCarryNoSpecialty"
+          },
+          {
+            "condition": "Rewritten pageLink fragment renders label, title and icon for each link",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.5,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "The `vets` cache key space stays bounded, so an open route cannot grow the heap.",
+            "why_false": "The page parameter is also caller-chosen; every distinct page number, even past the end, forms a new cached PageRequest key."
+          },
+          {
+            "statement": "Their keys are the page request or no argument, so the key space stays bounded by the page count.",
+            "why_false": "findPaginated never limits page to the existing page count before calling the cached findAll(pageable)."
+          },
+          {
+            "statement": "At the recorded directory size this costs one small join per request.",
+            "why_false": "The Scale and Load table says the size is \"Unrecorded, treated as bounded\"."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return StringUtils.hasText(specialty) ? specialty : null; the null sentinel travels through two finders and the template",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "No test proves the cache bypass, the untrimmed value, the filtered page number (any(Pageable.class)), or link titles and icons",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "if (namedSpecialty == null) { return vetRepository.findAll... repeated in findPaginated and findAll",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "<span th:remove=\"all\"> ... The branch exists because Thymeleaf renders a null parameter as a bare name",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "return \"href=\\\"/vets.html?page=\" + page + \"&amp;specialty=\" + SPECIALTY_NEEDING_URL_ENCODING_ENCODED + \"\\\"\";",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "VetControllerTests.theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsIt stubs empty results and exercises the same branches as the two named-specialty tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "The `vets` cache key space stays bounded, so an open route cannot grow the heap.",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "Cache bypass is explained in the ADR, the VetRepository Javadoc, the Contracts row, the Scale and Load row and the Threat Model row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "Unfiltered reads are cached; reads narrowed to one Specialty match its whole name ignoring case, are paged in the database, and are never cached",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Free-text search for a veterinarian stays out of scope. Filtering the veterinarian directory by an attribute the directory already shows is in scope.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "this costs one small join per request",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Narrowed 2026-09-18: filtering the veterinarian directory by an attribute it already shows is in scope",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 3.0
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The change fits the existing structure. VetController only normalizes the blank parameter (namedSpecialty via StringUtils.hasText), which the catalog classes as binding. Matching is done by derived queries in VetRepository (findDistinctBySpecialtiesNameIgnoreCase), and the ADR explains why those reads skip the cache. The Thymeleaf pageLink fragment removes repeated links, though its null branch adds some complexity. Tests follow the BDD naming style, derive expected values (RADIOLOGY_VET_LAST_NAMES.size()) and cover case, prefix, wildcard and blank edge cases. However, the new controller tests still use Mockito stubs, some tests check both surfaces at once, a comment explains the six-link count, and \"everyFilteredVetDirectoryPageLink...\" breaks the naming pattern. The docs are complete: NG-9 narrowed with its ADR, REQ-VET-004 added while REQ-VET-002 stays withdrawn, the known-defect row removed, and the contracts, threat model and open questions updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Blank or whitespace-only specialty counts as absent on both routes",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "Non-blank specialty is passed on exactly as bound, surrounding spaces kept",
+            "proven_by": "none"
+          },
+          {
+            "condition": "HTML route uses the filtered paged query when a specialty is named",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "HTML route uses unfiltered findAll when no specialty is named",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "JSON route uses the filtered query when a specialty is named",
+            "proven_by": "theVetJsonListShouldReturnOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON route uses unfiltered findAll when no specialty is named",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "Query matches the whole name, ignoring case, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Unknown specialty and wildcard characters match no vet",
+            "proven_by": "theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsIt"
+          },
+          {
+            "condition": "Page count covers only matching vets",
+            "proven_by": "theFilteredVetDirectoryShouldPageOnlyTheMatchingVets"
+          },
+          {
+            "condition": "Matching vet keeps every specialty they hold",
+            "proven_by": "theSpecialtyFilterShouldListAMatchingVetWithEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Filtered reads are never cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page links carry the encoded specialty when filtered",
+            "proven_by": "everyFilteredVetDirectoryPageLinkShouldKeepTheSpecialty"
+          },
+          {
+            "condition": "Page links omit the specialty when unfiltered",
+            "proven_by": "theUnfilteredVetDirectoryPageLinksShouldCarryNoSpecialty"
+          },
+          {
+            "condition": "Rewritten page links keep their label, title and icon",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "ADR: unfiltered keys are the page request or no argument, \"so the key space stays bounded by the page count\"",
+            "why_false": "The caller chooses `page` without an upper bound; each out-of-range page number is a distinct PageRequest key in the cached findAll(pageable)."
+          },
+          {
+            "statement": "ADR: \"The `vets` cache key space stays bounded, so an open route cannot grow the heap.\"",
+            "why_false": "/vets.html without a specialty still caches one entry per distinct caller-supplied page number."
+          },
+          {
+            "statement": "ADR: \"At the recorded directory size this costs one small join per request.\"",
+            "why_false": "The Scale and Load table says the size is \"Unrecorded, treated as bounded\"; the paged route also runs a count."
+          },
+          {
+            "statement": "VetRepository row: reads narrowed to one Specialty \"are paged in the database\"",
+            "why_false": "The JSON route's filtered read returns an unpaged Collection of every match."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return StringUtils.hasText(specialty) ? specialty : null; the null sentinel is then branched on in two controller methods and the template",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theUnfilteredVetDirectoryPageLinksShouldCarryNoSpecialty: containsString for one page-2 link passes if any other link carries a specialty",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Deliberately not cached\", \"passed on exactly as bound\", and the rewritten links' label, title and icon have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@ValueSource(strings = { \"cardiology\", \"none\", \"%\", \"radiolog_\" }) does not explain the wildcard and \"none\" cases",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "<span th:remove=\"all\"> hides the fragment definition, and th:block wraps each th:replace; neither trick is explained",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(stringContainsInOrder(filteredPageLink(FIRST_PAGE), ... matches raw href markup, attribute order and link order as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The `vets` cache key space stays bounded, so an open route cannot grow the heap\" while any caller-chosen page number is cached",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "Cache-growth reason stands in the ADR, the threat-model row and the VetRepository Javadoc: \"would let any caller grow the unbounded vets cache\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A size nobody has measured reads \"unrecorded, treated as bounded\"; the simplest correct form then stands until the owner corrects the row.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Non-goal ADR states \"Free-text ... stays out of scope. Filtering ... is in scope\" in the quote, option 3 and again in the Decision",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"At the recorded directory size this costs one small join per request.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD NG-9 rationale: \"Narrowed 2026-09-18: filtering the veterinarian directory by an attribute it already shows is in scope\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 5,
-        "maintainability": 4,
-        "rationale": "The design is sound. The filter lives in derived `VetRepository` queries (`findDistinctBySpecialtiesNameIgnoreCase`), paged in the database and deliberately uncached, with an ADR explaining why. The controller only normalizes blank values through `namedSpecialty`, which the catalog counts as binding. The main weakness is that each handler now branches between `findAll` and the filtered query. The `pageLink` template fragment removes duplicated link markup but is fairly intricate. Tests use behavior names and cover case-insensitivity, the prefix case, empty results, blank values and page-link preservation. However, `@ValueSource` literals such as \"%\" and \"radiolog_\" are unnamed, several tests assert on both surfaces at once, and one test carries a narrating comment. The docs are thorough: NG-9 is narrowed with its own ADR, REQ-VET-004 is minted, the superseded REQ-VET-002 entry is annotated, the obsolete known-defect row is removed, and the contracts and threat model are updated.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Blank or whitespace specialty counts as absent on both routes",
+            "proven_by": "theSpecialtyFilterShouldBeIgnoredWhenBlank"
+          },
+          {
+            "condition": "HTML route uses the filtered paged read when a specialty is named",
+            "proven_by": "theVetDirectoryShouldListOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON route uses the filtered read when a specialty is named",
+            "proven_by": "theVetJsonListShouldReturnOnlyVetsHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "Query matches the whole specialty name, ignoring case, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Unknown specialty or wildcard characters match no vet",
+            "proven_by": "theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsIt"
+          },
+          {
+            "condition": "Page count covers only matching vets",
+            "proven_by": "theFilteredVetDirectoryShouldPageOnlyTheMatchingVets"
+          },
+          {
+            "condition": "Matching vet is listed with every specialty held",
+            "proven_by": "theSpecialtyFilterShouldListAMatchingVetWithEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Page links carry the encoded specialty when filtered",
+            "proven_by": "everyFilteredVetDirectoryPageLinkShouldKeepTheSpecialty"
+          },
+          {
+            "condition": "Page links omit the specialty parameter when unfiltered",
+            "proven_by": "theUnfilteredVetDirectoryPageLinksShouldCarryNoSpecialty"
+          },
+          {
+            "condition": "Filtered reads are never stored in the vets cache",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Requested page number reaches the filtered repository read",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Shared page link fragment renders label, title and icon",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "The `vets` cache key space stays bounded, so an open route cannot grow the heap.",
+            "why_false": "Unfiltered paged reads stay cached by PageRequest, and the caller chooses any page number, so distinct keys are not limited by the page count."
+          },
+          {
+            "statement": "At the recorded directory size this costs one small join per request.",
+            "why_false": "The Scale and Load table says the directory size is \"Unrecorded, treated as bounded\"."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return StringUtils.hasText(specialty) ? specialty : null;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A `VetRepository` read that takes a caller-named value is not cached.\" No test fails if @Cacheable is added; filtered page number is matched with any(Pageable.class)",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "`if (namedSpecialty == null)` is repeated in findPaginated and findAll",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "<span th:remove=\"all\"> holds the pageLink fragment; its null branch needs the comment \"Thymeleaf renders a null parameter as a bare name\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "return \"href=\\\"/vets.html?page=\\\" + page + \\\"&amp;specialty=\\\" + SPECIALTY_NEEDING_URL_ENCODING_ENCODED",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetHoldsIt in VetControllerTests repeats the repository rule with mocked empty results",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The `vets` cache key space stays bounded, so an open route cannot grow the heap.\" The caller-chosen page number still keys cached reads",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"caching it would let any caller grow the unbounded vets cache\" also stands in the ADR and the Threat Model row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "its provenance stays part of the open consultation on derived rows",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "At the recorded directory size this costs one small join per request.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Narrowed 2026-09-18: filtering the veterinarian directory by an attribute it already shows is in scope",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 3.0
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 0,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.5,
+      "test_quality": 0.5
     }
   },
   "run": "2026-09-18-vets-specialty-filter-r3",

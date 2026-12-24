@@ -27,6 +27,50 @@
     "insertions": 54,
     "src_files_changed": 2
   },
+  "earlier_quality_judges": [
+    {
+      "cost_usd": 0.6871,
+      "dropped_patch_files": 0,
+      "median": {
+        "design_fit": 4,
+        "doc_fit": 4,
+        "maintainability": 4,
+        "test_quality": 4
+      },
+      "model": "claude-opus-5",
+      "rubric": "rubric-v1.md",
+      "samples": [
+        {
+          "design_fit": 3,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and correct: `int pageToShow = Math.max(page, FIRST_PAGE)` normalizes once so both `findPaginatedForOwnersLastName` and `addPaginationModel` agree. But it lands a newly-documented rule (`REQ-OWNERSPAGEPARAM-001`, which system-design.md now attributes to `OwnerController`) inside a controller, which the catalog's Web controller row forbids for new rules, and it is only reachable by booting MockMvc though `Math.max` is trivially unit-testable. Tests are strong: BDD names, `@ValueSource(ints = {0, -1})`, a new `createAnOwner()` anonymous factory; minor debt is the near-duplicate second method and bare `\"Franklin\"`/`1` literals. Docs are unusually complete, but the header now claims \"five further questions\" while the same hunk adds two.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 3,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands where paging already lives: `FIRST_PAGE` plus `int pageToShow = Math.max(page, FIRST_PAGE)` feeds both the query and `addPaginationModel`, so links and results stay consistent. It is still a new rule inside a web controller, which the checklist bars, and it is clamping logic that could have been a unit \u2014 the pyramid gap widens instead. Tests use BDD names, `@ValueSource(ints = {0,-1})`, an anonymous `createAnOwner()`, and no phase comments; but `eq(\"Franklin\")` restates `george()`'s data rather than deriving it, and both remain framework stubs. Docs move broadly, yet the header now claims \"five further questions stay open\" after adding two to a list of ten, and the id `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00n` scheme.",
+          "test_quality": 4
+        },
+        {
+          "design_fit": 4,
+          "doc_fit": 4,
+          "maintainability": 4,
+          "rationale": "The fix is minimal and lands at the binding seam: `FIRST_PAGE` plus `Math.max(page, FIRST_PAGE)` in `processFindForm`, threaded into both `findPaginatedForOwnersLastName` and `addPaginationModel` so query and links agree. It is nonetheless a new rule inside a controller, which the catalog's Web controller row and the design checklist bar for new rules, and it stays untestable without booting the web layer. Tests are BDD-named, parameterized over 0 and -1, phase-separated, and assert `currentPage` 1 rather than implementation detail; the `createAnOwner()` Javadoc restates its own name, `\"Franklin\"` stays a bare literal, and `new PageImpl<>` bypasses a factory. Docs move well, but `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00N` vocabulary, and the header drops ten open questions to five while adding two.",
+          "test_quality": 4
+        }
+      ],
+      "samples_requested": 3,
+      "spread": {
+        "design_fit": 1,
+        "doc_fit": 1,
+        "maintainability": 0,
+        "test_quality": 0
+      }
+    }
+  ],
   "finished": "2026-08-14T15:22:00+00:00",
   "oracle": {
     "gradle_exit": 0,
@@ -49,45 +93,224 @@
     "route_decision": "blocked"
   },
   "quality_judge": {
-    "cost_usd": 0.6871,
+    "cost_usd": 0.3644,
     "dropped_patch_files": 0,
     "median": {
-      "design_fit": 4,
-      "doc_fit": 4,
-      "maintainability": 4,
-      "test_quality": 4
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 5.0,
+      "maintainability": 3.75,
+      "test_quality": 3.5
     },
-    "model": "claude-opus-5",
-    "rubric": "rubric-v1.md",
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
     "samples": [
       {
-        "design_fit": 3,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and correct: `int pageToShow = Math.max(page, FIRST_PAGE)` normalizes once so both `findPaginatedForOwnersLastName` and `addPaginationModel` agree. But it lands a newly-documented rule (`REQ-OWNERSPAGEPARAM-001`, which system-design.md now attributes to `OwnerController`) inside a controller, which the catalog's Web controller row forbids for new rules, and it is only reachable by booting MockMvc though `Math.max` is trivially unit-testable. Tests are strong: BDD names, `@ValueSource(ints = {0, -1})`, a new `createAnOwner()` anonymous factory; minor debt is the near-duplicate second method and bare `\"Franklin\"`/`1` literals. Docs are unusually complete, but the header now claims \"five further questions\" while the same hunk adds two.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page for the query",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst (raw value would throw; the queried page itself is not asserted)"
+          },
+          {
+            "condition": "Pagination model receives the normalized page as currentPage",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Empty search follows the same page rule",
+            "proven_by": "theBroadestOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(eq(\"Franklin\"), any(Pageable.class)) accepts any queried page, so only the currentPage label is pinned to the first page",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "theBroadestOwnerListingShouldOpenAtTheFirstPage... : \"broadest\" does not say that the search is empty",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "FIRST_PAGE = 1 stands beside the unchanged @RequestParam(defaultValue = \"1\"), so the first page is stated twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theBroadestOwnerListingShouldOpenAtTheFirstPage... repeats the same values and assertions; normalization runs before the last name is read",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"both open the first page\" repeats the rule already in the requirement paragraph and the first acceptance criterion",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
       },
       {
-        "design_fit": 4,
-        "doc_fit": 3,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands where paging already lives: `FIRST_PAGE` plus `int pageToShow = Math.max(page, FIRST_PAGE)` feeds both the query and `addPaginationModel`, so links and results stay consistent. It is still a new rule inside a web controller, which the checklist bars, and it is clamping logic that could have been a unit \u2014 the pyramid gap widens instead. Tests use BDD names, `@ValueSource(ints = {0,-1})`, an anonymous `createAnOwner()`, and no phase comments; but `eq(\"Franklin\")` restates `george()`'s data rather than deriving it, and both remain framework stubs. Docs move broadly, yet the header now claims \"five further questions stay open\" after adding two to a list of ten, and the id `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00n` scheme.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to the first page",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page of 1 or above passes through unchanged",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository query uses the normalized page, not the raw one",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst (only because a raw page below 1 throws)"
+          },
+          {
+            "condition": "Pagination model uses the normalized page as currentPage",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Empty search follows the same page rule",
+            "proven_by": "theBroadestOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 5.0,
+        "false_statements": [
+          {
+            "statement": "given a page below the first, when the listing is asked for it, then the reader sees the listing and not the error page",
+            "why_false": "Only multiple matches reach the listing; the code handles an empty result and a single match on separate earlier paths."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "findByLastNameStartingWith(eq(\"Franklin\"), any(Pageable.class)) accepts any requested page, so only the currentPage label is asserted",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "@ValueSource(ints = { 0, -1 }) covers only the clamped side; no added test shows a later page stays unchanged",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theBroadestOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst: \"broadest\" hides that the case is an empty search",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int FIRST_PAGE = 1; stands beside @RequestParam(defaultValue = \"1\") int page",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "theBroadestOwnerListingShould... repeats the same 0 and -1 cases and assertions through the same Math.max line",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "given a page below the first, when the listing is asked for it, then the reader sees the listing and not the error page",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "A page of zero and a negative page both count as below the first, and both open the first page.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.5
       },
       {
-        "design_fit": 4,
-        "doc_fit": 4,
-        "maintainability": 4,
-        "rationale": "The fix is minimal and lands at the binding seam: `FIRST_PAGE` plus `Math.max(page, FIRST_PAGE)` in `processFindForm`, threaded into both `findPaginatedForOwnersLastName` and `addPaginationModel` so query and links agree. It is nonetheless a new rule inside a controller, which the catalog's Web controller row and the design checklist bar for new rules, and it stays untestable without booting the web layer. Tests are BDD-named, parameterized over 0 and -1, phase-separated, and assert `currentPage` 1 rather than implementation detail; the `createAnOwner()` Javadoc restates its own name, `\"Franklin\"` stays a bare literal, and `new PageImpl<>` bypasses a factory. Docs move well, but `REQ-OWNERSPAGEPARAM-001` breaks the `REQ-OWN-00N` vocabulary, and the header drops ten open questions to five while adding two.",
-        "test_quality": 4
+        "conditions": [
+          {
+            "condition": "Page below 1 (0, negative) becomes page 1 for query and pagination model",
+            "proven_by": "theOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page below 1 with an empty search also becomes page 1",
+            "proven_by": "theBroadestOwnerListingShouldOpenAtTheFirstPageWhenAskedForAPageBelowTheFirst"
+          },
+          {
+            "condition": "Page above 1 passes through Math.max unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`Math.max(page, FIRST_PAGE)`: tests use only `{ 0, -1 }`; always returning page 1 would pass, so later pages are unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "`theBroadestOwnerListingShouldOpenAtTheFirstPage...`: \"broadest\" does not say the case is an empty search",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "`FIRST_PAGE = 1` beside `@RequestParam(defaultValue = \"1\") int page`: the first page number is stated twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "`theBroadestOwnerListingShouldOpenAtTheFirstPage...` repeats the same values and assertions; the clamp runs before the last name is read",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"both open the first page\" repeats the requirement sentence and the first acceptance criterion; \"stated 2026-08-14\" also appears twice",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"One requirement arrived from a stated intent rather than the survey, and carries its own date\": change history in a requirements document",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
       }
     ],
     "samples_requested": 3,
     "spread": {
-      "design_fit": 1,
-      "doc_fit": 1,
-      "maintainability": 0,
-      "test_quality": 0
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 1.0
     }
   },
   "run": "2026-08-14-owners-page-param-r1",

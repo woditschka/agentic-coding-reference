@@ -63,28 +63,54 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 4 (±1) | 4 (±0) | 4 (±0) | 5 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 4 (±0) | 2.75 (±0.25) | 4 (±1) | 3.75 (±0) | 3.75 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $1.00. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.61. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 1** — design-fit 4 · test-quality 2.75 · maintainability 4 · doc-fit 3.75 · doc-writing 3.75
 
-> Inversion logic sits in an immutable value record (SpecialtyDirectory.of, defensive List.copyOf) rather than the controller, which only binds nothing, delegates and selects a view — right layer, catalog-conformant naming, correct constructor injection. The @InitBinder/setAllowedFields block in SpecialtyController is speculative dead weight on a page that binds no form, and its own comment admits it guards a hypothetical future form. Tests are behavior-named, factory-built, mock-framework-free (FakeVetRepository, lambda SpecialtyRepository) and cover empty-holder, multi-specialty and omitted-vet boundaries; however createASpecialty/createAVet are copy-pasted between SpecialtyDirectoryTests and SpecialtyControllerTests instead of shared vocabulary, and the stream-built matcher list plus not(containsString("page=")) asserts markup shape. New template keys #{specialties}/#{vets} have no bundle change visible. Docs, vocabulary, contracts, scale and open questions all move.
+> - **design-fit · fit-for-purpose 1** — setAllowedFields: "so a form added to this controller later cannot bind an identifier", on a page that "binds no request input"
+> - **test-quality · proof 2** — theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders: allOf(containsString(RADIOLOGY), containsString(HELEN + " " + LEARY)) passes with the holder in the wrong row
+> - **test-quality · gaps 1** — "all specialties, including those no veterinarian holds": the repository test checks only the seeded names; dataBinder.setDisallowedFields("id", "*.id") has no test
+> - **maintainability · test-weight 1** — theSpecialtyDirectoryShouldListEverySpecialtyByRecordedName already includes unheld dentistry, which theSpecialtyDirectoryShouldListASpecialtyNoVetHolds proves again
+> - **doc-fit · contradiction 1** — "disallow list every controller declares" versus "The vet, welcome, and crash controllers bind no form"
+> - **doc-fit · noise 1** — "all on one page", "on a single page" and edge case 4 "shows every specialty on one page" repeat one fact within the PRD
+> - **doc-writing · clear 1** — "Linear time and space in specialties plus vet–specialty pairs, worst-case"
+> - **doc-writing · right-level 1** — "Added 2026-09-29 from the owner's feature request." in the vocabulary entry
 
-**Sample 2** — design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 2** — design-fit 4 · test-quality 2.5 · maintainability 4 · doc-fit 3.75 · doc-writing 3.75
 
-> Inversion logic sits in the immutable  SpecialtyDirectory  record rather than the controller, so  SpecialtyController.showSpecialtyDirectory  only binds, delegates, and selects a view — right layer, catalog-conforming names, no new controller rule. The  @InitBinder  disallow list is speculative dead weight on a page that binds no form; the sibling  VetController  declares none, and the patch's own threat-table edit records that. Tests are a genuine strength: behavior names, factory methods, named constants, hand-written  FakeVetRepository  instead of a mock framework, and real unit tests at the pyramid base. But  createASpecialty / createAVet  are copy-pasted verbatim into both test classes, violating the shared-vocabulary rule, and  not(containsString("page="))  couples the no-pagination assertion to template link syntax. Documentation is thorough and leaves nothing visibly stale.
+> - **design-fit · fit-for-purpose 1** — setAllowedFields: "so a form added to this controller later cannot bind an identifier", on a controller that "binds no request input"
+> - **test-quality · proof 2** — theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders: allOf(containsString(RADIOLOGY), containsString(HELEN + " " + LEARY)) passes with the holder in any row
+> - **test-quality · gaps 1** — "in the order the specialties were given" is asserted only with containsExactlyInAnyOrder; setDisallowedFields("id", "*.id") has no test
+> - **test-quality · readable 1** — SpecialtyControllerTests: the vet and specialties behind both assertions are built in FakeRepositories at the end of the class
+> - **maintainability · test-coupling 1** — model().attributeExists(SPECIALTY_DIRECTORY_ATTRIBUTE) and view().name(SPECIALTY_DIRECTORY_VIEW) copy internal names beside the rendered-content check
+> - **doc-fit · contradiction 1** — "the mass-assignment disallow list every controller declares" versus "The vet, welcome, and crash controllers bind no form"
+> - **doc-fit · noise 1** — PRD states the single page three times: "all on one page", "on a single page", "shows every specialty on one page, however many"
+> - **doc-writing · clear 1** — "Linear time and space in specialties plus vet–specialty pairs, worst-case"
+> - **doc-writing · right-level 1** — Glossary entry: "Added 2026-09-29 from the owner's feature request."
 
-**Sample 3** — design-fit 5 · test-quality 4 · maintainability 4 · doc-fit 5
+**Sample 3** — design-fit 4 · test-quality 2.75 · maintainability 5 · doc-fit 3.75 · doc-writing 3.5
 
-> The inversion lives in an immutable record (SpecialtyDirectory.java:40-54, id-matched with the reason documented), so the rule is unit-testable and SpecialtyController.java:49-53 only delegates and selects a view — the catalog's Web controller row and naming rules, no duplication. Docs move everywhere they go stale: PRD REQ-VET-003 with done-when and edge cases, three recorded open questions, the Specialty directory vocabulary entry, contracts rows for all three new types, the mass-assignment row, a new Scale and Load table. Tests are BDD-named, four-phase, factory-built, and use hand-written fakes over a mock framework. Deductions: createASpecialty/createAVet duplicated verbatim in SpecialtyControllerTests.java:88-100 and SpecialtyDirectoryTests.java:128-140 rather than shared vocabulary; the web tests' arrange phase hides in FakeRepositories; ClinicServiceTests.java:229 shadows the autowired field; the @InitBinder guards a form that does not exist.
+> - **design-fit · fit-for-purpose 1** — dataBinder.setDisallowedFields("id", "*.id"); justified by "so a form added to this controller later cannot bind an identifier"
+> - **test-quality · proof 1** — theSpecialtyDirectoryPageShouldRenderEachSpecialtyWithItsHolders: allOf(containsString(RADIOLOGY), containsString(HELEN + " " + LEARY)) never ties the holder to its specialty
+> - **test-quality · gaps 2** — computeIfAbsent(held.getId(), id -> new ArrayList\<>()).add(holderName): no test gives one specialty two holders, so keeping only one would pass
+> - **doc-fit · contradiction 1** — "disallow list every controller declares" versus "The vet, welcome, and crash controllers bind no form"
+> - **doc-fit · noise 1** — "including those no veterinarian holds" repeats the SpecialtyRepository class comment and its contract row "including one no veterinarian holds"
+> - **doc-writing · clear 1** — "Linear time and space in specialties plus vet–specialty pairs, worst-case"
+> - **doc-writing · concise 1** — "Hot paths: none recorded." and "Limits: unrecorded."
+> - **doc-writing · right-level 1** — "Added 2026-09-29 from the owner's feature request." in the glossary; "Seeded with 3 specialties and 6 veterinarians" in the design overview
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 4 · test-quality 4 · maintainability 4 · doc-fit 5
 
 ## Scope coverage
 

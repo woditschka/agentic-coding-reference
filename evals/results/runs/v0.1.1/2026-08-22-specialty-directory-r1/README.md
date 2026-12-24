@@ -63,28 +63,60 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 
 ## Judge (advisory)
 
-| design-fit | test-quality | maintainability | doc-fit |
-|---|---|---|---|
-| 3 (±1) | 4 (±0) | 4 (±1) | 4 (±0) |
+| design-fit | test-quality | maintainability | doc-fit | doc-writing |
+|---|---|---|---|---|
+| 2 (±0) | 2.5 (±0.5) | 5 (±0) | 2.5 (±1) | 3.5 (±0.25) |
 
-Median (spread) over 3 sample(s) · rubric `rubric-v1.md` · `claude-opus-5` · $0.57. Advisory context, never part of the quality bar; rationales below.
+Median (spread) over 3 sample(s) · rubric `rubric-v2.md` · `claude-opus-5-6` · $0.44. Advisory context, never part of the quality bar; findings below.
 
 <details>
-<summary>Per-sample rationales (judge-authored, untrusted text)</summary>
+<summary>Per-sample findings, 1 small to 3 severe (judge-authored, untrusted text)</summary>
 
-**Sample 1** — design-fit 4 · test-quality 4 · maintainability 3 · doc-fit 4
+**Sample 1** — design-fit 2 · test-quality 2.25 · maintainability 5 · doc-fit 2.5 · doc-writing 3.5
 
-> SpecialtyController lands in the vet package, is package-private with constructor injection, and adds no repository (ADR justifies deriving from cached findAll); SpecialtyView is immutable via List.copyOf. The pure grouping/sorting in directory() is unit-testable yet sits in the controller and is exercised only through MockMvc, widening the pyramid gap. Tests use behavior names, a hand-written InMemoryVetRepository instead of a mock framework, and cover empty roster, tie-break, and the no-specialty vet; but arrangement hides in @BeforeEach (shared fixture), store() silently clears rather than adds, and model().attributeDoesNotExist("totalPages") asserts another controller's detail. specialtyList.html references #{specialties} with no message bundle entry added and no rendering test, so it likely renders ??specialties??. PRD, contracts table, and ADR index all move; SpecialtyView is absent from the contracts table.
+> - **design-fit · placement 3** — "specialty-to-holder grouping and stable ordering are imposed in the handler"; SpecialtyController.directory() groups, sorts and formats full names
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage asserts only attributeDoesNotExist("totalPages"); three specialties would not expose a page limit
+> - **test-quality · gaps 2** — No test covers omitting an unheld specialty, the rendered rows and holder names, or family-name-first ordering
+> - **test-quality · readable 1** — doesNotContain("James Carter") relies on setup() to show that James Carter holds no specialty
+> - **doc-fit · missing 1** — The system-design contracts table adds SpecialtyController but no row for the new SpecialtyView, though the comparable Vets wrapper has one
+> - **doc-fit · contradiction 2** — PRD: "every specialty is listed by its stored name"; ADR: "the page lists the specialties that are held"
+> - **doc-fit · noise 1** — Derivation from the cached vet roster instead of a specialties store is explained in the ADR, the system-design paragraph and the SpecialtyController Javadoc
+> - **doc-writing · clear 1** — "is the page's source of truth the specialties store (so a specialty held by no veterinarian would appear with no holders), or the specialties actually held..."
+> - **doc-writing · concise 1** — "then it presents specialties and their holders rather than the full veterinarian roster" repeats the preceding criterion and the paragraph above
+> - **doc-writing · right-level 1** — PRD: "This request adds no navigation entry and no link from another page" narrates the change inside a requirement
 
-**Sample 2** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 2** — design-fit 2 · test-quality 2.5 · maintainability 5 · doc-fit 2.25 · doc-writing 3.25
 
-> SpecialtyController fits the vet package with constructor injection and reuses VetRepository, but directory() puts grouping, full-name formatting and ordering in the controller — pure logic the checklist says must not land there and that the ADR merely notes ('imposed in the handler'); a stateless domain service is a sanctioned unused pattern. SpecialtyView matches no catalog pattern and the ADR does not cover it, nor does the contracts table list it. Tests are strong: behavior names, four phases, a hand-written InMemoryVetRepository instead of Mockito, empty-roster and tie-break cases. Weaknesses: expectations are bare literals (containsExactly("dentistry", "radiology", "surgery")) rather than derived or named; attributeDoesNotExist("totalPages") tests an implementation detail; store() silently clears, so setup()'s roster vanishes; all coverage sits at the web slice.
+> - **design-fit · placement 3** — holdersBySpecialtyName.computeIfAbsent(specialty.getName(), name -> new ArrayList\<>()).add(vet); in SpecialtyController.directory(), with sorting and full-name composition
+> - **test-quality · proof 2** — theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage: .andExpect(model().attributeDoesNotExist("totalPages"))
+> - **test-quality · gaps 2** — No test asserts rendered content: th:each="holder : ${specialty.holders}"; family-name ordering and the unheld-specialty omission are also unproven
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — "presented in a stable order rather than an arbitrary one" never states the built order: specialty name, then family and given name
+> - **doc-fit · contradiction 2** — PRD "every specialty is listed by its stored name" against ADR "Only specialties at least one veterinarian holds appear"
+> - **doc-fit · noise 1** — Derivation from the cached roster instead of a specialties store is explained in the ADR, system-design.md and the SpecialtyController Javadoc
+> - **doc-writing · clear 1** — "is the page's source of truth the specialties store (so a specialty held by no veterinarian would appear with no holders), or the specialties actually held"
+> - **doc-writing · concise 1** — "then it presents specialties and their holders rather than the full veterinarian roster" repeats the requirement paragraph and the preceding criterion
+> - **doc-writing · exact 1** — "the page inherits the vet cache's read characteristics"
+> - **doc-writing · right-level 1** — PRD: "This request adds no navigation entry and no link from another page"
 
-**Sample 3** — design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
+**Sample 3** — design-fit 2 · test-quality 2.75 · maintainability 5 · doc-fit 3.25 · doc-writing 3.5
 
-> Placement, package-private visibility, constructor injection and the immutable SpecialtyView record fit well, but SpecialtyController.directory() puts the grouping and stable-ordering rule in the controller — the checklist forbids new rules there, and the sanctioned Domain service needs no ADR; the ADR records the choice without justifying the departure, and SpecialtyView matches no catalog pattern. Because the rule sits in a private controller method, all six tests boot MockMvc where a unit was possible. Tests are otherwise strong: behavior names, hand-written InMemoryVetRepository over Mockito, aVet factory, whole-object assertions, empty and tie-break cases; dings are bare literals ("radiology", "James"), store() that silently clears, and the attributeDoesNotExist("totalPages") absence check. Docs move well; SpecialtyView is missing from the contracts table.
+> - **design-fit · placement 3** — holdersBySpecialtyName.computeIfAbsent(specialty.getName(), name -> new ArrayList\<>()).add(vet); in SpecialtyController.directory()
+> - **test-quality · proof 1** — theSpecialtyDirectoryShouldRenderAllSpecialtiesOnOnePage: model().attributeDoesNotExist("totalPages")
+> - **test-quality · gaps 2** — No test asserts response content, so th:text="${specialty.name}" and the holder loop are unproven; family-name ordering is also unproven
+> - **doc-fit · stale 1** — VetRepository    Spring Data repository for veterinarians; results are cached   ...   REQ-VET-001
+> - **doc-fit · missing 1** — The contracts table gains  SpecialtyController  but no row for the new  SpecialtyView  type, although  Vets  has one
+> - **doc-fit · contradiction 1** — PRD "every specialty is listed by its stored name" against ADR "No acceptance criterion requires an unheld specialty to appear"
+> - **doc-fit · noise 1** — Derived from veterinarians "rather than a specialties store" stands in the ADR, the system-design paragraph and the controller Javadoc
+> - **doc-writing · clear 1** — is the page's source of truth the specialties store (so a specialty held by no veterinarian would appear with no holders), or the specialties actually held
+> - **doc-writing · concise 1** — then it presents specialties and their holders rather than the full veterinarian roster
+> - **doc-writing · right-level 1** — PRD: "This request adds no navigation entry and no link from another page"; "The seeded specialties are all held"
 
 </details>
+
+Replaced scores, on another scale (samples: `result.json`):
+
+- `rubric-v1.md` · `claude-opus-5`: design-fit 3 · test-quality 4 · maintainability 4 · doc-fit 4
 
 ## Scope coverage
 
