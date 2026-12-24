@@ -42,7 +42,7 @@ Option 3.
 - **A limit left loose is only reported.** The battery prints the room; lowering the limit is an edit.
 - **A new feature that needs a process test raises the limit** or moves another test down.
 - **A change to a principle template may need an edit of the pinned lines.** 36 lines are pinned today, none of them in a testing brief.
-- **The effect on features is not measured yet.** A dev sweep compares results and cost per feature before the release.
+- **No gain on features is shown yet.** Seven dev runs over five eval tasks, on 2026-12-23 and 24, held the bar. A feature cost $7.70 on average, against $5.70 on v0.7.1. The models moved from 5.5 to 5.6 between the two. One control run each of v0.7.3, on the 5.6 models without these rules, cost $8.18 on vets-specialty-filter and $10.28 on visit-edit. The dev runs cost $9.10 and $9.87 there. The control points to the models as the main cause; one run per task does not prove it. The effect on later changes to the same code is not measured.
 - **The brief is longer than before.** Its template has 2,707 words where it had 2,602, and the Go and Java sections add 596 and 555. The rules on independent tests, shared test code and named values account for the growth.
 - **An upgraded project keeps its former brief** until its owner accepts the sections `/materialize` proposes.
 
