@@ -10,9 +10,11 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 - `/harvest` is gone. An improvement a project made to its harness goes into `/harness` of a clone by hand, and `/materialize` carries it to every project.
 - The testing brief `/init` writes states each rule once, and its decision checklist is gone. It gains rules for independent tests, for keeping decisions apart from I/O, for sharing test code without base classes and for naming what a test varies. It also gains a table of test smells and a Language Realization section. Go and Java Spring Boot projects get that section filled, with a worked example; a generic project writes its own.
+- The TDD cycle follows established practice more closely ([sources](docs/references.md#principles-and-practice)). The implementer first reads the tests a project already has, then adds its own one at a time to the last one, each before its code.
+- In the TDD cycle, a test that is hard to write is a reason to improve the design. A new test that passes before its code exists is shown to catch a defect, or it goes.
+- The refactor step of the TDD cycle cleans up the tests as well as the code. Repeated cases become one table.
 - The testing brief, the test reviewer's checklist and `AGENTS.md` agree on each rule. The design decides how an error is handled, a test passes in the clock and any randomness, and edge cases stand in one list.
 - The test reviewer and the implementer take the testing rules from `docs/testing-principles.md` alone. The reviewer raises a finding when the brief has no Language Realization section.
-- The implementer reads a slice's new tests as one set before it reports the build green. Values one rule refuses become one table, and a test goes when the remaining tests catch everything it catches.
 - The Java testing brief ends every test class name in `Test`, as in `WhenYouReturnALoanLateTest`. Maven's default settings skip the former names, `WhenYou{Action}` and `{Feature}IT`.
 - `/derive-briefs` records a gap as a pattern, with the search that finds it where one exists, so the entry stays true when a change fixes one place.
 - The security brief `/init` writes for a Go or Java Spring Boot project carries the stack's security defaults in its Language Realization section: untrusted input, injection, secrets, transport and resource limits.

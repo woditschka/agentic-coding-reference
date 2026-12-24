@@ -9,6 +9,9 @@ This page is the index. A document that cites a source keeps its own link. The p
 - [Claude's new constitution](https://www.anthropic.com/news/claude-new-constitution) — Anthropic, 2026-01-22. The source of the split between hard constraints and explained reasons that every harness instruction follows ([ADR](adr/2026-06-03-principles-over-rigid-rules.md)).
 - [*AI Engineering*](https://www.oreilly.com/library/view/ai-engineering/9781098166298/) — Chip Huyen, O'Reilly, 2025. The book that shaped the understanding underneath the project ([project history](project-history.md)).
 - [XP × AI Unconference](https://xpunconf.org/) — Berlin, 2025-09. One of the gatherings whose conversations shaped the thinking before the launch ([project history](project-history.md)).
+- [Canon TDD](https://newsletter.kentbeck.com/p/canon-tdd) — Kent Beck, 2023-12-11. The source of the living test list, worked one item at a time, that the implementer's [TDD cycle](../harness/core/.claude/skills/tdd-workflow/SKILL.md) follows.
+- [Test Driven Development](https://www.martinfowler.com/bliki/TestDrivenDevelopment.html) — Martin Fowler, 2023-12-11. The warning against neglecting the refactoring step, which the cycle answers by having the implementer clean up code and tests and state what it did.
+- [A Dissection of the Test-Driven Development Process](https://arxiv.org/abs/1611.05994) — Davide Fucci et al., 2016-11-18. A study of 39 professionals that ties better results to small, steady steps rather than to test-first order, which is why the cycle takes one test at a time.
 
 ## Review and Verification
 

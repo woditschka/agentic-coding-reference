@@ -16,7 +16,7 @@ Every feature is built through strict Red-Green-Refactor cycles. Agents never wr
 | **Design check** | Verify the current design supports the behavior | Gate before every cycle (see below) |
 | **Red** | Write a failing test | Test must fail for the right reason |
 | **Green** | Write minimum code to pass | No more code than the test demands |
-| **Refactor** | Clean up, keep tests green | No new behavior during refactor |
+| **Refactor** | Clean up code and tests, keep tests green | No new behavior during refactor |
 | **Next cycle** | Return to design check | Repeat until feature complete |
 
 ### Design Check Gate
@@ -28,7 +28,7 @@ Before each Red phase, evaluate the codebase:
 | **Ready** | Proceed to Red |
 | **Small code gap** | Refactor first (keep tests green), then Red |
 | **Design gap** | Append a `consultation-request` to the handoff log targeting `system-design-expert` and end the dispatch. The inner loop resumes once `route` returns the matching `consultation-response` |
-| **Requirement gap** | Append a `consultation-request` targeting `product-requirements-expert` and end the dispatch. Resume once `route` returns the response |
+| **Requirement gap** (missing, unclear or contradictory) | Append a `consultation-request` targeting `product-requirements-expert` and end the dispatch. Resume once `route` returns the response |
 | **Architecture misfit** | Stop. Append a `consultation-request` to `system-design-expert` flagged as architectural and end the dispatch; the response resumes this slice, and a real misfit returns as a `conflicting` or `foundational` triage on the next slice |
 
 The design check prevents agents from forcing code into a design that cannot support it. Without this gate, agents accumulate technical debt by working around structural problems instead of fixing them. A consultation roundtrip keeps the slice at its pipeline stage: `route` returns control to the implementer once the response is recorded.
@@ -114,7 +114,7 @@ The self-review pass between the final gate's checks and `build-pass` (`tdd-work
 - Write exactly one test that fails.
 - The test must fail for the right reason — a missing method, wrong return value, or unhandled case. Not a compilation error in unrelated code.
 - The test follows [`testing-principles.md`](../../../docs/testing-principles.md).
-- Run the test and confirm it fails before proceeding.
+- Run the test and confirm it fails before proceeding. One that passes, or is awkward to write, is handled as `tdd-workflow` § TDD Cycle, step 3 states.
 
 ## Green Phase Rules
 
@@ -127,7 +127,7 @@ The self-review pass between the final gate's checks and `build-pass` (`tdd-work
 
 - Refactor only when all tests are green.
 - No new behavior during refactor. If the refactoring introduces a new code path, it needs its own Red-Green cycle.
-- Apply the testing vocabulary patterns from [`testing-principles.md`](../../../docs/testing-principles.md): extract named defaults, promote constants.
+- Apply the testing vocabulary patterns from [`testing-principles.md`](../../../docs/testing-principles.md): extract named defaults, promote constants, merge repeats.
 - Run all tests after each refactoring step.
 - State the outcome in one transcript line per cycle: what was cleaned up, or why nothing needed it (`tdd-workflow` § TDD Cycle, step 5). No file records it; no reviewer reads it.
 

@@ -253,3 +253,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-22** — Update all four dev commands and rebuild their images on one shared fresh base with `/install-dev`.
 - **2026-12-22** — Judge a test by the defects it catches: testing briefs that state each rule once, with Go and Java sections, a limit on tests that start a process, and a mutation check on demand ([ADR](adr/2026-12-22-a-test-is-judged-by-the-defects-it-catches.md), [ADR](adr/2026-12-22-the-mutation-check-is-our-own-script.md)).
 - **2026-12-23** — Retire the unused `/harvest` skill: an improvement found in a project is made in `/harness` ([ADR](adr/2026-06-11-materialize.md)).
+- **2026-12-24** — Keep the TDD cycle test-first to the last test: existing tests are read first, a new test proves it catches a defect, and the refactor step covers the tests ([sources](references.md#principles-and-practice)).
