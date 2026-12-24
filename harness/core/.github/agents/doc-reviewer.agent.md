@@ -34,7 +34,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 - **Documentation Rules:** `document-writing` skill — validation checklist, writing standards, prohibited patterns
 - **PRD:** `docs/prd.md` — requirements
 - **System Design:** `docs/system-design.md` — types, patterns
-- **Testing Principles:** `docs/testing-principles.md` — test structure, refactoring patterns, data naming
+- **Testing Principles:** `docs/testing-principles.md` — test structure, test smells, data naming
 
 ## Reviewer Conduct
 

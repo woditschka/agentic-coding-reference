@@ -12,7 +12,7 @@ from tests.support import (
     _HERE,
     _REPO_SCHEMAS,
     GOLDEN_RECORDS,
-    HandoffCase,
+    a_ledger,
     a_record,
     golden_record,
 )
@@ -92,10 +92,12 @@ class TrailingNewline(unittest.TestCase):
         self.assertTrue(validate_record("2026-11-28T00:00:00Z\n", schema))
 
 
-class TerminalCharacters(HandoffCase):
+class TerminalCharacters(unittest.TestCase):
     def setUp(self):
-        super().setUp()
-        self.write_log(a_record(type="test-rec", note="".join(TERMINAL_CHARACTERS)))
+        self.ledger = a_ledger(self)
+        self.ledger.write_log(
+            a_record(type="test-rec", note="".join(TERMINAL_CHARACTERS))
+        )
 
     def assert_none_raw(self, out):
         for character in TERMINAL_CHARACTERS:
@@ -103,7 +105,7 @@ class TerminalCharacters(HandoffCase):
                 self.assertNotIn(character, out)
 
     def test_show_prints_none_of_them_raw(self):
-        code, out, _ = self.run_cli("show", "--file", str(self.log))
+        code, out, _ = self.ledger.run_cli("show", "--file", str(self.ledger.log))
 
         self.assertEqual(code, 0)
         self.assert_none_raw(out)
@@ -111,21 +113,29 @@ class TerminalCharacters(HandoffCase):
     def test_latest_prints_none_of_them_raw_and_stays_the_same_json(self):
         for flags in ((), ("--pretty",), ("--with-line",)):
             with self.subTest(flags=flags):
-                code, out, _ = self.run_cli(
-                    "latest", "--type", "test-rec", "--file", str(self.log), *flags
+                code, out, _ = self.ledger.run_cli(
+                    "latest",
+                    "--type",
+                    "test-rec",
+                    "--file",
+                    str(self.ledger.log),
+                    *flags,
                 )
 
                 self.assertEqual(code, 0)
                 self.assert_none_raw(out)
 
-        code, out, _ = self.run_cli(
-            "latest", "--type", "test-rec", "--file", str(self.log)
+        code, out, _ = self.ledger.run_cli(
+            "latest", "--type", "test-rec", "--file", str(self.ledger.log)
         )
         self.assertEqual(json.loads(out)["note"], "".join(TERMINAL_CHARACTERS))
 
 
-class AutofixLeftToTheAudit(HandoffCase):
+class AutofixLeftToTheAudit(unittest.TestCase):
     """A reviewer may word a finding's fix as an instruction; the audit judges the record, the append does not."""
+
+    def setUp(self):
+        self.ledger = a_ledger(self)
 
     def test_an_autofix_whose_content_differs_from_the_findings_fix_lands(self):
         for record_type in ("design-doc-autofix", "prd-autofix"):
@@ -133,32 +143,35 @@ class AutofixLeftToTheAudit(HandoffCase):
                 record = golden_record(record_type)
                 record["new_content"] = "Not what the finding's fix says."
 
-                code, _, err = self.append(record, schemas=_REPO_SCHEMAS)
+                code, _, err = self.ledger.append(record, schemas=_REPO_SCHEMAS)
 
                 self.assertEqual(code, 0, err)
 
 
-class MalformedGateVocabulary(HandoffCase):
+class MalformedGateVocabulary(unittest.TestCase):
+    def setUp(self):
+        self.ledger = a_ledger(self)
+
     def test_a_malformed_layout_vocabulary_refuses_the_append_naming_its_key(self):
         for declared in ("verbs = []", 'verbs = "test"'):
             with self.subTest(declared=declared):
-                self.layout.write_text(f"[gate]\n{declared}\n")
+                self.ledger.layout.write_text(f"[gate]\n{declared}\n")
 
-                code, _, err = self.run_cli(
+                code, _, err = self.ledger.run_cli(
                     "append",
                     "ef-rec",
                     "--file",
-                    str(self.log),
+                    str(self.ledger.log),
                     "--schemas",
-                    str(self.schemas),
+                    str(self.ledger.schemas),
                     "--layout",
-                    str(self.layout),
+                    str(self.ledger.layout),
                     stdin=json.dumps({"type": "ef-rec", "verbs": ["anything"]}),
                 )
 
                 self.assertEqual(code, 1)
                 self.assertIn("gate.verbs", err)
-                self.assertFalse(self.log.exists())
+                self.assertFalse(self.ledger.log.exists())
 
 
 class ConsultationAuthor(unittest.TestCase):

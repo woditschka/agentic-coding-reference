@@ -3,7 +3,6 @@
 
 import os
 import subprocess
-import tempfile
 import unittest
 import unittest.mock
 from datetime import datetime
@@ -15,6 +14,7 @@ from handoff import (
     GitRepository,
 )
 
+from tests.folders import a_folder, work_in
 from tests.support import A_DESIGN_DOC
 
 COMMIT_DATE = "2026-01-01T00:00:00Z"
@@ -29,8 +29,6 @@ GIT_ENV = {
     **os.environ,
     "GIT_COMMITTER_DATE": COMMIT_DATE,
     "GIT_AUTHOR_DATE": COMMIT_DATE,
-    "GIT_CONFIG_GLOBAL": "/dev/null",
-    "GIT_CONFIG_SYSTEM": "/dev/null",
 }
 
 
@@ -49,27 +47,22 @@ def write(path, text):
     Path(path).write_text(text, encoding="utf-8")
 
 
-class RepositoryCase(unittest.TestCase):
+def seed_commit():
+    write(A_DESIGN_DOC, "design\n")
+    write(AN_ADR, "adr\n")
+    write(PRD_PATH, "prd\n")
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-q", "-m", "seed")
+
+
+class State(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name).resolve()
-        self.addCleanup(os.chdir, Path.cwd())
-        os.chdir(self.root)
+        work_in(self, a_folder(self))
         self.repository = GitRepository()
 
-    def seed_commit(self):
-        write(A_DESIGN_DOC, "design\n")
-        write(AN_ADR, "adr\n")
-        write(PRD_PATH, "prd\n")
-        git("init", "-q")
-        git("add", ".")
-        git("commit", "-q", "-m", "seed")
-
-
-class State(RepositoryCase):
     def test_a_committed_repository_is_ok(self):
-        self.seed_commit()
+        seed_commit()
 
         self.assertEqual(self.repository.state(), "ok")
 
@@ -88,9 +81,14 @@ class State(RepositoryCase):
             self.assertIsNone(self.repository.state())
 
 
-class CommittedPrd(RepositoryCase):
+class CommittedPrd(unittest.TestCase):
+    def setUp(self):
+        self.root = a_folder(self)
+        work_in(self, self.root)
+        self.repository = GitRepository()
+
     def test_the_prd_at_head_is_read_by_lines(self):
-        self.seed_commit()
+        seed_commit()
         write(PRD_PATH, "edited\n")
 
         self.assertEqual(self.repository.committed_prd_lines(), ["prd"])
@@ -105,7 +103,7 @@ class CommittedPrd(RepositoryCase):
         self.assertEqual(self.repository.committed_prd_lines(), [])
 
     def test_a_nested_checkout_reads_its_own_prd(self):
-        self.seed_commit()
+        seed_commit()
         write("apps/svc/docs/prd.md", "nested prd\n")
         git("add", ".")
         git("commit", "-q", "-m", "svc")
@@ -114,7 +112,7 @@ class CommittedPrd(RepositoryCase):
         self.assertEqual(self.repository.committed_prd_lines(), ["nested prd"])
 
     def test_a_committed_prd_that_is_not_utf8_reads_as_none(self):
-        self.seed_commit()
+        seed_commit()
         Path(PRD_PATH).write_bytes(LATIN1_BYTES)
         git("add", ".")
         git("commit", "-q", "-m", "latin-1 prd")
@@ -125,7 +123,11 @@ class CommittedPrd(RepositoryCase):
         self.assertIsNone(self.repository.committed_prd_lines())
 
 
-class WorktreePrd(RepositoryCase):
+class WorktreePrd(unittest.TestCase):
+    def setUp(self):
+        work_in(self, a_folder(self))
+        self.repository = GitRepository()
+
     def test_a_present_prd_is_read(self):
         write(PRD_PATH, "prd\n")
 
@@ -147,14 +149,19 @@ class WorktreePrd(RepositoryCase):
         self.assertIsNone(under_cap.worktree_prd_text())
 
 
-class DirtyDesignDocs(RepositoryCase):
+class DirtyDesignDocs(unittest.TestCase):
+    def setUp(self):
+        self.root = a_folder(self)
+        work_in(self, self.root)
+        self.repository = GitRepository()
+
     def test_a_clean_tree_has_no_dirty_paths(self):
-        self.seed_commit()
+        seed_commit()
 
         self.assertEqual(self.repository.dirty_design_doc_paths(), [])
 
     def test_a_tracked_edit_an_untracked_file_and_an_ignored_file_are_all_dirty(self):
-        self.seed_commit()
+        seed_commit()
         write(A_DESIGN_DOC, "edited\n")
         write("docs/adr/0002-new.md", "new\n")
         write(".gitignore", "docs/adr/*-ignored.md\n")
@@ -166,7 +173,7 @@ class DirtyDesignDocs(RepositoryCase):
         )
 
     def test_a_non_ascii_file_name_is_spelled_as_the_project_spells_it(self):
-        self.seed_commit()
+        seed_commit()
         write(A_DOC_WITH_A_NON_ASCII_NAME, "tracked\n")
         git("add", ".")
         git("commit", "-q", "-m", "tracked")
@@ -179,13 +186,13 @@ class DirtyDesignDocs(RepositoryCase):
         )
 
     def test_the_prd_is_outside_the_audited_docs(self):
-        self.seed_commit()
+        seed_commit()
         write(PRD_PATH, "edited\n")
 
         self.assertEqual(self.repository.dirty_design_doc_paths(), [])
 
     def test_a_nested_checkout_reports_project_relative_paths(self):
-        self.seed_commit()
+        seed_commit()
         write("apps/svc/docs/system-design.md", "design\n")
         git("add", ".")
         git("commit", "-q", "-m", "svc")
@@ -198,16 +205,20 @@ class DirtyDesignDocs(RepositoryCase):
         self.assertIsNone(self.repository.dirty_design_doc_paths())
 
 
-class DesignDocsBaseline(RepositoryCase):
+class DesignDocsBaseline(unittest.TestCase):
+    def setUp(self):
+        work_in(self, a_folder(self))
+        self.repository = GitRepository()
+
     def test_the_last_commit_touching_the_docs_is_the_baseline(self):
-        self.seed_commit()
+        seed_commit()
 
         self.assertEqual(
             self.repository.design_docs_baseline(), Baseline(True, COMMIT_SECONDS)
         )
 
     def test_a_commit_elsewhere_does_not_move_the_baseline(self):
-        self.seed_commit()
+        seed_commit()
         write("unrelated.txt", "x\n")
         later = {
             **GIT_ENV,

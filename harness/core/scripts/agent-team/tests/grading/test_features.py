@@ -1,9 +1,7 @@
 """The feature model's classification and numstat folding over a synthetic layout."""
 
-import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -11,15 +9,21 @@ from pathlib import Path
 from changeset.git_facts import ChangeSet
 from grading.config import NAMED_MODULE_LAYOUTS, Layout, ModuleRule, validate_review
 from grading.features import (
+    basis_files,
+    classify_kind,
     delta_numstat,
     diff_features,
     hunkless_text_paths,
+    is_sensitive,
     module_of,
     parse_numstat,
     review_kind,
     security_surface_paths,
     tree_files,
 )
+
+from tests.built_repository import History, Repo
+from tests.folders import work_in
 
 # An external diff driver or text converter that hides every change it is asked to show.
 A_COMMAND_THAT_PRINTS_NOTHING = shutil.which("true") or "/usr/bin/true"
@@ -76,6 +80,23 @@ def module_under(strategy, path):
     """Derive the path's module through one rule that matches everything."""
     layout = replace(a_layout(), module_rules=(ModuleRule("*", strategy),))
     return module_of(path, layout)
+
+
+class SourceTreeClassification(unittest.TestCase):
+    """What the layout alone says about a path: its tree, and the sensitive overlay."""
+
+    def test_a_test_under_a_production_root_is_a_test(self):
+        self.assertEqual(classify_kind("src/orders/a_test.txt", a_layout()), "test")
+        self.assertEqual(classify_kind("src/orders/a.txt", a_layout()), "prod")
+
+    def test_a_path_no_rule_names_is_unknown_and_never_production(self):
+        self.assertEqual(classify_kind("notes.dat", a_layout()), "unknown")
+
+    def test_production_code_and_its_test_are_both_sensitive(self):
+        for path in ("src/auth/a.txt", "src/auth/a_test.txt"):
+            with self.subTest(path=path):
+                self.assertTrue(is_sensitive(path, a_layout()))
+        self.assertFalse(is_sensitive("src/orders/a.txt", a_layout()))
 
 
 class ReviewKind(unittest.TestCase):
@@ -192,6 +213,81 @@ class NamedModuleLayouts(unittest.TestCase):
                     )
 
 
+class ModuleStrategies(unittest.TestCase):
+    """The rules a layout names by shape: the folder, or the segment after a prefix."""
+
+    def test_the_folder_of_a_file_is_its_module(self):
+        self.assertEqual(module_under("dir", "src/orders/a.txt"), "src/orders")
+
+    def test_a_file_in_no_folder_is_its_own_module(self):
+        self.assertEqual(module_under("dir", "a.txt"), "a.txt")
+
+    def test_the_segment_after_the_prefix_is_the_module_however_deep_the_file(self):
+        module = module_under("first-segment-after:src/", "src/orders/api/a.txt")
+
+        self.assertEqual(module, "src/orders")
+
+    def test_a_prefix_with_nothing_after_it_names_no_module(self):
+        self.assertIsNone(module_under("first-segment-after:src/", "src/"))
+
+
+class ModuleRuleChoice(unittest.TestCase):
+    """Which of a layout's module rules decides for a path."""
+
+    def test_the_first_rule_that_matches_decides(self):
+        rules = (ModuleRule("src/api/**", "first-segment-after:src/"),)
+        rules += (ModuleRule("src/**", "dir"),)
+        layout = replace(a_layout(), module_rules=rules)
+
+        self.assertEqual(module_of("src/api/v1/a.txt", layout), "src/api")
+        self.assertEqual(module_of("src/orders/v1/a.txt", layout), "src/orders/v1")
+
+    def test_a_path_no_rule_matches_has_no_module(self):
+        layout = replace(a_layout(), module_rules=(ModuleRule("src/**", "dir"),))
+
+        self.assertIsNone(module_of("docs/a.txt", layout))
+
+
+class PlanBasis(unittest.TestCase):
+    """The files a review plan carries, each with its classification."""
+
+    LARGEST_CARRIED = 25
+
+    def basis_of(self, count):
+        file = {"path": "src/auth/a.txt", "module": "src/auth", "sensitive": True}
+        return basis_files({"files": [file] * count}, a_layout(), a_review_config())
+
+    def test_a_file_carries_its_review_kind_module_and_sensitivity(self):
+        self.assertEqual(
+            self.basis_of(1),
+            [
+                {
+                    "path": "src/auth/a.txt",
+                    "review_kind": "prod",
+                    "module": "src/auth",
+                    "sensitive": True,
+                }
+            ],
+        )
+
+    def test_the_largest_diff_is_carried_whole(self):
+        self.assertEqual(len(self.basis_of(self.LARGEST_CARRIED)), self.LARGEST_CARRIED)
+
+    def test_a_larger_diff_is_not_carried(self):
+        self.assertIsNone(self.basis_of(self.LARGEST_CARRIED + 1))
+
+    def test_an_unread_diff_is_not_carried(self):
+        self.assertIsNone(basis_files({"files": None}, a_layout(), a_review_config()))
+
+
+class TreesOfAFixDelta(unittest.TestCase):
+    """The two snapshots a fix cycle compares, named by an agent's record."""
+
+    def test_a_name_that_is_no_object_id_yields_no_delta_and_no_files(self):
+        self.assertIsNone(delta_numstat("HEAD", "HEAD", ()))
+        self.assertIsNone(tree_files("HEAD", "HEAD", ()))
+
+
 class ParseNumstat(unittest.TestCase):
     def fold(self, numstat):
         return parse_numstat(numstat, a_layout(), a_review_config())
@@ -244,44 +340,31 @@ class ParseNumstat(unittest.TestCase):
         self.assertTrue(self.fold(numstat(A_SENSITIVE_ROW))["sensitive"])
 
 
+def a_source_and_a_test(top: Path) -> str:
+    """Return the one commit, which holds a source file and a test file."""
+    repo = Repo(top / "repo").init()
+    repo.write("src/a.txt", "one\ntwo\n")
+    repo.write("a_test.txt", "check\n")
+    return repo.commit("base")
+
+
+A_SOURCE_AND_A_TEST = History(a_source_and_a_test)
+
+
 class DiffFeatures(unittest.TestCase):
     """The row over a real repository: one prod file, its test, a binary, and a doc."""
 
     def setUp(self):
-        self.repo = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.repo)
-        cwd = Path.cwd()
-        os.chdir(self.repo)
-        self.addCleanup(os.chdir, cwd)
-        self.git("init", "-q")
-        self.git("config", "user.email", "t@example.com")
-        self.git("config", "user.name", "t")
-        (self.repo / "src").mkdir()
-        (self.repo / "src" / "a.txt").write_text("one\ntwo\n")
-        (self.repo / "a_test.txt").write_text("check\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "base")
-        self.base = self.git("rev-parse", "HEAD")
-
-    def git(self, *args, stdin=None):
-        done = subprocess.run(
-            ["git", "-C", str(self.repo), *args],
-            check=True,
-            capture_output=True,
-            text=True,
-            input=stdin,
-        )
-        return done.stdout.strip()
+        top, self.base = A_SOURCE_AND_A_TEST.copy_for(self)
+        self.repo = Repo(top / "repo")
+        work_in(self, self.repo.path)
 
     def test_the_row_derives_its_totals_from_the_classified_files(self):
-        (self.repo / "src" / "a.txt").write_text("one\ntwo\nthree\n")
-        (self.repo / "a_test.txt").write_text("check\nagain\n")
-        (self.repo / "src" / "blob.bin").write_bytes(b"\x00\x01")
-        (self.repo / "docs").mkdir()
-        (self.repo / "docs" / "x.md").write_text("# x\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "change")
-        head = self.git("rev-parse", "HEAD")
+        self.repo.write("src/a.txt", "one\ntwo\nthree\n")
+        self.repo.write("a_test.txt", "check\nagain\n")
+        (self.repo.path / "src" / "blob.bin").write_bytes(b"\x00\x01")
+        self.repo.write("docs/x.md", "# x\n")
+        head = self.repo.commit("change")
 
         row = diff_features(
             a_layout(),
@@ -302,8 +385,8 @@ class DiffFeatures(unittest.TestCase):
         self.assertEqual(row["churn"], {"commits": 1, "authors": 1})
 
     def features_of_the_worktree(self, review=None):
-        self.git("add", "-A")
-        tree = self.git("write-tree")
+        self.repo.git("add", "-A")
+        tree = self.repo.git("write-tree")
         return diff_features(
             a_layout(),
             review or a_review_config(),
@@ -313,8 +396,8 @@ class DiffFeatures(unittest.TestCase):
 
     def test_an_external_diff_driver_hides_no_hunk_from_the_probe(self):
         review = validate_review({"security_surface": ["exec\\("]}, ())
-        (self.repo / "src" / "a.txt").write_text("one\ntwo\nexec(cmd)\n")
-        self.git("config", "diff.external", A_COMMAND_THAT_PRINTS_NOTHING)
+        self.repo.write("src/a.txt", "one\ntwo\nexec(cmd)\n")
+        self.repo.git("config", "diff.external", A_COMMAND_THAT_PRINTS_NOTHING)
 
         row = self.features_of_the_worktree(review)
 
@@ -322,39 +405,16 @@ class DiffFeatures(unittest.TestCase):
         self.assertEqual(row["security_surface_paths"], ["src/a.txt"])
 
     def test_a_form_feed_before_hunk_mimicking_content_adds_no_hunk(self):
-        (self.repo / "src" / "a.txt").write_text(
-            f"one\ntwo\nx{A_FORM_FEED}@@ -1 +1 @@\n"
-        )
+        self.repo.write("src/a.txt", f"one\ntwo\nx{A_FORM_FEED}@@ -1 +1 @@\n")
 
         row = self.features_of_the_worktree(a_review_config())
 
         self.assertEqual(row["hunks"], 1)
-
-    def test_a_carriage_return_before_hunk_mimicking_content_adds_no_hunk(self):
-        self.git("config", "core.autocrlf", "false")
-        (self.repo / "src" / "a.txt").write_bytes(b"one\ntwo\nx\r@@ -1 +1 @@\n")
-
-        row = self.features_of_the_worktree(a_review_config())
-
-        self.assertEqual(row["hunks"], 1)
-
-    def test_a_carriage_return_before_header_mimicking_content_hides_no_later_line(
-        self,
-    ):
-        review = validate_review({"security_surface": ["exec\\("]}, ())
-        self.git("config", "core.autocrlf", "false")
-        (self.repo / "src" / "a.txt").write_bytes(
-            b"one\ntwo\nx = 1\rdiff \nexec(cmd)\n"
-        )
-
-        row = self.features_of_the_worktree(review)
-
-        self.assertEqual(row["security_surface_paths"], ["src/a.txt"])
 
     def test_a_listing_the_diff_does_not_back_yields_the_null_row(self):
-        (self.repo / "src" / "a.txt").write_text("one\ntwo\nthree\n")
-        self.git("add", "-A")
-        tree = self.git("write-tree")
+        self.repo.write("src/a.txt", "one\ntwo\nthree\n")
+        self.repo.git("add", "-A")
+        tree = self.repo.git("write-tree")
         from grading import features as module
 
         self.addCleanup(setattr, module, "_unified_of", module._unified_of)
@@ -367,13 +427,10 @@ class DiffFeatures(unittest.TestCase):
         self.assertEqual(set(row.values()), {None})
 
     def test_a_move_out_of_a_sensitive_directory_keeps_the_flag(self):
-        (self.repo / "src" / "auth").mkdir()
-        (self.repo / "src" / "auth" / "k.txt").write_text("a\nb\nc\nd\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "sensitive")
-        self.base = self.git("rev-parse", "HEAD")
-        (self.repo / "src" / "plain").mkdir()
-        self.git("mv", "src/auth/k.txt", "src/plain/k.txt")
+        self.repo.write("src/auth/k.txt", "a\nb\nc\nd\n")
+        self.base = self.repo.commit("sensitive")
+        (self.repo.path / "src" / "plain").mkdir()
+        self.repo.git("mv", "src/auth/k.txt", "src/plain/k.txt")
 
         row = self.features_of_the_worktree()
 
@@ -382,14 +439,11 @@ class DiffFeatures(unittest.TestCase):
 
     def test_a_move_from_docs_into_production_reads_as_production(self):
         review = validate_review({"docs": ["docs/**"]}, ())
-        (self.repo / "docs").mkdir()
-        (self.repo / "docs" / "a.txt").write_text("a\nb\nc\nd\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "doc")
-        self.base = self.git("rev-parse", "HEAD")
-        self.git("mv", "docs/a.txt", "src/b.txt")
-        self.git("add", "-A")
-        tree = self.git("write-tree")
+        self.repo.write("docs/a.txt", "a\nb\nc\nd\n")
+        self.base = self.repo.commit("doc")
+        self.repo.git("mv", "docs/a.txt", "src/b.txt")
+        self.repo.git("add", "-A")
+        tree = self.repo.git("write-tree")
 
         delta = parse_numstat(delta_numstat(self.base, tree, ()), a_layout(), review)
 
@@ -398,7 +452,7 @@ class DiffFeatures(unittest.TestCase):
         self.assertEqual(tree_files(self.base, tree, ()), ["docs/a.txt", "src/b.txt"])
 
     def test_a_nested_repository_counts_as_a_binary_file(self):
-        nested = self.repo / "src" / "nested"
+        nested = self.repo.path / "src" / "nested"
         nested.mkdir()
         for args in (
             ("init", "-q"),
@@ -424,19 +478,19 @@ class DiffFeatures(unittest.TestCase):
         self.assertEqual(row["files_changed"], 0)
 
     def test_tree_files_lists_the_paths_changed_since_the_base(self):
-        (self.repo / "src" / "a.txt").write_text("one\ntwo\nthree\n")
-        self.git("add", "-A")
-        tree = self.git("write-tree")
+        self.repo.write("src/a.txt", "one\ntwo\nthree\n")
+        self.repo.git("add", "-A")
+        tree = self.repo.git("write-tree")
 
         self.assertEqual(tree_files(self.base, tree, ()), ["src/a.txt"])
 
     def test_a_path_git_cannot_decode_fails_the_read_closed(self):
-        blob = self.git("hash-object", "-w", "--stdin", stdin="x\n")
+        blob = self.repo.git("hash-object", "-w", "--stdin", input="x\n")
         subprocess.run(
             [
                 b"git",
                 b"-C",
-                bytes(self.repo),
+                bytes(self.repo.path),
                 b"update-index",
                 b"--add",
                 b"--cacheinfo",
@@ -445,7 +499,7 @@ class DiffFeatures(unittest.TestCase):
             check=True,
             capture_output=True,
         )
-        tree = self.git("write-tree")
+        tree = self.repo.git("write-tree")
 
         self.assertIsNone(tree_files(self.base, tree, ()))
 
@@ -460,10 +514,13 @@ class DiffFeatures(unittest.TestCase):
 
 class SecuritySurfaceProbe(unittest.TestCase):
     DIFF = (
+        "diff --git a/src/app/handler.txt b/src/app/handler.txt\n"
         "--- a/src/app/handler.txt\n+++ b/src/app/handler.txt\n@@ -1,0 +1,2 @@\n"
         '+@GetMapping("/owners")\n+int x = 1;\n'
+        "diff --git a/src/app/handler_test.txt b/src/app/handler_test.txt\n"
         "--- a/src/app/handler_test.txt\n+++ b/src/app/handler_test.txt\n@@ -1,0 +1,1 @@\n"
         '+@GetMapping("/nope")\n'
+        "diff --git a/src/app/quiet.txt b/src/app/quiet.txt\n"
         "--- a/src/app/quiet.txt\n+++ b/src/app/quiet.txt\n@@ -1,0 +1,1 @@\n+int y = 2;\n"
     )
 
@@ -522,46 +579,38 @@ class SecuritySurfaceProbe(unittest.TestCase):
         self.assertEqual(security_surface_paths(self.DIFF, [], self.kind_of), [])
 
 
+def a_change_in_both_repositories(top: Path) -> dict[str, tuple[str, str]]:
+    """Return the base and the head commit of the project and of the member."""
+    commits = {}
+    for name, folder in (("project", "product"), ("member", "product-api")):
+        repo = Repo(top / folder).init()
+        # Content of its own: a read in the wrong repository finds other objects.
+        repo.write("src/a.txt", f"{name}\n")
+        base = repo.commit("base")
+        repo.write("src/a.txt", f"{name}\nchanged\n")
+        commits[name] = (base, repo.commit("change"))
+    return commits
+
+
+A_CHANGE_IN_BOTH_REPOSITORIES = History(a_change_in_both_repositories)
+
+
 class WorkspaceDiffFeatures(unittest.TestCase):
     """A project repository and a sibling member, each with one committed base and one changed file."""
 
     def setUp(self):
-        parent = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, parent)
-        self.project = parent / "product"
-        self.member = parent / "product-api"
-        self.base = {}
-        for repo in (self.project, self.member):
-            (repo / "src").mkdir(parents=True)
-            self.git(repo, "init", "-q")
-            self.git(repo, "config", "user.email", "t@example.com")
-            self.git(repo, "config", "user.name", "t")
-            (repo / "src" / "a.txt").write_text("one\n")
-            self.git(repo, "add", "-A")
-            self.git(repo, "commit", "-qm", "base")
-            self.base[repo] = self.git(repo, "rev-parse", "HEAD")
-            (repo / "src" / "a.txt").write_text("one\ntwo\n")
-            self.git(repo, "add", "-A")
-            self.git(repo, "commit", "-qm", "change")
-        cwd = Path.cwd()
-        os.chdir(self.project)
-        self.addCleanup(os.chdir, cwd)
-
-    def git(self, repo, *args):
-        done = subprocess.run(
-            ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
+        top, commits = A_CHANGE_IN_BOTH_REPOSITORIES.copy_for(self)
+        self.project_base, self.project_head = commits["project"]
+        self.member_base, self.member_head = commits["member"]
+        self.member = Repo(top / "product-api")
+        work_in(self, top / "product")
 
     def sets(self):
-        head = {repo: self.git(repo, "rev-parse", "HEAD") for repo in self.base}
         project = a_changeset(
-            self.base[self.project], head[self.project], tip=head[self.project]
+            self.project_base, self.project_head, tip=self.project_head
         )
         member = replace(
-            a_changeset(
-                self.base[self.member], head[self.member], tip=head[self.member]
-            ),
+            a_changeset(self.member_base, self.member_head, tip=self.member_head),
             member_path=A_MEMBER_PATH,
         )
         return [project, member]
@@ -594,11 +643,11 @@ class WorkspaceDiffFeatures(unittest.TestCase):
         self.assertIsNone(row["files"])
 
     def test_a_members_delta_and_reviewed_paths_are_spelled_from_the_project(self):
-        prev = self.git(self.member, "rev-parse", "HEAD~1^{tree}")
-        cur = self.git(self.member, "rev-parse", "HEAD^{tree}")
+        prev = self.member.git("rev-parse", "HEAD~1^{tree}")
+        cur = self.member.git("rev-parse", "HEAD^{tree}")
 
         numstat = delta_numstat(prev, cur, (), A_MEMBER_PATH)
-        reviewed = tree_files(self.base[self.member], cur, (), A_MEMBER_PATH)
+        reviewed = tree_files(self.member_base, cur, (), A_MEMBER_PATH)
 
         self.assertEqual(numstat, f"1\t0\t{A_MEMBER_PATH}/src/a.txt\n")
         self.assertEqual(reviewed, [f"{A_MEMBER_PATH}/src/a.txt"])

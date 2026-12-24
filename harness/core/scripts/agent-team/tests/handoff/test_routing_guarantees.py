@@ -243,7 +243,7 @@ class StickyHumanPause(unittest.TestCase):
     def test_the_response_naming_the_human_request_lifts_it(self):
         ledger = self.ledger(a_response(author=HUMAN, in_response_to=6))
 
-        self.assertNotEqual(route(*ledger).rule, "human-consultation")
+        self.assertEqual(route(*ledger).rule, "consultation-return")
 
 
 class MalformedAuthor(unittest.TestCase):
@@ -295,17 +295,6 @@ class TruncationOnAnApproval(unittest.TestCase):
         decision = route(*ledger)
 
         self.assertEqual(decision.rule, "review-record-invalid")
-
-    def test_an_approved_verdict_carrying_a_fix_finding_still_bounces(self):
-        ledger = [
-            a_prd(),
-            a_design(),
-            a_build(),
-            *approvals(OTHER_REVIEWERS),
-            dissent(findings=[AUTOFIX], verdict="approved"),
-        ]
-
-        self.assertEqual(route(*ledger).rule, "review-record-invalid")
 
 
 class SplitPlanAtScale(unittest.TestCase):

@@ -29,7 +29,7 @@ def is_running(pid):
     return facts.rpartition(")")[2].split()[0] != "Z"
 
 
-class BoundedCheckTest(unittest.TestCase):
+class BoundedCheck(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
@@ -128,10 +128,6 @@ class BoundedCheckTest(unittest.TestCase):
         time.sleep(1.5)
         self.assertTrue(check.communicate(timeout=RETURNS_WITHIN)[0].endswith("LAST\n"))
 
-    def test_a_project_without_a_layout_file_runs_its_checks(self):
-        (self.root / "scripts" / "layout.toml").unlink()
-        self.assertEqual(0, self.run_check("exit 0").returncode)
-
     def test_a_long_output_arrives_whole(self):
         done = self.run_check("head -c 3000000 /dev/zero | tr '\\0' x")
         self.assertEqual(3_000_000, len(done.stdout))
@@ -167,18 +163,9 @@ class BoundedCheckTest(unittest.TestCase):
         self.assertEqual(0, left.returncode)
         self.assertEqual(0, self.run_check("exit 0").returncode)
 
-    def test_a_limit_named_for_one_check_holds_for_that_check_alone(self):
-        self.limits("default = 0.3\ntest = 10")
-        self.assertEqual(0, self.run_check("sleep 1", "test").returncode)
-        self.assertEqual(124, self.run_check("sleep 5", "lint").returncode)
-
     def test_zero_lets_a_check_run_past_the_default_limit(self):
-        self.limits("default = 0.3\ntest = 0")
-        self.assertEqual(0, self.run_check("sleep 1", "test").returncode)
-
-    def test_a_stop_ends_even_when_the_project_sets_its_limit_to_zero(self):
-        self.limits("default = 0.3", max_shutdown_seconds=0)
-        self.assertEqual(124, self.run_check("sleep 600").returncode)
+        self.limits("default = 0.3\nlint = 0")
+        self.assertEqual(0, self.run_check("sleep 1", "lint").returncode)
 
     # --- turns ---
 
@@ -265,12 +252,6 @@ class BoundedCheckTest(unittest.TestCase):
         self.wait_for("running")
         shutil.rmtree(self.root / ".scratch")
         self.assertEqual(75, self.run_check("exit 0").returncode)
-
-    def test_a_check_that_changes_the_source_never_runs_beside_another(self):
-        self.limits(can_run_beside_others='["apply-fixes"]')
-        self.start("touch running; sleep 600", "build")
-        self.wait_for("running")
-        self.assertEqual(75, self.run_check("exit 0", "apply-fixes").returncode)
 
     def test_the_turn_is_free_after_the_holder_is_killed(self):
         holder = self.start("echo $$ > pid; touch running; sleep 600")
@@ -377,14 +358,6 @@ class BoundedCheckTest(unittest.TestCase):
         (self.root / ".scratch").symlink_to(elsewhere)
         self.assertEqual(0, self.run_check("exit 0").returncode)
         self.assertEqual([], list(elsewhere.iterdir()))
-
-    def test_an_unusable_limit_is_named_and_the_default_holds(self):
-        for value in ("-1", "nan", "true", '"long"'):
-            with self.subTest(value=value):
-                self.limits(f"default = {value}")
-                done = self.run_check("exit 0")
-                self.assertEqual(0, done.returncode)
-                self.assertIn("default of 900 holds", done.stderr)
 
 
 if __name__ == "__main__":

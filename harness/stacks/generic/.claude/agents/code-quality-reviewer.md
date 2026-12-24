@@ -44,7 +44,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 
 - **System Design:** `docs/system-design.md` — types, patterns, pipeline, naming conventions, error handling, and § Scale and Load, the rows that justify a selection past the free tier
 - **Architecture Principles:** `docs/architecture-principles.md` — module boundaries, patterns, naming
-- **Testing Principles:** `docs/testing-principles.md` — test structure, refactoring patterns, data naming conventions
+- **Testing Principles:** `docs/testing-principles.md` — test structure, test smells, data naming conventions
 - **PRD:** `docs/prd.md` — requirements, acceptance criteria, non-goals
 - **Ubiquitous Language:** `docs/ubiquitous-language.md` — the domain terms new names must use
 - **Non-goal ADRs:** `docs/adr/` — the recorded non-goals a change must not cross

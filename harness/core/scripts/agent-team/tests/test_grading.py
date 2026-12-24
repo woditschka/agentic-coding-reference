@@ -1,13 +1,19 @@
 """The grading application's own composition: the review-plan basis the engine records."""
 
+import contextlib
 import importlib.util
+import io
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from argparse import Namespace
 from pathlib import Path
+
+from tests.support import SOME_LINES
 
 _HERE = Path(__file__).resolve().parent.parent
 _SCHEMAS = _HERE.parents[1] / "schemas" / "scratch"
@@ -40,7 +46,6 @@ SOME_TS = "2026-09-09T00:00:00Z"
 SOME_TREE = "a" * 40
 SOME_PREV_TREE = "b" * 40
 A_PROD_FILE = "src/a.txt"
-SOME_LINES = 3
 SOME_HUNKS = 2
 A_MEMBER_FILE = "../product-api/src/a.txt"
 HOST_PATHS = (
@@ -287,6 +292,31 @@ class BrokenLayoutFailsLoud(unittest.TestCase):
 
 A_FILE_NAME_GIT_QUOTES = 'we"ird.txt'
 A_FILE_NAME_WITH_A_TAB = "a\tb.txt"
+
+
+class ContractsSyncMessage(unittest.TestCase):
+    def setUp(self):
+        self.docs = Path(tempfile.mkdtemp()) / "docs"
+        self.addCleanup(shutil.rmtree, self.docs.parent)
+        self.docs.mkdir()
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.docs.parent)
+        (self.docs / "prd.md").write_text(SOME_REQ_ID, encoding="utf-8")
+
+    def message(self):
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            code = grading.cmd_contracts_sync(Namespace(feature=SOME_REQ_ID))
+        self.assertEqual(code, 0)
+        return stdout.getvalue()
+
+    def test_an_absent_design_doc_is_reported_as_vacuous_not_as_recorded(self):
+        self.assertEqual(self.message(), "contracts-sync: vacuous: design doc absent\n")
+
+    def test_both_docs_naming_the_slice_print_the_success_line(self):
+        (self.docs / "system-design.md").write_text(SOME_REQ_ID, encoding="utf-8")
+
+        self.assertIn("recorded in the PRD and design doc", self.message())
 
 
 def install_in_a_repository(test, repo, tree):

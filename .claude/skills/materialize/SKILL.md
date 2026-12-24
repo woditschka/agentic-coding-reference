@@ -19,11 +19,11 @@ metadata:
 
 # Materialize
 
-Bring a project's harness to the current `/harness` by **completely replacing its harness-owned runtime**. This is the "out" leg of the steady-state loop: *materialize out → evolve in the project → harvest back*. Runs from the top folder of the clone; `/harness` is the source.
+Bring a project's harness to the current `/harness` by **completely replacing its harness-owned runtime**. Runs from the top folder of the clone; `/harness` is the source.
 
 The steps are the shared procedure's, [`harness/materialize-procedure.md`](../../../harness/materialize-procedure.md): read it first, then follow its ten steps with the bindings and the root's part of each step below. A plugin's `materialize` skill binds the same procedure to the plugin.
 
-**Two clones carry this skill.** A clone of the reference holds everything this file names. A clone of the branch `agent-team` holds the installer, its sources and the `init` skill. There, a document under `docs/`, the samples, their installer and `/harvest` are found in the [main branch](https://github.com/woditschka/agentic-coding-reference). The installer on that branch serves the copy and the manifest channel. It refuses a marketplace project before it writes: relay its message and stop. "The root" below is the top folder of either clone. The branch's history starts with its first release. So where the history check of step 5 finds no commit there, ask the user. Step 3 finds an older release after `git fetch --tags`, which downloads the reference's history as well: say so before running it.
+**Two clones carry this skill.** A clone of the reference holds everything this file names. A clone of the branch `agent-team` holds the installer, its sources and the `init` skill. There, a document under `docs/`, the samples and their installer are found in the [main branch](https://github.com/woditschka/agentic-coding-reference). The installer on that branch serves the copy and the manifest channel. It refuses a marketplace project before it writes: relay its message and stop. "The root" below is the top folder of either clone. The branch's history starts with its first release. So where the history check of step 5 finds no commit there, ask the user. Step 3 finds an older release after `git fetch --tags`, which downloads the reference's history as well: say so before running it.
 
 **Usage:** `/materialize <project-path>` (e.g., `/materialize ../widget`).
 
@@ -151,7 +151,7 @@ Then run the suites over the result, since the install's verification ran before
 ```bash
 (cd <target>/scripts/agent-team && python3 -B -m unittest discover -s tests -t .)
 ```
-A failure is reported with the change that caused it, and the user decides: adapt the change, or drop it. Never re-run `materialize.py` to verify: it would replace the files again. A change that is not specific to the project is a candidate for `/harvest`; say so once.
+A failure is reported with the change that caused it, and the user decides: adapt the change, or drop it. Never re-run `materialize.py` to verify: it would replace the files again. A change that is not specific to the project belongs in `/harness`, where every project receives it; say so once.
 
 ## Step 5 at the root
 
@@ -183,7 +183,7 @@ The handbook denylist of step 7 names `agentic-harness.md`, `specialist-agent-wo
 
 In step 8, the hook entries of `.claude/settings.json` that are harness-owned are those, under any event, whose command is a hook script under `.claude/hooks/` this install delivered; a legacy `*.sh` matcher is residue to propose for removal. The doctor's `hook-registration` check still flags any hook left unregistered. The testing template's boundary paragraph under Test Pyramid is the recorded case of a paragraph gained inside an existing section. If a returning proposal ever proves irritating, a `declined_reconciliations` skip-list in `[harness]` is the pre-authorized next step (ADR [generalized-template-reconciliation](https://github.com/woditschka/agentic-coding-reference/blob/main/docs/adr/2026-06-12-docs-as-harness-project-api.md)), deferred until the friction is real.
 
-Step 9 is also the forward edge of `/harvest`. Harvest pulls a generic improvement up from one project into the source. The managed chapters push it back down to every project once the headings are in place; steps 8 and 9 propose the rest.
+An improvement made in the source reaches every project here. The managed chapters carry it once the headings are in place; steps 8 and 9 propose the rest.
 
 ## Step 10 at the root
 
@@ -208,6 +208,6 @@ The procedure's own list holds here. The root adds:
 
 ## Relationship to other skills
 
-- **`/init`** scaffolds the project-owned committed files; materialize calls it when they are missing. Init out, materialize out, **`/harvest`** back. A greenfield target is just `/materialize` on an unscaffolded project (step 2 runs `/init`, step 4 installs).
+- **`/init`** scaffolds the project-owned committed files; materialize calls it when they are missing. A greenfield target is just `/materialize` on an unscaffolded project (step 2 runs `/init`, step 4 installs).
 - **`/derive-briefs`** is the brownfield follow-up, run inside the target once the runtime is installed. It drafts the unwritten briefs from the project's own source, marking every statement derived, confirmed, or not recoverable. Materialize never writes brief content itself.
 - **`harness/materialize-samples.sh`** is the dumb multi-target installer (detect stack → `materialize.py`); it has no extras classification. Use it for a fast re-install of the monorepo samples; use `/materialize` for the smart, complete-replacement experience on a real project.

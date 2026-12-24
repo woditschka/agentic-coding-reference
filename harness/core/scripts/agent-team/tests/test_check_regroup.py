@@ -3,57 +3,33 @@
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
+from tests.built_repository import Repo
+from tests.regroup_range import FOUR_COMMITS
+
 ENTRY = Path(__file__).resolve().parent.parent / "check_regroup.py"
 NAME = "check_regroup.py: "
-A_FILE, ANOTHER_FILE = "one.txt", "two.txt"
 
 
 @unittest.skipIf(shutil.which("git") is None, "git required")
-class ARehearsedRegroup(unittest.TestCase):
+class RehearsedRegroup(unittest.TestCase):
     """A range of three commits over two files, and rehearsals of it built beside it."""
 
     def setUp(self):
-        holder = tempfile.TemporaryDirectory()
-        self.addCleanup(holder.cleanup)
-        self.repo = Path(holder.name).resolve()
-        for args in (
-            ("init", "-q", "-b", "main"),
-            ("config", "user.email", "t@example.invalid"),
-            ("config", "user.name", "t"),
-            ("config", "commit.gpgsign", "false"),
-        ):
-            self.git(*args)
-        self.base = self.commit(A_FILE, "a\n")
-        self.first = self.commit(A_FILE, "a\nb\n")
-        self.other = self.commit(ANOTHER_FILE, "x\n")
-        self.fix = self.commit(A_FILE, "a\nb\nc\n")
-        self.plan = self.repo.parent / f"{self.repo.name}.plan"
-        self.addCleanup(self.plan.unlink, missing_ok=True)
-
-    def git(self, *args):
-        done = subprocess.run(
-            ["git", *args], cwd=self.repo, check=True, capture_output=True, text=True
-        )
-        return done.stdout.strip()
-
-    def commit(self, name, text):
-        (self.repo / name).write_text(text, encoding="utf-8")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "change")
-        return self.git("rev-parse", "HEAD")
+        top, (self.base, self.first, self.other, self.fix) = FOUR_COMMITS.copy_for(self)
+        self.repo = Repo(top / "repo")
+        self.plan = top / "plan"
 
     def rehearse(self, *groups):
         """Build one commit a group on a detached HEAD at the base, and return its tip."""
-        self.git("checkout", "-q", "--detach", self.base)
+        self.repo.git("checkout", "-q", "--detach", self.base)
         for group in groups:
-            self.git("cherry-pick", "--no-commit", *group)
-            self.git("commit", "-qm", "group")
-        tip = self.git("rev-parse", "HEAD")
-        self.git("checkout", "-q", "main")
+            self.repo.git("cherry-pick", "--no-commit", *group)
+            self.repo.git("commit", "-qm", "group")
+        tip = self.repo.git("rev-parse", "HEAD")
+        self.repo.git("checkout", "-q", "main")
         self.plan.write_text(
             "".join(" ".join(group) + "\n" for group in groups), encoding="utf-8"
         )
@@ -74,7 +50,7 @@ class ARehearsedRegroup(unittest.TestCase):
                 str(ENTRY),
                 *(v for pair in values.items() for v in pair),
             ],
-            cwd=self.repo,
+            cwd=self.repo.path,
             capture_output=True,
             text=True,
             check=False,
@@ -139,11 +115,12 @@ class ARehearsedRegroup(unittest.TestCase):
         self.assertIn("no line of commits from the base", done.stderr)
 
     def test_a_range_with_a_merge_fails(self):
-        self.git("checkout", "-q", "-b", "side", self.base)
-        self.commit("side.txt", "s\n")
-        self.git("checkout", "-q", "main")
-        self.git("merge", "-q", "--no-ff", "-m", "merge", "side")
-        merged = self.git("rev-parse", "HEAD")
+        self.repo.git("checkout", "-q", "-b", "side", self.base)
+        self.repo.write("side.txt", "s\n")
+        self.repo.commit()
+        self.repo.git("checkout", "-q", "main")
+        self.repo.git("merge", "-q", "--no-ff", "-m", "merge", "side")
+        merged = self.repo.git("rev-parse", "HEAD")
         self.plan.write_text(f"{self.first}\n", encoding="utf-8")
         done = self.check(merged, **{"--folded": merged})
         self.assertEqual(done.returncode, 1)
@@ -169,15 +146,21 @@ class ARehearsedRegroup(unittest.TestCase):
 
     def test_a_plan_that_is_a_folder_fails(self):
         rehearsed = self.rehearse([self.first, self.fix], [self.other])
-        done = self.check(rehearsed, **{"--plan": str(self.repo)})
+        done = self.check(rehearsed, **{"--plan": str(self.repo.path)})
         self.assertEqual(done.returncode, 1)
         self.assertIn("no regular file", done.stderr)
 
     def test_the_check_changes_nothing(self):
         rehearsed = self.rehearse([self.first, self.fix], [self.other])
-        before = (self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"))
+        before = (
+            self.repo.git("rev-parse", "HEAD"),
+            self.repo.git("status", "--porcelain"),
+        )
         self.check(rehearsed)
-        after = (self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"))
+        after = (
+            self.repo.git("rev-parse", "HEAD"),
+            self.repo.git("status", "--porcelain"),
+        )
         self.assertEqual(before, after)
 
 
