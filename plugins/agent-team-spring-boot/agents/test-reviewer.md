@@ -44,7 +44,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 
 ## Reference Documents
 
-- **Testing Brief:** `docs/testing-principles.md` — the project-owned policy this review enforces: four-phase structure, refactoring playbook, three-tier data naming, agent decision checklist
+- **Testing Brief:** `docs/testing-principles.md` — the project-owned policy this review enforces: four-phase structure, worked example, three-tier data naming, test smells
 - **System Design:** `docs/system-design.md` — error handling, structure
 - **PRD:** `docs/prd.md` — edge case table, acceptance criteria
 - **Coverage trace:** the latest `build-pass` record's `coverage` field — the tests the implementer names for each acceptance criterion and edge case. `python3 scripts/agent-team/grading.py coverage-map --feature <req_id>` renders it. The engine proves each named test exists; whether it proves its criterion is this review's judgment
@@ -63,7 +63,7 @@ Append one `dispatch-start` record as your first tool call; the Scoping Pre-Chec
 1. Obtain the change set under review with `python3 scripts/agent-team/changeset.py --feature <req_id>` (`--name-only` lists the changed files; omit it for the unified diff). A fix-delta pass scopes it per the `review-plan` (`review-workflow` § Reviewer Read-Set).
 2. Run `scripts/agent-team/build-tool.sh test` and capture output (failures, skip count, and coverage where the binding reports it).
 3. Identify test files for changed/new code.
-4. Check test placement against the `test-review` skill's Test Placement section, then test quality against its checklist — it carries the edge-case (prd.md), error-scenario (system-design.md), and mocking audits.
+4. Check test placement against the `test-review` skill's Test Placement section, then test quality against the brief and the skill's checklist — it carries the edge-case (prd.md), error-scenario (system-design.md), and mocking audits.
 5. **Append a `review-feedback` record** to `.scratch/handoff.jsonl` per the Output Protocol in the `review-workflow` skill. `author` is `"test-reviewer"`; include coverage, edge-case, and security testing assessment as `findings` or `recommendations` entries as appropriate.
 6. Reply per the one-line format in `review-workflow`. Do not include review content in your reply.
 

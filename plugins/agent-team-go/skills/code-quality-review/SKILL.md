@@ -90,7 +90,7 @@ The free tier is the default on every path: where the better form costs nothing 
 - [ ] Package comments immediately above package clause (no blank line)
 - [ ] Doc comment sentences capitalized and punctuated; fragments need not be
 - [ ] Target 80 characters for comment line length
-- [ ] Comments explain WHY; a comment a better name would make redundant is a rename; no requirement ids or edge-case numbers in code comments, the covering test carries the citation (`legible-cold`). `python3 scripts/agent-team/grading.py conventions-map` lists every added comment block
+- [ ] Comments explain WHY; a comment a better name would make redundant is a rename; no requirement ids or edge-case numbers in comments, the coverage trace carries the link (`legible-cold`). `python3 scripts/agent-team/grading.py conventions-map` lists every added comment block
 - [ ] Runnable examples in test files, not production source
 - [ ] Document error-prone or non-obvious fields; skip obvious ones
 - [ ] Document when operations are NOT safe for concurrent use
@@ -132,7 +132,7 @@ The free tier is the default on every path: where the better form costs nothing 
 The brief's Pattern Catalog row "Construction and update" binds as written; a project that adapts the row is reviewed against its own text.
 - [ ] A type with invariants hides its fields and has one constructor function, `NewOrder(customer, lines) (Order, error)`, taking every mandatory parameter; the error return is the invariant check
 - [ ] A value type without invariants exposes its fields and is built with a keyed composite literal; positional literals are a finding
-- [ ] Optional attributes are `With` methods on a value receiver returning a copy, the `context.WithTimeout` / `req.WithContext` shape, routed through the constructor where one exists
+- [ ] Attributes the domain lets vary are `With` methods on a value receiver returning a copy, the `context.WithTimeout` / `req.WithContext` shape, routed through the constructor where one exists
 - [ ] Functional options (`NewServer(addr, WithTimeout(t))`) are an infrastructure-component idiom; a domain type follows the brief's § Test Data Construction: one entry point and `With` copies
 - [ ] A change a rule governs is a named method, never a `With`
 

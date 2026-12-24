@@ -137,3 +137,6 @@ scripts/tests/test_review_baseline.py
 
 # retired after v0.6.0 (ship renamed ship-it: Claude Code holds the name ship)
 .claude/skills/ship/SKILL.md
+
+# retired after v0.7.3 (the module strategy suites are merged into the core suite)
+scripts/agent-team/tests/grading/test_features_layout.py

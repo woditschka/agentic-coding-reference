@@ -105,7 +105,6 @@ from .ledger import (
     recorded_halts as recorded_halts,
     refactor_owner as refactor_owner,
     refactor_siblings as refactor_siblings,
-    refactor_waits as refactor_waits,
     silent_starts as silent_starts,
     superseded_design_block as superseded_design_block,
     truncation_run as truncation_run,
@@ -220,6 +219,11 @@ from .schema import (
 from .scope_lock import (
     OverrideSources as OverrideSources,
     scope_lock_errors as scope_lock_errors,
+)
+from .slice_start import (
+    Head as Head,
+    slice_opening as slice_opening,
+    starting_commits as starting_commits,
 )
 from .text import (
     GIST_LIMIT as GIST_LIMIT,

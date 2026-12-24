@@ -152,7 +152,7 @@ LEGACY_RULES_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
 
 # The distribution channels a project may declare in scripts/layout.toml
 # [harness].channel. The consumer-side copy lives in the doctor manifest
-# (core/scripts/agent-team/doctor-expectations.toml channel_values); test_verify_harness
+# (core/scripts/agent-team/doctor-expectations.toml channel_values); test_sync_checks
 # gates the pair.
 CHANNELS = ("copy", "manifest", "marketplace")
 # A tree that serves fewer channels says which in this file, one per line. The
