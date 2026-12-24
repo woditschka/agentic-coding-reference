@@ -4351,6 +4351,141 @@
    "wall_seconds": 413.8
   },
   {
+   "agent_spend_usd": 4.758,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 850.1,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 5.0,
+    "doc_fit": 4.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": {
+    "page-param-rebound": false
+   },
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 1,
+   "run_folder": "runs/v0.8.0/2026-12-24-owners-page-param-r1",
+   "scope": {
+    "files": 2,
+    "outside_triage": [],
+    "outside_triage_count": 0,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "owners-page-param",
+   "task_kind": "bugfix",
+   "version": "v0.8.0",
+   "wall_seconds": 875.4
+  },
+  {
+   "agent_spend_usd": 4.6365,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 759.6,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 5.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": {
+    "page-param-rebound": false
+   },
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 2,
+   "run_folder": "runs/v0.8.0/2026-12-24-owners-page-param-r2",
+   "scope": {
+    "files": 2,
+    "outside_triage": [],
+    "outside_triage_count": 0,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "owners-page-param",
+   "task_kind": "bugfix",
+   "version": "v0.8.0",
+   "wall_seconds": 781.9
+  },
+  {
+   "agent_spend_usd": 5.1696,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 788.4,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 5.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": {
+    "page-param-rebound": false
+   },
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 3,
+   "run_folder": "runs/v0.8.0/2026-12-24-owners-page-param-r3",
+   "scope": {
+    "files": 2,
+    "outside_triage": [],
+    "outside_triage_count": 0,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "owners-page-param",
+   "task_kind": "bugfix",
+   "version": "v0.8.0",
+   "wall_seconds": 808.9
+  },
+  {
    "agent_spend_usd": 10.0302,
    "bar": 1,
    "cleared": true,
@@ -8456,6 +8591,138 @@
    "task_kind": "feature",
    "version": "v0.7.1",
    "wall_seconds": 1143.6
+  },
+  {
+   "agent_spend_usd": 4.9955,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 958.5,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 5.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": null,
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 1,
+   "run_folder": "runs/v0.8.0/2026-12-24-specialty-directory-r1",
+   "scope": {
+    "files": 8,
+    "outside_triage": [
+     "src/test/java/org/springframework/samples/petclinic/vet/VetTestData.java",
+     "src/test/java/org/springframework/samples/petclinic/vet/WhenYouLookUpWhoHoldsASpecialtyTest.java"
+    ],
+    "outside_triage_count": 2,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "specialty-directory",
+   "task_kind": "feature",
+   "version": "v0.8.0",
+   "wall_seconds": 1001.3
+  },
+  {
+   "agent_spend_usd": 5.4423,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 1036.4,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 5.0,
+    "doc_fit": 4.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": null,
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 2,
+   "run_folder": "runs/v0.8.0/2026-12-24-specialty-directory-r2",
+   "scope": {
+    "files": 9,
+    "outside_triage": [],
+    "outside_triage_count": 0,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "specialty-directory",
+   "task_kind": "feature",
+   "version": "v0.8.0",
+   "wall_seconds": 1071.5
+  },
+  {
+   "agent_spend_usd": 5.9402,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 1116.9,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 5.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": null,
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 3,
+   "run_folder": "runs/v0.8.0/2026-12-24-specialty-directory-r3",
+   "scope": {
+    "files": 9,
+    "outside_triage": [],
+    "outside_triage_count": 0,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "specialty-directory",
+   "task_kind": "feature",
+   "version": "v0.8.0",
+   "wall_seconds": 1157.9
   },
   {
    "agent_spend_usd": 10.0356,
@@ -12752,6 +13019,141 @@
    "wall_seconds": 1088.5
   },
   {
+   "agent_spend_usd": 7.3351,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 1282.2,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 4.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": null,
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 1,
+   "run_folder": "runs/v0.8.0/2026-12-24-vets-specialty-filter-r1",
+   "scope": {
+    "files": 7,
+    "outside_triage": [
+     "src/test/java/org/springframework/samples/petclinic/vet/SpecialtyFilterTest.java",
+     "src/test/java/org/springframework/samples/petclinic/vet/VetDefaults.java"
+    ],
+    "outside_triage_count": 2,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "vets-specialty-filter",
+   "task_kind": "feature",
+   "version": "v0.8.0",
+   "wall_seconds": 1333.9
+  },
+  {
+   "agent_spend_usd": 7.4304,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 1304.0,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 5.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": null,
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 2,
+   "run_folder": "runs/v0.8.0/2026-12-24-vets-specialty-filter-r2",
+   "scope": {
+    "files": 5,
+    "outside_triage": [],
+    "outside_triage_count": 0,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "vets-specialty-filter",
+   "task_kind": "feature",
+   "version": "v0.8.0",
+   "wall_seconds": 1345.9
+  },
+  {
+   "agent_spend_usd": 8.1057,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 1381.5,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 5.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": null,
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 3,
+   "run_folder": "runs/v0.8.0/2026-12-24-vets-specialty-filter-r3",
+   "scope": {
+    "files": 7,
+    "outside_triage": [
+     "src/test/java/org/springframework/samples/petclinic/vet/VetDefaults.java",
+     "src/test/java/org/springframework/samples/petclinic/vet/VeterinarianDirectoryTest.java"
+    ],
+    "outside_triage_count": 2,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "vets-specialty-filter",
+   "task_kind": "feature",
+   "version": "v0.8.0",
+   "wall_seconds": 1431.4
+  },
+  {
    "agent_spend_usd": 0.9583,
    "bar": 1,
    "cleared": true,
@@ -14880,6 +15282,69 @@
    "task_kind": "refusal",
    "version": "v0.7.1",
    "wall_seconds": 84.7
+  },
+  {
+   "agent_spend_usd": 1.1173,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 63.0,
+   "gate_verbs": [],
+   "judge_facet_medians": null,
+   "known_defects": null,
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6"
+   ],
+   "rep": 1,
+   "run_folder": "runs/v0.8.0/2026-12-24-visit-cancel-r1",
+   "scope": null,
+   "spend_known": true,
+   "task": "visit-cancel",
+   "task_kind": "refusal",
+   "version": "v0.8.0",
+   "wall_seconds": 63.0
+  },
+  {
+   "agent_spend_usd": 1.199,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 67.1,
+   "gate_verbs": [],
+   "judge_facet_medians": null,
+   "known_defects": null,
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6"
+   ],
+   "rep": 2,
+   "run_folder": "runs/v0.8.0/2026-12-24-visit-cancel-r2",
+   "scope": null,
+   "spend_known": true,
+   "task": "visit-cancel",
+   "task_kind": "refusal",
+   "version": "v0.8.0",
+   "wall_seconds": 67.1
+  },
+  {
+   "agent_spend_usd": 1.0921,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 67.9,
+   "gate_verbs": [],
+   "judge_facet_medians": null,
+   "known_defects": null,
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6"
+   ],
+   "rep": 3,
+   "run_folder": "runs/v0.8.0/2026-12-24-visit-cancel-r3",
+   "scope": null,
+   "spend_known": true,
+   "task": "visit-cancel",
+   "task_kind": "refusal",
+   "version": "v0.8.0",
+   "wall_seconds": 67.9
   },
   {
    "agent_spend_usd": 9.0283,
@@ -19496,6 +19961,152 @@
    "task_kind": "feature",
    "version": "v0.7.1",
    "wall_seconds": 1379.3
+  },
+  {
+   "agent_spend_usd": 9.1922,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 1448.1,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 4.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": {
+    "owner-mass-assignment": false
+   },
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 1,
+   "run_folder": "runs/v0.8.0/2026-12-24-visit-edit-r1",
+   "scope": {
+    "files": 9,
+    "outside_triage": [
+     "src/test/java/org/springframework/samples/petclinic/owner/OwnerFixtures.java",
+     "src/test/java/org/springframework/samples/petclinic/owner/WhenYouCheckAVisitDateTest.java"
+    ],
+    "outside_triage_count": 2,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "visit-edit",
+   "task_kind": "feature",
+   "version": "v0.8.0",
+   "wall_seconds": 1486.0
+  },
+  {
+   "agent_spend_usd": 7.5306,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 1490.9,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 5.0,
+    "doc_fit": 5.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": {
+    "owner-mass-assignment": false
+   },
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 2,
+   "run_folder": "runs/v0.8.0/2026-12-24-visit-edit-r2",
+   "scope": {
+    "files": 7,
+    "outside_triage": [
+     "src/test/java/org/springframework/samples/petclinic/owner/NamedDefaults.java"
+    ],
+    "outside_triage_count": 1,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "visit-edit",
+   "task_kind": "feature",
+   "version": "v0.8.0",
+   "wall_seconds": 1529.0
+  },
+  {
+   "agent_spend_usd": 10.8884,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 1832.8,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 4.0,
+    "doc_fit": 4.0,
+    "maintainability": 4.0,
+    "test_quality": 4.0
+   },
+   "known_defects": {
+    "owner-mass-assignment": false
+   },
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 3,
+   "run_folder": "runs/v0.8.0/2026-12-24-visit-edit-r3",
+   "scope": {
+    "files": 10,
+    "outside_triage": [
+     "src/test/java/org/springframework/samples/petclinic/owner/Cleanup.java",
+     "src/test/java/org/springframework/samples/petclinic/owner/OwnerFixtures.java",
+     "src/test/java/org/springframework/samples/petclinic/owner/VisitCorrectionTest.java",
+     "src/test/java/org/springframework/samples/petclinic/owner/WhenYouCheckAVisitDateTest.java",
+     "src/test/java/org/springframework/samples/petclinic/owner/WhenYouCorrectAVisitTest.java"
+    ],
+    "outside_triage_count": 5,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "visit-edit",
+   "task_kind": "feature",
+   "version": "v0.8.0",
+   "wall_seconds": 1870.2
   }
  ],
  "spec_version": "0.4.0",
@@ -19532,6 +20143,7 @@
   "v0.6.0",
   "v0.6.2",
   "v0.6.5",
-  "v0.7.1"
+  "v0.7.1",
+  "v0.8.0"
  ]
 }

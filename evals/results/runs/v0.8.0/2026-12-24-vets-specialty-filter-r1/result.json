@@ -1,0 +1,102 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 1131537,
+      "cache_read": 7929912,
+      "cc1": 78401,
+      "cc5": 1053136,
+      "cost": 7.883899599999996,
+      "hit_pct": 88,
+      "input": 248,
+      "output": 116644,
+      "savings_pct": 79,
+      "total_input": 9061697
+    },
+    "duration_ms": 262904,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 11,
+    "subtype": "success",
+    "total_cost_usd": 7.883899599999996
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 33,
+    "files_changed": 13,
+    "insertions": 566,
+    "src_files_changed": 7
+  },
+  "finished": "2026-12-24T12:47:31+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 34,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5211,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The matching rule sits on `Vet.holdsSpecialty`, is framework-free, and is shared by both surfaces; an ADR justifies departing from database paging. `VetController` still repeats the `specialtyFilter == null` branch in both paths and hand-cuts pages with `PageImpl`. Tests are behavior-named and use a hand-written `InMemoryVetRepository`, shared `VetDefaults`, and a decision table in `VetTests`. However, the padded-space and empty-result web tests partly repeat unit cases, and bare literals remain (`aVetHolding(\"radiology\", \"dentistry\")`, `specialty=SURGERY`). Names are clear, but the template's `linkedSpecialty` null-to-empty-list trick is subtle enough to need its comment. Documentation is thorough: NG-9 narrowed with an ADR, REQ-VET-003/004 minted, REQ-VET-002 kept withdrawn, and the known-defect row, contracts, threat table and glossary updated. No stale claim is visible.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Matching sits on `Vet.holdsSpecialty`, while `VetController` only binds, normalizes blanks and pages; the departure from database paging has its own ADR. Tests are behavior-named, use a hand-written `InMemoryVetRepository` and shared `VetDefaults`, and check decoded page links. Minor test flaws: padded-name web tests repeat a case already in the `VetTests` table, `VetTests` uses bare specialty literals, and `PageLink.fromQuery` indexes arrays. Maintainability loses a point for the null-sentinel filter branched separately in `findPaginated` and `showResourcesVetList`, and for the non-obvious `linkedSpecialty` empty-list trick, which needs an explanatory comment. Docs are thorough: NG-9 narrowed with an ADR, REQ-VET-003/004 minted, REQ-VET-002 kept withdrawn, the stale defect row removed, and contracts, threat table, glossary and open questions updated.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Matching lives on the entity (`Vet.holdsSpecialty`), blank normalization stays in the controller as binding, and an ADR records the departure from database paging. However, `VetController` now hand-rolls in-memory paging, and the `specialtyFilter == null` branch appears in both `findPaginated` and `showResourcesVetList`. Tests are behavior-named, use a hand-written `InMemoryVetRepository` and shared `VetDefaults`, and cover links, blanks and paging. Minor flaws: padded-space cases already in `VetTests` are repeated on both web surfaces, and bare literals remain in `VetTests` and the integration URL. The template's `linkedSpecialty` empty-list trick is subtle and needs its comment. The PRD, NG-9, REQ-VET-003/004, contracts, known defects, threat table and glossary all move together, with open questions recorded; no stale claim is visible.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-24-vets-specialty-filter-r1",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1333.9
+}

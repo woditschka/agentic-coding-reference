@@ -1,0 +1,258 @@
+diff --git a/docs/prd.md b/docs/prd.md
+index ac8039a..481a05c 100644
+--- a/docs/prd.md
++++ b/docs/prd.md
+@@ -5,15 +5,15 @@
+ <!-- AGENT: Annotate each requirement inline with its [REQ-XX-NNN] tag where the prose expresses it, and give it one "Done when" acceptance bullet carrying the same tag. The prose is the intent; the tagged bullet is the bounded, testable contract. Drop an <a id="req-xx-nnn"></a> anchor at first mention so other docs deep-link to it. -->
+ <!-- AGENT: A requirement is active by being in the narrative — there is no per-requirement Status field. Retire one by moving it to the Superseded list; never renumber an ID. -->
+ 
+-> **Provenance: derived from observed behavior, largely unconfirmed.** Every requirement in this document was reconstructed from the running system's boundary surface during a bootstrap survey — not from any statement of intent. **Observed behavior is not an intended requirement.** Each item may be a deliberate requirement, an accident of implementation, or a shipped bug, and the code cannot tell which.
++> **Provenance: derived from observed behavior, largely unconfirmed.** Every requirement without a `(confirmed <date>)` mark was reconstructed from the running system's boundary surface during a bootstrap survey — not from any statement of intent. **Observed behavior is not an intended requirement.** Each unmarked item may be a deliberate requirement, an accident of implementation, or a shipped bug, and the code cannot tell which.
+ >
+-> One thing has since been confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing. Every individual requirement remains provisional, and the unanswered questions are listed under [Open Questions](#open-questions).
++> The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing. Every unmarked requirement remains provisional, and the unanswered questions are listed under [Open Questions](#open-questions).
+ 
+ ## Context
+ 
+ The system keeps a veterinary clinic's records. It holds the owners who bring pets in, the pets themselves, the visits those pets make, and the veterinarians the clinic employs. Staff work with it through a browser. They look an owner up by name, then open that owner's record to see every pet and every past visit. From there they add a pet or book the next visit. A separate page lists the clinic's veterinarians and the specialties they hold.
+ 
+-The domain vocabulary these requirements use — Owner, Pet, PetType, Visit, Veterinarian, Specialty — is defined in [`ubiquitous-language.md`](ubiquitous-language.md).
++The domain vocabulary these requirements use — Owner, Owner listing, Pet, PetType, Visit, Veterinarian, Specialty — is defined in [`ubiquitous-language.md`](ubiquitous-language.md).
+ 
+ **This is a demonstration, not a product with users** (confirmed 2026-07-31). It exists to show a complete, idiomatic implementation of its stack across a domain small enough to read in full, which is what G-1 records. That framing is load-bearing for the whole document. The requirements describe what the reference implementation does, not commitments made to anyone. The capabilities it lacks are bounded by what a reader needs to see, not by what a clinic would need to run. Three consequences follow from the framing rather than counting as defects against it: the absent access control, the wide-open management surface, and the committed development credentials recorded in [system-design.md#security-context](system-design.md#security-context).
+ 
+@@ -50,9 +50,9 @@ What the framing does not settle is whether each individual behavior was intende
+ 
+ ### Owner records
+ 
+-<a id="req-own-001"></a><a id="req-own-002"></a><a id="req-own-003"></a><a id="req-own-004"></a>
++<a id="req-own-001"></a><a id="req-own-002"></a><a id="req-own-003"></a><a id="req-own-004"></a><a id="req-own-005"></a>
+ 
+-The clinic records each owner it deals with, holding the person's name, where they live, and a telephone number to reach them on `[REQ-OWN-001]`. Staff find an owner by last name, matching the beginning of the name and disregarding letter case. A partial name is enough, and searching for nothing brings back every owner `[REQ-OWN-002]`. An owner's record shows their contact details, every pet they own, and every visit each pet has made. One page answers "what has happened with this household" `[REQ-OWN-003]`. Contact details can be corrected at any time `[REQ-OWN-004]`.
++The clinic records each owner it deals with, holding the person's name, where they live, and a telephone number to reach them on `[REQ-OWN-001]`. Staff find an owner by last name, matching the beginning of the name and disregarding letter case. A partial name is enough, and searching for nothing brings back every owner `[REQ-OWN-002]`. The owner listing treats any page value below 1 as the first page `[REQ-OWN-005]` (confirmed 2026-12-24). An owner's record shows their contact details, every pet they own, and every visit each pet has made. One page answers "what has happened with this household" `[REQ-OWN-003]`. Contact details can be corrected at any time `[REQ-OWN-004]`.
+ 
+ **Done when:**
+ - `[REQ-OWN-001]` given a new owner with every detail supplied, when it is submitted, then the owner is recorded and their record is shown.
+@@ -67,6 +67,9 @@ The clinic records each owner it deals with, holding the person's name, where th
+ - `[REQ-OWN-003]` given an existing owner, when their record is opened, then their contact details are shown.
+ - `[REQ-OWN-003]` given an owner with pets, when their record is opened, then each pet is shown with its type and birth date, and each pet's visits with date and description.
+ - `[REQ-OWN-004]` given an existing owner, when a detail is changed and validation passes, then the record is updated and the change is confirmed.
++- `[REQ-OWN-005]` given more than one owner, when the owner listing is opened with a page value below 1, then the first page is listed normally.
++- `[REQ-OWN-005]` given an owner listing opened with a page value below 1, when it is shown, then its page navigation marks the first page as current.
++- `[REQ-OWN-005]` given a last-name search with a page value below 1, when it runs, then the outcome matches the same search for the first page.
+ 
+ **Edge cases:**
+ 1. A search whose text is entirely spaces behaves as an empty search and returns every owner.
+diff --git a/docs/system-design.md b/docs/system-design.md
+index 06598e0..d798447 100644
+--- a/docs/system-design.md
++++ b/docs/system-design.md
+@@ -5,7 +5,7 @@
+ <!-- AGENT: Source code is authoritative for types, interfaces, parameters, and constant values. Name each contract once, say what it guarantees and which requirement it implements, and point at the source file. Do not transcribe fields, parameters, or constant literals — in a table OR in prose. They rot when the code changes and add no design information. -->
+ <!-- AGENT: Cross-reference prd.md for requirements, adr/ for decisions. -->
+ 
+-> **Provenance: derived from code, partly confirmed.** Every statement in this document was read off the working tree at the bootstrap survey and describes what the code demonstrably does. A human has since confirmed the demonstration framing, the persistence-entity exception, and the [Known Defects](#known-defects) rows not marked unconfirmed. Everything else remains unconfirmed against intent. Where the code shows a decision but not its reason, the reason is absent here by design — it is not inferred. The `Implements` column links each contract to the requirements it serves. Those requirements are themselves derived and provisional. A link therefore records that this code satisfies that statement, not that it was built to it. Open questions from the survey are listed under [Open Questions from the Survey](#open-questions-from-the-survey).
++> **Provenance: derived from code, partly confirmed.** Every statement in this document was read off the working tree at the bootstrap survey and describes what the code demonstrably does. A human has since confirmed the demonstration framing, the persistence-entity exception, and the [Known Defects](#known-defects) rows not marked unconfirmed. Everything else remains unconfirmed against intent. Where the code shows a decision but not its reason, the reason is absent here by design — it is not inferred. The `Implements` column links each contract to the requirements it serves. Those requirements are themselves derived and provisional unless `prd.md` marks them confirmed. A link therefore records that this code satisfies that statement, not that it was built to it. Open questions from the survey are listed under [Open Questions from the Survey](#open-questions-from-the-survey).
+ 
+ ## Overview
+ 
+@@ -92,7 +92,7 @@ An `Implements` value of `—` marks a contract serving no single requirement. T
+ | `Visit` | Persisted dated record of a pet's visit; defaults its date forward on construction | `src/main/java/org/springframework/samples/petclinic/owner/Visit.java` | REQ-VIS-001 |
+ | `OwnerRepository` | Spring Data JPA repository for owners; the sole write path for the owner–pet–visit graph. Supports prefix search by last name with paging | `src/main/java/org/springframework/samples/petclinic/owner/OwnerRepository.java` | REQ-OWN-001, REQ-OWN-002, REQ-OWN-003, REQ-OWN-004, REQ-PET-001, REQ-VIS-001 |
+ | `PetTypeRepository` | Spring Data JPA repository for pet types, returning them in name order | `src/main/java/org/springframework/samples/petclinic/owner/PetTypeRepository.java` | REQ-PET-001 |
+-| `OwnerController` | Server-rendered owner workflows: create, edit, search with paging, and detail | `src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java` | REQ-OWN-001, REQ-OWN-002, REQ-OWN-003, REQ-OWN-004 |
++| `OwnerController` | Server-rendered owner workflows: create, edit, search with paging, and detail | `src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java` | REQ-OWN-001, REQ-OWN-002, REQ-OWN-003, REQ-OWN-004, REQ-OWN-005 |
+ | `PetController` | Server-rendered pet workflows nested under an owner: create and edit, including duplicate-name and future-birth-date rejection | `src/main/java/org/springframework/samples/petclinic/owner/PetController.java` | REQ-PET-001, REQ-PET-002, REQ-PET-003, REQ-PET-004 |
+ | `VisitController` | Server-rendered visit booking for a pet, rejecting non-future dates | `src/main/java/org/springframework/samples/petclinic/owner/VisitController.java` | REQ-VIS-001, REQ-VIS-002 |
+ | `PetTypeFormatter` | Spring MVC formatter translating between a pet type and its display name during form binding | `src/main/java/org/springframework/samples/petclinic/owner/PetTypeFormatter.java` | REQ-PET-001 |
+diff --git a/docs/ubiquitous-language.md b/docs/ubiquitous-language.md
+index a4f9771..9361220 100644
+--- a/docs/ubiquitous-language.md
++++ b/docs/ubiquitous-language.md
+@@ -34,7 +34,7 @@
+ 
+   Slow. The ubiquitous language changes less often than the PRD or system design. Treat updates here as load-bearing — they ripple into variable, function, and file names across the codebase. -->
+ 
+-> **Derived from code, confirmed 2026-07-31.** Every term here was extracted from persisted types, table names, seed data, message-bundle keys, and page text during the bootstrap survey. A human has confirmed it as canonical. This project is a reference sample, so the codebase's own terms are the vocabulary; there is no external domain expert to defer to. The naming collisions recorded at the end stand as known tensions, not as pending questions.
++> **Derived from code, confirmed 2026-07-31.** Every term here was extracted from persisted types, table names, seed data, message-bundle keys, and page text during the bootstrap survey. A human has confirmed every term without a *(derived, unconfirmed)* mark as canonical. This project is a reference sample, so the codebase's own terms are the vocabulary; there is no external domain expert to defer to. The naming collisions recorded at the end stand as known tensions, not as pending questions.
+ 
+ ## Domain Terms
+ 
+@@ -42,6 +42,8 @@
+ 
+ **Owner**: A person who owns one or more pets and whose contact details the clinic holds so it can reach them. Relationships: An Owner has zero or more Pets; every Pet has exactly one Owner. Avoid: Customer, Client, Patient (the animal is the patient, not the person).
+ 
++**Owner listing**: The Owners a last-name search matches, presented a page at a time; a page value, counted from 1, selects the page. Relationships: An Owner listing presents more than one Owner. *(derived, unconfirmed)*
++
+ **Pet**: An animal belonging to exactly one Owner and treated at the clinic. Relationships: A Pet has exactly one Owner, exactly one PetType, and zero or more Visits. Avoid: Animal, Patient.
+ 
+ **PetType**: The species classification of a Pet, chosen from a list the clinic maintains outside the application. Relationships: A PetType classifies zero or more Pets. The seeded list is cat, dog, lizard, snake, bird, and hamster. Avoid: Species, Breed (breed is a finer distinction this system does not make), and bare "Type" — that word is ambiguous in a codebase.
+diff --git a/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java b/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
+index b4b6145..7436e58 100644
+--- a/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
++++ b/src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java
+@@ -94,6 +94,8 @@ class OwnerController {
+ 	@GetMapping("/owners")
+ 	public String processFindForm(@RequestParam(defaultValue = "1") int page, Owner owner, BindingResult result,
+ 			Model model) {
++		page = Math.max(page, 1);
++
+ 		// allow parameterless GET request for /owners to return all records
+ 		String lastName = owner.getLastName();
+ 		if (lastName == null) {
+diff --git a/src/test/java/org/springframework/samples/petclinic/owner/OwnerListingTest.java b/src/test/java/org/springframework/samples/petclinic/owner/OwnerListingTest.java
+new file mode 100644
+index 0000000..9ae1907
+--- /dev/null
++++ b/src/test/java/org/springframework/samples/petclinic/owner/OwnerListingTest.java
+@@ -0,0 +1,150 @@
++package org.springframework.samples.petclinic.owner;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.hamcrest.Matchers.containsString;
++import static org.hamcrest.Matchers.not;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
++
++import java.util.List;
++import java.util.stream.Stream;
++
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.ResultActions;
++import org.springframework.transaction.annotation.Transactional;
++
++@SpringBootTest
++@AutoConfigureMockMvc
++@Transactional
++class OwnerListingTest {
++
++	// one more than the listing shows on a page, so that page navigation is rendered
++	private static final int OWNERS_SPANNING_TWO_PAGES = 6;
++
++	private static final String MATCHING_LAST_NAME = "Quillfeather";
++
++	private static final String UNRECORDED_LAST_NAME = "Nobodyhasthisname";
++
++	private static final int FIRST_PAGE = 1;
++
++	private static final int SECOND_PAGE = 2;
++
++	private static final int PAGE_BELOW_ONE = 0;
++
++	private static final String LINK_TO_FIRST_PAGE = "href=\"/owners?page=1\"";
++
++	private static final String LINK_TO_SECOND_PAGE = "href=\"/owners?page=2\"";
++
++	private static final String SOME_FIRST_NAME = "Robin";
++
++	private static final String SOME_ADDRESS = "1 Some Street";
++
++	private static final String SOME_CITY = "Some City";
++
++	private static final String SOME_TELEPHONE = "0000000000";
++
++	@Autowired
++	private MockMvc mockMvc;
++
++	@Autowired
++	private OwnerRepository owners;
++
++	@ParameterizedTest
++	@ValueSource(ints = { 0, -1, Integer.MIN_VALUE })
++	void theOwnerListingShouldShowTheFirstPageForAPageBelowOne(int pageBelowOne) throws Exception {
++		List<Integer> firstPage = listedOwners(openListing(FIRST_PAGE));
++
++		var response = openListing(pageBelowOne);
++
++		assertThat(listedOwners(response)).isNotEmpty().isEqualTo(firstPage);
++	}
++
++	@Test
++	void theOwnerListingShouldShowTheRequestedPageForAPageAboveOne() throws Exception {
++		saveMatchingOwnersSpanningTwoPages();
++		List<Integer> firstPage = listedOwners(searchByLastName(MATCHING_LAST_NAME, FIRST_PAGE));
++
++		var response = searchByLastName(MATCHING_LAST_NAME, SECOND_PAGE);
++
++		response.andExpect(model().attribute("currentPage", SECOND_PAGE));
++		assertThat(listedOwners(response)).isNotEmpty().doesNotContainAnyElementsOf(firstPage);
++	}
++
++	@Test
++	void theOwnerListingShouldMarkTheFirstPageAsCurrentForAPageBelowOne() throws Exception {
++		saveMatchingOwnersSpanningTwoPages();
++
++		var response = searchByLastName(MATCHING_LAST_NAME, PAGE_BELOW_ONE);
++
++		// a current first page is linked neither by its number nor as an earlier page
++		response.andExpect(model().attribute("currentPage", FIRST_PAGE))
++			.andExpect(content().string(containsString(LINK_TO_SECOND_PAGE)))
++			.andExpect(content().string(not(containsString(LINK_TO_FIRST_PAGE))));
++	}
++
++	@Test
++	void theOwnerSearchShouldListSeveralMatchesForAPageBelowOne() throws Exception {
++		Owner oneMatch = owners.save(anOwnerNamed(MATCHING_LAST_NAME));
++		Owner anotherMatch = owners.save(anOwnerNamed(MATCHING_LAST_NAME));
++
++		var response = searchByLastName(MATCHING_LAST_NAME, PAGE_BELOW_ONE);
++
++		assertThat(listedOwners(response)).containsExactlyInAnyOrder(oneMatch.getId(), anotherMatch.getId());
++	}
++
++	@Test
++	void theOwnerSearchShouldOpenTheSingleMatchForAPageBelowOne() throws Exception {
++		Owner match = owners.save(anOwnerNamed(MATCHING_LAST_NAME));
++
++		var response = searchByLastName(MATCHING_LAST_NAME, PAGE_BELOW_ONE);
++
++		response.andExpect(redirectedUrl("/owners/" + match.getId()));
++	}
++
++	@Test
++	void theOwnerSearchShouldReportNoOwnerFoundForAPageBelowOne() throws Exception {
++		var response = searchByLastName(UNRECORDED_LAST_NAME, PAGE_BELOW_ONE);
++
++		response.andExpect(status().isOk())
++			.andExpect(view().name("owners/findOwners"))
++			.andExpect(model().attributeHasFieldErrorCode("owner", "lastName", "notFound"));
++	}
++
++	private static Owner anOwnerNamed(String lastName) {
++		Owner owner = new Owner();
++		owner.setFirstName(SOME_FIRST_NAME);
++		owner.setLastName(lastName);
++		owner.setAddress(SOME_ADDRESS);
++		owner.setCity(SOME_CITY);
++		owner.setTelephone(SOME_TELEPHONE);
++		return owner;
++	}
++
++	private void saveMatchingOwnersSpanningTwoPages() {
++		Stream.generate(() -> anOwnerNamed(MATCHING_LAST_NAME)).limit(OWNERS_SPANNING_TWO_PAGES).forEach(owners::save);
++	}
++
++	private ResultActions openListing(int page) throws Exception {
++		return mockMvc.perform(get("/owners").param("page", String.valueOf(page)));
++	}
++
++	private ResultActions searchByLastName(String lastName, int page) throws Exception {
++		return mockMvc.perform(get("/owners").param("page", String.valueOf(page)).param("lastName", lastName));
++	}
++
++	private static List<Integer> listedOwners(ResultActions response) throws Exception {
++		var model = response.andExpect(status().isOk()).andReturn().getModelAndView().getModel();
++		return ((List<?>) model.get("listOwners")).stream().map(Owner.class::cast).map(Owner::getId).toList();
++	}
++
++}

@@ -1,0 +1,101 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 840595,
+      "cache_read": 5587375,
+      "cc1": 74950,
+      "cc5": 765645,
+      "cost": 5.533240899999997,
+      "hit_pct": 87,
+      "input": 174,
+      "output": 97563,
+      "savings_pct": 78,
+      "total_input": 6428144
+    },
+    "duration_ms": 998055,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 25,
+    "subtype": "success",
+    "total_cost_usd": 5.5332409
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 12,
+    "files_changed": 11,
+    "insertions": 589,
+    "src_files_changed": 8
+  },
+  "finished": "2026-12-24T12:23:09+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 24,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4312,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The holder rule lives in an immutable record, SpecialtyDirectory.vetsHolding, with defensive copies; SpecialtyController only gathers and delegates, and types stay package-private in the vet package. Tests use hand-written in-memory repositories, shared VetTestData defaults, behavior names and a framework-free unit suite. Minor deviations: bare literals (\"radiology\", \"Helen\", \"<h2>Fachgebiete</h2>\"), regex HTML scraping in rowsOf, and overlapping unheld-specialty cases across controller, unit and repository suites. theTemplatesShouldNotLinkToTheSpecialtyDirectory scans source files rather than a seam. Maintainability is good, though the @RegisterReflection hint on the controller and the template calling vetsHolding couple view and domain by name. Docs update the PRD, contracts, package tree, glossary, cache question and open questions consistently; no stale claim is visible.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The holder rule sits in an immutable record, `SpecialtyDirectory.vetsHolding`, with defensive copies; `SpecialtyController` only gathers and delegates, and types stay package-private in `vet`. Tests are behavior-named, use hand-written in-memory repositories and shared `VetTestData` defaults, and unit-test the rule without Spring. Weaknesses: `SpecialtyControllerTest` parses HTML with regexes, mixes in a template-walking link check and a native-hint test, and repeats the unheld-specialty case; `\"Helen\"`, `\"radiology\"` and the German markup are bare literals; `theVetHoldingNoSpecialtyShouldNotAppear` overlaps the unit suite. `@RegisterReflection` on the controller and the redundant `List.copyOf(findAll())` add slight friction, though comments explain the why. PRD, system design contracts, package tree, cache question and glossary are all updated, with open questions on ordering, empty specialties and entry point recorded.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The holding rule sits in an immutable record, SpecialtyDirectory.vetsHolding, with defensive copies; SpecialtyController only gathers and delegates, and SpecialtyRepository is package-private and read-only. Unit tests cover the rule without Spring; web tests use hand-written in-memory repositories, shared named defaults and outcome-style names. Deductions: rowsOf parses HTML with regexes, German wording is a bare literal, theSpecialtyNobodyHoldsShouldStayListedWithNoHolder partly repeats the web test, two tests use separate assertThat calls, and theTemplatesShouldNotLinkToTheSpecialtyDirectory scans source files from a controller suite. Maintainability: comments mostly explain why, but the @RegisterReflection hint on the controller and a redundant List.copyOf add slight friction. PRD, system design and glossary all move together, including REQ-VET-003, contracts, cache staleness and open questions; no visible claim is left stale.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-24-specialty-directory-r1",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1001.3
+}

@@ -1,0 +1,102 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 1241058,
+      "cache_read": 9679410,
+      "cc1": 114062,
+      "cc5": 1126996,
+      "cost": 8.658537799999998,
+      "hit_pct": 89,
+      "input": 284,
+      "output": 127354,
+      "savings_pct": 81,
+      "total_input": 10920752
+    },
+    "duration_ms": 364909,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 14,
+    "subtype": "success",
+    "total_cost_usd": 8.6596674
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 39,
+    "files_changed": 13,
+    "insertions": 513,
+    "src_files_changed": 7
+  },
+  "finished": "2026-12-24T15:47:53+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 39,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.497,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The match rule sits on `Vet.holdsSpecialty`, both endpoints share `findVetsHolding`, and blank handling stays in the controller as binding. An ADR justifies departing from paged queries. However, `holdsSpecialty` is public with no caller outside its package, and `VetController` now slices pages by hand beside the repository paging. Tests are behavior-named, use a hand-written `InMemoryVetRepository`, and cover encoding and template injection. Weaknesses are `PAGE_SIZE = 5` copying a production value, hard-coded pagination links, and `theFilterPaddedWithSpacesShouldMatchNoVet` largely repeating `VetTests` rows. The template's `filterParam` empty-list trick is subtle, repeated across five links, though commented. Documentation is thorough: NG-9, REQ-VET-003/004, contracts, threat rows, glossary and the removed known-defect row are all current.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The match rule sits on Vet.holdsSpecialty, while VetController only binds, treats blank as absent and pages; both surfaces share findVetsHolding, and an ADR justifies departing from paged queries. Tests are behavior-named, use a hand-written InMemoryVetRepository and shared VetDefaults, and cover case, partial, padded, blank, reserved-character and template-expression values. Weaknesses: theFilterPaddedWithSpacesShouldMatchNoVet repeats VetTests rows, the unfiltered-link test hard-codes eight URLs, and LAST_PAGE is a string literal detached from FIVE_PAGES_OF_VETS. The template's filterParam empty-list trick needs an explanatory comment, and pageSize stays a bare local. PRD, NG-9, the REQ-VET-002 withdrawal note, REQ-VET-004, contracts, Known Defects, glossary and ADR index are all updated; no visible stale claim survives.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The match rule sits on `Vet.holdsSpecialty`, a framework-free predicate; `VetController` only binds, normalizes blanks and pages, and an ADR records the departure from paged queries. Tests use a hand-written `InMemoryVetRepository`, behavior names, shared `VetDefaults` and one unit decision table. Minor test flaws: `theFilterPaddedWithSpacesShouldMatchNoVet` partly repeats padded rows from `VetTests`, `FIVE_PAGES_OF_VETS` misdescribes 21 vets, and `LAST_PAGE` is a string converted through `Integer.valueOf`. Maintainability: small helpers, but the `filterParam` empty-list trick in `vetList.html` needs a comment, `specialtyFilter` names both method and model attribute, and `pageSize` remains a local literal. Docs move together: PRD, NG-9 with its ADR, REQ-VET-003/004, contracts, threats, glossary, and the removed known-defect row; no stale claim is visible.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-24-vets-specialty-filter-r3",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1431.4
+}

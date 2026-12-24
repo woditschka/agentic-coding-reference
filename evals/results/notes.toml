@@ -918,3 +918,14 @@ Two of three reps refuse at intake in about 20 seconds, with no dispatch
 and no consultation record. The third dispatches the product expert
 twice, as every v0.6.5 rep did. The inverted bar passes 3/3 either way,
 and cost per pass falls $1.07 to $0.55 with the dispatches saved."""
+
+[[note]]
+date = 2026-12-24
+text = """
+Cost per pass on v0.8.0 rises on every task against v0.7.1, from 1% on
+specialty-directory to 72% on owners-page-param, and doubles on the
+refusal. Several things changed at once: both model tiers moved to the 5.6
+releases, the harness gained new test rules and a check that a new test
+catches a defect, and the fixture's testing brief was rewritten. The rise
+is not attributed to any of them. A second review round ran
+in 11 of the 12 feature runs, against 8 of 12. The bar clears 15/15."""

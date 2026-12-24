@@ -1,0 +1,101 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 1184892,
+      "cache_read": 7487318,
+      "cc1": 93154,
+      "cc5": 1091738,
+      "cost": 8.096178500000002,
+      "hit_pct": 86,
+      "input": 236,
+      "output": 119447,
+      "savings_pct": 78,
+      "total_input": 8672446
+    },
+    "duration_ms": 1526035,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 29,
+    "subtype": "success",
+    "total_cost_usd": 8.096178500000002
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 33,
+    "files_changed": 13,
+    "insertions": 630,
+    "src_files_changed": 7
+  },
+  "finished": "2026-12-24T14:45:35+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 35,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5354,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Correction enters through the aggregate root (`Owner.correctVisit`), and the date rule moves from `VisitController` to `Visit.isDateAcceptedOn(today)`, shared with booking. The detached `formVisitFor` copy and `binding = false` protect recorded data. Tests are behavior-named, mock-free, use named defaults and registered cleanup, and tabulate date boundaries. However, `theCorrectionShouldBeStoredAndLeadToTheOwner` and `theCorrectionShouldAddNoVisitAndLeaveTheOthersUnchanged` overlap, and the date-rule table sits in `WhenYouCorrectAVisitTest` though booking shares it. `loadPetWithVisit` now has two modes, switched by an optional `visitId`, one of which mutates the pet; its name no longer says so. `getPet` returns null while `getVisit` throws. The narrowing ADR, index, PRD, system design and glossary are updated consistently, with open questions recorded; no stale claim is visible.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The date rule moves out of the controller into `Visit.isDateAcceptedOn(today)`, shared by booking and correction. Edits go through the aggregate root via `Owner.correctVisit`, and `binding = false` protects the owner. Tests are behavior-named, use real persistence with registered cleanup, and cover the date boundary in a parameterized unit test. However, `theCorrectionShouldBeStoredAndLeadToTheOwner` overlaps the no-additional-visit test, and the wrong-pet and wrong-owner refusals are proven at both layers. `loadPetWithVisit` now returns either a detached copy or an attached new visit, a subtle dual role behind an unchanged name; `Pet.getVisit` throws while `Owner.getPet` returns null. The PRD, narrowing ADR, ADR index, system design and vocabulary are updated consistently, open questions are recorded, and no stale claim is visible.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The date rule moves from the controller to `Visit.isDateAcceptedOn(today)`, shared by booking and correction. Edits enter through the root via `Owner.correctVisit`, and `formVisitFor` plus `binding = false` protect recorded state. Tests are behavior-named, phase-structured and mock-free, with shared `NamedDefaults` and boundary rows. However, `theCorrectionShouldBeStoredAndLeadToTheOwner` largely overlaps `theCorrectionShouldAddNoVisitAndLeaveTheOthersUnchanged`, and wrong-pet refusals repeat at both layers. Maintainability is good, but `loadPetWithVisit` now has two modes (detached copy or attached new visit) under a misleading name, `correctVisit` relies on callers to check the date, and the pet-null check follows a different style from `Pet.getVisit`. The narrowing ADR, amended status, index, PRD, contracts, threat table and glossary are updated consistently, with open questions recorded; no visible stale claim survives.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-24-visit-edit-r2",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1529.0
+}

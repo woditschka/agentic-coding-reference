@@ -1,0 +1,102 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 1246269,
+      "cache_read": 8180296,
+      "cc1": 99882,
+      "cc5": 1146387,
+      "cost": 7.9430052999999985,
+      "hit_pct": 87,
+      "input": 270,
+      "output": 121908,
+      "savings_pct": 78,
+      "total_input": 9426835
+    },
+    "duration_ms": 1343312,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 32,
+    "subtype": "success",
+    "total_cost_usd": 7.943005300000006
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 35,
+    "files_changed": 10,
+    "insertions": 391,
+    "src_files_changed": 5
+  },
+  "finished": "2026-12-24T14:15:38+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 38,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4775,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Matching lives in VetRepository's derived query, while VetController only normalizes blanks through specialtyFilter, so layering follows the Web controller row. Leaving the filtered query uncached is justified in its Javadoc. Tests use the real repository and MockMvc, are behavior-named, and cover encoding, paging, blank values and distinct counting. Weaknesses: phase-less MockMvc chains, a bare '1' in theSpecialtyQueryShouldCountAVetOnce, seed-data coupling (RADIOLOGY_ID, DOUGLAS_ID), private named defaults and a wildcard matcher import. Maintainability is slightly reduced by the explicit <Collection<Vet>>map witness, an Optional parameter, the long derived method name and the list-valued specialtyFilter workaround, though that is commented. Docs are thorough: ADR, index, narrowed NG-9, REQ-VET-003, superseded entry, contracts, threat table, removed defect row, glossary and a recorded whitespace question.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Matching sits in VetRepository's derived query, while blank normalization stays in VetController's specialtyFilter, as the catalog requires; both routes share findHolding, and the uncached choice is justified. Tests are behavior-named, use real repositories without mocks, and cover reserved-character links, blank values, distinct counts and lists beyond one page. However, PAGE_SIZE copies a production value, RADIOLOGY_ID and DOUGLAS_ID couple to seed ids, and raw JDBC inserts add setup. Maintainability is slightly rough: Optional passed as a parameter, a `<Collection<Vet>>map` type witness, a list-valued specialtyFilter needing an explanatory comment, and link expressions repeated five times. Docs are thorough: NG-9 narrowed with an indexed ADR, REQ-VET-003 minted, the stale defect row removed, contracts, security profile and glossary updated, and the whitespace question recorded.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 5,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Matching lives in VetRepository's derived query, while VetController only normalizes blank input through specialtyFilter, so layering fits the catalog; the uncached choice is justified in Javadoc. Tests use real repositories and MockMvc, cover blank, unheld, partial-name, paging and encoded-link cases, and have outcome-style names. Weaknesses: ClinicServiceTests uses raw JdbcTemplate inserts and the bare specialty names \"dentistry\" and \"surgery\", RADIOLOGY_ID and seed counts couple tests to seed data, and named defaults stay private. Maintainability is slightly reduced by the explicit <Collection<Vet>>map type witness, an Optional passed as a parameter, and the list-valued specialtyFilter model attribute that needs a comment. Docs move thoroughly: NG-9 ADR and index, REQ-VET-003, Superseded entry, contracts, threat table, removed defect row and glossary; no visible stale claim survives.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-24-vets-specialty-filter-r2",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1345.9
+}

@@ -1,0 +1,101 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 1498105,
+      "cache_read": 9249474,
+      "cc1": 91608,
+      "cc5": 1406497,
+      "cost": 9.733190300000002,
+      "hit_pct": 86,
+      "input": 298,
+      "output": 146700,
+      "savings_pct": 78,
+      "total_input": 10747877
+    },
+    "duration_ms": 1483065,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 34,
+    "subtype": "success",
+    "total_cost_usd": 9.733190300000006
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 36,
+    "files_changed": 15,
+    "insertions": 525,
+    "src_files_changed": 9
+  },
+  "finished": "2026-12-24T13:16:31+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 43,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5365,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4,
+      "doc_fit": 5,
+      "maintainability": 4,
+      "test_quality": 4
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v1.md",
+    "samples": [
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The date rule moves onto Visit.hasAcceptableDate(today) and is shared by booking and correction. Owner.correctVisit updates through the aggregate root, and copyForCorrection plus binding=false protect recorded state. Debts: the visit lookup and its exception message are duplicated in VisitController.loadPetWithVisit and Owner.correctVisit, loadPetWithVisit now serves two modes, and the controller still reads ambient LocalDate.now(). Tests are behavior-named and cover the boundary date, refusals, in-place identity and persistence. However, VisitControllerTests relies on LocalDate.now() and Mockito then().should().save, repeats visit-building helpers across classes, and uses bare literals (-30, 7). Docs are thorough: a narrowing ADR, index, NG-5, REQ-VIS-003, system-design rows, glossary and open questions all move consistently, with no clearly stale claim visible.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "The date rule moves onto `Visit.hasAcceptableDate(today)`, is shared by booking and correction, and `Owner.correctVisit` mutates through the aggregate root. `copyForCorrection` and `binding = false` protect recorded state. Minor debt: visit lookup and its not-found message are duplicated in `loadPetWithVisit` and `correctVisit`, and the controller reads `LocalDate.now()` ambiently. Tests are behavior-named, cover in-place update, refusals and persistence, and unit-test the date boundary. However, controller tests repeat the wrong-pet/unknown-pet table from `OwnerTests`, verify `save` through Mockito, use unexplained `-30, 7` values, and read the real clock. Documentation is thorough: a narrowing ADR, amended status and index, NG-5, REQ-VIS-003, glossary, system-design rows and open questions, with no clearly stale claim visible.",
+        "test_quality": 4
+      },
+      {
+        "design_fit": 4,
+        "doc_fit": 5,
+        "maintainability": 4,
+        "rationale": "Correction enters through the root (`Owner.correctVisit`), the date rule moves to `Visit.hasAcceptableDate(LocalDate today)`, and both handlers share `rejectUnacceptableDate`. `binding = false` and `copyForCorrection` protect recorded state. Minor debt: the visit-not-found lookup and message are duplicated in `VisitController` and `Owner`, `loadPetWithVisit` now branches between two modes, and the controller still reads `LocalDate.now()`. Tests are behavior-named, use named defaults, and cover the rule in a pure unit test plus a persistence round trip. However, `VisitControllerTests` repeats collaborator cases (past-date refusal, pet/visit mismatch), adds a Mockito `save` verification, and uses bare `{ -30, 7 }` offsets and wall-clock dates. The ADR, index, PRD, system design and glossary are updated consistently, with open questions recorded.",
+        "test_quality": 4
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0,
+      "doc_fit": 0,
+      "maintainability": 0,
+      "test_quality": 0
+    }
+  },
+  "run": "2026-12-24-visit-edit-r1",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1486.0
+}
