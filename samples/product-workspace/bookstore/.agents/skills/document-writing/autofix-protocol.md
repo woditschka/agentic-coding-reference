@@ -18,6 +18,20 @@ Findings that fail any of these conditions on a design-doc path must use `tag: "
 
 The conditions are also re-checked mechanically at gate time by `python3 scripts/agent-team/handoff.py audit-autofix` (the `code-quality-gate` skill's autofix audit) — if doc-reviewer mis-tags a finding, the gate fails closed.
 
+## Autofix on a README and a Member's Design Docs
+
+`README.md` and, in a product workspace, a member's `README.md`, `docs/system-design.md` and `docs/adr/*.md` at the member's declared path, follow § Autofix on Design-Doc Paths. Root records the fix as a `design-doc-autofix`, and the system-design-expert audits it.
+
+A README takes one more category, **restatement**. A README restates what the design doc or a contract file already records, such as a module's role or a contract's fields. When the change under review made such a line stale, the fix copies the recorded fact into it, under conditions 2 to 5. A restatement is the one coherence finding that is eligible, and on a README alone.
+
+```text
+design doc   the call returns fields a, b and c
+README       says the call returns a and b; the fix adds c      <- restatement: the design doc records c
+README       names no limit; the fix adds "at most three"       <- no restatement: no document records a limit
+```
+
+The finding quotes the line of the design doc or contract file that records the fact. A fix that states something no document records is a decision: it is `blocked`, or `clarify` with `clarify_target: "system-design-expert"`. A member's module design takes no restatement, because its statements are design content.
+
 ## Autofix on the PRD Path
 
 The PRD path is `docs/prd.md`. Only the product-requirements-expert may make substantive edits to this file. The same protocol applies: root fixes mechanically, recording a `prd-autofix` record. The record keeps a doc-only PRD fix in the current review round — the alternative, a fresh `prd-entry`, re-enters the pipeline at design triage.

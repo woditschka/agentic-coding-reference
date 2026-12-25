@@ -123,3 +123,4 @@ Between compactions an accepted ADR is immutable apart from its status line: a n
 | 2026-12-22 | [A Test Is Judged by the Defects It Catches](2026-12-22-a-test-is-judged-by-the-defects-it-catches.md) | Accepted |
 | 2026-12-22 | [The Mutation Check Is Our Own Script](2026-12-22-the-mutation-check-is-our-own-script.md) | Accepted |
 | 2026-12-24 | [The Judge Rates Named Defects](2026-12-24-the-judge-rates-named-defects.md) | Accepted |
+| 2026-12-25 | [The Design Expert Keeps the README and the Member Designs](2026-12-25-the-design-expert-keeps-the-readme-and-member-designs.md) | Accepted |

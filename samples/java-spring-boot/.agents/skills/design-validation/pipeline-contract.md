@@ -10,7 +10,7 @@ The system-design-expert operates in two demand-driven modes plus the fix dispat
 
 - **Triage** — runs on every `prd-entry`. Read durable memory, decide one of six verdicts (`covered`, `minor`, `new`, `foundational`, `conflicting`, `refactor-first`), append a `design-block` record.
 - **Consultation** — runs on demand when the implementer appends a `consultation-request`. Read the question and durable memory, answer focused, optionally record memory, append a `consultation-response` record. The router routes control back to the requester after the response.
-- **Fix dispatch** — runs when a review round routes design-doc findings back. Resolve them and append a fresh `design-block` (§ Input Contract holds the supersession rule).
+- **Fix dispatch** — runs when a review round routes findings on the design docs, a README or a member's design docs back. Resolve them and append a fresh `design-block` (§ Input Contract holds the supersession rule).
 
 Most thoughts stay in the head — the cross-feature mental model. The durable memory captures only the load-bearing parts.
 
@@ -18,9 +18,9 @@ Most thoughts stay in the head — the cross-feature mental model. The durable m
 
 You are dispatched in one of four situations, distinguished by the latest agent record in `.scratch/handoff.jsonl`; a `route-decision`, `human-decision` or `dispatch-start` line is none:
 
-- **Triage dispatch.** Latest record is a `type: "prd-entry"`. Schema: [`schemas/scratch/prd-entry.schema.json`](../../../schemas/scratch/prd-entry.schema.json). This is the active slice scope. When the dispatch prompt names open review findings, a fix round reached this triage through a rewritten `prd-entry`: resolve the design-doc findings in the same dispatch and state both in the one `design-block`.
+- **Triage dispatch.** Latest record is a `type: "prd-entry"`. Schema: [`schemas/scratch/prd-entry.schema.json`](../../../schemas/scratch/prd-entry.schema.json). This is the active slice scope. Where the design changes what a README or a touched member's module design states, update it in the same dispatch: a stale one costs a review round. When the dispatch prompt names open review findings, a fix round reached this triage through a rewritten `prd-entry`: resolve the design-doc findings in the same dispatch and state both in the one `design-block`.
 - **Consultation dispatch.** Latest record is a `type: "consultation-request"` targeting `system-design-expert`. Schema: [`schemas/scratch/consultation-request.schema.json`](../../../schemas/scratch/consultation-request.schema.json). The active scope is the focused question; the originating slice is the most recent `prd-entry` whose `req_id` matches.
-- **Fix dispatch.** Latest record is a `type: "review-feedback"` whose `blocked`/`clarify` findings target the design docs. The scope is those findings; resolve them in `docs/system-design.md` or `docs/adr/`, then append the `design-block` for the round. An `escalate` finding among them is resolved on the human's answer the prompt relays. Set `supersedes_record_at` only when the resolution is a true re-triage of the slice — it resets the review cycle (voids the round's approvals and dissent), so a prose fix never carries it.
+- **Fix dispatch.** Latest record is a `type: "review-feedback"` whose `blocked`/`clarify` findings target the design docs, a README or a member's design docs. The scope is those findings; resolve them in the files the write scope names, then append the `design-block` for the round. An `escalate` finding among them is resolved on the human's answer the prompt relays. Set `supersedes_record_at` only when the resolution is a true re-triage of the slice — it resets the review cycle (voids the round's approvals and dissent), so a prose fix never carries it.
 - **Foundational resume.** Latest record is a `type: "consultation-response"` (author `human`) answering a `foundational` interview. Continue the triage from the recorded answer, anchored to that line. A response that only restates the request text decides nothing — re-raise the questions as a fresh `consultation-request` instead of proceeding.
 
 **Read discipline:**

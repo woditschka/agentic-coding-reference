@@ -22,6 +22,29 @@ SOME_LOCATION = "src/widget.py:12"
 A_PRD_ROW = "docs/prd.md:40"
 A_DESIGN_ROW = "docs/system-design.md:7"
 AN_ADR = "docs/adr/2026-01-01-thing.md:3"
+A_README_ROW = "README.md:9"
+A_MEMBER_README_ROW = "../some-member/README.md:2"
+A_MEMBER_DESIGN_ROW = "../some-member/docs/system-design.md:16"
+A_MEMBER_ADR = "../some-member/docs/adr/2026-01-01-thing.md:3"
+SOME_SHAPE_DOC_ROWS = (
+    A_README_ROW,
+    A_MEMBER_README_ROW,
+    A_MEMBER_DESIGN_ROW,
+    A_MEMBER_ADR,
+)
+README_SPELLINGS = (
+    "README.md#usage",
+    "README.md § Usage",
+    "README.md, line 3",
+    "`README.md`:3",
+    "./README.md:4",
+)
+PATHS_OUTSIDE_A_MEMBER = (
+    "../../README.md:1",
+    "../some-member/../../README.md:1",
+    "../some-member/docs/README.md:1",
+    "../some-group/some-member/README.md:1",
+)
 
 
 def a_finding(tag="autofix", location=SOME_LOCATION, **fields):
@@ -82,6 +105,34 @@ class FindingOwner(unittest.TestCase):
     def test_a_doc_autofix_has_no_agent_owner(self):
         self.assertIsNone(finding_owner(lifted(location=A_PRD_ROW, tag="autofix")))
         self.assertIsNone(finding_owner(lifted(location=A_DESIGN_ROW, tag="autofix")))
+
+    def test_a_readme_and_a_member_design_doc_belong_to_the_designer(self):
+        for location in SOME_SHAPE_DOC_ROWS:
+            with self.subTest(location=location):
+                self.assertEqual(finding_owner(lifted(location=location)), DESIGNER)
+
+    def test_an_autofix_on_a_readme_or_a_member_design_doc_has_no_agent_owner(self):
+        for location in SOME_SHAPE_DOC_ROWS:
+            with self.subTest(location=location):
+                self.assertIsNone(
+                    finding_owner(lifted(location=location, tag="autofix"))
+                )
+
+    def test_a_readme_is_recognised_however_the_location_ends(self):
+        for location in README_SPELLINGS:
+            with self.subTest(location=location):
+                self.assertEqual(finding_owner(lifted(location=location)), DESIGNER)
+
+    def test_a_path_outside_a_sibling_folder_names_no_member(self):
+        for location in PATHS_OUTSIDE_A_MEMBER:
+            with self.subTest(location=location):
+                self.assertEqual(finding_owner(lifted(location=location)), IMPLEMENTER)
+
+    def test_a_member_source_file_stays_with_the_implementer(self):
+        self.assertEqual(
+            finding_owner(lifted(location="../some-member/src/widget.py:4")),
+            IMPLEMENTER,
+        )
 
     def test_a_missing_location_falls_to_the_implementer(self):
         self.assertEqual(finding_owner(lifted(location=None)), IMPLEMENTER)

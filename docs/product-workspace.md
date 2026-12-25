@@ -11,6 +11,8 @@ A product workspace is how the harness serves a product whose modules live in se
 | Product | The umbrella | The PRD, the product design, cross-module decisions, the shared vocabulary, the member list, the dependency graph | The harness, on any distribution channel. Every harness session starts here |
 | Module | A member | Its module design, module decisions, an extension brief only where it deviates, its code and build | Its own build. No harness session starts here |
 
+The `system-design-expert` writes both tiers of design: the product design in the umbrella, and each member's `README.md`, module design and module decisions. A review finding on one of them carries a ready fix that root applies, or routes to the design expert. The implementer writes a member's code and tests alone.
+
 A member carries no harness runtime and no rules file beyond one line that names the umbrella. Every harness session starts in the umbrella, and the line redirects a session started inside the member. Claude Code loads no rules file from a granted directory. Copilot CLI loads a granted directory's agents and skills, so a member with a runtime of its own would load two harnesses into one session.
 
 ## Operating Modes
@@ -116,7 +118,7 @@ A slice lands as one commit per member the umbrella's ship step makes. The team 
 A single repository must not load, run, or emit a single thing about workspaces, and the rule is checked, not promised.
 
 - **No setting.** A layout without a `[workspace]` table is a single repository. The reader returns no members, every fan-out loop runs once over the project itself, and no template, init skeleton, or doctor key mentions the table.
-- **No shipped prose, with one exception.** The tiers, the session home, and the pushback rules are one managed `AGENTS.md` chapter rendered only for the product role. Subagents receive it with the rest of the rules file. Two clauses ship to every consumer, because no chapter can carry them: the review planner keeps `basis.members` on the plan it authors, and the review workflow names the per-member tree override. Agent bodies and skills gain nothing else.
+- **No shipped prose, with one exception.** The tiers, the session home, and the pushback rules are one managed `AGENTS.md` chapter rendered only for the product role. Subagents receive it with the rest of the rules file. Some clauses ship to every consumer, because no chapter can carry them. The review planner keeps `basis.members` on the plan it authors, and the review workflow names the per-member tree override. The design expert's write scope, the autofix protocol and the ownership tables that cite them name a member's design docs. Agent bodies and skills gain nothing else.
 - **No new fields.** The review plan carries its member map only when members exist. The `changeset` and doctor outputs print no workspace line for a project without the table. Records stay byte-identical.
 - **No extra work.** The single iteration runs the same git commands as today, and the member reader parses the layout once more and finds no table. No grant, sandbox path, or mount is written.
 - **No plugin growth.** The fan-out lives in the shared engine and executes only with members. The umbrella consumes the same marketplace plugin as any generic-stack consumer, and its product-owned files come from init.
@@ -132,6 +134,7 @@ The sections above describe the design in the present tense. This table says whi
 | The `[workspace.members]` reader with path, stack, contract, and dependency validation | built |
 | The change set, the grading features, and the conventions map over every present member | built |
 | The review plan's `members` map and the fix delta per member | built |
+| A review finding on a member's README, module design or decisions goes to root as a ready fix, or to the design expert | built |
 | The `--base-tree <key>=<sha>` override, refused for an undeclared member | built |
 | The grading fuzzer building workspace projects | built |
 | The doctor's presence report and grant-drift check | pending, change 2 |

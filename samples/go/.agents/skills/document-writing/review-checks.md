@@ -93,11 +93,11 @@ Verify the document follows the Document Structure guidance in [`documentation-s
 
 ## Autofix Eligibility
 
-The closed autofix eligibility rules for the expert-owned doc paths — § Autofix on Design-Doc Paths and § Autofix on the PRD Path — live in [`autofix-protocol.md`](autofix-protocol.md), shipped beside this file from the harness core.
+The closed autofix eligibility rules for the expert-owned doc paths — § Autofix on Design-Doc Paths, § Autofix on a README and a Member's Design Docs, and § Autofix on the PRD Path — live in [`autofix-protocol.md`](autofix-protocol.md), shipped beside this file from the harness core.
 
 ## Rules
 
 - Do not invent additional rules; follow this skill's checklist exactly. Doc-form review is deliberately closed: an improvised style opinion is indistinguishable from the standards and erodes them. A real doc defect outside the checklist is still a finding — report it against the documentation standards it violates, never as a new rule.
 - Report findings with file path and line number.
 - Use feedback tags from the `review-workflow` skill.
-- Apply `autofix-protocol.md` § Autofix on Design-Doc Paths before tagging any finding whose location is under `docs/system-design.md` or `docs/adr/`; apply its § Autofix on the PRD Path for `docs/prd.md`.
+- Apply `autofix-protocol.md` § Autofix on Design-Doc Paths before tagging any finding whose location is under `docs/system-design.md` or `docs/adr/`; apply its § Autofix on a README and a Member's Design Docs for a README or a member's design doc; apply its § Autofix on the PRD Path for `docs/prd.md`.

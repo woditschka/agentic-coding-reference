@@ -255,3 +255,4 @@ The goal throughout: learn how to build and maintain an effective, efficient har
 - **2026-12-23** — Retire the unused `/harvest` skill: an improvement found in a project is made in `/harness` ([ADR](adr/2026-06-11-materialize.md)).
 - **2026-12-24** — Keep the TDD cycle test-first to the last test: existing tests are read first, a new test proves it catches a defect, and the refactor step covers the tests ([sources](references.md#principles-and-practice)).
 - **2026-12-24** — Judge every recorded eval run again with one model and a rubric that rates named defects, and grade the writing of the documents as a fifth facet ([ADR](adr/2026-12-24-the-judge-rates-named-defects.md)).
+- **2026-12-25** — Give the README and a workspace member's design documents an owner, the design expert, and let root copy a recorded fact into a stale README line ([ADR](adr/2026-12-25-the-design-expert-keeps-the-readme-and-member-designs.md)).

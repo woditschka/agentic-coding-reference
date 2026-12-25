@@ -28,6 +28,9 @@ from tests.support import A_DESIGN_DOC, SOME_TS, FakeRepository, a_record, entri
 AN_ADR = "docs/adr/0001-x.md"
 A_NON_GOAL_ADR = "docs/adr/2026-01-02-non-goal-x.md"
 A_PRD = "docs/prd.md"
+A_README = "README.md"
+A_MEMBER_README = "../some-member/README.md"
+A_MEMBER_DESIGN_DOC = "../some-member/docs/system-design.md"
 A_CODE_PATH = "src/x.py"
 OTHER_SLICE = "REQ-OTHER-009"
 FIX_TEXT = "new text"
@@ -100,6 +103,35 @@ class BoundErrors(unittest.TestCase):
 
     def test_an_adr_is_an_eligible_design_doc(self):
         self.assertEqual(bound_errors(parse_record(an_autofix(file=AN_ADR))), [])
+
+    def test_a_readme_and_a_member_design_doc_are_eligible(self):
+        for file in (A_README, A_MEMBER_README, A_MEMBER_DESIGN_DOC):
+            with self.subTest(file=file):
+                self.assertEqual(bound_errors(parse_record(an_autofix(file=file))), [])
+
+    def test_a_restatement_is_eligible_on_a_readme(self):
+        for file in (A_README, A_MEMBER_README):
+            with self.subTest(file=file):
+                record = parse_record(an_autofix(file=file, category="restatement"))
+
+                self.assertEqual(bound_errors(record), [])
+
+    def test_a_restatement_is_ineligible_off_a_readme(self):
+        for record in (
+            an_autofix(category="restatement"),
+            an_autofix(file=A_MEMBER_DESIGN_DOC, category="restatement"),
+            a_prd_autofix(category="restatement"),
+        ):
+            with self.subTest(file=record["file"]):
+                self.assertEqual(
+                    bound_errors(parse_record(record)),
+                    ["category restatement is eligible on a README alone"],
+                )
+
+    def test_a_readme_below_the_project_root_is_ineligible(self):
+        errors = bound_errors(parse_record(an_autofix(file="docs/README.md")))
+
+        self.assertEqual(errors, ["file is not an autofix-eligible design-doc path"])
 
     def test_a_missing_file_is_ineligible(self):
         errors = bound_errors(parse_record(an_autofix(file=None)))

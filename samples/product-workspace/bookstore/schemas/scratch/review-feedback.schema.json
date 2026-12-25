@@ -49,7 +49,7 @@
         ],
         "properties": {
           "tag": {
-            "description": "How the finding should be processed. autofix → implementer fixes immediately; blocked → must fix before merge; escalate → human decision in escalations file; clarify → ask the agent named in clarify_target; truncation → the reviewer's planned-checkpoint progress marker (review-workflow § Partial-Artifact Contract), never an escalation.",
+            "description": "How the finding should be processed. autofix → fixed at once, by root on an owned doc path and by the implementer elsewhere; blocked → must fix before merge; escalate → human decision in escalations file; clarify → ask the agent named in clarify_target; truncation → the reviewer's planned-checkpoint progress marker (review-workflow § Partial-Artifact Contract), never an escalation.",
             "enum": [
               "autofix",
               "blocked",

@@ -115,6 +115,7 @@ Before working on the active prd-entry, audit every `type: "design-doc-autofix"`
 For each record, decide whether the change is legitimately mechanical:
 
 - **Legitimate.** Writing-standards or structural fix that doesn't smuggle in a semantic shift. Common shape: sentence shortened, anchor added, code-fence language tag added.
+- **Legitimate restatement.** A `restatement` on a README copies a fact the design doc or a contract file records. It is illegitimate when no document records what the README now states.
 - **Illegitimate.** The change reads as mechanical but moves architectural meaning — e.g. a "shortened sentence" drops a constraint, a "broken link fix" repoints to a different anchor that means something different, a "writing-standards" rewrite changes a definitional claim. These are substantive changes that escaped via mis-tagging.
 
 For every illegitimate record:

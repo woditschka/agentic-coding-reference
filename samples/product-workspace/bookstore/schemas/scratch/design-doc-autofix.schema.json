@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agentic-harness://schemas/scratch/design-doc-autofix.schema.json",
   "title": "Root→audit-trail handoff record (design-doc-autofix)",
-  "description": "Single JSONL record appended to .scratch/handoff.jsonl by root after applying an autofix-tagged finding to a design-doc path (docs/system-design.md or docs/adr/*.md). The record exists so (a) system-design-expert can audit the trail on its next dispatch, (b) handoff.py audit-autofix (the code-quality-gate skill's autofix audit) can statically re-validate the change against the autofix allowlist, and (c) the same command's direct-edit detector can confirm that every diff on design-doc paths has a matching authorisation record.",
+  "description": "Single JSONL record appended to .scratch/handoff.jsonl by root after applying an autofix-tagged finding to a design-doc path (docs/system-design.md or docs/adr/*.md), a README, or a workspace member's design doc. The record exists so (a) system-design-expert can audit the trail on its next dispatch, (b) handoff.py audit-autofix (the code-quality-gate skill's autofix audit) can statically re-validate the change against the autofix allowlist, and (c) the same command's direct-edit detector can confirm that every diff on design-doc paths has a matching authorisation record.",
   "type": "object",
   "required": [
     "type",
@@ -30,19 +30,20 @@
       "format": "date-time"
     },
     "author": {
-      "description": "Pinned to root. Only root may apply autofixes on design-doc paths; specialist agents (system-design-expert excepted) never write to these files.",
+      "description": "Pinned to root. Only root may apply autofixes on these paths; specialist agents (system-design-expert excepted) never write to these files.",
       "const": "root"
     },
     "file": {
-      "description": "Absolute-relative-to-repo-root path of the file the autofix touched. Must match one of the design-doc paths declared in the document-writing skill.",
+      "description": "Absolute-relative-to-repo-root path of the file the autofix touched. Must match one of the design-doc paths declared in the document-writing skill, a README, or a workspace member's design doc.",
       "type": "string",
       "minLength": 1
     },
     "category": {
-      "description": "Which autofix category the source finding falls under. The allowlist is the closed enum below — any other category is not autofix-eligible on design-doc paths and must route to system-design-expert.",
+      "description": "Which autofix category the source finding falls under. The allowlist is the closed enum below; `restatement` is eligible on a README alone. Any other category is not autofix-eligible on design-doc paths and must route to system-design-expert.",
       "enum": [
         "writing-standards",
-        "structural"
+        "structural",
+        "restatement"
       ]
     },
     "source_finding": {

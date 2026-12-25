@@ -10,6 +10,8 @@ from typing import NamedTuple, TypeAlias
 from .ledger import Entry
 from .non_goals import NG_ROW_RE
 from .records import (
+    MEMBER_DESIGN_PATH_RE,
+    README_PATH_RE,
     ConsultationResponse,
     DesignBlock,
     DesignDocAutofix,
@@ -26,6 +28,9 @@ DESIGN_DOC_PATH_RE = re.compile(r"^docs/(?:system-design\.md|adr/[^/]+\.md)$")
 AUTOFIX_LINE_CAP = 5
 AUTOFIX_CHAR_CAP = 200
 AUTOFIX_CATEGORIES = ("writing-standards", "structural")
+# A README restates what the design doc records; root may copy the recorded
+# fact into it. No other file takes this category.
+RESTATEMENT = "restatement"
 _REQ_TOKEN_RE = re.compile(r"REQ-[A-Z]+-\d{3}")
 _ANCHOR_ID_RE = re.compile(r'<a id="([^"]*)"')
 _LINK_TARGET_RE = re.compile(r"\]\(([^)]+)\)")
@@ -79,9 +84,12 @@ def bound_errors(record: AutofixRecord) -> list[str]:
     if isinstance(record, PrdAutofix):
         if file != PRD_PATH:
             errors.append("file is not the autofix-eligible PRD path (docs/prd.md)")
-    elif not DESIGN_DOC_PATH_RE.fullmatch(file):
+    elif not _design_lane_path(file):
         errors.append("file is not an autofix-eligible design-doc path")
-    if record.category not in AUTOFIX_CATEGORIES:
+    if record.category == RESTATEMENT:
+        if isinstance(record, PrdAutofix) or not README_PATH_RE.fullmatch(file):
+            errors.append("category restatement is eligible on a README alone")
+    elif record.category not in AUTOFIX_CATEGORIES:
         errors.append("category is not autofix-eligible")
     lines = record.lines_changed
     if not (isinstance(lines, int) and 1 <= lines <= AUTOFIX_LINE_CAP):
@@ -90,6 +98,14 @@ def bound_errors(record: AutofixRecord) -> list[str]:
     if not (isinstance(chars, int) and 1 <= chars <= AUTOFIX_CHAR_CAP):
         errors.append(f"chars_changed outside the 1-{AUTOFIX_CHAR_CAP} autofix cap")
     return errors
+
+
+def _design_lane_path(file: str) -> bool:
+    """Return whether root may apply a design-doc autofix to the file."""
+    return any(
+        pattern.fullmatch(file)
+        for pattern in (DESIGN_DOC_PATH_RE, README_PATH_RE, MEMBER_DESIGN_PATH_RE)
+    )
 
 
 def content_errors(record: AutofixRecord) -> list[str]:

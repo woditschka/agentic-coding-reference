@@ -3,11 +3,20 @@
 A leaf over handoff.ledger and handoff.records.
 """
 
+import re
 from collections.abc import Mapping
 from typing import Any, NamedTuple
 
 from .ledger import APPROVED, Entry
-from .records import DESIGNER, IMPLEMENTER, PRODUCT, Finding, ReviewFeedback
+from .records import (
+    DESIGNER,
+    IMPLEMENTER,
+    MEMBER_DESIGN_PATH_RE,
+    PRODUCT,
+    README_PATH_RE,
+    Finding,
+    ReviewFeedback,
+)
 
 CRITICAL = "critical"
 AUTOFIX_TAG = "autofix"
@@ -20,6 +29,8 @@ CHANNEL_TAGS = frozenset({TRUNCATION_TAG, CLARIFY_TAG, ESCALATE_TAG})
 # An approval carries no work left to do: a fix would be dropped, and a
 # truncation says the review did not finish. Escalate and clarify stay legal.
 NOT_ON_APPROVAL_TAGS = FIX_ROUTABLE_TAGS | {TRUNCATION_TAG}
+# A location ends its path at a line number, an anchor, or a remark.
+_PATH_END = re.compile(r"[:#,(\s]")
 # Findings dispatch to their owners in this order, however the records list them.
 OWNER_ORDER = (IMPLEMENTER, PRODUCT, DESIGNER)
 
@@ -31,17 +42,35 @@ class OwnerSplit(NamedTuple):
     root_autofix: int
 
 
+def location_path(location: object) -> str:
+    """Return the file a finding's location names, without its line, anchor or remark."""
+    text = location if isinstance(location, str) else ""
+    return _PATH_END.split(text.strip().strip("`").removeprefix("./"), maxsplit=1)[
+        0
+    ].rstrip("`")
+
+
+def _is_design_lane(path: str) -> bool:
+    """Return whether the designer owns the path and root applies an autofix on it."""
+    return bool(
+        path.startswith(("docs/system-design.md", "docs/adr/"))
+        or README_PATH_RE.fullmatch(path)
+        or MEMBER_DESIGN_PATH_RE.fullmatch(path)
+    )
+
+
 def finding_owner(finding: Finding) -> str | None:
     """Name the agent that owns a finding's artifact; None marks a root-applied doc autofix."""
     # A checkpoint is no edit to the artifact it points at: the implementer
     # processes it, wherever the review surface lies.
     if finding.tag == TRUNCATION_TAG:
         return IMPLEMENTER
-    location = finding.location if isinstance(finding.location, str) else ""
-    path = location.split(":", 1)[0]
+    path = location_path(finding.location)
     if path.startswith("docs/prd.md"):
         return None if finding.tag == AUTOFIX_TAG else PRODUCT
-    if path.startswith(("docs/system-design.md", "docs/adr/")):
+    # The designer keeps the design doc and every place the product's shape
+    # is restated: a README and a member's design docs.
+    if _is_design_lane(path):
         return None if finding.tag == AUTOFIX_TAG else DESIGNER
     # The briefs a pipeline agent stewards: it proposes the wording to the
     # owner, or records it as an open point when the owner is absent.
