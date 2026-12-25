@@ -47,6 +47,7 @@ PRIVATE_DENY = "http_access deny to_private"
 PRIVATE_V6_DENY = "http_access deny to_private6"
 PORT_RESTRICTION = "http_access deny CONNECT !SSL_ports"
 NUMERIC_HOST_DENY = "http_access deny numeric_host"
+UNLISTED_DENY = "http_access deny !allowed"
 ALLOW_LIST_RULE = "http_access allow session allowed"
 OPEN_MODE_RULE = "http_access allow session"
 DENY_ALL = "http_access deny all"
@@ -244,6 +245,18 @@ class PolicyOrder(unittest.TestCase):
         r = rules(squid_conf())
         self.assertLess(r.index(PRIVATE_DENY), r.index(ALLOW_LIST_RULE))
         self.assertLess(r.index(PRIVATE_V6_DENY), r.index(ALLOW_LIST_RULE))
+
+    def test_an_unlisted_name_is_refused_before_a_rule_looks_an_address_up(self):
+        # A dst rule makes the proxy resolve the name, and the query itself
+        # would carry a refused name out.
+        r = rules(squid_conf(ide_gateway=IDE_GATEWAY_NAME, ide_port=SOME_IDE_PORT))
+        refusal = r.index(UNLISTED_DENY)
+        self.assertLess(r.index(IDE_PINHOLE), refusal)
+        self.assertLess(refusal, r.index(PRIVATE_DENY))
+        self.assertLess(refusal, r.index(PRIVATE_V6_DENY))
+
+    def test_open_mode_names_no_allow_list(self):
+        self.assertNotIn("allowed", squid_conf(mode="open"))
 
     def test_the_ide_pinhole_sits_above_the_private_deny(self):
         # The IDE is reached at a private address, so a pinhole below the
