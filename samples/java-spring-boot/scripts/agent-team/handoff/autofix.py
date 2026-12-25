@@ -34,10 +34,14 @@ RESTATEMENT = "restatement"
 _REQ_TOKEN_RE = re.compile(r"REQ-[A-Z]+-\d{3}")
 _ANCHOR_ID_RE = re.compile(r'<a id="([^"]*)"')
 _LINK_TARGET_RE = re.compile(r"\]\(([^)]+)\)")
+_SIBLING_FOLDER_RE = re.compile(r"^\.\./([^/]+)/")
 _NON_GOAL_ADR = re.compile(r"^docs/adr/[^/]*-non-goal-[^/]*\.md$")
 UNCOVERED_MESSAGE = (
     "uncommitted change with no covering design-doc-autofix, design-block, "
     "consultation-response, or scope-overriding prd-entry record since the last commit"
+)
+UNDECLARED_MEMBER_MESSAGE = (
+    "file names a folder scripts/layout.toml declares no member for"
 )
 
 
@@ -64,6 +68,7 @@ def audit_log(log: Sequence[Entry], repository: Repository) -> AutofixAudit:
         for entry in log
         if entry.no in audited_lines and isinstance(entry.record, AutofixRecord)
         for error in static_errors(entry.record)
+        + member_errors(entry.record, repository)
     ]
     coverage = uncovered_design_doc_paths(log, repository)
     if coverage is None:
@@ -74,7 +79,19 @@ def audit_log(log: Sequence[Entry], repository: Repository) -> AutofixAudit:
 
 def static_errors(record: AutofixRecord) -> list[str]:
     """Validate one autofix record against the allowlist; the audit is where a record is checked, the append takes any."""
-    return bound_errors(record) + content_errors(record)
+    return bound_errors(record) + size_errors(record) + content_errors(record)
+
+
+def member_errors(record: AutofixRecord, repository: Repository) -> list[str]:
+    """Check that a file beside the project lies in a declared member; an unreadable layout fails it."""
+    file = record.file if isinstance(record.file, str) else ""
+    sibling = _SIBLING_FOLDER_RE.match(file)
+    if sibling is None:
+        return []
+    declared = repository.member_folders()
+    if declared is not None and sibling.group(1) in declared:
+        return []
+    return [UNDECLARED_MEMBER_MESSAGE]
 
 
 def bound_errors(record: AutofixRecord) -> list[str]:
@@ -98,6 +115,40 @@ def bound_errors(record: AutofixRecord) -> list[str]:
     if not (isinstance(chars, int) and 1 <= chars <= AUTOFIX_CHAR_CAP):
         errors.append(f"chars_changed outside the 1-{AUTOFIX_CHAR_CAP} autofix cap")
     return errors
+
+
+def size_errors(record: AutofixRecord) -> list[str]:
+    """Check the size of the change measured on the contents themselves; the record's own counts are its author's claim."""
+    old = record.old_content if isinstance(record.old_content, str) else ""
+    new = record.new_content if isinstance(record.new_content, str) else ""
+    stretches = _changed_stretches(old, new)
+    if not any(stretches):
+        return ["content does not change"]
+    errors: list[str] = []
+    if any(len(stretch.splitlines()) > AUTOFIX_LINE_CAP for stretch in stretches):
+        errors.append(
+            f"content changes more than {AUTOFIX_LINE_CAP} lines, over the autofix cap"
+        )
+    if any(len(stretch) > AUTOFIX_CHAR_CAP for stretch in stretches):
+        errors.append(
+            f"content changes more than {AUTOFIX_CHAR_CAP} characters, "
+            "over the autofix cap"
+        )
+    return errors
+
+
+def _changed_stretches(old: str, new: str) -> tuple[str, str]:
+    """Return each text without the start and the end the two share."""
+    # The measure runs from the first changed character to the last, so two
+    # edits far apart count the text between them.
+    shorter = min(len(old), len(new))
+    start = 0
+    while start < shorter and old[start] == new[start]:
+        start += 1
+    end = 0
+    while end < shorter - start and old[-1 - end] == new[-1 - end]:
+        end += 1
+    return old[start : len(old) - end], new[start : len(new) - end]
 
 
 def _design_lane_path(file: str) -> bool:

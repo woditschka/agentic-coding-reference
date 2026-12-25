@@ -8,6 +8,7 @@ from handoff import (
     AUTOFIX_CHAR_CAP,
     AUTOFIX_LINE_CAP,
     UNCOVERED_MESSAGE,
+    UNDECLARED_MEMBER_MESSAGE,
     AutofixAudit,
     Baseline,
     DesignDocAudit,
@@ -18,6 +19,7 @@ from handoff import (
     covers_path,
     parse_record,
     record_covers,
+    size_errors,
     static_errors,
     uncovered_design_doc_paths,
     uncovered_paths,
@@ -31,6 +33,10 @@ A_PRD = "docs/prd.md"
 A_README = "README.md"
 A_MEMBER_README = "../some-member/README.md"
 A_MEMBER_DESIGN_DOC = "../some-member/docs/system-design.md"
+A_MEMBER_ADR = "../some-member/docs/adr/0001-x.md"
+SOME_MEMBERS = frozenset({"some-member"})
+A_README_IN_AN_UNDECLARED_FOLDER = "../never-declared/README.md"
+A_README_IN_A_DOT_FOLDER = "../.hidden/README.md"
 A_CODE_PATH = "src/x.py"
 OTHER_SLICE = "REQ-OTHER-009"
 FIX_TEXT = "new text"
@@ -48,6 +54,14 @@ LINES_OUTSIDE_THE_CAP = f"lines_changed outside the 1-{AUTOFIX_LINE_CAP} autofix
 CHARS_OUTSIDE_THE_CAP = f"chars_changed outside the 1-{AUTOFIX_CHAR_CAP} autofix cap"
 A_MALFORMED_OVERRIDE = {"NG-1": "narrowed"}
 FIX_MISMATCH = "new_content is not byte-identical to source_finding.fix"
+CONTENT_UNCHANGED = "content does not change"
+CONTENT_OVER_THE_LINE_CAP = (
+    f"content changes more than {AUTOFIX_LINE_CAP} lines, over the autofix cap"
+)
+CONTENT_OVER_THE_CHAR_CAP = (
+    f"content changes more than {AUTOFIX_CHAR_CAP} characters, over the autofix cap"
+)
+FIFTY_LINES = "a line of text\n" * 50
 
 
 def covered_note(count):
@@ -284,13 +298,128 @@ class ContentErrors(unittest.TestCase):
 
         self.assertEqual(content_errors(parse_record(raw)), [])
 
-    def test_static_errors_join_bounds_and_content(self):
-        record = parse_record(an_autofix(lines_changed=0, new_content="paraphrased"))
+    def test_static_errors_join_bounds_size_and_content(self):
+        record = parse_record(
+            an_autofix(lines_changed=0, old_content="", new_content=FIFTY_LINES)
+        )
 
         self.assertEqual(
             static_errors(record),
-            [LINES_OUTSIDE_THE_CAP, FIX_MISMATCH],
+            [
+                LINES_OUTSIDE_THE_CAP,
+                CONTENT_OVER_THE_LINE_CAP,
+                CONTENT_OVER_THE_CHAR_CAP,
+                FIX_MISMATCH,
+            ],
         )
+
+
+class SizeErrors(unittest.TestCase):
+    def test_one_changed_word_among_five_unchanged_lines_has_none(self):
+        old = "one\ntwo\nthree\nfour\nfive\nsix\n"
+        new = "one\ntwo\nthree, reworded\nfour\nfive\nsix\n"
+
+        self.assertEqual(size_errors(parse_record(an_edit(old, new))), [])
+
+    def test_five_changed_lines_have_none(self):
+        record = parse_record(an_edit("a\nb\nc\nd\ne\n", "v\nw\nx\ny\nz\n"))
+
+        self.assertEqual(size_errors(record), [])
+
+    def test_six_changed_lines_are_over_the_line_cap(self):
+        for old, new in (
+            ("a\nb\nc\nd\ne\nf\n", "u\nv\nw\nx\ny\nz\n"),
+            ("a\nb\nc\nd\ne\nf\n", "z\n"),
+            ("a\n", "u\nv\nw\nx\ny\nz\n"),
+        ):
+            with self.subTest(old=old, new=new):
+                record = parse_record(an_edit(old, new))
+
+                self.assertEqual(size_errors(record), [CONTENT_OVER_THE_LINE_CAP])
+
+    def test_a_record_stating_one_changed_line_over_fifty_lines_of_new_content_is_over_both_caps(
+        self,
+    ):
+        raw = an_autofix(
+            old_content="", new_content=FIFTY_LINES, lines_changed=1, chars_changed=1
+        )
+
+        self.assertEqual(
+            size_errors(parse_record(raw)),
+            [CONTENT_OVER_THE_LINE_CAP, CONTENT_OVER_THE_CHAR_CAP],
+        )
+
+    def test_the_counted_char_cap_is_inclusive(self):
+        record = parse_record(
+            an_edit("kept " + "a" * AUTOFIX_CHAR_CAP, "kept " + "b" * AUTOFIX_CHAR_CAP)
+        )
+
+        self.assertEqual(size_errors(record), [])
+
+    def test_one_changed_character_more_is_over_the_char_cap(self):
+        over = AUTOFIX_CHAR_CAP + 1
+
+        for old, new in (
+            ("kept " + "a" * over, "kept " + "b" * over),
+            ("kept", "kept" + "b" * over),
+            ("kept" + "a" * over, "kept"),
+        ):
+            with self.subTest(old=old, new=new):
+                record = parse_record(an_edit(old, new))
+
+                self.assertEqual(size_errors(record), [CONTENT_OVER_THE_CHAR_CAP])
+
+    def test_unchanged_text_around_the_edit_is_not_counted(self):
+        unchanged = "c" * AUTOFIX_CHAR_CAP
+
+        record = parse_record(
+            an_edit(f"{unchanged} old {unchanged}", f"{unchanged} new {unchanged}")
+        )
+
+        self.assertEqual(size_errors(record), [])
+
+    def test_two_one_character_edits_300_characters_apart_are_over_the_char_cap(self):
+        between = "c" * 300
+
+        record = parse_record(an_edit(f"a{between}a", f"b{between}b"))
+
+        self.assertEqual(size_errors(record), [CONTENT_OVER_THE_CHAR_CAP])
+
+    def test_equal_contents_do_not_change(self):
+        record = parse_record(an_edit(FIX_TEXT, FIX_TEXT))
+
+        self.assertEqual(size_errors(record), [CONTENT_UNCHANGED])
+
+    def test_non_string_contents_read_as_empty_and_do_not_change(self):
+        raw = an_autofix(old_content=None, new_content=["x"] * 50)
+
+        self.assertEqual(size_errors(parse_record(raw)), [CONTENT_UNCHANGED])
+
+    def test_a_repeated_pair_rewritten_into_one_repeated_character_is_over_the_char_cap(
+        self,
+    ):
+        record = parse_record(an_edit("xa" * 500, "a" * 1000))
+
+        self.assertEqual(size_errors(record), [CONTENT_OVER_THE_CHAR_CAP])
+
+    def test_one_repeated_character_with_another_inserted_every_fifth_is_over_the_char_cap(
+        self,
+    ):
+        record = parse_record(an_edit("a" * 800, "xaaaa" * 200))
+
+        self.assertEqual(size_errors(record), [CONTENT_OVER_THE_CHAR_CAP])
+
+    def test_a_record_stating_one_changed_character_over_a_one_megabyte_line_is_over_the_char_cap(
+        self,
+    ):
+        raw = an_autofix(
+            old_content="a" * 1_000_000,
+            new_content="b" * 1_000_000,
+            lines_changed=1,
+            chars_changed=1,
+        )
+
+        self.assertEqual(size_errors(parse_record(raw)), [CONTENT_OVER_THE_CHAR_CAP])
 
 
 class AuditedLines(unittest.TestCase):
@@ -554,6 +683,65 @@ class AuditLog(unittest.TestCase):
 
         self.assertEqual(len(audit.failures), 1)
         self.assertIsNone(audit.note)
+
+    def test_a_fix_in_a_declared_members_docs_audits_clean(self):
+        repository = FakeRepository(members=SOME_MEMBERS)
+
+        for file in (A_MEMBER_README, A_MEMBER_DESIGN_DOC, A_MEMBER_ADR):
+            with self.subTest(file=file):
+                audit = audit_log(entries(an_autofix(file=file)), repository)
+
+                self.assertEqual(audit.failures, ())
+
+    def test_a_fix_in_a_folder_the_layout_declares_no_member_for_fails(self):
+        repository = FakeRepository(members=SOME_MEMBERS)
+
+        for file in (A_README_IN_AN_UNDECLARED_FOLDER, A_README_IN_A_DOT_FOLDER):
+            with self.subTest(file=file):
+                audit = audit_log(entries(an_autofix(file=file)), repository)
+
+                self.assertEqual(
+                    audit.failures, (f"line 1: {UNDECLARED_MEMBER_MESSAGE}",)
+                )
+
+    def test_a_member_fix_fails_in_a_project_without_members(self):
+        audit = audit_log(entries(an_autofix(file=A_MEMBER_README)), FakeRepository())
+
+        self.assertEqual(audit.failures, (f"line 1: {UNDECLARED_MEMBER_MESSAGE}",))
+
+    def test_a_member_fix_fails_when_the_layout_cannot_be_read(self):
+        audit = audit_log(
+            entries(an_autofix(file=A_MEMBER_README)), FakeRepository(members=None)
+        )
+
+        self.assertEqual(audit.failures, (f"line 1: {UNDECLARED_MEMBER_MESSAGE}",))
+
+    def test_a_fix_in_the_projects_own_files_passes_under_an_unreadable_layout(self):
+        repository = FakeRepository(members=None)
+
+        for file in (A_README, A_DESIGN_DOC, AN_ADR):
+            with self.subTest(file=file):
+                audit = audit_log(entries(an_autofix(file=file)), repository)
+
+                self.assertEqual(audit.failures, ())
+
+    def test_a_superseded_member_fix_is_not_held_to_the_layout(self):
+        log = entries(
+            an_autofix(file=A_README_IN_AN_UNDECLARED_FOLDER), a_record("design-block")
+        )
+
+        self.assertEqual(audit_log(log, FakeRepository()).failures, ())
+
+    def test_the_member_failure_follows_the_records_static_failures(self):
+        log = entries(an_autofix(file=A_MEMBER_README, lines_changed=0))
+
+        self.assertEqual(
+            audit_log(log, FakeRepository()).failures,
+            (
+                f"line 1: {LINES_OUTSIDE_THE_CAP}",
+                f"line 1: {UNDECLARED_MEMBER_MESSAGE}",
+            ),
+        )
 
 
 if __name__ == "__main__":

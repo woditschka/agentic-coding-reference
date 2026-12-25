@@ -34,13 +34,13 @@ Option 4.
 
 **Positive**
 
-- A stale README line is fixed in the review round by root: no owner is dispatched and nothing is rebuilt.
+- A stale README line is fixed in the review round by root, and no owner is dispatched for it.
 - A stale module design is fixed inside the review loop, with no question to the human.
 
 **Negative**
 
-- Root applies content, not only mechanics, to a README. Root checks that the quoted source line exists and that a member's path is declared. The size limits hold at the next gate run.
-- A round of ready fixes alone runs no gate. The design expert audits those records at its next dispatch, which can follow the commit.
+- Root applies content, not only mechanics, to a README. Root checks that the quoted source line exists and that a member's path is declared. The gate's audit checks the declared member again and counts the size from the content.
+- A round of ready fixes alone runs no gate. The audit reads their records when the gate next runs for a feature (`verify --feature`); a plain `verify` before a commit does not. The design expert judges a fix only at a later dispatch on the same ledger, and a new feature clears the ledger. The doc reviewer's quoted line, root's check of it and the commit's diff then stand alone.
 - A README fix over five lines costs the design expert's dispatch, where the implementer's fix round took it before.
 - A finding that needs the design expert still costs its dispatch and the implementer dispatch that follows every `design-block`.
 - The design expert writes into member repositories. The directory grants a workspace already carries cover it; no grant is added.

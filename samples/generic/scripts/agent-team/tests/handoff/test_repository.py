@@ -25,6 +25,12 @@ PRD_TEXT = "prd\n"
 LATIN1_BYTES = b"caf\xe9\n"
 AN_ADR_WITH_A_NON_ASCII_NAME = "docs/adr/0002-überblick.md"
 A_DOC_WITH_A_NON_ASCII_NAME = "docs/adr/0003-größe.md"
+LAYOUT_PATH = "scripts/layout.toml"
+A_LAYOUT_WITHOUT_MEMBERS = '[project]\nname = "x"\n'
+A_LAYOUT_WITH_TWO_MEMBERS = (
+    '[workspace.members.first]\npath = "../first-member"\n'
+    '[workspace.members.second]\npath = "../second-member"\n'
+)
 GIT_ENV = {
     **os.environ,
     "GIT_COMMITTER_DATE": COMMIT_DATE,
@@ -242,6 +248,82 @@ class DesignDocsBaseline(unittest.TestCase):
 
     def test_no_repository_is_unreadable(self):
         self.assertEqual(self.repository.design_docs_baseline(), Baseline(False))
+
+
+class MemberFolders(unittest.TestCase):
+    def setUp(self):
+        work_in(self, a_folder(self))
+        self.repository = GitRepository()
+
+    def folders_declared_by(self, layout):
+        write(LAYOUT_PATH, layout)
+        return self.repository.member_folders()
+
+    def a_member_with(self, entry):
+        return self.folders_declared_by(f"[workspace.members]\nfirst = {entry}\n")
+
+    def test_a_project_without_a_layout_has_no_members(self):
+        self.assertEqual(self.repository.member_folders(), frozenset())
+
+    def test_a_layout_without_the_members_table_has_no_members(self):
+        self.assertEqual(
+            self.folders_declared_by(A_LAYOUT_WITHOUT_MEMBERS), frozenset()
+        )
+
+    def test_each_declared_member_is_named_by_its_folder(self):
+        self.assertEqual(
+            self.folders_declared_by(A_LAYOUT_WITH_TWO_MEMBERS),
+            {"first-member", "second-member"},
+        )
+
+    def test_a_layout_that_is_not_toml_reads_as_none(self):
+        self.assertIsNone(self.folders_declared_by("[workspace.members\n"))
+
+    def test_a_layout_that_is_not_utf8_reads_as_none(self):
+        Path(LAYOUT_PATH).parent.mkdir(parents=True)
+        Path(LAYOUT_PATH).write_bytes(LATIN1_BYTES)
+
+        self.assertIsNone(self.repository.member_folders())
+
+    def test_a_folder_in_place_of_the_layout_reads_as_none(self):
+        Path(LAYOUT_PATH).mkdir(parents=True)
+
+        self.assertIsNone(self.repository.member_folders())
+
+    def test_a_path_that_is_not_one_folder_beside_the_project_names_no_member(self):
+        for path in (
+            "../a/b",
+            "../a/",
+            "a",
+            "./a",
+            "/a",
+            "../..",
+            "../.",
+            "..",
+            "",
+            "../a\\nb",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.a_member_with(f'{{ path = "{path}" }}'), frozenset()
+                )
+
+    def test_a_member_of_another_shape_names_no_member(self):
+        for entry in ('"../a"', "7", "{ path = 7 }", '{ path = ["../a"] }', "{}"):
+            with self.subTest(entry=entry):
+                self.assertEqual(self.a_member_with(entry), frozenset())
+
+    def test_a_workspace_or_members_value_that_is_no_table_has_no_members(self):
+        for layout in ('workspace = "x"\n', '[workspace]\nmembers = ["../a"]\n'):
+            with self.subTest(layout=layout):
+                self.assertEqual(self.folders_declared_by(layout), frozenset())
+
+    def test_a_malformed_member_leaves_the_others_declared(self):
+        layout = A_LAYOUT_WITH_TWO_MEMBERS + "[workspace.members.third]\npath = 7\n"
+
+        self.assertEqual(
+            self.folders_declared_by(layout), {"first-member", "second-member"}
+        )
 
 
 if __name__ == "__main__":

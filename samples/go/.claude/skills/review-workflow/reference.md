@@ -49,6 +49,7 @@ Root may apply `tag: "autofix"` findings on `docs/system-design.md`, `docs/adr/*
 | Checklist Category | Default Severity | Tag |
 |--------------------|-----------------|-----|
 | Cross-document coherence | Critical | `blocked` |
+| README line restating a recorded fact that the change made stale (§ Root-Applied Autofix Eligibility) | Fixable | `autofix` |
 | PRD boundary violations (source code, signatures, internal references) | Critical | `blocked` |
 | PRD carrying mechanism (flag/exit-code tables, output layouts) or per-requirement scaffolding (`Input`/`Output`/`Constraints`/`Depends On`) | Critical | `blocked` |
 | system-design.md mirroring source — field/parameter/key enumeration in a table OR in prose | Critical | `blocked` |

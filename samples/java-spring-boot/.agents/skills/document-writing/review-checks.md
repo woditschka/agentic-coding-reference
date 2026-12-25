@@ -26,6 +26,7 @@ This skill is the authoritative home of the doc-form rules. The `doctor` skill o
 - Every requirement ID in `docs/system-design.md` exists in `docs/prd.md`
 - [ ] The Contracts rows of the types the change touched carry the slice's requirement id — presence anywhere in the file is the gate's floor; row fidelity is this check.
 - Deprecated requirements are absent from `docs/system-design.md`
+- [ ] No edge case the change added repeats a case a "Done when" line of its requirement states (the `prd-authoring` skill).
 - A principle-brief rule the slice's review invoked reads unconditionally where `docs/system-design.md` assigns the case. The design doc's assignment governs; raise `clarify` against the brief so it names its scope, never dissent against the code
 - Constants referenced in `docs/prd.md` are defined in `docs/system-design.md`
 - All document links resolve to valid anchors
@@ -84,7 +85,7 @@ Verify the document follows the Document Structure guidance in [`documentation-s
 1. Load the `review-workflow` skill for output format and feedback tags.
 2. Read the `prd-authoring` skill's `boundary-rules.md` for the PRD boundary rules.
 3. Load the writing standards from [`documentation-standards.md`](documentation-standards.md), and the Review Categories and Prohibited Patterns in this file.
-4. Read `docs/prd.md` and `docs/system-design.md`.
+4. Read `docs/prd.md`, `docs/system-design.md` and `README.md`. In a product workspace, read the README and module design of each member the change touched.
 5. For ADR checks, read all files in `docs/adr/` (if directory exists).
 6. For coherence checks, verify config properties and type definitions match between documents and source code.
 7. Execute every checklist item. Report each with file path and line number.

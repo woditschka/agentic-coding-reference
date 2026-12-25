@@ -334,6 +334,7 @@ class FakeRepository:
     baseline: Baseline = A_READABLE_BASELINE
     prd_lines: list[str] | None = dataclasses.field(default_factory=list)
     prd_text: str | None = ""
+    members: frozenset[str] | None = frozenset()
 
     def state(self):
         return self.repo_state
@@ -349,6 +350,9 @@ class FakeRepository:
 
     def design_docs_baseline(self):
         return self.baseline
+
+    def member_folders(self):
+        return self.members
 
 
 class FakeGate:

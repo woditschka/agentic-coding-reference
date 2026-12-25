@@ -130,7 +130,7 @@ A finding whose fix adds a business rule — a conditional, a validation, a comp
 
 - **Quality-Bar Clause Mapping** — the canonical `bar_clause` slug list. Set the optional `bar_clause` on every finding that violates a bar clause; look the slug up there.
 - **Artifact Ownership** — which agent owns the fix for each artifact.
-- **Root-Applied Autofix Eligibility** — when doc-reviewer may tag `autofix` on the root-applied doc paths (design docs and the PRD).
+- **Root-Applied Autofix Eligibility** — when doc-reviewer may tag `autofix` on the root-applied doc paths (the design docs, a README, a member's design docs and the PRD).
 - **Issue Classification** — default severity and tag per checklist category.
 - **Processing Reviews** — the feature-implementer's steps for processing the roster's findings.
 
