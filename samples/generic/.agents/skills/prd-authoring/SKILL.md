@@ -80,7 +80,15 @@ This keeps the PRD human-readable and agent-parseable at once. It retires the pe
 2. **Anchor.** At a requirement's first mention, place `<a id="req-xx-nnn"></a>` (lowercase, hyphenated) on its own line, so ADRs and system-design deep-link to `prd.md#req-xx-nnn`.
 3. **"Done when" acceptance.** After each capability group, a list whose every bullet opens with a requirement's `[REQ-ID]` and states one bounded outcome in plain given/when/then language. **The bullet is the contract** — the prose is context, the bullet is what "done" means and what the fresh-eyes reviewer judges against. Every REQ-ID must appear in at least one bullet (the doctor's `req-acceptance` check enforces this).
 4. **Links.** `**ADR:** [ADR: Title](adr/...)` for the decision trail; `**Design:** [system-design.md#section](system-design.md#section)` for mechanism. Each only when it exists.
-5. **Edge cases** (when the capability has them). A numbered `**Edge cases:**` list beside "Done when", one bounded case per item. The numbering is stable and citable: test comments reference it, the test-reviewer checks each number is proven by a test, and the system-design expert verifies the design accounts for each. This list is the "documented edge cases" every downstream stage names.
+5. **Edge cases** (when the capability has them). A numbered `**Edge cases:**` list beside "Done when", one bounded case per item. An edge case names a case that no "Done when" bullet states, because every bullet and every edge case is traced to a test or a reason. A case a bullet already states, such as the value at its limit or a refusal, is not listed again. An existing number is never removed. The numbering is stable and citable: test comments reference it, the test-reviewer checks each number is proven by a test, and the system-design expert verifies the design accounts for each. This list is the "documented edge cases" every downstream stage names.
+
+An edge case that repeats its bullet, and one that adds a case:
+
+```text
+Done when    a value is accepted up to the limit, the limit included
+Edge cases   the value equals the limit    <- not listed: the bullet states it
+             the value arrives twice       <- listed: no bullet states it
+```
 
 ### Worked example
 
@@ -143,7 +151,7 @@ When a feature is approved, append one record to `.scratch/handoff.jsonl` descri
 | `author` | `"product-requirements-expert"` | Pinned. |
 | `title` | string | Short requirement title. |
 | `summary` | string ≤ 400 chars | One- or two-sentence statement. No implementation details. |
-| `acceptance_criteria` | array of strings | The contract: the behaviors that define done, in plain prose. At least one, at most twelve. One criterion per behavior. Inputs that share one outcome and one setup are one criterion that states the rule. A different kind of outcome or a different setup is its own criterion. State the observable result, never a test, a function, or a file. The implementer derives its tests from these and from the group's edge cases, and traces each to its tests on the `build-pass`. |
+| `acceptance_criteria` | array of strings | The contract: the behaviors that define done, in plain prose. At least one, at most twelve. One criterion per behavior. Inputs that share one outcome and one setup are one criterion that states the rule. A different kind of outcome or a different setup is its own criterion. Where the request names existing behavior that must stay, one criterion names that behavior and says it stays; its cases are not listed again. State the observable result, never a test, a function, or a file. The implementer derives its tests from these and from the group's edge cases, and traces each to its tests on the `build-pass`. |
 | `file_targets` | array of strings | Paths likely to be touched. At least one. Best-effort; system-design-expert may revise. |
 
 **Optional fields:** `non_goals`, `dependencies` (other req_ids), `notes`, `scope_overrides` (required whenever the uncommitted `docs/prd.md` delta touches a Non-Goals row — see § Scope Overrides).

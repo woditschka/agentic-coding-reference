@@ -9,6 +9,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 ## [Unreleased]
 
 - The testing brief `/init` writes describes what a good suite looks like, and shows with two short examples when a repeated test goes and when it stays. Removing a test that catches nothing of its own counts as much as adding a missing one, for the implementer and the test reviewer.
+- A requirement lists an edge case only where no "Done when" line states the case, so a limit or a refusal is stated once. Existing edge-case numbers stay. Behavior a request wants kept is one criterion.
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. It proposes the new paragraphs of § The Cost of a Test beside the text `docs/testing-principles.md` has. The owner accepts or declines them, and removes the two older paragraphs on accepting.
 
