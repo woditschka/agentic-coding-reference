@@ -14,6 +14,16 @@ The harness is the funnel good teams have always used, staffed with agents. It s
 
 A change to the harness holds this, or names what it trades. The four tests are in [`docs/agentic-harness.md` § How the Harness Behaves](docs/agentic-harness.md#how-the-harness-behaves): wide at the top, narrowed by loops, non-determinism as the input, frugal on both axes.
 
+### How the Harness Is Improved
+
+These five hold for every session that changes the harness. They are read before the first edit, and `/audit-harness` reads the change against them.
+
+- **Quality and autonomy only go up.** No change weakens a result, or hands the human a decision the harness can settle, to save cost. Cost and speed count once both hold, because a project pays longest for what is hard to change.
+- **Teach judgment.** The text describes good work and why it is good, so an agent can handle a case nobody foresaw. One or two examples in neutral words show it. Exact rules stay in two places. The pipeline's coordination depends on some: records, routing, write scopes and the harness invariants ([`docs/agentic-harness.md` § Principles Over Rigid Rules](docs/agentic-harness.md#principles-over-rigid-rules)). Others guard what neither a later loop nor git can repair: uncommitted work, what leaves the repository, and the product's security.
+- **Improve in general.** A change answers a pattern seen in different projects, never one run or one eval task. A text that works only in one wording is not ready.
+- **Small steps.** What works is improved, and a rewrite needs strong evidence. The first question is what can be removed or replaced.
+- **One text for every model.** Claude is the main target, and a smaller model must still manage with the same text.
+
 ## Repository Structure
 
 The lines below name each tree and the rule it carries. A doc's opening states what it covers.
@@ -85,7 +95,7 @@ Each skill's `SKILL.md` states when it runs and its limits.
 
 **Maintainer loop** — the canonical statement of the order; other docs reference it, never restate it:
 
-**Long work drifts.** Before each step, and again after the conversation was summarized, the agent rereads the section of the root brief that governs it. Where a step fits only if the brief is bent, the agent stops and asks.
+**Long work drifts.** Before each step, and again after the conversation was summarized, the agent rereads the section of the root brief that governs it. Before a harness edit, it also rereads [§ How the Harness Is Improved](#how-the-harness-is-improved). Where a step fits only if the brief is bent, the agent stops and asks.
 
 1. Edit the source: `/harness`, root `docs/`, or a root skill. (`update-research` finds upstream drift worth an edit.) A doctor template or stack realization fragment is harness content that lands in every consumer's briefs. A change to one is measured by a dev sweep before it ships, and the eval fixture takes template changes one version at a time, never a backlog in one commit.
 2. Tier 0, after every edit: `harness/verify-harness.py`. After a `/harness` edit, `harness/propagate-harness.sh` instead — it renders the agent mirrors, re-materializes the samples, builds the plugins, then runs the same battery. An edit to docs, root skills, `tools/`, or `evals/` touches none of `/harness`, `scripts/`, `.githooks/`, and the samples. For it, `harness/verify-harness.py --quick` runs the static checks and the version-pin sync. The `tools/` and `evals/` suites run whenever either tree carries a pending change and skip jointly, with a loud SKIP, when both are clean. It refuses while any derived tree is dirty, so it can never skip an affected check.
