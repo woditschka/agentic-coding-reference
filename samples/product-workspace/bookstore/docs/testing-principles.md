@@ -51,9 +51,28 @@ Line coverage is measured, never targeted. A drop signals untested behavior; a r
 
 ## The Cost of a Test
 
-Every test is paid for on every refactor, so the count is a cost, never a score. A test earns its place when a plausible change to the code would fail it and no other test does. A test no change would fail is a finding of the same weight as a missing test, and a missing-test finding names the change it would catch. A finding that adds work without naming the defect it prevents is itself the defect. A behavior-preserving change that rewrites more test lines than source lines has found tests coupled to structure.
+A good suite lets the next contributor change the code with confidence and little effort. Each rule is proven once, where it lives, and each layer above shows that it uses the rule. Every test then catches a defect no other test catches, and a failure points at one cause. A test that adds no such defect is paid for on every refactor. Removing it improves the suite as much as adding a missing one.
 
-Whether two tests overlap is decided by the defects they catch, never by their names. Whoever removes or moves a test names the defect it catches and the lower test that also catches it. Where that is in doubt, plant the defect (negate a condition, skip a branch, drop a result), run the lower suite, and restore the code. A defect only that test catches gets a test at the lowest layer that can hold it. A test that is the only proof of a connection stays.
+A test repeats others when every defect it would catch already fails a test at its own layer or a lower one, whatever the names or inputs. A repeat, where one goes:
+
+```text
+owner of the rule    input at the limit     accepted
+                     input over the limit   refused
+client of the rule   some input             shows the owner's answer
+                     input at the limit     shows the owner's answer   <- goes: the tests above fail for every defect it catches
+```
+
+No repeat, although the input is the same:
+
+```text
+owner of the rule    bad input   refused                  catches a wrong rule
+client of the rule   bad input   passes the refusal on    catches a client that ignores the rule
+program              bad input   ends with an error       catches a failure nobody sees
+```
+
+Where a repeat is in doubt, each defect it could catch is planted in the code: a condition negated, a branch skipped, a result dropped. The tests that stay are seen to fail for it. The plant is undone by hand, because git would also drop uncommitted work. A test that alone catches a defect stays, or moves to the lowest layer that can hold it. The only proof of a criterion, an edge case, a security refusal or a connection stays. A coverage trace that names a test does not make it the only proof.
+
+A finding names the defect it prevents, and one that adds work without naming a defect is itself the defect. A behavior-preserving change that rewrites more test lines than source lines has found tests coupled to structure.
 
 ## Mocking Policy
 
