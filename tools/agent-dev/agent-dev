@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # agent-dev — the engine behind the claude-dev, opencode-dev, vibe-dev and
 # codex-dev commands: an agent tool with approvals heavily reduced, confined in
 # a Linux container whose only path to the internet is a proxy it cannot
@@ -13,6 +13,16 @@
 set -euo pipefail
 # A relative `cd` below must never follow the caller's CDPATH.
 unset CDPATH
+
+# PATH is cleaned before the first program is looked up; host_path.sh says why.
+case "$0" in
+  */*) host_path="${0%/*}/host_path.sh";;
+  *) printf '%s\n' "agent-dev: started by a bare name, so its folder is unknown and nothing was started. Run a command (claude-dev, opencode-dev, vibe-dev, codex-dev)." >&2; exit 1;;
+esac
+[ -f "$host_path" ] || { printf '%s\n' "agent-dev: host_path.sh is missing beside the engine at $0, so nothing was started. Run tools/agent-dev/install.sh in a clone of the reference that no confined session has written." >&2; exit 1; }
+# shellcheck source=tools/agent-dev/host_path.sh
+. "$host_path"
+unset host_path
 
 # A directory's physical path, spelled as the filesystem lists it. The shell's
 # own `pwd -P` keeps the typed letter case on a case-insensitive filesystem, so
@@ -113,7 +123,7 @@ done
 # an engine never runs another version's modules.
 CONFIG_PY="$SELF_DIR/agent_dev.py"
 [ -f "$CONFIG_PY" ] || die "agent_dev.py is missing beside the engine in $SELF_DIR, so nothing was started. Run tools/agent-dev/install.sh $TOOL in a clone of the reference that no confined session has written."
-command -v python3 >/dev/null 2>&1 || die "python3 was not found, so nothing was started. It parses the policy and generates the proxy's rules; install python3 and put it on the PATH."
+command -v python3 >/dev/null 2>&1 || die "python3 was not found, so nothing was started. It parses the policy and generates the proxy's rules; install python3 and put it on the PATH, in a folder outside the project."
 # The project is hostile and the launcher's working directory, so every host
 # helper runs from the filesystem root, with the interpreter's environment
 # variables and the user site ignored. Bytecode is read and written only below
@@ -1182,6 +1192,32 @@ elif [ -n "$LOGIN_LINK_FILE" ]; then
   RUN+=(-v "$AUTH_DIR:$AUTH_DIR")
   home_parents "$AUTH_DIR"
 fi
+# A PATH folder the session can write is one it can put a python3 or a docker
+# into, which the next launch would run on the host. The project's own folders
+# left PATH at the start. Any other writable mount is refused when the way to
+# a PATH folder leads through it, or when it is a file in a PATH folder.
+path_fence(){ # <writable source>
+  local src="$1" d
+  for d in ${HOST_PATH_WAYS[@]+"${HOST_PATH_WAYS[@]}"}; do
+    # Every folder a way passes is listed, so a way inside the source passes
+    # the source itself. One file under any spelling is that folder.
+    [ "$d" -ef "$src" ] && die "no session was started: the session could write $src, and the PATH leads through it. $CMD finds python3 and docker through the PATH, on the host. Take the entry that leads there off the PATH for this command, or share $src read-only."
+  done
+  [ -d "$src" ] && return 0
+  for d in ${HOST_PATH_DIRS[@]+"${HOST_PATH_DIRS[@]}"}; do
+    [ "${src%/*}" -ef "$d" ] && die "no session was started: the session could write $src, a file in the PATH folder $d. $CMD finds python3 and docker through the PATH, on the host. Take $d off the PATH for this command, or share the file read-only."
+  done
+  return 0
+}
+want=0
+for a in "${RUN[@]}"; do
+  if [ "$want" = 1 ]; then
+    want=0
+    case "$a" in /*) ;; *) continue;; esac
+    case "$a" in *:ro) continue;; esac
+    path_fence "${a%%:*}"
+  elif [ "$a" = -v ]; then want=1; fi
+done
 # Each recorded parent becomes a tmpfs with the home's options. One that sits
 # at or inside a bind mount is left out: that directory comes from the host,
 # with the host's owner, and a tmpfs there would hide it.

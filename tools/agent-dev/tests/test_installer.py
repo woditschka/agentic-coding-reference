@@ -17,6 +17,7 @@ INSTALLER = TOOLS_DIR / "install.sh"
 TIMEOUT_S = 60
 ENGINE_FILES = (
     "agent-dev",
+    "host_path.sh",
     "agent_dev.py",
     "agent_dev_config.py",
     "agent_dev_profiles.py",
@@ -51,10 +52,17 @@ class Host:
             **overrides,
         }
 
-    def run_installer(self, *args: str, installer: pathlib.Path = INSTALLER):
+    def run_installer(
+        self,
+        *args: str,
+        installer: pathlib.Path = INSTALLER,
+        cwd: pathlib.Path | None = None,
+        **env: str,
+    ):
         return subprocess.run(
             [str(installer), *args],
-            env=self.env(),
+            cwd=cwd,
+            env=self.env(**env),
             capture_output=True,
             text=True,
             timeout=TIMEOUT_S,
@@ -144,6 +152,36 @@ class Apply(unittest.TestCase):
                     )
 
 
+# The programs the installer names before and after PATH is cleaned.
+HOST_PROGRAMS = ("bash", "dirname", "python3", "install", "cmp")
+
+
+class WorkingFolderOnThePath(unittest.TestCase):
+    """The installer runs on the host, so it starts no program from the folder it was started in."""
+
+    def setUp(self):
+        self.host = Host(a_folder(self))
+        self.project = self.host.home / "project"
+        self.ran = self.host.home / "a-planted-program-ran"
+        planted = self.project / ".venv" / "bin"
+        planted.mkdir(parents=True)
+        for name in HOST_PROGRAMS:
+            (planted / name).write_text(f"#!/bin/sh\n: > '{self.ran}'\nexit 1\n")
+            (planted / name).chmod(0o755)
+        self.path = f"{planted}:{self.host.env()['PATH']}"
+
+    def test_apply_and_check_start_only_the_hosts_programs(self):
+        applied = self.host.run_installer(
+            "claude", "apply", cwd=self.project, PATH=self.path
+        )
+        checked = self.host.run_installer(
+            "claude", "check", cwd=self.project, PATH=self.path
+        )
+
+        self.assertEqual((applied.returncode, checked.returncode), (0, 0))
+        self.assertFalse(self.ran.exists(), "a planted program was started")
+
+
 class Check(unittest.TestCase):
     def setUp(self):
         self.host = Host(a_folder(self))
@@ -157,7 +195,7 @@ class Check(unittest.TestCase):
     def test_after_apply_every_managed_file_reads_identical(self):
         self.host.run_installer("opencode", "apply")
         out = self.host.run_installer("opencode", "check").stdout
-        self.assertEqual(out.count("identical"), 8)
+        self.assertEqual(out.count("identical"), 9)
         self.assertNotIn("missing", out)
 
     def test_check_changes_nothing_and_reports_a_retired_file(self):

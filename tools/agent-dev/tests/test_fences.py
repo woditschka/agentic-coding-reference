@@ -471,6 +471,140 @@ class SymlinkedConfigDirectory(unittest.TestCase):
         assert_refused(self, result, "not inside")
 
 
+# The programs the commands and the engine name before and after PATH is cleaned.
+HOST_PROGRAMS = ("bash", "dirname", "python3")
+
+
+def plant_programs(folder: pathlib.Path, ran: pathlib.Path) -> None:
+    """Put stand-ins for the host's programs into the folder; each records its start and fails."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in HOST_PROGRAMS:
+        planted = folder / name
+        planted.write_text(f"#!/bin/sh\n: > '{ran}'\nexit 1\n")
+        planted.chmod(0o755)
+
+
+def access_with_path_first(commands, *entries: str, flags: tuple[str, ...] = ()):
+    """Run `claude-dev access` with the entries ahead of the host's own PATH."""
+    env = commands.env()
+    env["PATH"] = ":".join((*entries, env["PATH"]))
+    return commands.access("claude-dev", *flags, env=env)
+
+
+def assert_only_the_hosts_programs_ran(
+    test: unittest.TestCase, result, ran: pathlib.Path
+) -> None:
+    test.assertEqual(result.returncode, 0, result.stderr)
+    test.assertFalse(ran.exists(), "a planted program was started")
+
+
+class HostPath(unittest.TestCase):
+    """The launcher finds its programs through PATH, so no PATH folder may be the session's to write."""
+
+    def setUp(self):
+        self.world, self.commands = a_command_world(self)
+        self.ran = self.world.tmp / "a-planted-program-ran"
+        self.venv = self.world.project / ".venv" / "bin"
+
+    def test_a_folder_inside_the_project_is_left_out(self):
+        plant_programs(self.venv, self.ran)
+
+        result = access_with_path_first(self.commands, str(self.venv))
+
+        assert_only_the_hosts_programs_ran(self, result, self.ran)
+
+    def test_the_project_itself_is_left_out(self):
+        plant_programs(self.world.project, self.ran)
+
+        result = access_with_path_first(self.commands, str(self.world.project))
+
+        assert_only_the_hosts_programs_ran(self, result, self.ran)
+
+    def test_a_relative_and_an_empty_entry_are_left_out(self):
+        plant_programs(self.world.project, self.ran)
+        plant_programs(self.venv, self.ran)
+        for entry in ("", ".venv/bin"):
+            with self.subTest(entry=entry):
+                result = access_with_path_first(self.commands, entry)
+                assert_only_the_hosts_programs_ran(self, result, self.ran)
+
+    def test_a_link_into_the_project_is_left_out(self):
+        plant_programs(self.venv, self.ran)
+        link = self.world.tmp / "tools"
+        link.symlink_to(self.venv)
+
+        result = access_with_path_first(self.commands, str(link))
+
+        assert_only_the_hosts_programs_ran(self, result, self.ran)
+
+    def test_a_link_out_of_the_project_is_left_out(self):
+        elsewhere = self.world.tmp / "elsewhere"
+        plant_programs(elsewhere, self.ran)
+        self.venv.parent.mkdir()
+        self.venv.symlink_to(elsewhere)
+
+        result = access_with_path_first(self.commands, str(self.venv))
+
+        assert_only_the_hosts_programs_ran(self, result, self.ran)
+
+    def test_a_link_that_passes_through_the_project_is_left_out(self):
+        elsewhere = self.world.tmp / "elsewhere"
+        plant_programs(elsewhere, self.ran)
+        self.venv.parent.mkdir()
+        self.venv.symlink_to(elsewhere)
+        link = self.world.tmp / "tools"
+        link.symlink_to(self.venv)
+
+        result = access_with_path_first(self.commands, str(link))
+
+        assert_only_the_hosts_programs_ran(self, result, self.ran)
+
+    def test_a_path_holding_project_folders_alone_still_finds_the_hosts_programs(self):
+        plant_programs(self.venv, self.ran)
+        env = self.commands.env()
+        env["PATH"] = str(self.venv)
+
+        result = self.commands.run(TOOLS_DIR / "claude-dev", "help", env=env)
+
+        assert_only_the_hosts_programs_ran(self, result, self.ran)
+
+    def test_a_writable_mount_the_path_leads_through_is_refused(self):
+        shared = self.world.tmp / "shared"
+        (shared / "bin").mkdir(parents=True)
+        (shared / "bin" / "tool").write_text("")
+        (shared / "current").symlink_to(self.world.stubs)
+        (self.world.tmp / "by-two-links").symlink_to(shared / "current")
+        refused = {
+            "the mount holds a PATH folder": (shared / "bin", shared),
+            "the mount is a PATH folder": (shared / "bin", shared / "bin"),
+            "the mount is a file in a PATH folder": (
+                shared / "bin",
+                shared / "bin/tool",
+            ),
+            "the mount holds a link the PATH names": (shared / "current", shared),
+            "the mount holds a link a PATH link names": (
+                self.world.tmp / "by-two-links",
+                shared,
+            ),
+        }
+        for name, (entry, mounted) in refused.items():
+            with self.subTest(name=name):
+                result = access_with_path_first(
+                    self.commands, str(entry), flags=("--rw", str(mounted))
+                )
+                assert_refused(self, result, "no session was started", "the PATH")
+
+    def test_a_read_only_mount_holding_a_path_folder_is_accepted(self):
+        shared = self.world.tmp / "shared"
+        (shared / "bin").mkdir(parents=True)
+
+        result = access_with_path_first(
+            self.commands, str(shared / "bin"), flags=("--ro", str(shared))
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 class ProtectedPaths(unittest.TestCase):
     """Every tool's host config is shareable read-only and never writable, from any command."""
 

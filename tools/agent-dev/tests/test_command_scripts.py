@@ -47,7 +47,13 @@ class InProjectCopy(unittest.TestCase):
     def copy_checkout(self, command: str):
         tools = self.world.project / "tools"
         tools.mkdir(exist_ok=True)
-        for name in (command, "agent-dev", "agent_dev.py", "agent_dev_config.py"):
+        for name in (
+            command,
+            "agent-dev",
+            "host_path.sh",
+            "agent_dev.py",
+            "agent_dev_config.py",
+        ):
             shutil.copy(TOOLS_DIR / name, tools / name)
         shutil.copy(
             TOOLS_DIR / "agent_dev_profiles.py", tools / "agent_dev_profiles.py"
@@ -205,6 +211,29 @@ class EngineChoice(unittest.TestCase):
                 result = self.commands.run(installed, "access")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertNotIn(FAKE_ENGINE_MARK, result.stdout)
+
+    def test_a_command_started_by_its_bare_name_is_refused(self):
+        # The shell reports no folder for a bare name, and the working
+        # directory, which is the project, must not stand in for it.
+        installed = self.commands.install("claude-dev")
+        project = self.commands.world.project
+        (project / "agent-dev").write_text(FAKE_ENGINE)
+        (project / "agent_dev.py").write_text("")
+        env = self.commands.env()
+        env["PATH"] = f"{installed.parent}:{env['PATH']}"
+
+        result = subprocess.run(
+            ["/bin/bash", installed.name, "help"],
+            cwd=project,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("bare name", result.stderr)
+        self.assertNotIn(FAKE_ENGINE_MARK, result.stdout)
 
     def test_an_installed_command_runs_the_engine_in_its_data_dir(self):
         for command in COMMANDS:

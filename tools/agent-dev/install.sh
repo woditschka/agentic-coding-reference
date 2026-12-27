@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # install.sh — install one agent-dev command centrally. Each tool installs on
 # its own: installing one command never touches another.
 #   install.sh <tool> check         show drift between the repo copies and the installed targets
@@ -15,7 +15,7 @@
 # time. update starts the installed command, which refuses a directory that contains
 # its own files: run it from a clone, not from the home folder.
 #   command -> ~/.local/bin/<command>             (override: BIN=/usr/local/bin, may need sudo)
-#   data    -> ~/.config/<command>/{agent-dev, agent_dev.py, agent_dev_config.py,
+#   data    -> ~/.config/<command>/{agent-dev, host_path.sh, agent_dev.py, agent_dev_config.py,
 #                                   agent_dev_profiles.py, Dockerfile, open_weight_preflight.py,
 #                                   <command>.toml, and the tool's own helpers}
 #             (override: <COMMAND>_HOME, e.g. CLAUDE_DEV_HOME)
@@ -38,7 +38,17 @@
 #     mv ~/.config/claude-pod ~/.config/claude-dev
 #     rm -f ~/.local/bin/claude-pod
 set -euo pipefail
-SRC="$(cd "$(dirname "$0")" && pwd -P)"
+# A relative `cd` below must never follow the caller's CDPATH.
+unset CDPATH
+# The PATH as the first installer of a run found it, for the note on BIN.
+INSTALL_CALLER_PATH="${INSTALL_CALLER_PATH:-${PATH:-}}"; export INSTALL_CALLER_PATH
+# PATH is cleaned before the first program is looked up; host_path.sh says why.
+case "$0" in */*) host_path="${0%/*}/host_path.sh";; *) host_path=./host_path.sh;; esac
+[ -f "$host_path" ] || { printf '%s\n' "install.sh: host_path.sh is missing beside $0, so nothing was installed. Run install.sh from a complete clone of the reference." >&2; exit 1; }
+# shellcheck source=tools/agent-dev/host_path.sh
+. "$host_path"
+case "$0" in */*) SRC="$(cd "${0%/*}" && /bin/pwd -P)";; *) SRC="$(/bin/pwd -P)";; esac
+unset host_path
 BIN="${BIN:-$HOME/.local/bin}"
 TOOL="${1:-}"
 MODE="${2:-apply}"
@@ -67,7 +77,7 @@ if [ "$TOOL" = all ]; then
 fi
 
 # Files every command's install carries: the engine, its modules and the image.
-engine=(agent-dev agent_dev.py agent_dev_config.py agent_dev_profiles.py Dockerfile open_weight_preflight.py)
+engine=(agent-dev host_path.sh agent_dev.py agent_dev_config.py agent_dev_profiles.py Dockerfile open_weight_preflight.py)
 case "$TOOL" in
   claude)
     CMD=claude-dev
@@ -192,7 +202,7 @@ case "$MODE" in
     "$BIN/$CMD" help >/dev/null || { echo "install.sh: $BIN/$CMD help did not run, so the install is not confirmed. Run it by hand for the error." >&2; exit 1; }
     echo "installed command: $BIN/$CMD"
     echo "installed data:    $DATA/{$(IFS=,; echo "${managed[*]}"),$POLICY}"
-    case ":$PATH:" in *":$BIN:"*) ;; *) echo "install.sh: $BIN is not on PATH, so '$CMD' runs only by its full path. Add $BIN to PATH.";; esac
+    case ":$INSTALL_CALLER_PATH:" in *":$BIN:"*) ;; *) echo "install.sh: $BIN is not on PATH, so '$CMD' runs only by its full path. Add $BIN to PATH.";; esac
     if [ "$MODE" = update ]; then "$BIN/$CMD" update --all; fi
     ;;
   reset-config)

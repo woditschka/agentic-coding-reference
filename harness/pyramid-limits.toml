@@ -8,7 +8,9 @@
 # The mutation check's tests are among them: its answer is what git and the suites it starts say.
 "harness/tests" = 588
 "evals/tests" = 90
-"tools/agent-dev/tests" = 356
+# The limit rose from 356 with the tests of the host's PATH: the rule is shell
+# code that runs before python can start, so only a launch shows it.
+"tools/agent-dev/tests" = 367
 # A sync is what git does between two folders, so its tests run git. The limit rose from
 # 157 with the tests of private files, spellings of a name and syncs that are cut off.
 "tools/agent-vm/tests" = 215

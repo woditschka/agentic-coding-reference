@@ -26,7 +26,7 @@ The mechanics live in `tools/agent-dev/install.sh` (source of truth: this repo's
    ```bash
    tools/agent-dev/install.sh claude check
    ```
-   It prints one status per target: `identical`, `drift (N lines)`, or `missing`. The targets are the command (`~/.local/bin/claude-dev`), the managed files, and the one policy file the user owns (`claude-dev.toml`). The managed files are `agent-dev`, `agent_dev.py`, `agent_dev_config.py`, `agent_dev_profiles.py`, `Dockerfile`, `claude_dev_scrub.py`, `ide_preflight.py` and `open_weight_preflight.py`. The installer carries no migration path. It reports the one module on its retired list, `claude_dev_config.py`, as `retired` and removes it on apply.
+   It prints one status per target: `identical`, `drift (N lines)`, or `missing`. The targets are the command (`~/.local/bin/claude-dev`), the managed files, and the one policy file the user owns (`claude-dev.toml`). The managed files are `agent-dev`, `host_path.sh`, `agent_dev.py`, `agent_dev_config.py`, `agent_dev_profiles.py`, `Dockerfile`, `claude_dev_scrub.py`, `ide_preflight.py` and `open_weight_preflight.py`. The installer carries no migration path. It reports the one module on its retired list, `claude_dev_config.py`, as `retired` and removes it on apply.
 
 2. **Show the table and get approval.** Present the drift; for drifted rows, offer the unified diff on request. Do NOT edit without explicit approval ("apply", "go ahead", "install"). If everything is `identical`, report that and stop.
 

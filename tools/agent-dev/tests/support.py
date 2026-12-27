@@ -35,6 +35,7 @@ COMMANDS = tuple(profile.command for profile in PROFILES.values())
 # Every code file an install places beside the engine.
 ENGINE_FILES = (
     "agent-dev",
+    "host_path.sh",
     "agent_dev.py",
     "agent_dev_config.py",
     "agent_dev_profiles.py",

@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # opencode-dev — OpenCode with approvals heavily reduced, confined in a Linux
 # container whose only path to the internet is a proxy it cannot reconfigure.
 # The boundary, its limits and the platform notes: tools/agent-dev/README.md.
@@ -81,8 +81,12 @@ set -euo pipefail
 # checkout), the installed one otherwise: a file that only shares the engine's
 # name is some other program.
 AGENT_DEV_HOME="${OPENCODE_DEV_HOME:-$HOME/.config/opencode-dev}"
-ENGINE="$(dirname "$0")/agent-dev"
-{ [ -f "$ENGINE" ] && [ -f "$(dirname "$0")/agent_dev.py" ]; } || ENGINE="$AGENT_DEV_HOME/agent-dev"
+# No program runs before the engine has cleaned PATH, so the command's own
+# folder is read from its name by the shell alone. A bare name, as in
+# `bash opencode-dev`, gives no folder, and the working directory is the project.
+case "$0" in */*) ;; *) printf '%s\n' "opencode-dev: started by a bare name, so its own folder is unknown and nothing was started. Start it as opencode-dev, or by its path." >&2; exit 1;; esac
+ENGINE="${0%/*}/agent-dev"
+{ [ -f "$ENGINE" ] && [ -f "${0%/*}/agent_dev.py" ]; } || ENGINE="$AGENT_DEV_HOME/agent-dev"
 [ -f "$ENGINE" ] || { printf 'opencode-dev: agent-dev was not found beside %s or in %s, so nothing was started. Run tools/agent-dev/install.sh opencode in a clone of the reference that no confined session has written.\n' "$0" "$AGENT_DEV_HOME" >&2; exit 1; }
 export AGENT_DEV_TOOL=opencode AGENT_DEV_CMD=opencode-dev AGENT_DEV_HOME AGENT_DEV_SHIM="$0"
 exec "$ENGINE" "$@"
