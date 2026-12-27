@@ -6,6 +6,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -26,8 +27,15 @@ HOOK_EXIT = 0
 SILENCE = ""
 
 
-def payload(command):
-    return json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+# The hook takes the folder above its tool folder for the project.
+_PROJECT = _HERE.parent.parent
+
+
+def payload(command, cwd=_PROJECT):
+    """Build a Bash payload sent from the project's top folder, or from another one."""
+    return json.dumps(
+        {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+    )
 
 
 CANONICAL_APPEND = (
@@ -104,6 +112,44 @@ class SanctionedCommands(unittest.TestCase):
                     ),
                     hook.ALLOW_DECISION,
                 )
+
+
+A_ROUTE_QUERY = "python3 scripts/agent-team/handoff.py route"
+# Each payload names no folder the hook can hold against the project's.
+PAYLOADS_WITHOUT_A_USABLE_FOLDER = {
+    "no working directory": {},
+    "an empty one": {"cwd": ""},
+    "a number": {"cwd": 7},
+    "a list": {"cwd": ["."]},
+    "a NUL byte": {"cwd": "\0"},
+    "a folder that does not exist": {"cwd": str(_PROJECT / "absent")},
+}
+
+
+class WorkingFolder(unittest.TestCase):
+    """The relative engine path names the project's engine at its top folder alone."""
+
+    def test_a_folder_below_the_project_defers(self):
+        self.assertIsNone(hook.decide(payload(A_ROUTE_QUERY, cwd=_HERE)))
+
+    def test_a_payload_that_names_no_usable_folder_defers(self):
+        for name, working_folder in PAYLOADS_WITHOUT_A_USABLE_FOLDER.items():
+            with self.subTest(name=name):
+                sent = {
+                    "tool_name": "Bash",
+                    "tool_input": {"command": A_ROUTE_QUERY},
+                    **working_folder,
+                }
+                self.assertIsNone(hook.decide(json.dumps(sent)))
+
+    def test_another_spelling_of_the_top_folder_allows(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            link = Path(scratch) / "link"
+            link.symlink_to(_PROJECT, target_is_directory=True)
+
+            decision = hook.decide(payload(A_ROUTE_QUERY, cwd=link))
+
+        self.assertEqual(decision, hook.ALLOW_DECISION)
 
 
 def engine_value_options():

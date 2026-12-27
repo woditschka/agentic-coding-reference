@@ -523,7 +523,8 @@ class CrossHookInterlock(unittest.TestCase):
         self.assertTrue(allow_suite.SANCTIONED_COMMANDS)
         for name, command in allow_suite.SANCTIONED_COMMANDS.items():
             with self.subTest(name=name):
-                self.assertIsNotNone(allow_hook.decide(bash_payload(command)))
+                sent = allow_suite.payload(command)
+                self.assertIsNotNone(allow_hook.decide(sent))
                 self.assertIsNone(hook.decide(bash_payload(command)))
 
 

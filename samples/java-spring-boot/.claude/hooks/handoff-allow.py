@@ -2,9 +2,11 @@
 """Auto-allow a Bash command that is solely a handoff.py invocation, and defer everything else.
 
 A PreToolUse backstop: it never denies, and a malformed payload defers, so the
-worst case is the permission prompt the pipeline had before it existed. The
-approval assumes the project root as the working directory, where the relative
-`scripts/agent-team/handoff.py` is the project's own engine. A command naming another
+worst case is the permission prompt the pipeline had before it existed. A
+project install approves only where the payload's working directory is the
+project's top folder, the folder above the hook's tool folder. There the relative
+`scripts/agent-team/handoff.py` is the project's own engine; in any other folder
+the same words run whatever file lies there, so the hook defers. A command naming another
 log, schema directory, layout file, or tier map defers. So does one record:
 `append human-decision`, which lifts a standing halt and carries a person's
 words. It takes the ordinary permission flow, which asks under the default
@@ -219,6 +221,26 @@ def plugin_root(hook_file: str) -> Path | None:
 PLUGIN_ROOT = plugin_root(__file__)
 
 
+def project_root(hook_file: str) -> Path:
+    """Return the project a project install's hook file belongs to: the folder above its tool folder."""
+    # Not resolved, as in plugin_root: a link at .claude/hooks/ still names
+    # the project that registered the hook.
+    return Path(hook_file).absolute().parent.parent.parent
+
+
+PROJECT_ROOT = project_root(__file__)
+
+
+def is_project_root(workdir: object, project: Path) -> bool:
+    """Report whether the working directory is the project's top folder."""
+    if not isinstance(workdir, str) or not workdir:
+        return False
+    try:
+        return Path(workdir).samefile(project)
+    except (OSError, ValueError):
+        return False
+
+
 class DeadlinePassedError(Exception):
     """The comparison ran past its deadline."""
 
@@ -293,7 +315,7 @@ def _compared(plugin: Path, payload: dict[str, object]) -> str:
 
 
 def decide(payload_text: str, plugin: Path | None = PLUGIN_ROOT) -> str | None:
-    """Return the decision for one hook payload, or None to defer; in a plugin, approval follows a comparison."""
+    """Return the decision for one hook payload, or None to defer; a project install approves at its top folder alone, a plugin after a comparison."""
     try:
         payload = json.loads(payload_text)
         tool = payload.get("tool_name")
@@ -306,7 +328,10 @@ def decide(payload_text: str, plugin: Path | None = PLUGIN_ROOT) -> str | None:
         return None
     if not is_sanctioned(command):
         return None
-    return ALLOW_DECISION if plugin is None else _compared(plugin, payload)
+    if plugin is not None:
+        return _compared(plugin, payload)
+    at_the_top = is_project_root(payload.get("cwd"), PROJECT_ROOT)
+    return ALLOW_DECISION if at_the_top else None
 
 
 def main() -> int:

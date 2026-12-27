@@ -27,6 +27,8 @@ EOF
 
 **The heredoc must sit directly on the `python3` command, exactly as above.** The command line must *begin* with `python3 scripts/agent-team/handoff.py append <type>`. Do not wrap it as `cat <<'EOF' | python3 …`, and do not feed the record with `echo …|`, `printf …|`, or `cat file |`. A producer before the pipe makes the command start with `cat`/`echo`/`printf`, which no tool's auto-allow matches — the append then stalls on a permission prompt. The temptation is strongest for large records, where `cat <<'EOF' |` looks convenient. The direct heredoc above is the one shape a tool's pre-approval covers, at any record size.
 
+**The command runs from the project's top folder.** Its engine path is relative, so in any other folder it names another file, and the pre-approval does not apply there. After a `cd` elsewhere, a separate call returns to the top folder first; `cd … && python3 …` is not pre-approved either.
+
 ## Validation and the Receipt
 
 `append` stamps `ts` from the system clock — never compose one; a supplied value is overwritten. Ledger time is wall-clock time by construction, which the board's durations and cost windows depend on. It then validates the stamped record against `schemas/scratch/<type>.schema.json` before writing. An invalid record is rejected with the schema error — **fix the record, never the file**. Accepted records are written in canonical form: fields in schema declaration order (`type`, `req_id`, `ts`, `author` first, payload next, optional fields last), one record per line, newline-terminated.
