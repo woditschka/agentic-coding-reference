@@ -444,28 +444,79 @@ def _workflow_pin_problems(dockerfile_text: str) -> list[str]:
     return problems
 
 
-def _egress_subset_problems() -> list[str]:
-    """Check that the eval runner's --allow hosts sit inside the shipped egress policy."""
-    run_eval = ROOT / "evals" / "run_eval.py"
-    policy = ROOT / "tools/agent-dev/claude-dev.toml"
-    if not (run_eval.exists() and policy.exists()):
-        return []
-    bench_hosts = set(
-        re.findall(r'"--allow",\s*"([^"]+)"', run_eval.read_text(encoding="utf-8"))
+EVAL_EGRESS_NAME = "BUILD_EGRESS_HOSTS"
+ALLOW_FLAG = "--allow"
+
+
+def _bindings(tree: ast.Module, name: str) -> int:
+    """Count the places that bind the name, in any form of assignment."""
+    return sum(
+        isinstance(node, ast.Name)
+        and node.id == name
+        and isinstance(node.ctx, ast.Store)
+        for node in ast.walk(tree)
     )
+
+
+def _stated_hosts(tree: ast.Module) -> tuple[str, ...]:
+    """Return the hosts the runner's one tuple of literal strings states, none when it states them any other way."""
+    if _bindings(tree, EVAL_EGRESS_NAME) != 1:
+        return ()
     try:
-        allowed = set(
-            tomllib.loads(policy.read_text(encoding="utf-8"))["egress"]["allow"]
-        )
-    except (tomllib.TOMLDecodeError, KeyError) as exc:
+        hosts = ast.literal_eval(_assigned(tree, EVAL_EGRESS_NAME) or ast.Tuple([]))
+    except (ValueError, TypeError):
+        return ()
+    literal = isinstance(hosts, tuple) and all(isinstance(h, str) for h in hosts)
+    return hosts if literal else ()
+
+
+def _flag_uses(tree: ast.Module) -> int:
+    """Count the places that spell the allow flag."""
+    return sum(
+        isinstance(node, ast.Constant) and node.value == ALLOW_FLAG
+        for node in ast.walk(tree)
+    )
+
+
+def egress_subset_problems(run_eval_text: str, policy_text: str) -> list[str]:
+    """Check that the hosts the eval runner allows sit inside the shipped egress policy."""
+    # A check that reads no host passes every host, so a runner whose hosts
+    # cannot be read is a problem itself.
+    try:
+        tree = ast.parse(run_eval_text)
+    except SyntaxError:
+        return ["evals/run_eval.py does not parse, so its --allow hosts are unchecked"]
+    hosts = _stated_hosts(tree)
+    # One tuple and one place that passes it on: a second of either could
+    # allow a host this check never reads.
+    if not hosts or _flag_uses(tree) != 1:
+        return [
+            f"evals/run_eval.py must state its --allow hosts in one {EVAL_EGRESS_NAME} "
+            "assignment, a tuple of literal strings, and spell --allow once; "
+            "its hosts could not be read"
+        ]
+    try:
+        allowed = set(tomllib.loads(policy_text)["egress"]["allow"])
+    except (tomllib.TOMLDecodeError, KeyError, TypeError) as exc:
         return [f"claude-dev.toml lacks egress.allow ({exc!r})"]
-    stray = sorted(bench_hosts - allowed)
-    if stray and allowed:
+    stray = sorted(set(hosts) - allowed)
+    if stray:
         return [
             "eval runner --allow hosts missing from claude-dev.toml "
             f"egress.allow: {', '.join(stray)}"
         ]
     return []
+
+
+def _egress_subset_problems() -> list[str]:
+    """Check the eval runner in this tree against the shipped egress policy."""
+    run_eval = ROOT / "evals" / "run_eval.py"
+    policy = ROOT / "tools/agent-dev/claude-dev.toml"
+    if not (run_eval.exists() and policy.exists()):
+        return []
+    return egress_subset_problems(
+        run_eval.read_text(encoding="utf-8"), policy.read_text(encoding="utf-8")
+    )
 
 
 def _assigned(tree: ast.Module, name: str) -> ast.expr | None:

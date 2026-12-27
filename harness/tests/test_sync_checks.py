@@ -56,6 +56,83 @@ class GateVocabularyPins(unittest.TestCase):
                 self.assertEqual(sync._gate_table_problems(stack), [])
 
 
+A_POLICY = '[egress]\nallow = ["repo.example", "tools.example"]\n'
+
+
+def a_runner(hosts: str) -> str:
+    """Return a runner source that states the hosts expression and passes each on."""
+    return (
+        f"BUILD_EGRESS_HOSTS = {hosts}\n"
+        "def agent_argv():\n"
+        "    argv = []\n"
+        "    for host in BUILD_EGRESS_HOSTS:\n"
+        '        argv += ["--allow", host]\n'
+        "    return argv\n"
+    )
+
+
+class EvalEgressHosts(unittest.TestCase):
+    """The eval runner allows no host the shipped egress policy lacks."""
+
+    def test_hosts_inside_the_policy_pass(self) -> None:
+        runner = a_runner('("repo.example", "tools.example")')
+
+        self.assertEqual(suites.egress_subset_problems(runner, A_POLICY), [])
+
+    def test_a_host_outside_the_policy_is_named(self) -> None:
+        runner = a_runner('("repo.example", "stray.example")')
+
+        problems = suites.egress_subset_problems(runner, A_POLICY)
+
+        self.assertEqual(len(problems), 1)
+        self.assertIn("stray.example", problems[0])
+        self.assertNotIn("repo.example", problems[0])
+
+    def test_a_runner_whose_hosts_cannot_be_read_is_a_problem(self) -> None:
+        a_readable_runner = a_runner('("repo.example",)')
+        unreadable = {
+            "an empty tuple": a_runner("()"),
+            "a computed value": a_runner("tuple(load_hosts())"),
+            "a list": a_runner('["repo.example"]'),
+            "a tuple holding a name": a_runner('("repo.example", EXTRA)'),
+            "a tuple extended later": (
+                a_readable_runner + 'BUILD_EGRESS_HOSTS += ("stray.example",)\n'
+            ),
+            "a second place that spells the flag": (
+                a_readable_runner + 'EXTRA = ["--allow", "stray.example"]\n'
+            ),
+            "no assignment": "def agent_argv():\n    return []\n",
+        }
+        for name, runner in unreadable.items():
+            with self.subTest(name=name):
+                problems = suites.egress_subset_problems(runner, A_POLICY)
+                self.assertEqual(len(problems), 1)
+                self.assertIn("BUILD_EGRESS_HOSTS", problems[0])
+
+    def test_a_runner_that_does_not_parse_is_a_problem(self) -> None:
+        problems = suites.egress_subset_problems("def (", A_POLICY)
+
+        self.assertEqual(len(problems), 1)
+        self.assertIn("does not parse", problems[0])
+
+    def test_a_policy_without_an_allow_list_is_a_problem(self) -> None:
+        runner = a_runner('("repo.example",)')
+        for policy in ("", "[egress]\n", "egress = 1\n", "[egress"):
+            with self.subTest(policy=policy):
+                problems = suites.egress_subset_problems(runner, policy)
+                self.assertEqual(len(problems), 1)
+                self.assertIn("egress.allow", problems[0])
+
+    def test_the_hosts_of_this_trees_runner_are_read(self) -> None:
+        runner = (text.ROOT / "evals" / "run_eval.py").read_text(encoding="utf-8")
+        against_an_empty_policy = suites.egress_subset_problems(
+            runner, "[egress]\nallow = []\n"
+        )
+
+        self.assertEqual(len(against_an_empty_policy), 1)
+        self.assertIn("missing from", against_an_empty_policy[0])
+
+
 class RegistryShRosterFree(unittest.TestCase):
     def test_registry_sh_carries_no_roster(self):
         sh = (ROOT / "registry.sh").read_text(encoding="utf-8")
