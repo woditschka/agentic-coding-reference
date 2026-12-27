@@ -934,5 +934,35 @@ class ProjectShadowKey(unittest.TestCase):
         self.assertEqual(key, c.project_shadow_key("/work/my.app"))
 
 
+class ProxyPlacement(unittest.TestCase):
+    """Where a proxy outside a container listens and logs."""
+
+    def test_a_container_listens_everywhere_and_logs_to_its_output(self):
+        conf = c.emit_squid_conf(a_policy())
+        self.assertIn("\nhttp_port 3128\n", conf)
+        self.assertIn("access_log stdio:/dev/stdout squid", conf)
+
+    def test_a_named_address_and_folder_replace_both(self):
+        policy = dataclasses.replace(
+            a_policy(), listen="127.0.0.1", log_dir="/var/log/squid"
+        )
+        conf = c.emit_squid_conf(policy)
+        self.assertIn("\nhttp_port 127.0.0.1:3128\n", conf)
+        self.assertIn("access_log stdio:/var/log/squid/access.log squid", conf)
+        self.assertNotIn("/dev/stdout", conf)
+
+    def test_a_value_that_would_add_a_directive_is_refused(self):
+        for field, value in (
+            ("listen", "127.0.0.1\nhttp_access allow all"),
+            ("listen", "localhost"),
+            ("log_dir", "/var/log\nhttp_access allow all"),
+            ("log_dir", "/var/log squid"),
+        ):
+            with self.subTest(field=field, value=value):
+                policy = dataclasses.replace(a_policy(), **{field: value})
+                with self.assertRaises((c.ConfigError, ValueError)):
+                    c.emit_squid_conf(policy)
+
+
 if __name__ == "__main__":
     unittest.main()

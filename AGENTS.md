@@ -35,7 +35,7 @@ The lines below name each tree and the rule it carries. A doc's opening states w
 - `harness/` is the single canonical harness source: `core/` for every stack, `stacks/<stack>/` per stack, `init/` for the skeletons of project-owned files. Maintainer scripts: `harness/README.md`.
 - `samples/` holds materialized instances of the harness. Their runtime is generated; never hand-edit it.
 - `.scratch/` holds what the maintainer scripts write for one checkout: the built plugins, the exported branch trees, the push gate's record, step times and tool caches. Git ignores it, and deleting it is safe.
-- `tools/` holds repo-level tooling: `harness-stats/` and `agent-dev/` install at user level; `deck/` is the deck generator.
+- `tools/` holds repo-level tooling: `harness-stats/`, `agent-dev/` and `agent-vm/` install at user level; `deck/` is the deck generator.
 - `scripts/` holds the repo-level maintainer commands; every push goes through `scripts/push.sh`.
 - `evals/` holds the eval bench; methodology in `evals/README.md`.
 - `CHANGELOG.md` collects notes under Unreleased; `harness/release-version.sh` stamps them.
@@ -90,6 +90,7 @@ Each skill's `SKILL.md` states when it runs and its limits.
 | `install-opencode-dev` | Install or update the opencode-dev tooling |
 | `install-vibe-dev` | Install or update the vibe-dev tooling |
 | `install-codex-dev` | Install or update the codex-dev tooling |
+| `install-claude-vm` | Install or update the claude-vm tooling |
 | `init` | Scaffold the project-owned files a consumer commits; never installs the runtime |
 | `materialize` | Install or upgrade a consumer by replacing its harness-owned runtime |
 

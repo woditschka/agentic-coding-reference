@@ -1,0 +1,21 @@
+#cloud-config
+# The answers for Ubuntu's installer. claude-vm fills in the machine's name and the administrator's key.
+autoinstall:
+  version: 1
+  locale: en_US.UTF-8
+  keyboard: {layout: us}
+  identity:
+    hostname: "@NAME@"
+    username: sysadmin
+    password: "*"
+  ssh:
+    install-server: true
+    allow-pw: false
+    authorized-keys: ["@KEY@"]
+  storage:
+    layout: {name: lvm, sizing-policy: all}
+  late-commands:
+    # The last step of `claude-vm create` removes this file again.
+    - echo 'sysadmin ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/90-claude-vm-create
+    - chmod 440 /target/etc/sudoers.d/90-claude-vm-create
+  shutdown: poweroff

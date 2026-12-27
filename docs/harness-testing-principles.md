@@ -195,7 +195,7 @@ Every decoder of agent-written input has one test per applicable shape, named af
 | Stack slices | `harness/stacks/<stack>/scripts/agent-team/tests/grading/` | same, on the stack's shipped defaults; the project's layout only through the loader | 4 |
 | Hooks | `harness/core/.claude/hooks/test_<hook>.py`, `harness/core/.vibe/hooks/test_<hook>.py`, `harness/core/.codex/hooks/test_<hook>.py` | runs the hook as a subprocess on stdin JSON | 4 |
 | Producer | `harness/tests/`, one file per script or group of battery checks, plus the skeleton-layout pin | `_loader.load` by path, since the scripts keep hyphenated names; the pin imports the core package | 6 |
-| Tools | `tools/agent-dev/tests/` | direct import | 6b |
+| Tools | `tools/agent-dev/tests/`, `tools/agent-vm/tests/` | direct import | 6b |
 | Eval bench | `evals/tests/` | direct import | 6bc |
 | End-to-end | `harness/tests/test-*.sh` | installs a channel into a throwaway tree | 6c, 8, 9 |
 

@@ -55,4 +55,5 @@ The mechanics live in `tools/agent-dev/install.sh`. **The invocation is the appr
 - **Reset a policy file** — `install.sh <tool> reset-config` replaces one, on the user's word.
 - **Move a pinned line** — the Debian, JDK and Node majors and the linters are pinned in the Dockerfile. A run installs the newest release within each line.
 - **Change open-weight models, add optional hosts, or handle a login** — each command's own install skill covers these.
+- **Install or update `claude-vm`** — that is `/install-claude-vm`. It carries copies of this folder's policy reader and Dockerfile, so it is due after a change to either.
 - **Install the statusline** — that is `/install-harness-statusline`.

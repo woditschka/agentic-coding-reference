@@ -1,0 +1,9 @@
+// Load Mockito at startup: the sandbox blocks the socket it would use to attach itself later.
+allprojects {
+    tasks.withType(Test).configureEach {
+        doFirst {
+            def jar = classpath.files.find { it.name ==~ /mockito-core-\d.*\.jar/ }
+            if (jar != null) { jvmArgs("-javaagent:${jar}") }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# claude-vm: run Claude Code on the current project inside a virtual machine. `claude-vm --help` lists the commands.
+set -euo pipefail
+HOME_DIR="${CLAUDE_VM_HOME:-$HOME/.config/claude-vm}"
+# -E and -s: neither the environment nor a user package can add code to this run.
+exec python3 -E -s -B "$HOME_DIR/lib/agent_vm.py" "$@"

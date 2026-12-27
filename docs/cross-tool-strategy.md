@@ -345,7 +345,7 @@ Each tool's capabilities below are a snapshot; the `Status:` line at the top of 
 - Review fan-out needs parallel subagent execution
 - The team standardizes on Anthropic models
 - The workflow leans on the skill and agent features listed below, and the other four tools lack an equivalent for the larger part of them
-- A confined run is wanted: `claude-dev` runs Claude Code in a container behind a filtering proxy ([tools/agent-dev](../tools/agent-dev/README.md))
+- A confined run is wanted: `claude-dev` runs Claude Code in a container behind a filtering proxy ([tools/agent-dev](../tools/agent-dev/README.md)), and `claude-vm` runs it in a virtual machine ([tools/agent-vm](../tools/agent-vm/README.md))
 
 **Where it is strongest:**
 - Subagent architecture ships four built-in agents (Explore, Plan, General-purpose, Bash) that cover the common delegation needs out of the box

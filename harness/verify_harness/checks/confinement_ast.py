@@ -39,6 +39,7 @@ NETWORK_TOOLS = frozenset(
         "netcat",
         "rsync",
         "ssh",
+        "ssh-keyscan",
         "scp",
         "sftp",
         "telnet",
@@ -46,6 +47,15 @@ NETWORK_TOOLS = frozenset(
         "dig",
         "nslookup",
     }
+)
+# The clients a sanctioned_ssh file may start; every other network client stays
+# refused there too.
+SSH_CLIENTS = frozenset({"ssh", "ssh-keyscan"})
+# Options with which ssh starts a program on this machine.
+SSH_PROGRAM_OPTION_RE = re.compile(
+    r"proxycommand|localcommand|knownhostscommand|proxyusefdpass|pkcs11provider"
+    r"|smartcarddevice|securitykeyprovider|xauthlocation|match\s+exec|^-I",
+    re.IGNORECASE,
 )
 NETWORK_TOOL_RE = re.compile(
     r"(?<![\w-])(" + "|".join(sorted(NETWORK_TOOLS)) + r")(?![\w-])"
@@ -180,6 +190,7 @@ class EgressRules:
     is_spawner: bool = False
     allowed: frozenset[str] = frozenset()
     egress: frozenset[tuple[str, str]] = frozenset()
+    may_ssh: bool = False
 
 
 def _str_const(node: ast.expr | None) -> str | None:
@@ -506,6 +517,8 @@ def _shell_command_hit(where: str, command: ast.expr) -> str | None:
 
 def _argv0_hit(where: str, argv0: str | None, rules: EgressRules) -> str | None:
     """Hold a list-literal argv0 to the file's sanctioned spawn tokens."""
+    if rules.may_ssh and argv0 in SSH_CLIENTS:
+        return None
     if argv0 is not None and argv0 in NETWORK_TOOLS:
         return f"{where}: subprocess spawns network tool {argv0!r}"
     if argv0 is None or argv0 not in rules.allowed:
@@ -515,6 +528,19 @@ def _argv0_hit(where: str, argv0: str | None, rules: EgressRules) -> str | None:
             "(confinement-policy.toml [[sanctioned_spawner]])"
         )
     return None
+
+
+def ssh_option_hits(relpath: str, tree: ast.Module) -> list[str]:
+    """Refuse a file that names an ssh option which starts a program on this machine."""
+    # The whole file is read: an option may reach the call through a variable.
+    return [
+        f"{relpath}:{node.lineno}: ssh option {node.value!r} starts a program on "
+        "this machine"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and SSH_PROGRAM_OPTION_RE.search(node.value)
+    ]
 
 
 def _check_subprocess(

@@ -1,0 +1,29 @@
+# hosts.toml: the machines claude-vm works with.
+# Location: ~/.config/claude-vm/hosts.toml
+#
+# This file is data. An unknown entry is refused by name. claude-vm never
+# rewrites it.
+
+# The machine a command means when it names none.
+default = "claude-vm"
+
+[machines.claude-vm]
+# "parallels": a VM on this Mac, which `claude-vm create` builds.
+# "ssh":       any Ubuntu 26.04 machine reached by address.
+type = "parallels"
+
+# The name in Parallels, when it differs from the entry's name.
+# vm = "claude-vm"
+
+# The size. A missing line means `create` computes it from the Mac and shows
+# it. `update` changes the processors and the memory later; the disk is fixed.
+# cpus = 8
+# memory_gb = 16
+# disk_gb = 160
+
+# [machines.workstation]
+# type = "ssh"
+# address = "workstation.example.com"
+# port = 22
+# It needs an account `sysadmin` with sudo. `claude-vm create workstation` makes
+# the keys, says where the public one goes, and sets the machine up.

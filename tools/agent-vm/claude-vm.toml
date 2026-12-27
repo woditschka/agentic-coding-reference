@@ -1,0 +1,62 @@
+# claude-vm.toml: what a session in the VM may reach.
+# Location: ~/.config/claude-vm/claude-vm.toml
+#
+# This file on the Mac is the only place to edit. `claude-vm update` shows the
+# difference, asks, and installs it as root in the VM. The proxy's list and
+# the list of Claude Code's own sandbox both come from it.
+#
+# An unknown entry is refused by name.
+
+[egress]
+# "example.com" matches that host. ".example.com" matches the domain and its
+# subdomains. Only HTTPS on port 443 leaves the VM.
+#
+# An allowed host is an allowed way out: the proxy sees the name, never the
+# content.
+#
+# Refused requests: claude-vm blocked
+allow = [
+  # mandatory — Claude Code's own endpoints. The API is what the session
+  # cannot work without; the rest carry OAuth login, docs and connectors.
+  "api.anthropic.com",
+  "claude.ai",
+  "claude.com",
+  "code.claude.com",
+  "console.anthropic.com",
+  "docs.anthropic.com",
+  "downloads.claude.ai",
+  "mcp-proxy.anthropic.com",
+  "platform.claude.com",
+  # Package registries. Remove unused ecosystems —
+  # every line here is an open channel.
+  "files.pythonhosted.org",
+  "plugins-artifacts.gradle.org", # the portal 303s plugin jars here
+  "plugins.gradle.org",
+  "proxy.golang.org",
+  "pypi.org",
+  "registry.npmjs.org",
+  "repo.maven.apache.org",
+  "repo1.maven.org",
+  "services.gradle.org",
+  "sum.golang.org",
+  # the gradle wrapper's distribution chain: services.gradle.org 307-redirects
+  # to a github.com release asset, served from a githubusercontent host that
+  # has renamed before — the wildcard absorbs the next rename. github.com is
+  # thereby also source control: weigh the channel note above.
+  "github.com",
+  ".githubusercontent.com",
+  # A JetBrains IDE attached over SSH downloads its backend and plugins here.
+  # Without such an IDE these lines can go.
+  "code-with-me.jetbrains.com",
+  "download.jetbrains.com",
+  "download-cf.jetbrains.com",
+  "download-cdn.jetbrains.com",
+  "cache-redirector.jetbrains.com",
+  "plugins.jetbrains.com",
+  "downloads.marketplace.jetbrains.com",
+]
+
+[claude]
+# `update` copies CLAUDE.md, skills, agents, commands, and the model and theme
+# from ~/.claude to the VM. Hooks run code, so they travel only with true.
+copy_hooks = false

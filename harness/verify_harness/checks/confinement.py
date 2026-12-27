@@ -15,12 +15,14 @@ from verify_harness.checks.confinement_ast import (
     GIT_NETWORK_SUBCOMMANDS,
     NETWORK_MODULES,
     NETWORK_TOOL_RE,
+    SSH_CLIENTS,
     WRITE_MODULES,
     EgressRules,
     _file_egress_hits,
     _import_bindings,
     _imports_module,
     _write_primitive,
+    ssh_option_hits,
 )
 from verify_harness.text import HERE, ROOT, read_text, rel
 
@@ -49,6 +51,8 @@ SHIPPED_GIT_TREES = (
 # The gateway's module name: its runner is private, and each public
 # operation owns its argument list.
 GIT_GATEWAY_MODULE = "gitcall"
+# The one tree whose files may be sanctioned to start ssh.
+SSH_TREE = "tools/"
 
 
 @dataclass(frozen=True)
@@ -60,6 +64,7 @@ class ConfinementPolicy:
     network: Mapping[str, str]
     spawners: Mapping[str, frozenset[str]]
     shell_egress: Mapping[str, frozenset[str]]
+    ssh: Mapping[str, str]
 
 
 def _sanctioned_egress(data: Any, path: Path) -> frozenset[tuple[str, str]]:  # noqa: ANN401
@@ -107,6 +112,22 @@ def _sanctioned_shell_egress(data: Any, path: Path) -> Mapping[str, frozenset[st
     )
 
 
+def _sanctioned_ssh(data: Any, path: Path) -> Mapping[str, str]:  # noqa: ANN401
+    """Parse the files that may start ssh, refusing one outside the user-level tools."""
+    entries = {
+        str(entry["path"]): str(entry["why"])
+        for entry in data.get("sanctioned_ssh", [])
+    }
+    for relpath in entries:
+        # The shipped runtime and the producer tooling reach no other machine.
+        if not relpath.startswith(SSH_TREE) or ".." in Path(relpath).parts:
+            raise RuntimeError(
+                f"confinement policy malformed ({path}): sanctioned_ssh names "
+                f"{relpath!r} — only a file under {SSH_TREE} may start ssh"
+            )
+    return MappingProxyType(entries)
+
+
 def _load_confinement_policy(path: Path | None = None) -> ConfinementPolicy:
     """Parse the confinement manifest into a policy, raising on any malformed entry."""
     path = path or HERE / "confinement-policy.toml"
@@ -130,6 +151,7 @@ def _load_confinement_policy(path: Path | None = None) -> ConfinementPolicy:
             ),
             egress=_sanctioned_egress(data, path),
             shell_egress=_sanctioned_shell_egress(data, path),
+            ssh=_sanctioned_ssh(data, path),
             spawners=MappingProxyType(
                 {
                     str(entry["path"]): frozenset(str(s) for s in entry["spawns"])
@@ -322,6 +344,19 @@ def _parsed(path: Path) -> ast.Module | None:
         return None
 
 
+def _starts_ssh(tree: ast.Module) -> bool:
+    """Tell whether a call in the file is given a list that opens with an ssh client."""
+    return any(
+        isinstance(argument, (ast.List, ast.Tuple))
+        and argument.elts
+        and isinstance(argument.elts[0], ast.Constant)
+        and argument.elts[0].value in SSH_CLIENTS
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        for argument in node.args
+    )
+
+
 def _file_network_hits(
     path: Path, tier: str, policy: ConfinementPolicy, used_egress: set[tuple[str, str]]
 ) -> list[str]:
@@ -336,12 +371,17 @@ def _file_network_hits(
         is_spawner=relpath in policy.spawners,
         allowed=policy.spawners.get(relpath, frozenset()),
         egress=policy.egress,
+        may_ssh=relpath in policy.ssh,
     )
     hits = _file_egress_hits(path, tree, rules, used_egress)
     if rules.is_spawner and not _imports_module(tree, frozenset({"subprocess"})):
         hits.append(f"{relpath}: stale sanctioned_spawner — no subprocess import")
     if rules.net_exempt and not _imports_module(tree, NETWORK_MODULES):
         hits.append(f"{relpath}: stale sanctioned_network — no network-module import")
+    if rules.may_ssh:
+        hits.extend(ssh_option_hits(relpath, tree))
+    if rules.may_ssh and not _starts_ssh(tree):
+        hits.append(f"{relpath}: stale sanctioned_ssh — no call starts ssh")
     return hits
 
 
@@ -445,7 +485,7 @@ def check_no_network(b: Battery) -> None:
     shipped, producer = _gate_targets()
     scanned = {path.relative_to(ROOT).as_posix() for path in [*shipped, *producer]}
     hits = _dead_sanction_hits(
-        [*policy.network, *policy.spawners], scanned, "sanctioned entry"
+        [*policy.network, *policy.spawners, *policy.ssh], scanned, "sanctioned entry"
     )
     hits.extend(_git_sanction_hits(policy))
     for path in shipped:

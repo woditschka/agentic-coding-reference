@@ -75,6 +75,14 @@ Note: track the pinned major line (v5 → latest v5.x) by default; a new major (
 
 The two linters run in CI alone, outside the battery. A bump moves the version and the digest together. Read the digest from the release's asset list (`digest` in the GitHub releases API), never from a downloaded file. When both are installed on the host, run `hadolint tools/agent-dev/Dockerfile` and `actionlint` after a bump and report new findings; when not, say so and continue.
 
+### claude-vm's Ubuntu image
+
+| Item | Pinned In | Upstream source |
+|------|-----------|-----------------|
+| Ubuntu Server image (claude-vm) | `tools/agent-vm/agent_vm_parallels.py` (`IMAGE`, `IMAGE_URL`, `IMAGE_SHA256`). The release line is also checked in `tools/agent-vm/guest/provision.sh` (`VERSION_ID`) | https://cdimage.ubuntu.com/releases/26.04/release/ (`SHA256SUMS`) |
+
+A new point release takes the older image off the server, and `claude-vm create` then fails at the download. Move the name and the digest together, then build a VM once. A new release line needs confirmation and the whole of `claude-vm check-protections --all`.
+
 ### Agent model pins
 
 The two model tiers are pinned per tool in the harness agent frontmatter ([ADR 2026-06-11](../../../docs/adr/2026-06-11-model-tiering.md)). A same-tier release is drift this skill reports. A move is a deliberate edit with an in-file ADR amendment, never a local pin change.

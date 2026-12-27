@@ -9,4 +9,7 @@
 "harness/tests" = 588
 "evals/tests" = 90
 "tools/agent-dev/tests" = 356
+# A sync is what git does between two folders, so its tests run git. The limit rose from
+# 157 with the tests of private files, spellings of a name and syncs that are cut off.
+"tools/agent-vm/tests" = 215
 "tools/deck/tests" = 0

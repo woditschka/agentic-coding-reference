@@ -447,5 +447,18 @@ codex-dev                     # Codex confined: its own sandbox off, approvals o
 | `install-opencode-dev` | The same for `opencode-dev`: its own check, apply and policy file, and no change to `claude-dev`. |
 | `install-vibe-dev` | The same for `vibe-dev`: its own check, apply and policy file, and no change to the other commands. |
 | `install-codex-dev` | The same for `codex-dev`: its own check, apply and policy file, and no change to the other commands. |
+| `install-claude-vm` | Install or update the `claude-vm` command below. It never builds or changes a VM. |
 
 **Consider it if** the pipeline should run with few or no permission prompts, without handing an autonomous agent the host. See [`tools/agent-dev/README.md`](../tools/agent-dev/README.md) for the security model, the egress policy, mount flags, and platform support. For trusted repos on macOS without a container engine, [`docs/native-sandbox.md`](native-sandbox.md) configures Claude Code's built-in sandbox, the container-free counterpart, and compares the two boundaries.
+
+### Claude VM
+
+`claude-vm` puts Claude, the builds and an attached IDE into a virtual machine on the Mac. The project travels there and back through git, and no folder is shared. It needs a Mac with Apple silicon and Parallels Desktop. [`tools/agent-vm/README.md`](../tools/agent-vm/README.md) covers the setup, the daily work and what stays open.
+
+```bash
+tools/agent-vm/install.sh     # command -> ~/.local/bin/claude-vm
+claude-vm create              # once: builds the VM, about 15 minutes
+claude-vm                     # from a project directory: Claude in the VM, the result back on exit
+```
+
+**Consider it if** the Mac's files, credentials and container engine should be out of a session's reach, and the Mac has at least 16 GB of memory.

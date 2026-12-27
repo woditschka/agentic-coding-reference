@@ -1,0 +1,4 @@
+// The session account gets no administrator action from any system service.
+polkit.addRule(function(action, subject) {
+  if (subject.user == "dev") { return polkit.Result.NO; }
+});

@@ -12,6 +12,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - The design expert keeps `README.md`, and in a product workspace each member's README, module design and decision records. A stale line there is fixed in the review round, with no question to the human. Where the fix copies a recorded fact, the main session applies it and no owner is dispatched for it. The implementer leaves `README.md` to the design expert.
 - A requirement lists an edge case only where no "Done when" line states the case, so a limit or a refusal is stated once. Existing edge-case numbers stay. Behavior a request wants kept is one criterion.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse a host outside the allow-list before looking its name up. A refused name no longer leaves as a DNS query. `/install-dev` brings the fix.
+- `claude-vm` is new: Claude Code and the builds run in a virtual machine under Parallels Desktop on the Mac, and the project travels there and back through git. `/install-claude-vm` installs it ([README](tools/agent-vm/README.md)).
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. It proposes the new paragraphs of § The Cost of a Test beside the text `docs/testing-principles.md` has. The owner accepts or declines them, and removes the two older paragraphs on accepting.
 

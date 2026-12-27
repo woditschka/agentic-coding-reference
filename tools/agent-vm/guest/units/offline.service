@@ -1,0 +1,7 @@
+[Unit]
+Description=claude-vm: the firewall did not load, so every network card is turned off
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'for d in /sys/class/net/*; do n=$${d##*/}; [ "$$n" = lo ] || { /usr/sbin/ip link set "$$n" down; /usr/sbin/ip addr flush dev "$$n"; }; done'

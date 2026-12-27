@@ -21,10 +21,16 @@
 #                       reach — git is not a raw socket, it reaches a git remote
 #   sanctioned_shell_egress  git network subcommands one shell script may run;
 #                       every other shell script runs none, and a network CLI
-#                       (curl, wget, ssh) has no sanction at all. The entry
+#                       (curl, wget, ssh) has no sanction in a script. The entry
 #                       names subcommands, not destinations: the gate cannot
 #                       read which remote a shell variable holds. It refuses a
 #                       command-running git option on a sanctioned command
+#   sanctioned_ssh      may start ssh and ssh-keyscan, and no other network CLI,
+#                       nor an ssh option that starts a program here; the
+#                       destination, the remote command and the settings file
+#                       behind -F are not read;
+#                       path-exact, and only a file under tools/ qualifies: the
+#                       shipped runtime and the producer tooling reach no machine
 #   sanctioned_network  network access IS the file's function; exempt from the
 #                       network-IMPORT check only, still barred from spawning a
 #                       network CLI; path-exact, nothing else inherits it
@@ -199,10 +205,74 @@ why        = "deps-report's upstream version check — git to a git remote, not 
 path = "tools/agent-dev/agent_dev.py"
 why  = "the launcher's rename-onto verb: one rename(2) of an argv-named key file onto its shadow path, on the operator's host; it was an inline python -c in the launcher, which this gate could not read"
 [[sanctioned_writer]]
+path = "tools/agent-vm/agent_vm.py"
+why  = "claude-vm's own folder under ~/.config: the installer's answers, and the removal of keys, logs and images on delete and cleanup"
+[[sanctioned_writer]]
+path = "tools/agent-vm/agent_vm_parallels.py"
+why  = "claude-vm's image folder and the answer disc of one installation"
+[[sanctioned_writer]]
+path = "tools/agent-vm/agent_vm_show.py"
+why  = "claude-vm's log and step times under ~/.config/claude-vm"
+[[sanctioned_writer]]
+path = "tools/agent-vm/agent_vm_state.py"
+why  = "claude-vm's machine records, known hosts and SSH file under ~/.config/claude-vm; the bundle is a tar in a temporary file"
+[[sanctioned_writer]]
+path = "tools/agent-vm/connect.py"
+why  = "SSH's ProxyCommand: it passes the connection's bytes to its own standard output and writes no file"
+[[sanctioned_writer]]
+path = "tools/agent-vm/guest/fetch.py"
+why  = "one download, kept under its argv-named target only when its checksum matches; it runs in the VM, and on the Mac for the Ubuntu image"
+[[sanctioned_writer]]
+path = "tools/agent-vm/guest/project_copy.py"
+why  = "runs in the VM as the session account: the project's copy below ~/work and the personal Claude settings"
+[[sanctioned_writer]]
+path = "tools/agent-vm/project_state.py"
+why  = "inside the project's git folder: throwaway indexes and ignore files, and the project's own index put back after a failed sync, which also removes the files that sync added"
+[[sanctioned_writer]]
+path = "tools/agent-vm/project_sync.py"
+why  = "the lock file inside the project's git folder and temporary files that hold one pack"
+[[sanctioned_writer]]
 path = "tools/deck/deck.py"
 why  = "maintainer-only deck generator: writes docs/deck/casts/casts.js, plus the one argv-named cast file of ledger-cast"
 
+# spawners
+[[sanctioned_spawner]]
+path   = "tools/agent-vm/agent_vm_parallels.py"
+spawns = ["hdiutil", "prlctl", "sysctl"]
+why    = "builds and inspects a VM of this Mac: Parallels' own command, the disc with the installer's answers, the Mac's capacity"
+[[sanctioned_spawner]]
+path   = "tools/agent-vm/agent_vm_ssh.py"
+spawns = ["ssh-keygen"]
+why    = "creates a machine's two keys and prints a host key's fingerprint; the connections are its sanctioned_ssh entry"
+[[sanctioned_spawner]]
+path   = "tools/agent-vm/connect.py"
+spawns = ["/usr/local/bin/prlctl"]
+why    = "asks Parallels for a VM's address; the full path, because an IDE starts it without the shell's PATH"
+[[sanctioned_spawner]]
+path   = "tools/agent-vm/guest/check.py"
+spawns = ["setpriv", "timeout"]
+why    = "runs in the VM as root: each probe, curl among them, starts under a named account with an empty environment, and tcpdump watches for a DNS query for a few seconds"
+[[sanctioned_spawner]]
+path   = "tools/agent-vm/guest/project_copy.py"
+spawns = ["git"]
+why    = "runs in the VM: creates the repository of a project's first copy"
+[[sanctioned_spawner]]
+path   = "tools/agent-vm/project_state.py"
+spawns = ["git"]
+why    = "captures and applies a project's state with local git commands, hooks and filters off and every transport refused"
+
+# ssh
+[[sanctioned_ssh]]
+path = "tools/agent-vm/agent_vm_ssh.py"
+why  = "claude-vm works on a machine reached over SSH: the one module that opens a connection, under the tool's own SSH file, own keys and known hosts only"
+
 # network
+[[sanctioned_network]]
+path = "tools/agent-vm/connect.py"
+why  = "SSH's ProxyCommand for a Parallels VM: one connection to port 22 of an address in Parallels' Shared network, refused elsewhere"
+[[sanctioned_network]]
+path = "tools/agent-vm/guest/fetch.py"
+why  = "downloads over HTTPS alone, checked against a pinned or published checksum: the tools inside the VM, and the Ubuntu image on the Mac"
 [[sanctioned_network]]
 path = "tools/agent-dev/ide_preflight.py"
 why  = "the MCP loopback preflight probe — reaching the IDE's localhost MCP server is its function (ADR 2026-07-29, now in 2026-07-16-confined-agent-tools)"

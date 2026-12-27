@@ -1,0 +1,10 @@
+/var/log/squid/*.log {
+	weekly
+	rotate 4
+	maxsize 50M
+	compress
+	missingok
+	notifempty
+	copytruncate
+	su proxy proxy
+}

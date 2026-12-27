@@ -19,6 +19,7 @@ SOME_FILE = Path("harness/x.py")
 SOME_SCRIPT = Path("harness/x.sh")
 SOME_LINE_NO = 1
 PUSH_SCRIPT = "scripts/push.sh"
+SSH_MODULE = "tools/agent-vm/agent_vm_ssh.py"
 GIT_ONLY = frozenset({"git"})
 GIT_AND_BASH = frozenset({"git", "bash"})
 PUSH_ONLY = frozenset({"push"})
@@ -47,6 +48,31 @@ class NoNetworkGate(unittest.TestCase):
         hits = self._hits('subprocess.run(["curl", "x"])', "shipped")
         self.assertEqual(len(hits), 1)
         self.assertIn("network tool", hits[0])
+
+    def test_an_ssh_sanction_admits_ssh_and_no_other_network_tool(self):
+        rules = confinement_ast.EgressRules("producer", allowed=GIT_ONLY, may_ssh=True)
+        for tool, refused in (
+            ("ssh", False),
+            ("ssh-keyscan", False),
+            ("scp", True),
+            ("curl", True),
+        ):
+            with self.subTest(tool=tool):
+                node = ast.parse(f'subprocess.run(["{tool}", "x"])').body[0].value
+                hits = confinement_ast._check_subprocess(SOME_FILE, node, rules)
+                self.assertEqual(bool(hits), refused)
+
+    def test_an_ssh_option_that_starts_a_program_here_fires(self):
+        for option in (
+            "ProxyCommand=x",
+            "PermitLocalCommand=yes",
+            "SmartcardDevice=/x.dylib",
+            "-I/x.dylib",
+        ):
+            with self.subTest(option=option):
+                source = f'O = ("-o", "{option}")\nsubprocess.run(["ssh", *O, "h"])'
+                hits = confinement_ast.ssh_option_hits("x.py", ast.parse(source))
+                self.assertEqual(len(hits), 1)
 
     def test_shipped_git_network_subcommand_fires(self):
         self.assertTrue(self._hits('subprocess.run(["git", "fetch"])', "shipped"))
@@ -592,6 +618,7 @@ class StaleSanctions(unittest.TestCase):
             network=dict(base.network) | overrides.get("network", {}),
             spawners=dict(base.spawners) | overrides.get("spawners", {}),
             shell_egress=dict(base.shell_egress) | overrides.get("shell_egress", {}),
+            ssh=overrides.get("ssh", dict(base.ssh)),
         )
         return run_under(check, lambda: fake)
 
@@ -615,6 +642,20 @@ class StaleSanctions(unittest.TestCase):
         )
         self.assertTrue(failed)
         self.assertIn("stale sanctioned_network", err)
+
+    def test_stale_ssh_entry_fails(self):
+        failed, err = self._run(
+            confinement.check_no_network, ssh={SSH_MODULE: "x", self.CLEAN: "stale"}
+        )
+        self.assertTrue(failed)
+        self.assertIn("stale sanctioned_ssh", err)
+
+    def test_the_ssh_module_fails_the_gate_without_its_sanction(self):
+        failed, err = self._run(confinement.check_no_network, ssh={})
+        self.assertTrue(failed)
+        self.assertRegex(
+            err, rf"{SSH_MODULE}:\d+: subprocess spawns network tool 'ssh'"
+        )
 
     def test_stale_egress_pair_fails(self):
         failed, err = self._run(
@@ -702,6 +743,9 @@ class ConfinementGateScope(unittest.TestCase):
             {PUSH_SCRIPT: frozenset({"ls-remote", "push"})},
         )
 
+    def test_one_file_starts_ssh(self):
+        self.assertEqual(set(confinement._policy().ssh), {SSH_MODULE})
+
     def test_both_tools_are_scanned(self):
         _shipped, producer = confinement._gate_targets()
         rels = {p.relative_to(confinement.ROOT).as_posix() for p in producer}
@@ -749,6 +793,14 @@ class ConfinementPolicyManifest(unittest.TestCase):
             bad.write_text('[[sanctioned_writer]]\npath = "x"\n')  # 'why' missing
             with self.assertRaises(RuntimeError):
                 confinement._load_confinement_policy(bad)
+
+    def test_an_ssh_sanction_outside_the_tools_raises(self):
+        for relpath in ("harness/core/x.py", "scripts/x.py", "tools/../harness/x.py"):
+            with self.subTest(relpath=relpath), tempfile.TemporaryDirectory() as td:
+                bad = Path(td) / "confinement-policy.toml"
+                bad.write_text(f'[[sanctioned_ssh]]\npath = "{relpath}"\nwhy = "x"\n')
+                with self.assertRaisesRegex(RuntimeError, "may start ssh"):
+                    confinement._load_confinement_policy(bad)
 
     def test_empty_or_unknown_shell_egress_raises(self):
         # An empty list sanctions nothing; "status" is no network subcommand.
