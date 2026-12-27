@@ -12,6 +12,7 @@ from handoff import (
     PRD_PATH,
     Baseline,
     GitRepository,
+    stored_prd_name,
 )
 
 from tests.folders import a_folder, work_in
@@ -53,6 +54,32 @@ def write(path, text):
     Path(path).write_text(text, encoding="utf-8")
 
 
+# The audited docs as a project may have added them on a file system that
+# folds case: one file each, under a spelling the harness does not use.
+A_PRD_IN_ANOTHER_CASE = "docs/PRD.md"
+A_DESIGN_DOC_IN_ANOTHER_CASE = "docs/System-Design.md"
+AN_ADR_IN_ANOTHER_CASE = "docs/ADR/0001-x.md"
+STAGED_TEXT = "staged\n"
+A_BROKEN_GIT_CONFIG = "[core\n"
+
+
+def commit_a_file(path, text):
+    """Commit one file, starting the repository when the working directory has none."""
+    write(path, text)
+    if not Path(".git").exists():
+        git("init", "-q")
+    git("add", path)
+    git("commit", "-q", "-m", f"add {path}")
+
+
+def stage(path, text):
+    """Stage the text for the path and put the working file back as it was."""
+    before = Path(path).read_text(encoding="utf-8")
+    write(path, text)
+    git("add", path)
+    write(path, before)
+
+
 def seed_commit():
     write(A_DESIGN_DOC, "design\n")
     write(AN_ADR, "adr\n")
@@ -80,11 +107,31 @@ class State(unittest.TestCase):
     def test_a_plain_directory_is_no_repository(self):
         self.assertEqual(self.repository.state(), "no-repo")
 
+    def test_a_repository_git_refuses_to_read_is_none_in_every_folder_below(self):
+        seed_commit()
+        Path(".git/config").write_text(A_BROKEN_GIT_CONFIG, encoding="utf-8")
+        os.chdir("docs")
+
+        self.assertIsNone(self.repository.state())
+
     def test_a_git_that_cannot_run_reads_as_none(self):
         with unittest.mock.patch.object(
             subprocess, "run", side_effect=OSError("no git")
         ):
             self.assertIsNone(self.repository.state())
+
+
+class StoredPrdName(unittest.TestCase):
+    def test_a_repository_that_stores_no_prd_names_the_prd_path(self):
+        self.assertEqual(stored_prd_name([]), PRD_PATH)
+
+    def test_the_one_stored_spelling_is_the_name(self):
+        self.assertEqual(
+            stored_prd_name([A_PRD_IN_ANOTHER_CASE]), A_PRD_IN_ANOTHER_CASE
+        )
+
+    def test_two_stored_spellings_name_no_prd(self):
+        self.assertIsNone(stored_prd_name([A_PRD_IN_ANOTHER_CASE, PRD_PATH]))
 
 
 class CommittedPrd(unittest.TestCase):
@@ -105,6 +152,24 @@ class CommittedPrd(unittest.TestCase):
         git("add", ".")
         git("commit", "-q", "-m", "seed")
         write(PRD_PATH, "prd\n")
+
+        self.assertEqual(self.repository.committed_prd_lines(), [])
+
+    def test_a_prd_committed_under_another_case_spelling_is_read(self):
+        commit_a_file(A_PRD_IN_ANOTHER_CASE, PRD_TEXT)
+
+        self.assertEqual(self.repository.committed_prd_lines(), ["prd"])
+
+    def test_a_prd_renamed_in_the_index_reads_as_none(self):
+        commit_a_file(A_PRD_IN_ANOTHER_CASE, PRD_TEXT)
+        git("mv", A_PRD_IN_ANOTHER_CASE, PRD_PATH)
+
+        self.assertIsNone(self.repository.committed_prd_lines())
+
+    def test_a_prd_staged_and_not_committed_reads_as_empty(self):
+        commit_a_file(A_DESIGN_DOC, "design\n")
+        write(PRD_PATH, PRD_TEXT)
+        git("add", PRD_PATH)
 
         self.assertEqual(self.repository.committed_prd_lines(), [])
 
@@ -155,6 +220,39 @@ class WorktreePrd(unittest.TestCase):
         self.assertIsNone(under_cap.worktree_prd_text())
 
 
+class StagedPrd(unittest.TestCase):
+    def setUp(self):
+        self.root = a_folder(self)
+        work_in(self, self.root)
+        self.repository = GitRepository()
+
+    def test_a_staged_edit_is_read_while_the_working_file_reads_as_committed(self):
+        commit_a_file(A_PRD_IN_ANOTHER_CASE, PRD_TEXT)
+        stage(A_PRD_IN_ANOTHER_CASE, STAGED_TEXT)
+
+        self.assertEqual(self.repository.staged_prd_text(), STAGED_TEXT)
+
+    def test_an_index_without_a_prd_reads_as_empty(self):
+        commit_a_file(A_DESIGN_DOC, "design\n")
+        write(PRD_PATH, PRD_TEXT)
+
+        self.assertEqual(self.repository.staged_prd_text(), "")
+
+    def test_a_nested_checkout_reads_its_own_staged_prd(self):
+        seed_commit()
+        commit_a_file("apps/svc/docs/prd.md", "nested prd\n")
+        os.chdir(self.root / "apps" / "svc")
+
+        self.assertEqual(self.repository.staged_prd_text(), "nested prd\n")
+
+    def test_a_staged_prd_that_is_not_utf8_reads_as_none(self):
+        seed_commit()
+        Path(PRD_PATH).write_bytes(LATIN1_BYTES)
+        git("add", PRD_PATH)
+
+        self.assertIsNone(self.repository.staged_prd_text())
+
+
 class DirtyDesignDocs(unittest.TestCase):
     def setUp(self):
         self.root = a_folder(self)
@@ -176,6 +274,33 @@ class DirtyDesignDocs(unittest.TestCase):
         self.assertEqual(
             self.repository.dirty_design_doc_paths(),
             ["docs/adr/0002-new.md", "docs/adr/0003-ignored.md", A_DESIGN_DOC],
+        )
+
+    def test_a_staged_edit_is_dirty_while_the_working_file_reads_as_committed(self):
+        seed_commit()
+        commit_a_file(f"apps/svc/{AN_ADR}", "adr\n")
+        os.chdir(self.root / "apps" / "svc")
+        stage(AN_ADR, STAGED_TEXT)
+
+        self.assertEqual(self.repository.dirty_design_doc_paths(), [AN_ADR])
+
+    def test_docs_of_another_case_spelling_are_dirty_under_their_stored_names(self):
+        commit_a_file(A_DESIGN_DOC_IN_ANOTHER_CASE, "design\n")
+        commit_a_file(AN_ADR_IN_ANOTHER_CASE, "adr\n")
+        commit_a_file(".gitignore", "docs/ADR/*-ignored.md\n")
+        write(A_DESIGN_DOC_IN_ANOTHER_CASE, "edited\n")
+        write(AN_ADR_IN_ANOTHER_CASE, "edited\n")
+        write("docs/ADR/0002-new.md", "new\n")
+        write("docs/ADR/0003-ignored.md", "ignored\n")
+
+        self.assertEqual(
+            self.repository.dirty_design_doc_paths(),
+            [
+                AN_ADR_IN_ANOTHER_CASE,
+                "docs/ADR/0002-new.md",
+                "docs/ADR/0003-ignored.md",
+                A_DESIGN_DOC_IN_ANOTHER_CASE,
+            ],
         )
 
     def test_a_non_ascii_file_name_is_spelled_as_the_project_spells_it(self):
@@ -218,6 +343,13 @@ class DesignDocsBaseline(unittest.TestCase):
 
     def test_the_last_commit_touching_the_docs_is_the_baseline(self):
         seed_commit()
+
+        self.assertEqual(
+            self.repository.design_docs_baseline(), Baseline(True, COMMIT_SECONDS)
+        )
+
+    def test_a_doc_of_another_case_spelling_sets_the_baseline(self):
+        commit_a_file(A_DESIGN_DOC_IN_ANOTHER_CASE, "design\n")
 
         self.assertEqual(
             self.repository.design_docs_baseline(), Baseline(True, COMMIT_SECONDS)

@@ -41,7 +41,10 @@ def scope_lock_errors(
     """Return every scope-lock error of a prd-entry's overrides against the Non-Goals delta."""
     if delta is None:
         return [
-            "cannot read the docs/prd.md scope-lock baseline; the check fails closed"
+            "cannot read the docs/prd.md scope-lock baseline; the check fails closed. "
+            "git cannot read the repository, or the PRD is unmerged, not UTF-8, "
+            "oversized or stored under two spellings, which "
+            "`git ls-files ':(icase)docs/prd.md'` lists"
         ]
     items = raw_overrides if isinstance(raw_overrides, list) else []
     errors: list[str] = []
@@ -57,7 +60,8 @@ def scope_lock_errors(
         covered.add(non_goal)
         errors.extend(_override_errors(non_goal, item, delta, sources))
     errors.extend(
-        f"Non-Goals row {non_goal} changed in docs/prd.md with no "
+        f"Non-Goals row {non_goal} changed in docs/prd.md, in the working "
+        "file or the staged text, with no "
         "scope_overrides entry recording the owner's decision"
         for non_goal in delta
         if non_goal not in covered

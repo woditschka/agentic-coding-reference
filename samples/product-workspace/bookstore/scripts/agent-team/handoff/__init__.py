@@ -179,6 +179,7 @@ from .repository import (
     PRD_PATH as PRD_PATH,
     Baseline as Baseline,
     GitRepository as GitRepository,
+    stored_prd_name as stored_prd_name,
 )
 from .roster import (
     PassRoster as PassRoster,

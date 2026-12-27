@@ -68,6 +68,19 @@ class NonGoalDelta(unittest.TestCase):
     def test_an_unreadable_worktree_prd_fails_closed(self):
         self.assertIsNone(non_goal_delta(FakeRepository(prd_text=None)))
 
+    def test_an_unreadable_staged_prd_fails_closed(self):
+        self.assertIsNone(non_goal_delta(FakeRepository(staged_text=None)))
+
+    def test_a_row_reworded_in_the_staged_text_alone_is_changed(self):
+        committed = f"{A_HEADER}\n{A_ROW}\n{ANOTHER_ROW}"
+        repository = FakeRepository(
+            prd_lines=committed.split("\n"),
+            prd_text=committed,
+            staged_text=committed.replace("Deleting", "Cancelling"),
+        )
+
+        self.assertEqual(non_goal_delta(repository), ("NG-4",))
+
     def test_the_delta_compares_head_against_the_worktree(self):
         repository = FakeRepository(
             prd_lines=[A_HEADER, A_ROW, ANOTHER_ROW], prd_text=f"{A_HEADER}\n{A_ROW}\n"

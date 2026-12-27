@@ -506,6 +506,26 @@ class RecordCovers(unittest.TestCase):
 
         self.assertFalse(record_covers(record, A_NON_GOAL_ADR))
 
+    def test_a_record_covers_a_path_stored_in_another_letter_case(self):
+        covering = {
+            "design-doc-autofix": (an_autofix(), A_DESIGN_DOC),
+            "design-block": (a_record("design-block", primary_paths=[AN_ADR]), AN_ADR),
+            "consultation-response": (
+                a_record(
+                    "consultation-response",
+                    memory_updates=[{"path": AN_ADR, "summary": "row"}],
+                ),
+                AN_ADR,
+            ),
+            "prd-entry": (
+                a_record("prd-entry", scope_overrides=[AN_OVERRIDE]),
+                A_NON_GOAL_ADR,
+            ),
+        }
+        for kind, (raw, path) in covering.items():
+            with self.subTest(kind=kind):
+                self.assertTrue(record_covers(parse_record(raw), path.upper()))
+
     def test_other_records_cover_nothing(self):
         self.assertFalse(
             record_covers(parse_record(a_record("build-pass")), A_DESIGN_DOC)
@@ -587,6 +607,15 @@ class UncoveredPaths(unittest.TestCase):
         self.assertEqual(
             self.uncovered(
                 [ADR_INDEX], a_record("design-block", primary_paths=[ADR_INDEX])
+            ),
+            [],
+        )
+
+    def test_an_adr_index_stored_in_another_letter_case_follows_its_files(self):
+        self.assertEqual(
+            self.uncovered(
+                [ADR_INDEX.upper(), AN_ADR.upper()],
+                a_record("design-block", primary_paths=[AN_ADR]),
             ),
             [],
         )

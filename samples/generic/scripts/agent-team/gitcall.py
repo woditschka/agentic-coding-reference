@@ -6,7 +6,7 @@ refused before git starts: an operation that answers None on failure answers
 None, any other raises GitError. A pathspec follows the "--" separator and
 keeps git's pathspec magic, which the change set's exclusions use. The
 environment drops every variable that names another repository, index, object
-store or configuration, or rewrites a diff. Every command runs with
+store or configuration, rewrites a diff, or changes how git reads a pathspec. Every command runs with
 core.fsmonitor=false, core.hooksPath=/dev/null and log.showSignature=false, so
 git starts no monitor program, no hook and no signature verifier. The
 environment sets GIT_NO_LAZY_FETCH=1, so a partial clone answers a missing
@@ -28,7 +28,8 @@ Reading, the repository's state:
     commit_messages, commit_of, tree_of, merge_base, is_ancestor_of_head,
     commit_authors, top_level, git_path.
 Reading, the files:
-    path_prefix, committed_at_head, lines_at_head, paths_changed_since_head,
+    path_prefix, committed_at_head, lines_at_head, stored_spellings,
+    text_in_index, paths_changed_since_head, paths_staged_since_head,
     untracked_paths, ignored_paths, last_commit_time, tracked_files,
     ignored_untracked_files, is_ignored, unignored_files, ignored_entries,
     ignore_rules_for, reported_ignore_rules.
@@ -100,6 +101,10 @@ _DROPPED_ENV = frozenset(
         "GIT_CONFIG",
         "GIT_CONFIG_COUNT",
         "GIT_CONFIG_PARAMETERS",
+        "GIT_LITERAL_PATHSPECS",
+        "GIT_GLOB_PATHSPECS",
+        "GIT_NOGLOB_PATHSPECS",
+        "GIT_ICASE_PATHSPECS",
     )
 )
 # The numbered pairs GIT_CONFIG_COUNT announces.
@@ -122,6 +127,8 @@ _CHANGE_SET_CONFIG = ("-c", "core.quotepath=false", "-c", "core.renames=true")
 # folder it runs in and leaves out a change outside that folder: a project
 # below its repository's top folder reads like one at the top.
 _DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--relative")
+# A rename is listed under both names: paired, it would hide the name that went.
+_PATHS_AGAINST_HEAD = ("diff", "--relative", "--no-renames", "--name-only", "-z")
 # merge-base --is-ancestor answers 1 for "not an ancestor"; any other
 # non-zero exit is git's own failure.
 _NOT_AN_ANCESTOR = 1
@@ -402,9 +409,27 @@ def _names(*args: str) -> list[str] | None:
     return [name for name in done.stdout.split("\0") if name]
 
 
+def stored_spellings(path: str, *, with_head: bool) -> list[str] | None:
+    """Return each name the index stores for the path in any case spelling, and HEAD's too when asked, relative to the working directory; None when git fails."""
+    tree = ("--with-tree=HEAD",) if with_head else ()
+    names = _names("ls-files", "-z", *tree, "--", f":(icase){path}")
+    return None if names is None else sorted(set(names))
+
+
+def text_in_index(path: str) -> str | None:
+    """Return the staged text of the path, relative to the working directory; None when git fails or the index holds none."""
+    done = _run("show", f":./{path}")
+    return done.stdout if done.returncode == 0 else None
+
+
 def paths_changed_since_head(pathspecs: Sequence[str]) -> list[str] | None:
     """Return the tracked paths under the pathspecs that differ from HEAD, relative to the working directory; None when git fails."""
-    return _names("diff", "--relative", "--name-only", "-z", "HEAD", "--", *pathspecs)
+    return _names(*_PATHS_AGAINST_HEAD, "HEAD", "--", *pathspecs)
+
+
+def paths_staged_since_head(pathspecs: Sequence[str]) -> list[str] | None:
+    """Return the paths under the pathspecs whose staged content differs from HEAD, relative to the working directory; None when git fails."""
+    return _names(*_PATHS_AGAINST_HEAD, "--cached", "HEAD", "--", *pathspecs)
 
 
 def untracked_paths(pathspecs: Sequence[str]) -> list[str] | None:

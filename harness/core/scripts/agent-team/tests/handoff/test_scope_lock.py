@@ -73,7 +73,12 @@ class Baseline(unittest.TestCase):
     def test_an_unreadable_baseline_fails_closed(self):
         self.assertEqual(
             errors_of([], delta=None),
-            ["cannot read the docs/prd.md scope-lock baseline; the check fails closed"],
+            [
+                "cannot read the docs/prd.md scope-lock baseline; the check fails "
+                "closed. git cannot read the repository, or the PRD is unmerged, "
+                "not UTF-8, oversized or stored under two spellings, which "
+                "`git ls-files ':(icase)docs/prd.md'` lists"
+            ],
         )
 
     def test_no_changed_rows_and_no_overrides_pass(self):
@@ -84,7 +89,8 @@ class Baseline(unittest.TestCase):
         self.assertEqual(
             errors_of([], delta=(NG_ROW,)),
             [
-                f"Non-Goals row {NG_ROW} changed in docs/prd.md with no "
+                f"Non-Goals row {NG_ROW} changed in docs/prd.md, in the working "
+                "file or the staged text, with no "
                 "scope_overrides entry recording the owner's decision"
             ],
         )

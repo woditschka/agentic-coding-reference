@@ -20,7 +20,7 @@ A_MEMBER_PREFIX = "../product-api/"
 AN_UNKNOWN_COMMIT = "0" * 40
 AN_OPTION_VALUE = "--output="
 # Each names which repository, index, object store or configuration git
-# reads, or rewrites a diff.
+# reads, rewrites a diff, or changes how git reads a pathspec.
 REDIRECTING = (
     "GIT_EXTERNAL_DIFF",
     "GIT_DIFF_OPTS",
@@ -36,6 +36,10 @@ REDIRECTING = (
     "GIT_CONFIG_KEY_0",
     "GIT_CONFIG_VALUE_0",
     "GIT_CONFIG_PARAMETERS",
+    "GIT_LITERAL_PATHSPECS",
+    "GIT_GLOB_PATHSPECS",
+    "GIT_NOGLOB_PATHSPECS",
+    "GIT_ICASE_PATHSPECS",
 )
 # Each isolates or describes the caller's git without naming another
 # repository: a suite's scratch configuration, an author, a search ceiling.
@@ -213,6 +217,37 @@ class Operations(unittest.TestCase):
         self.assertFalse(gitcall.committed_at_head("absent.txt"))
         self.assertEqual(gitcall.lines_at_head("keep.txt"), ["b"])
         self.assertIsNone(gitcall.lines_at_head("absent.txt"))
+
+    def test_a_path_is_listed_under_each_spelling_the_index_or_head_stores(self):
+        self.repo.git("mv", "keep.txt", "Keep.TXT")
+
+        self.assertEqual(
+            gitcall.stored_spellings("KEEP.txt", with_head=False), ["Keep.TXT"]
+        )
+        self.assertEqual(
+            gitcall.stored_spellings("KEEP.txt", with_head=True),
+            ["Keep.TXT", "keep.txt"],
+        )
+        self.assertEqual(gitcall.stored_spellings("absent.txt", with_head=True), [])
+
+    def test_the_staged_text_and_paths_against_head(self):
+        self.repo.write("keep.txt", "staged\n")
+        self.repo.git("add", "keep.txt")
+        self.repo.write("keep.txt", "b\n")
+
+        self.assertEqual(gitcall.text_in_index("keep.txt"), "staged\n")
+        self.assertIsNone(gitcall.text_in_index("absent.txt"))
+        self.assertEqual(gitcall.paths_staged_since_head(["keep.txt"]), ["keep.txt"])
+
+    def test_a_renamed_path_is_listed_under_both_names(self):
+        self.repo.git("mv", "keep.txt", "moved.txt")
+
+        self.assertEqual(
+            gitcall.paths_staged_since_head(["."]), ["keep.txt", "moved.txt"]
+        )
+        self.assertEqual(
+            gitcall.paths_changed_since_head(["."]), ["keep.txt", "moved.txt"]
+        )
 
     def test_the_working_paths_against_head(self):
         self.repo.write("keep.txt", "c\n")

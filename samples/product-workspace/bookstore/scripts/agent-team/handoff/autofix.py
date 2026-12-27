@@ -35,7 +35,8 @@ _REQ_TOKEN_RE = re.compile(r"REQ-[A-Z]+-\d{3}")
 _ANCHOR_ID_RE = re.compile(r'<a id="([^"]*)"')
 _LINK_TARGET_RE = re.compile(r"\]\(([^)]+)\)")
 _SIBLING_FOLDER_RE = re.compile(r"^\.\./([^/]+)/")
-_NON_GOAL_ADR = re.compile(r"^docs/adr/[^/]*-non-goal-[^/]*\.md$")
+_NON_GOAL_ADR = re.compile(r"^docs/adr/[^/]*-non-goal-[^/]*\.md$", re.IGNORECASE)
+_ADR_FOLDER = "docs/adr/"
 UNCOVERED_MESSAGE = (
     "uncommitted change with no covering design-doc-autofix, design-block, "
     "consultation-response, or scope-overriding prd-entry record since the last commit"
@@ -255,14 +256,23 @@ def uncovered_paths(
             for entry in log
         )
 
-    uncovered = [p for p in paths if p != ADR_INDEX and not covered(p)]
     # The ADR index follows its files: it is covered when every other dirty
     # ADR path is, and no record names it.
-    if ADR_INDEX in paths and not covered(ADR_INDEX):
-        adr_paths = [p for p in paths if p.startswith("docs/adr/") and p != ADR_INDEX]
-        if not adr_paths or any(p in uncovered for p in adr_paths):
-            uncovered.append(ADR_INDEX)
+    indexes = [p for p in paths if _same_path(p, ADR_INDEX)]
+    uncovered = [p for p in paths if p not in indexes and not covered(p)]
+    adr_paths = [
+        p for p in paths if p.casefold().startswith(_ADR_FOLDER) and p not in indexes
+    ]
+    if not adr_paths or any(p in uncovered for p in adr_paths):
+        uncovered.extend(p for p in indexes if not covered(p))
     return sorted(uncovered)
+
+
+def _same_path(named: object, path: str) -> bool:
+    """Return whether a record's value names the path, in any letter case."""
+    # A dirty path is spelled as the repository stores it, a record's as its
+    # author wrote it, and a file system may fold the two into one file.
+    return isinstance(named, str) and named.casefold() == path.casefold()
 
 
 def covers_path(entry: Entry, path: str, since_seconds: float | None) -> bool:
@@ -278,11 +288,11 @@ def record_covers(record: HandoffRecord, path: str) -> bool:
     """Return whether the record authorizes an uncommitted change to the path."""
     match record:
         case DesignDocAutofix(file=file):
-            return file == path
+            return _same_path(file, path)
         case DesignBlock(primary_paths=primary, supporting_paths=supporting):
-            return path in primary or path in supporting
+            return any(_same_path(named, path) for named in (*primary, *supporting))
         case ConsultationResponse(memory_updates=updates):
-            return any(update.path == path for update in updates)
+            return any(_same_path(update.path, path) for update in updates)
         case PrdEntry(scope_overrides=overrides):
             # The non-goal ADR recording the owner's decision rides the
             # prd-entry that carries the scope override.
