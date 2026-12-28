@@ -239,7 +239,10 @@ def _folded_lines(text: str) -> list[tuple[int, str]]:
     for number, line in enumerate(text.splitlines(), 1):
         if not buffer:
             start = number
-        if line.endswith("\\") and not line.endswith("\\\\"):
+        continues = line.endswith("\\") and not line.endswith("\\\\")
+        # A backslash that ends a comment continues nothing: the shell runs
+        # the next line.
+        if continues and _uncommented(line)[1] == line:
             buffer += line[:-1] + " "
             continue
         folded.append((start, buffer + line))
@@ -302,6 +305,7 @@ def _bash_line_hits(
     # double quotes, so its content is scanned before the quotes go. The
     # ceiling: a quoted command word reaching execution (`"curl" url`, eval,
     # `bash -c`) and a `)` literal truncating a substitution stay invisible.
+    # So does the line a string closes on when the string spans lines.
     masked, line = _uncommented(line)
     substitutions = [
         _QUOTED_RE.sub(" ", inner)
@@ -414,11 +418,13 @@ def _gateway_bypass_hits(relpath: str, tree: ast.Module) -> list[str]:
             and node.args.vararg is not None
         ]
     reached: list[tuple[int, str]] = []
+    module_of, _ = _import_bindings(tree)
     for node in ast.walk(tree):
         if (
             isinstance(node, ast.Attribute)
             and isinstance(node.value, ast.Name)
-            and node.value.id == GIT_GATEWAY_MODULE
+            # The gateway under any name it was imported as.
+            and module_of.get(node.value.id, node.value.id) == GIT_GATEWAY_MODULE
         ):
             reached.append((node.lineno, node.attr))
         elif isinstance(node, ast.ImportFrom) and node.module == GIT_GATEWAY_MODULE:

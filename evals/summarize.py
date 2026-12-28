@@ -1724,8 +1724,9 @@ def _bar_1(r: Run) -> bool:
 
 def bar_cell(cell_runs: list[Run], *, provisional: bool = False) -> str:
     """Render the Bar cell: reps cleared over reps run."""
-    # The battery's published-figures check reads this cell as two bare
-    # counts, so every per-rep mark sits in the Reps cell (`_reps_cell`).
+    # The battery's published-figures check reads this cell as two counts,
+    # the first under the provisional mark alone, so every per-rep mark sits
+    # in the Reps cell (`_reps_cell`).
     n = len(cell_runs)
     cleared = sum(1 for r in cell_runs if r.cleared)
     mark = "~" if provisional else ""

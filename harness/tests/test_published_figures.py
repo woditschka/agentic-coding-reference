@@ -330,6 +330,15 @@ class PublishedFigures(unittest.TestCase):
         self.assertIn(f"{DEMO_RUN}/result.json is not a JSON object", err)
 
 
+class SlideRow(unittest.TestCase):
+    def test_a_provisional_bar_keeps_its_mark(self):
+        row = {"Cost/pass": CHEAP_COST, "Wall": CHEAP_WALL, "Bar": f"~{BAR}"}
+
+        self.assertIn(
+            "<td>~3 of 3</td>", sync._slide_row(CHEAP_TASK, row, STATED_VERSION)
+        )
+
+
 def a_slide_row(task, cost, wall):
     return (
         f"<tr><td>{task}</td><td>{cost}</td><td>{wall.removesuffix('m')} min</td>"

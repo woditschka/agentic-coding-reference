@@ -115,6 +115,8 @@ WRITE_METHODS = frozenset(
         "hardlink_to",
         "chmod",
         "lchmod",
+        "extract",
+        "extractall",
     }
 )
 WRITE_SHUTIL = frozenset(
@@ -139,6 +141,7 @@ WRITE_OS = frozenset(
         "mkdir",
         "makedirs",
         "rename",
+        "renames",
         "replace",
         "remove",
         "removedirs",
@@ -161,7 +164,15 @@ WRITE_OS = frozenset(
     }
 )
 WRITE_TEMPFILE = frozenset(
-    {"mkstemp", "mktemp", "NamedTemporaryFile", "TemporaryFile", "TemporaryDirectory"}
+    {
+        "mkstemp",
+        "mktemp",
+        "mkdtemp",
+        "NamedTemporaryFile",
+        "SpooledTemporaryFile",
+        "TemporaryFile",
+        "TemporaryDirectory",
+    }
 )
 COMPRESS_OPEN_MODULES = frozenset({"gzip", "bz2", "lzma"})
 # Modules whose import is itself the write capability: their open or connect
@@ -175,6 +186,10 @@ LOGGING_FILE_HANDLERS = frozenset(
         "WatchedFileHandler",
     }
 )
+# The interpreter's module option: alone, in a cluster of short options, or
+# with the module joined to it.
+_M_OPTION = re.compile(r"-(?!-)[A-Za-z]*?m(.*)")
+_OPTIONS_WITH_A_VALUE = frozenset({"-X", "-W", "--check-hash-based-pycs"})
 OPEN_WRITE_MODE_CHARS = "wax+"
 ARCHIVE_WRITE_MODE_CHARS = "wax"
 
@@ -314,6 +329,9 @@ def _module_write(module: str, attr: str, node: ast.Call) -> str | None:
         module in ("io", "codecs") or module in COMPRESS_OPEN_MODULES
     ):
         return _open_write_label(f"{module}.open", node, 1)
+    if (module, attr) == ("logging", "basicConfig"):
+        to_a_file = any(keyword.arg == "filename" for keyword in node.keywords)
+        return "logging.basicConfig(filename=…)" if to_a_file else None
     if module == "zipfile" and attr == "ZipFile":
         return _archive_write_label("zipfile.ZipFile", node, 1)
     if module == "tarfile" and attr in ("open", "TarFile"):
@@ -355,13 +373,20 @@ def _attribute_write(
 ) -> str | None:
     """Label a `receiver.attr(...)` call that writes, else None."""
     attr = func.attr
-    base = func.value.id if isinstance(func.value, ast.Name) else None
+    receiver = func.value
+    while isinstance(receiver, ast.Attribute):
+        receiver = receiver.value
+    base = receiver.id if isinstance(receiver, ast.Name) else None
     module = module_of.get(base) if base else None
-    if module == "write_guard":
-        # The sanctioned wrapper, verified as the real imported module.
-        return None
-    if module is not None:
-        return _module_write(module, attr, node)
+    if module is not None and receiver is func.value:
+        # write_guard is the sanctioned wrapper, verified as the real
+        # imported module.
+        return None if module == "write_guard" else _module_write(module, attr, node)
+    if module is not None and (label := _module_write(module, attr, node)):
+        # A dotted receiver, as in logging.handlers.X(...), counts as its
+        # module where that module writes. Any other is a value, judged by
+        # the method called on it.
+        return label
     if attr in WRITE_METHODS:
         return f".{attr}(…)"
     if attr == "replace" and _is_path_replace(node):
@@ -427,18 +452,32 @@ class _SpawnCall:
 
 def _python_m_hits(call: _SpawnCall) -> list[str]:
     """Flag a `python -m` target outside the sanctioned modules."""
-    hits = []
     elements = call.elements
+    takes_a_value = False
     for index, element in enumerate(elements[1:], 1):
-        if _str_const(element) != "-m":
+        text = _str_const(element)
+        if takes_a_value or text is None:
+            takes_a_value = False
             continue
-        target = _str_const(elements[index + 1]) if len(elements) > index + 1 else None
-        if target not in PYTHON_M_ALLOWED:
-            hits.append(
-                f"{call.where}: python -m {target or '<dynamic>'} runs a module "
-                f"by name — only {sorted(PYTHON_M_ALLOWED)} is sanctioned"
-            )
-    return hits
+        if not text.startswith("-") or text == "-c":
+            # The interpreter's options end at the script or the code; what
+            # follows is that program's own.
+            return []
+        takes_a_value = text in _OPTIONS_WITH_A_VALUE
+        option = _M_OPTION.fullmatch(text)
+        if option is None:
+            continue
+        # The module follows the letter in the same element, or is the next one.
+        joined = option.group(1)
+        following = elements[index + 1] if len(elements) > index + 1 else None
+        target = joined or _str_const(following)
+        if target in PYTHON_M_ALLOWED:
+            return []
+        return [
+            f"{call.where}: python -m {target or '<dynamic>'} runs a module "
+            f"by name — only {sorted(PYTHON_M_ALLOWED)} is sanctioned"
+        ]
+    return []
 
 
 def _git_destination(elements: tuple[ast.expr, ...], after: int) -> str | None:
@@ -551,9 +590,12 @@ def _check_subprocess(
 ) -> list[str]:
     """Hold one subprocess call's argv to the sanctioned spawn tokens and egress pairs."""
     command = _command_argument(node)
-    if command is None:
-        return []
     where = f"{rel(file)}:{node.lineno}"
+    if command is None or any(kw.arg == "executable" for kw in node.keywords):
+        return [
+            f"{where}: a subprocess call whose program is not its argv's first "
+            "element — write the argv as a list in the call"
+        ]
     shell_hit = _shell_command_hit(where, command)
     if shell_hit:
         return [shell_hit]
@@ -611,11 +653,13 @@ def _import_from_hits(
     hit = _spawn_import_hit(where, top, rules)
     if hit:
         return [hit]
+    if top == "subprocess" and any(alias.name == "*" for alias in node.names):
+        return [f"{where}: from subprocess import * binds calls no argv rule can name"]
     if top == "os":
         return [
             f"{where}: from os import {alias.name} spawns outside argv introspection"
             for alias in node.names
-            if alias.name in OS_EXEC_CALLS
+            if alias.name in OS_EXEC_CALLS or alias.name == "*"
         ]
     return []
 
@@ -680,6 +724,65 @@ def _call_hits(scan: _FileScan, node: ast.Call) -> list[str]:
     return hits
 
 
+def _spawn_named(node: ast.expr, bindings: Bindings) -> str | None:
+    """Return the spawning call an expression names, as `module.name`, else None."""
+    module_of, from_bind = bindings
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+        module, name = module_of.get(node.value.id, node.value.id), node.attr
+    elif isinstance(node, ast.Name) and node.id in from_bind:
+        module, name = from_bind[node.id]
+    else:
+        return None
+    spawns = {"subprocess": SUBPROCESS_CALLS | SHELL_STRING_CALLS, "os": OS_EXEC_CALLS}
+    return f"{module}.{name}" if name in spawns.get(module, ()) else None
+
+
+def _annotations(tree: ast.Module) -> list[ast.expr]:
+    """Return each annotation expression of the module: parameters, returns and variables."""
+    found: list[ast.expr | None] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.arg | ast.AnnAssign):
+            found.append(node.annotation)
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            found.append(node.returns)
+    return [note for note in found if note is not None]
+
+
+def _passed_on_spawn_hits(
+    file: Path, tree: ast.Module, bindings: Bindings
+) -> list[str]:
+    """Flag each spawning call, and the subprocess module, named without a call."""
+    # The argv rules read a call where it is written. A spawn handed on under
+    # another name is called elsewhere, with an argv no rule reads. The
+    # ceiling: a spawn reached through `__dict__`, through another module's
+    # attribute, or through `importlib` is not seen.
+    called = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+    # A type is named in an annotation and starts nothing there.
+    called |= {id(inner) for note in _annotations(tree) for inner in ast.walk(note)}
+    receivers = {
+        id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)
+    }
+    hits = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.expr) or id(node) in called:
+            continue
+        name = _spawn_named(node, bindings)
+        if (
+            name is None
+            and isinstance(node, ast.Name)
+            and bindings[0].get(node.id) == "subprocess"
+            and id(node) not in receivers
+        ):
+            name = "subprocess"
+        if name is not None:
+            hits.append(
+                f"{rel(file)}:{node.lineno}: {name} is named, not called, so "
+                "the argv it later runs is never checked. Call it where the "
+                "argv is written"
+            )
+    return hits
+
+
 def _file_egress_hits(
     file: Path,
     tree: ast.Module,
@@ -696,4 +799,5 @@ def _file_egress_hits(
             hits.extend(_import_from_hits(file, node, rules))
         elif isinstance(node, ast.Call):
             hits.extend(_call_hits(scan, node))
+    hits.extend(_passed_on_spawn_hits(file, tree, scan.bindings))
     return hits

@@ -50,6 +50,13 @@ class WriteScope(unittest.TestCase):
                     verb()
         self.assertEqual(victim.read_text(), "keep")
 
+    def test_a_delete_of_a_path_that_ends_in_two_dots_is_refused(self):
+        # Such a path names the folder above the scope, which the entry's
+        # resolved parent hides.
+        with wg.write_scope(self.inside), self.assertRaises(wg.WriteOutsideScopeError):
+            wg.remove_tree(self.inside / "..")
+        self.assertTrue(self.outside.is_dir())
+
     def test_a_sibling_sharing_the_scope_prefix_is_outside(self):
         sibling = self.base / "in-sibling"
         sibling.mkdir()

@@ -16,7 +16,9 @@
 #   sanctioned_spawner  may import subprocess (banned everywhere else — alias-
 #                       proof, an import statement names the real module) and
 #                       spawn only the listed argv0 tokens as a list literal;
-#                       "sys.executable" is the running interpreter
+#                       "sys.executable" is the running interpreter;
+#                       a subprocess call is written where its argv is, never
+#                       handed on under another name
 #   sanctioned_egress   (git subcommand, url-prefix) pairs producer git may
 #                       reach — git is not a raw socket, it reaches a git remote
 #   sanctioned_shell_egress  git network subcommands one shell script may run;

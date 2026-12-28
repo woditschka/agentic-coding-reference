@@ -126,6 +126,39 @@ class NoNetworkGate(unittest.TestCase):
         )
         self.assertTrue(any("pip" in h for h in hits))
 
+    def test_a_module_option_joined_to_its_module_or_to_other_options_fires(self):
+        joined = {
+            "the module joined": '[sys.executable, "-mpip", "install", "x"]',
+            "a cluster of options": '[sys.executable, "-Im", "pip", "install", "x"]',
+            "behind an option with a value": (
+                '[sys.executable, "--check-hash-based-pycs", "always", "-m", "pip"]'
+            ),
+        }
+        for spelling, argv in joined.items():
+            with self.subTest(spelling=spelling):
+                hits = self._hits(
+                    f"subprocess.run({argv})", "producer", SYS_EXECUTABLE_ONLY
+                )
+                self.assertTrue(any("pip" in h for h in hits))
+
+    def test_an_option_of_the_script_is_not_the_interpreter_s(self):
+        hits = self._hits(
+            'subprocess.run([sys.executable, "tool.py", "-mode", "fast"])',
+            "producer",
+            SYS_EXECUTABLE_ONLY,
+        )
+
+        self.assertEqual(hits, [])
+
+    def test_the_sanctioned_module_joined_to_its_option_passes(self):
+        self.assertFalse(
+            self._hits(
+                'subprocess.run([sys.executable, "-munittest", "discover"])',
+                "producer",
+                SYS_EXECUTABLE_ONLY,
+            )
+        )
+
     def test_ls_remote_behind_options_matches_egress(self):
         # Position-relative, not index-fixed: the sanctioned pair still matches
         # when options precede the subcommand.
@@ -257,6 +290,52 @@ class EgressFileRules(unittest.TestCase):
         )
         self.assertEqual(len(hits), 1)
         self.assertIn("push", hits[0])
+
+    def test_a_spawn_named_without_a_call_fires_in_a_spawner(self):
+        # Called under another name, its argv is written where no rule reads it.
+        handed_on = {
+            "a default value": "import subprocess\ndef go(runner=subprocess.run): ...",
+            "another name": "import subprocess as sp\nstart = sp.Popen",
+            "a from-import": "from subprocess import run\nstart = run",
+            "a shell-string call": "import subprocess\nstart = subprocess.getoutput",
+            "an os call": "import os\nstart = os.system",
+            "the module itself": "import subprocess as sp\nstart = getattr(sp, 'run')",
+        }
+        for shape, code in handed_on.items():
+            with self.subTest(shape=shape):
+                hits = self._hits(code, **SPAWNER_FLAGS)
+                self.assertEqual(len(hits), 1)
+                self.assertIn("named, not called", hits[0])
+
+    def test_a_spawning_type_in_an_annotation_is_no_hit(self):
+        code = "import subprocess\ndef wait(child: subprocess.Popen[str]) -> None: ..."
+
+        self.assertEqual(self._hits(code, **SPAWNER_FLAGS), [])
+
+    def test_a_star_import_of_subprocess_fires_in_a_spawner(self):
+        hits = self._hits("from subprocess import *", **SPAWNER_FLAGS)
+
+        self.assertEqual(len(hits), 1)
+        self.assertIn("import *", hits[0])
+
+    def test_a_call_that_hides_its_program_fires_in_a_spawner(self):
+        hidden = {
+            "no argv in the call": "subprocess.run(**options)",
+            "a program beside the argv": (
+                'subprocess.run(["git", "status"], executable="/usr/bin/curl")'
+            ),
+        }
+        for shape, call in hidden.items():
+            with self.subTest(shape=shape):
+                hits = self._hits(f"import subprocess\n{call}", **SPAWNER_FLAGS)
+
+                self.assertEqual(len(hits), 1)
+                self.assertIn("not its argv's first element", hits[0])
+
+    def test_a_star_import_of_os_fires(self):
+        hits = self._hits("from os import *")
+
+        self.assertEqual(len(hits), 1)
 
     def test_from_bound_call_in_spawner_is_argv_checked(self):
         hits = self._hits(
@@ -420,6 +499,25 @@ class WriteGate(unittest.TestCase):
                 "RotatingFileHandler(p)"
             )
         )
+
+    def test_a_write_through_a_less_common_call_fires(self):
+        writes = {
+            "a temporary folder": "import tempfile\ntempfile.mkdtemp()",
+            "a spooled file": "import tempfile\ntempfile.SpooledTemporaryFile()",
+            "a rename with folders": "import os\nos.renames(a, b)",
+            "an archive unpacked": "archive.extractall(target)",
+            "a log file": "import logging\nlogging.basicConfig(filename=p)",
+            "a dotted receiver": (
+                "import logging.handlers\nlogging.handlers.RotatingFileHandler(p)"
+            ),
+            "a value of a module": "import config\nconfig.OUT.write_text('x')",
+        }
+        for shape, code in writes.items():
+            with self.subTest(shape=shape):
+                self.assertTrue(self._fires(code))
+
+    def test_logging_set_up_without_a_file_is_no_write(self):
+        self.assertFalse(self._fires("import logging\nlogging.basicConfig(level=10)"))
 
     def test_non_literal_open_mode_fails_closed(self):
         # The generic `.open(` receiver stays lenient for a non-mode positional
@@ -589,6 +687,11 @@ class BashLineRules(unittest.TestCase):
         )
         self.assertTrue(hits)
 
+    def test_a_backslash_that_ends_a_comment_folds_nothing(self):
+        folded = confinement._folded_lines("# a note \\\ncurl example.com\n")
+
+        self.assertEqual(folded, [(1, "# a note \\"), (2, "curl example.com")])
+
     def test_continuation_folds_into_one_logical_line(self):
         folded = confinement._folded_lines('git -C "$d" \\\n  push origin\necho ok\n')
         self.assertEqual(folded, [(1, 'git -C "$d"    push origin'), (3, "echo ok")])
@@ -715,6 +818,17 @@ class StaleSanctions(unittest.TestCase):
         self.assertIn(
             f"{confinement.GIT_GATEWAY}:1: public run()",
             confinement._gateway_bypass_hits(confinement.GIT_GATEWAY, gateway)[0],
+        )
+
+    def test_the_private_git_runner_is_found_under_another_module_name(self):
+        caller = ast.parse("import gitcall as g\n\ng._run('log')\n")
+
+        self.assertEqual(
+            confinement._gateway_bypass_hits("harness/core/x.py", caller),
+            [
+                "harness/core/x.py:3: gitcall._run is private to "
+                f"{confinement.GIT_GATEWAY}; call a named operation"
+            ],
         )
 
     def test_spawner_sanction_on_unscanned_file_fails(self):

@@ -93,7 +93,7 @@ REFUSAL_COLUMN = "Outcome"
 # bound, `?` an unrecorded wall, and a dash a cell without a clearing rep.
 COST_CELL = re.compile(r"~?(?:>=)?\$(\d+\.\d\d)")
 WALL_CELL = re.compile(r"(~?(?:\d+|\?))m")
-BAR_CELL = re.compile(r"(\d+)/(\d+)")
+BAR_CELL = re.compile(r"(~?\d+)/(\d+)")
 NO_COST = "—"
 SECONDS_PER_MINUTE = 60
 ROUND_HALF_UP = 0.5
