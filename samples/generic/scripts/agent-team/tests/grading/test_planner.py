@@ -156,6 +156,13 @@ def derive(features, *, delta=None, tree_files=None, **inputs):
     return derive_plan(plan_inputs(features, **inputs), readers)
 
 
+def derive_probed(features, **inputs):
+    """Run the ladder for a project whose security probe ran and hit nothing more than the features name."""
+    probed = {"security_surface_paths": [], **features}
+    review = a_review_config(security_surface=(A_PROBE,))
+    return derive(probed, review=review, **inputs)
+
+
 class SurfaceRoster(unittest.TestCase):
     def setUp(self):
         self.review = a_review_config()
@@ -644,7 +651,7 @@ class FixCycle(unittest.TestCase):
             open_findings=(),
         )
 
-        plan = derive(
+        plan = derive_probed(
             features_of([A_PROD_FILE, A_DOC], prod_lines=SOME_LINES),
             context=context,
             delta=a_delta([A_PROD_FILE, A_DOC], ["prod", "docs"]),
@@ -722,7 +729,7 @@ class FixCycle(unittest.TestCase):
             ),
         )
 
-        plan = derive(
+        plan = derive_probed(
             features_of([A_PROD_FILE, A_DOC], prod_lines=SOME_LINES),
             context=context,
             delta=a_delta([A_PROD_FILE, A_DOC], ["prod", "docs"]),
@@ -815,7 +822,7 @@ class FixCycle(unittest.TestCase):
             "design_revisions": A_DESIGN_REVISION,
         }
 
-        plan = derive(
+        plan = derive_probed(
             features_of(
                 [A_PROD_FILE], prod_lines=MANY_LINES, module_count=A_SECOND_MODULE
             ),
@@ -900,7 +907,7 @@ class FixCycle(unittest.TestCase):
     def test_a_prior_critical_in_the_harness_runtime_reads_cold(self):
         context = replace(
             a_fix_context(),
-            reviewed_files=(A_RUNTIME_FILE,),
+            reviewed_files=(A_RUNTIME_FILE, A_DOC),
             dissenters=(DOC_REVIEWER,),
             open_findings=(
                 replace(
@@ -912,12 +919,26 @@ class FixCycle(unittest.TestCase):
         )
 
         plan = derive(
-            features_of([A_RUNTIME_FILE]),
+            features_of([A_RUNTIME_FILE, A_DOC]),
             context=context,
-            delta=a_delta([A_RUNTIME_FILE], ["docs"]),
+            delta=a_delta([A_DOC], ["docs"]),
         )
 
         self.assertEqual((plan.risk, plan.triggers), ("high", ("prior-critical",)))
+
+    def test_a_fix_to_a_harness_file_the_slice_already_touched_reads_cold(self):
+        context = replace(
+            a_fix_context(), reviewed_files=(A_RUNTIME_FILE,), open_findings=()
+        )
+
+        plan = derive(
+            features_of([A_RUNTIME_FILE]),
+            context=context,
+            delta=a_delta([A_RUNTIME_FILE], ["docs"]),
+            runtime_paths=A_RUNTIME_ROSTER,
+        )
+
+        self.assertEqual((plan.risk, plan.triggers), ("high", ("delta-runtime-tree",)))
 
     def test_a_critical_the_security_reviewer_raised_reads_cold_on_any_surface(self):
         context = replace(
@@ -1079,6 +1100,20 @@ class FixCycle(unittest.TestCase):
         self.assertEqual((plan.risk, plan.scope), ("low", "fix-delta"))
         self.assertEqual(plan.roster, (CODE_REVIEWER, TEST_REVIEWER, SECURITY_REVIEWER))
 
+    def test_a_production_delta_no_probe_read_brings_the_security_reviewer(self):
+        context = replace(
+            a_fix_context(), reviewed_files=(A_PROD_FILE,), open_findings=()
+        )
+
+        plan = derive(
+            features_of([A_PROD_FILE], security_surface_paths=[]),
+            review=a_review_config(security_surface=()),
+            context=context,
+            delta=a_delta([A_PROD_FILE], ["prod"]),
+        )
+
+        self.assertIn(SECURITY_REVIEWER, plan.roster)
+
     def test_a_delta_off_the_probe_hits_leaves_the_security_reviewer_out(self):
         context = replace(
             a_fix_context(),
@@ -1091,7 +1126,9 @@ class FixCycle(unittest.TestCase):
             security_surface_paths=[A_SURFACE_FILE],
         )
 
-        plan = derive(features, context=context, delta=a_delta([A_PROD_FILE], ["prod"]))
+        plan = derive_probed(
+            features, context=context, delta=a_delta([A_PROD_FILE], ["prod"])
+        )
 
         self.assertEqual(
             (plan.risk, plan.scope, plan.roster),
@@ -1119,7 +1156,7 @@ class FixCycle(unittest.TestCase):
             open_findings=(replace(a_finding(), location=located(A_PROD_FILE)),),
         )
 
-        plan = derive(
+        plan = derive_probed(
             features_of([A_PROD_FILE], prod_lines=SOME_LINES),
             context=context,
             delta=a_delta([A_PROD_FILE], ["prod"]),

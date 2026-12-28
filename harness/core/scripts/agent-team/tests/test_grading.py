@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from argparse import Namespace
 from pathlib import Path
 
@@ -42,6 +43,7 @@ from grading.planner import Plan, PlanContext, PlanInputs  # noqa: E402
 from handoff import schema  # noqa: E402
 
 SOME_REQ_ID = "REQ-XX-001"
+ANOTHER_REQ_ID = "REQ-YY-001"
 SOME_TS = "2026-09-09T00:00:00Z"
 SOME_TREE = "a" * 40
 SOME_PREV_TREE = "b" * 40
@@ -238,6 +240,19 @@ class PlanBasisMembers(unittest.TestCase):
 
         basis["members"]["api"]["tree_sha"] = "HEAD"
         self.assertTrue(schema.validate_record(a_review_plan_record(basis), loaded))
+
+
+class ConventionsMapOfANamedRequirement(unittest.TestCase):
+    def test_the_feature_option_reaches_the_command(self):
+        with (
+            unittest.mock.patch.object(grading, "enter_project"),
+            unittest.mock.patch.object(
+                grading, "cmd_conventions_map", return_value=0
+            ) as command,
+        ):
+            grading.main(["conventions-map", "--feature", ANOTHER_REQ_ID])
+
+        self.assertEqual(command.call_args.args[0].feature, ANOTHER_REQ_ID)
 
 
 class BrokenLayoutFailsLoud(unittest.TestCase):

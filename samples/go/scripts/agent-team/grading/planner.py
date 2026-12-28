@@ -476,7 +476,7 @@ def fix_plan(inputs: PlanInputs, readers: GitReaders) -> Plan:
 
 def _widening(inputs: PlanInputs, dissenters: list[str], reads: _FixReads) -> list[str]:
     """Name the approved reviewers a fix round re-runs, in the order the rules add them."""
-    roster, context, features = list(inputs.roster), inputs.context, inputs.features
+    roster, context = list(inputs.roster), inputs.context
     delta, critical, read = reads
     widened: list[str] = []
 
@@ -497,13 +497,7 @@ def _widening(inputs: PlanInputs, dissenters: list[str], reads: _FixReads) -> li
         if "prod" in delta.kinds:
             widen(PROD_DELTA_REVIEWERS)
         widen(surface_roster(delta.kinds, roster, inputs.review))
-    if features.get("sensitive_paths"):
-        # A fix in a non-sensitive file can still break behavior the
-        # sensitive surface depends on.
-        widen([SECURITY_REVIEWER])
-    surface = features.get("security_surface_paths") or []
-    if delta is not None and any(p in surface for p in delta.paths):
-        # Only the security reviewer reads a removed check as a weakened one.
+    if _security_rereads(inputs, delta):
         widen([SECURITY_REVIEWER])
     if critical.kinds and not critical.cold:
         widen(
@@ -513,6 +507,24 @@ def _widening(inputs: PlanInputs, dissenters: list[str], reads: _FixReads) -> li
     if read.escape_kinds and not read.escaped:
         widen(surface_roster(sorted(read.escape_kinds), roster, inputs.review))
     return widened
+
+
+def _security_rereads(inputs: PlanInputs, delta: Delta | None) -> bool:
+    """Return whether a fix round brings the security reviewer back."""
+    features = inputs.features
+    if features.get("sensitive_paths"):
+        # A fix in a non-sensitive file can still break behavior the
+        # sensitive surface depends on.
+        return True
+    if delta is None:
+        return False
+    probed = features.get("security_surface_paths")
+    if any(p in (probed or []) for p in delta.paths):
+        # Only the security reviewer reads a removed check as a weakened one.
+        return True
+    # With no probe to say where the guards are, a production fix may have
+    # removed one.
+    return "prod" in delta.kinds and not inputs.review.security_surface
 
 
 def _critical_read(inputs: PlanInputs, delta: Delta | None) -> _CriticalRead:
@@ -558,6 +570,10 @@ def _delta_read(
         triggers.append("delta-unknown-surface")
     if delta.lines > inputs.review.size_threshold:
         triggers.append("delta-oversize")
+    if any(inputs.in_runtime_tree(p) for p in delta.paths):
+        # A fix to the harness's own files changes how every later pass
+        # runs, whether or not the slice touched the file before.
+        triggers.append("delta-runtime-tree")
     if reviewed is None:
         # The reviewed surface is unknowable, so containment cannot be judged.
         triggers.append("reviewed-surface-unavailable")

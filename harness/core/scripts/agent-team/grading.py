@@ -497,6 +497,12 @@ def main(argv: list[str] | None = None) -> int:
         "Test-Conventions Walk and the reviewer checklists; a gate check whose exit "
         "code reports only resolution",
     )
+    conventions.add_argument(
+        "--feature",
+        default=None,
+        help="req_id of the slice, e.g. REQ-CBA-108; names the one under review "
+        "when the ledger holds more than one open requirement",
+    )
     conventions.add_argument("--base", default=None, help=base_help)
     conventions.add_argument("--head", default=WORKTREE, help=head_help)
     conventions.set_defaults(func=cmd_conventions_map)
