@@ -28,6 +28,8 @@ SHUTDOWN_POLL_S = 0.01
 # each byte arrives well inside the socket timeout.
 SHORT_DEADLINE_S = 0.2
 TRICKLE_INTERVAL_S = 0.05
+A_RESPONSE_HEAD = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
+HEADER_TRICKLE_S = len(A_RESPONSE_HEAD) * TRICKLE_INTERVAL_S
 # Nested as deep as the size cap admits, past any interpreter's recursion limit.
 DEEPLY_NESTED_JSON = b"[" * p.MAX_LISTING_BYTES
 
@@ -106,6 +108,11 @@ class Comparison(unittest.TestCase):
             [LOCAL_TAG, SOME_OTHER_MODEL_TAG],
         )
 
+    def test_a_tag_listed_as_written_matches_without_the_default_suffix(self):
+        # A server that is not Ollama may answer its endpoint with plain names.
+        served = p.served_tags(listing(UNSUFFIXED_TAG))
+        self.assertEqual(p.missing([UNSUFFIXED_TAG], served), [])
+
     def test_an_unsuffixed_map_value_matches_the_latest_listing(self):
         served = p.served_tags(listing(f"{UNSUFFIXED_TAG}:latest"))
         self.assertEqual(p.missing([UNSUFFIXED_TAG], served), [])
@@ -181,6 +188,22 @@ class _TricklingPeer(http.server.BaseHTTPRequestHandler):
         except OSError:
             return
         self.finished.set()
+
+    def log_message(self, *_):
+        pass
+
+
+class _TricklingHeaders(http.server.BaseHTTPRequestHandler):
+    """Send the response head one byte at a time, far slower than the deadline allows."""
+
+    def do_GET(self):
+        try:
+            for byte in A_RESPONSE_HEAD:
+                self.wfile.write(bytes([byte]))
+                self.wfile.flush()
+                time.sleep(TRICKLE_INTERVAL_S)
+        except OSError:
+            return
 
     def log_message(self, *_):
         pass
@@ -322,6 +345,15 @@ class AgainstAPeer(unittest.TestCase):
         self.assertEqual(code, p.EXIT_NO_ANSWER)
         self.assertFalse(finished.is_set())
 
+    def test_headers_that_outlast_the_deadline_are_abandoned_while_they_arrive(self):
+        # Every header byte arrives inside the socket timeout.
+        port = start(self, _TricklingHeaders)
+        started = time.monotonic()
+        with mock.patch.object(p, "DEADLINE_S", SHORT_DEADLINE_S):
+            code = run_main(port, SOME_MODEL_TAG)
+        self.assertEqual(code, p.EXIT_NO_ANSWER)
+        self.assertLess(time.monotonic() - started, HEADER_TRICKLE_S)
+
     def test_a_redirect_is_not_followed_to_another_host(self):
         # The peer is operator policy; where its answer points is not.
         elsewhere = serve(self, json.dumps(listing(SOME_MODEL_TAG)).encode())
@@ -355,7 +387,7 @@ class OpenAIStyleIds(unittest.TestCase):
             p.missing([SOME_OPENAI_ID], {SOME_OPENAI_ID}, ollama=False), []
         )
         self.assertEqual(
-            p.missing([SOME_OPENAI_ID], {SOME_OPENAI_ID}, ollama=True),
+            p.missing([SOME_OPENAI_ID], {p.canonical(SOME_OPENAI_ID)}, ollama=False),
             [SOME_OPENAI_ID],
         )
 

@@ -34,6 +34,9 @@ from tests.support import (
 # A verb answers in well under a second; the limit turns a hang into a failure.
 VERB_TIMEOUT_S = 20
 
+OTHER_HOST = "example.org"
+# A domain entry that covers Claude Code's host, api.anthropic.com.
+VENDOR_DOMAIN = ".anthropic.com"
 SOME_EXTRA_DOMAIN = "extra.example.com"
 SOME_GATEWAY = "host.docker.internal"
 UNKNOWN_TOOL = "nonesuch"
@@ -181,6 +184,40 @@ class SquidConf(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(out.splitlines(), [SOME_DOMAIN, SOME_EXTRA_DOMAIN])
 
+    def test_a_host_a_per_run_domain_covers_leaves_the_allow_list(self):
+        # squid refuses a host listed beside a domain entry that covers it.
+        status, out, _ = claude(
+            "allowlist",
+            a_policy(self.folder, BASIC_POLICY),
+            "--allow",
+            f".{SOME_DOMAIN}",
+        )
+        self.assertEqual(status, 0)
+        self.assertEqual(out.splitlines(), [f".{SOME_DOMAIN}"])
+
+
+class VendorHostWarning(unittest.TestCase):
+    def setUp(self):
+        self.folder = a_folder(self)
+
+    def allowlist(self, allowed: str, *flags: str) -> str:
+        """Return what the allow-list verb reports for a policy of one entry."""
+        policy = a_policy(self.folder, f'[egress]\nallow = ["{allowed}"]\n')
+        _, _, err = claude("allowlist", policy, *flags)
+        return err
+
+    def test_a_list_without_the_vendors_host_is_warned_about_by_name(self):
+        self.assertIn(
+            f"{p.CLAUDE.mandatory_host} is not on the allow-list",
+            self.allowlist(OTHER_HOST),
+        )
+
+    def test_a_domain_entry_that_covers_the_vendors_host_is_enough(self):
+        self.assertEqual(self.allowlist(VENDOR_DOMAIN), "")
+
+    def test_an_open_weight_session_needs_no_vendor_host(self):
+        self.assertEqual(self.allowlist(OTHER_HOST, "--ow"), "")
+
 
 class Settings(unittest.TestCase):
     def setUp(self):
@@ -248,6 +285,17 @@ class Refusals(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn(path, err)
 
+    def test_an_allow_list_that_names_no_host_is_refused_before_a_plan_is_printed(
+        self,
+    ):
+        # The launcher's access verb reads the list and never renders the rules.
+        status, out, err = claude(
+            "allowlist", a_policy(self.folder, EMPTY_ALLOW_POLICY)
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(out, "")
+        self.assertIn(p.CLAUDE.mandatory_host, err)
+
     def test_a_per_run_allow_entry_that_is_not_a_domain_is_refused_naming_the_flag(
         self,
     ):
@@ -293,6 +341,7 @@ class Logins:
 
 
 HOST_FOLDER_MODE = 0o750
+READ_AND_ENTER_ONLY = 0o500
 SOME_HOST_CONTENT = "the operator's own"
 
 
@@ -433,6 +482,25 @@ class LoginAtTheExit(unittest.TestCase):
 
         self.assertFalse(logins.shared.exists())
 
+    def test_a_second_session_closing_after_a_sign_out_keeps_a_login_made_since(self):
+        logins = some_logins(self).in_a_session()
+        logins.link.unlink()
+        logins.at_the_exit()
+        logins.shared.write_text(ANOTHER_LOGIN)
+
+        self.assertEqual(logins.at_the_exit(), [])
+
+        self.assertEqual(logins.shared.read_text(), ANOTHER_LOGIN)
+
+    def test_a_sign_out_is_reported_from_a_folder_that_takes_no_link(self):
+        logins = some_logins(self).in_a_session()
+        logins.link.unlink()
+        folder = logins.link.parent
+        self.addCleanup(folder.chmod, 0o700)
+        folder.chmod(READ_AND_ENTER_ONLY)
+
+        self.assertEqual(logins.at_the_exit(), ["signed-out"])
+
     def test_a_project_folder_the_session_locked_is_no_sign_out(self):
         logins = some_logins(self).in_a_session()
         folder = logins.link.parent
@@ -453,7 +521,7 @@ class LoginAtTheExit(unittest.TestCase):
 
                 self.assertEqual(logins.at_the_exit(), ["project-refused"])
 
-                self.assertFalse(os.path.lexists(logins.link))
+                self.assertTrue(logins.link.is_symlink())
                 self.assertEqual(logins.shared.read_text(), A_LOGIN)
                 self.assertEqual(logins.outside.read_text(), ANOTHER_LOGIN)
 

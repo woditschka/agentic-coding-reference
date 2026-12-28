@@ -19,6 +19,7 @@ SOME_PROJECT_STATE = {"trust": True}
 SOME_IDE_ENDPOINT = {"type": "sse", "url": "http://127.0.0.1:64342/sse"}
 # Written without whitespace: the replica of a projects-free file is its bytes.
 SOME_COMPACT_JSON = '{"a":1,"b":[1,2]}'
+A_NUMBER_OF_5000_DIGITS = "1" * 5000
 # Deeper than any interpreter's recursion limit lets the decoder descend.
 NESTING_DEPTH = 200_000
 
@@ -158,6 +159,10 @@ class ReplicaText(unittest.TestCase):
         missing = self.dir / "absent.json"
         for src in (missing, self._write("not json"), self._write("[1,2]")):
             self.assertEqual(s.replica_text(src, SOME_CWD), "{}")
+
+    def test_a_number_too_long_to_convert_degrades_to_empty(self):
+        src = self._write(f'{{"theme":{A_NUMBER_OF_5000_DIGITS}}}')
+        self.assertEqual(s.replica_text(src, SOME_CWD), "{}")
 
     def test_deeply_nested_json_degrades_to_empty(self):
         nested = "[" * NESTING_DEPTH + "]" * NESTING_DEPTH

@@ -26,6 +26,7 @@ from tests.support import (
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
 ENGINE = TOOLS_DIR / "agent-dev"
 DOCKERFILE = TOOLS_DIR / "Dockerfile"
+AND_LIST_IN_A_SEMICOLON_LIST = r"(?m)&&.*; \\$"
 INSTALLER = TOOLS_DIR / "install.sh"
 HARNESS = TOOLS_DIR.parent.parent / "harness"
 
@@ -1072,6 +1073,22 @@ class ImageAndInstaller(unittest.TestCase):
                 self.assertIn(
                     f"ARG {profile.build_arg}={profile.default_version}\n", text
                 )
+
+    def test_the_help_of_every_command_states_the_default_version_of_its_profile(
+        self,
+    ):
+        for name, profile in p.PROFILES.items():
+            with self.subTest(profile=name):
+                # The header may wrap between the two words.
+                self.assertRegex(
+                    (TOOLS_DIR / profile.command).read_text(),
+                    rf"\(default[\s#]+{re.escape(profile.default_version)}\b",
+                )
+
+    def test_no_step_of_a_semicolon_list_is_skipped_by_a_failed_guard(self):
+        # `sh -e` does not stop at the failing left side of an and-list, so
+        # the step after the semicolon would run on a half-built layer.
+        self.assertNotRegex(DOCKERFILE.read_text(), AND_LIST_IN_A_SEMICOLON_LIST)
 
     def test_the_version_variable_is_named_for_the_command_and_the_tool(self):
         for name, profile in p.PROFILES.items():

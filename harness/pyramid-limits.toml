@@ -17,8 +17,13 @@
 "evals/tests" = 94
 # The limit rose from 356 with the tests of the host's PATH: the rule is shell
 # code that runs before python can start, so only a launch shows it.
-"tools/agent-dev/tests" = 367
+# It rose from 367 with a policy backup an installer run keeps.
+# It rose from 369 with the launcher's warnings and refusals: bash prints them.
+"tools/agent-dev/tests" = 373
 # A sync is what git does between two folders, so its tests run git. The limit rose from
 # 157 with the tests of private files, spellings of a name and syncs that are cut off.
-"tools/agent-vm/tests" = 215
+# It rose from 215 with settings in the VM that are no JSON object: the guest script refuses them.
+"tools/agent-vm/tests" = 218
+# The scripts are shell: a figure or an installed file shows only when one runs.
+"tools/harness-stats/tests" = 14
 "tools/deck/tests" = 0

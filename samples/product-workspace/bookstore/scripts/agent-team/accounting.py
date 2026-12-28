@@ -22,6 +22,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -59,7 +60,8 @@ PRICE = {
 # 5.5 and Opus 5.6 (released 2026-12-21) list at $4/$20, below the Opus
 # family. Haiku 5.5 lists at $0.10/$0.50, a tenth of the Haiku family. Fable
 # 5.2 lists at $8/$40, below the Fable family. Each needle set is tested
-# ahead of its family.
+# ahead of its family. A needle that a further digit continues is no match:
+# `fable-5-2` is not part of a Fable 5 id that ends in a date.
 PRICE_OVERRIDE = (
     (("sonnet-5", "sonnet 5"), (2.00, 10.00)),
     (("opus-5-5", "opus 5.5"), (4.00, 20.00)),
@@ -109,6 +111,11 @@ def _model_name(model: object) -> str:
     return model.lower() if isinstance(model, str) else ""
 
 
+def _names(name: str, needles: Iterable[str]) -> bool:
+    """Say whether a model name holds one of the needles with no digit right after it."""
+    return any(re.search(re.escape(needle) + r"(?!\d)", name) for needle in needles)
+
+
 def _rate(model: object) -> tuple[float, float]:
     """Return the (input, output) $/Mtok rate of a model; an unrecognized model prices at zero."""
     # An override wins over the family table. PRICE's insertion order fixes
@@ -116,7 +123,7 @@ def _rate(model: object) -> tuple[float, float]:
     # changes a match.
     name = _model_name(model)
     for needles, rate in PRICE_OVERRIDE:
-        if any(needle in name for needle in needles):
+        if _names(name, needles):
             return rate
     for family, rate in PRICE.items():
         if family in name:
@@ -128,7 +135,7 @@ def _read_mult(model: object) -> float:
     """Return the cache-read multiplier of a model; a per-model override wins over the flat rate."""
     name = _model_name(model)
     for needles, mult in CACHE_READ_MULT_OVERRIDE:
-        if any(needle in name for needle in needles):
+        if _names(name, needles):
             return mult
     return CACHE_READ_MULT
 
@@ -360,10 +367,14 @@ def session_totals(parent_path: str, session_id: str) -> dict[str, Any]:
 
 
 def default_projects_root() -> str:
-    """Return the Claude Code projects directory, or the CLAUDE_PROJECTS_ROOT override when set."""
+    """Return the Claude Code projects directory; CLAUDE_PROJECTS_ROOT overrides it."""
     override = os.environ.get("CLAUDE_PROJECTS_ROOT")
     if override:
         return override
+    # Claude Code keeps its folder where CLAUDE_CONFIG_DIR says, when set.
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    if config:
+        return str(Path(config) / "projects")
     try:
         home = Path.home()
     except RuntimeError:

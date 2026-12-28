@@ -99,9 +99,11 @@ TRANSCRIPT=$(jq -r '.transcript_path // ""' <<<"$INPUT")
 
 PROJECT=$(basename "$CWD")
 BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null || true)
-# Strip control characters: BRANCH is echoed straight to the terminal, and git
-# ref names can carry bytes that would inject terminal escapes. Deletes C0/DEL
-# control codes (incl. ESC) only — multibyte UTF-8 branch names survive intact.
+# Strip control characters: both names are echoed straight to the terminal,
+# and a folder or git ref name can carry bytes that would inject terminal
+# escapes. Deletes C0/DEL control codes (incl. ESC) only — multibyte UTF-8
+# names survive intact.
+PROJECT=$(printf '%s' "$PROJECT" | tr -d '[:cntrl:]')
 BRANCH=$(printf '%s' "$BRANCH" | tr -d '[:cntrl:]')
 [[ -z "$BRANCH" ]] && BRANCH="-"
 
@@ -110,19 +112,18 @@ if [[ -n "$TRANSCRIPT" && -n "$SESSION_ID" ]]; then
     SUB_DIR="$(dirname "$TRANSCRIPT")/$SESSION_ID/subagents"
 fi
 
-# Cross-platform mtime: GNU stat uses -c %Y, BSD/macOS uses -f %m.
-mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
+# Cross-platform mtime: GNU stat uses -c %Y, BSD/macOS uses -f %m. The flavor
+# is probed once, so a file costs one stat on either system.
+if stat -c %Y / >/dev/null 2>&1; then STAT_MTIME=(stat -c %Y); else STAT_MTIME=(stat -f %m); fi
+mtime() { "${STAT_MTIME[@]}" "$1" 2>/dev/null || echo 0; }
 
 # Cross-platform "max mtime among files matching find criteria". GNU find has
-# -printf %T@ which is missing on BSD/macOS, so iterate and pick the max.
+# -printf %T@ which is missing on BSD/macOS, so find hands every match to one
+# stat and awk picks the max: the cached render pays the same for one
+# subagent transcript as for a hundred.
 max_mtime() {
-    local max=0 mt
-    while IFS= read -r f; do
-        [[ -n "$f" ]] || continue
-        mt=$(mtime "$f")
-        (( mt > max )) && max=$mt
-    done <<< "$(find "$@" 2>/dev/null)"
-    echo "$max"
+    find "$@" -exec "${STAT_MTIME[@]}" {} + 2>/dev/null \
+        | awk '$1 > max { max = $1 } END { print max + 0 }'
 }
 
 # Track parent mtime plus the latest subagent jsonl mtime. The dir mtime alone
@@ -184,7 +185,7 @@ fi
 agent_teams_on() {
     case "${CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS:-}" in 1|true|TRUE) return 0 ;; esac
     local f val
-    for f in "$CWD/.claude/settings.json" "$CWD/.claude/settings.local.json" "${HOME:-}/.claude/settings.json"; do
+    for f in "$CWD/.claude/settings.json" "$CWD/.claude/settings.local.json" "${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/settings.json"; do
         [[ -f "$f" ]] || continue
         val=$(jq -r '.env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS // empty' "$f" 2>/dev/null)
         case "$val" in 1|true|TRUE) return 0 ;; esac
@@ -282,10 +283,25 @@ if [[ -n "$ACCT_ROW" ]]; then
 else
     # Pricing-free fallback: sum the token counts across the transcript set and
     # compute the hit %. Cost and savings stay empty (no pricing in this script).
+    # Claude Code writes one assistant record per content block, each repeating
+    # the call's usage under one request id, so the records of a call merge by
+    # the highest value of each field; a record with no request or message id
+    # counts alone. accounting.py reads a transcript by the same rule.
     if (( ${#TRANSCRIPTS[@]} > 0 )); then
         TOTALS=$(
             for f in "${TRANSCRIPTS[@]}"; do
-                jq -c 'select(.type=="assistant") | .message.usage // empty' "$f" 2>/dev/null
+                jq -cnR '
+                    def call_id: (.requestId // .message.id) | if type == "string" and . != "" then . else null end;
+                    def peak(f): map(.message.usage | f // 0) | max;
+                    [inputs | fromjson? | select(type == "object" and .type == "assistant" and (.message.usage? | type) == "object")]
+                    | (map(select(call_id != null)) | group_by(call_id)[] | {
+                        input_tokens: peak(.input_tokens),
+                        output_tokens: peak(.output_tokens),
+                        cache_read_input_tokens: peak(.cache_read_input_tokens),
+                        cache_creation_input_tokens: peak(.cache_creation_input_tokens)
+                      }),
+                      (.[] | select(call_id == null) | .message.usage)
+                ' "$f" 2>/dev/null
             done | jq -s '
                 reduce .[] as $u ({in:0, out:0, cr:0, cc:0};
                     .in += ($u.input_tokens // 0)
@@ -318,7 +334,7 @@ LATEST_TS=""
 LATEST_FILE=""
 if (( ${#TRANSCRIPTS[@]} > 0 )); then
     for f in "${TRANSCRIPTS[@]}"; do
-        TS=$(jq -r 'select(.type=="assistant") | .timestamp' "$f" 2>/dev/null | tail -1)
+        TS=$(jq -rR 'fromjson? | select(.type=="assistant") | .timestamp' "$f" 2>/dev/null | tail -1)
         [[ -z "$TS" ]] && continue
         if [[ -z "$LATEST_TS" || "$TS" > "$LATEST_TS" ]]; then
             LATEST_TS="$TS"
@@ -328,10 +344,13 @@ if (( ${#TRANSCRIPTS[@]} > 0 )); then
 fi
 
 if [[ -n "$LATEST_FILE" ]]; then
-    LAST_CREATION=$(jq -s '
-        [.[] | select(.type=="assistant") | .message.usage.cache_creation_input_tokens // 0]
+    # Each line is parsed alone: a transcript read while its last line is
+    # still being written keeps every whole record.
+    LAST_CREATION=$(jq -nR '
+        [inputs | fromjson? | select(.type=="assistant") | .message.usage.cache_creation_input_tokens // 0]
         | last // 0
-    ' "$LATEST_FILE")
+    ' "$LATEST_FILE" 2>/dev/null)
+    LAST_CREATION=${LAST_CREATION:-0}
     if [[ "$LATEST_FILE" == "$TRANSCRIPT" ]]; then
         LAST_AGENT="main"
     else
@@ -350,8 +369,8 @@ fi
 invocation_tool_count() {
     local f="$1"
     [[ -f "$f" ]] || { echo 0; return; }
-    jq -s '
-        [.[] | select(.type=="assistant") | (.message.content // []) | map(select(.type=="tool_use")) | length] | add // 0
+    jq -nR '
+        [inputs | fromjson? | select(.type=="assistant") | (.message.content // []) | map(select(.type=="tool_use")) | length] | add // 0
     ' "$f" 2>/dev/null || echo 0
 }
 
@@ -379,8 +398,9 @@ agent_id_of() {
 # otherwise empty, and every lookup returns 0. Lines are "agentId<TAB>count".
 CONT_MAP=""
 if [[ "$AGENT_TEAMS" == 1 && -f "$TRANSCRIPT" ]]; then
-    CONT_MAP=$(jq -rs '
-        ([.[] | select(.type=="user") | (.message.content // [])[]?
+    CONT_MAP=$(jq -rnR '
+        [inputs | fromjson?]
+        | ([.[] | select(.type=="user") | (.message.content // [])[]?
             | select(.type=="tool_result" and .is_error==true) | .tool_use_id]) as $err
         | [.[] | select(.type=="assistant") | (.message.content // [])[]?
             | select(.type=="tool_use" and .name=="SendMessage") | {to: .input.to, id: .id}]
@@ -469,7 +489,7 @@ MCP_TOP_COUNT=0
 if (( ${#TRANSCRIPTS[@]} > 0 )); then
     MCP_NAMES=$(
         for f in "${TRANSCRIPTS[@]}"; do
-            jq -r 'select(.type=="assistant") | (.message.content // [])[] | select(.type=="tool_use") | .name' "$f" 2>/dev/null
+            jq -rR 'fromjson? | select(.type=="assistant") | (.message.content // [])[] | select(.type=="tool_use") | .name' "$f" 2>/dev/null
         done | grep '^mcp__'
     )
     if [[ -n "$MCP_NAMES" ]]; then

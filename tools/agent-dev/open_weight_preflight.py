@@ -8,9 +8,13 @@ import argparse
 import http.client
 import json
 import sys
-import time
+import threading
 import urllib.error
 import urllib.request
+from collections.abc import Callable
+from typing import TypeVar
+
+T = TypeVar("T")
 
 # Ollama's listing endpoint, tried first. A server that is not Ollama (vLLM,
 # LiteLLM, any OpenAI-compatible server) answers the OpenAI listing instead.
@@ -83,9 +87,14 @@ def served_ids(listing: object) -> set[str]:
 
 def missing(mapped: list[str], served: set[str], *, ollama: bool = True) -> list[str]:
     """Name the mapped tags the peer does not list, in map order."""
-    # Ollama spells a bare tag with its default suffix; an OpenAI-style id is
-    # compared as written.
-    return [tag for tag in mapped if (canonical(tag) if ollama else tag) not in served]
+    # Ollama spells a bare tag with its default suffix. Another server that
+    # answers Ollama's endpoint lists a name as written, and so does an
+    # OpenAI-style listing.
+    return [
+        tag
+        for tag in mapped
+        if tag not in served and not (ollama and canonical(tag) in served)
+    ]
 
 
 def verdict(absent: list[str], *, ollama: bool = True) -> int:
@@ -118,19 +127,16 @@ _OPENER = _build_opener()
 def fetch_listing(
     peer: str, port: int, timeout: float, path: str = TAGS_PATH
 ) -> object:
-    """Fetch the peer's listing within the size cap and the deadline."""
+    """Fetch the peer's listing within the size cap."""
     url = f"http://{peer}:{port}{path}"
-    deadline = time.monotonic() + DEADLINE_S
     body = bytearray()
     with _OPENER.open(url, timeout=timeout) as response:
-        # read1 returns after one receive. read waits for a whole chunk, so a
-        # peer sending a byte at a time would hold it past the deadline.
+        # read1 returns after one receive, so the size cap is checked as the
+        # bytes arrive.
         while chunk := response.read1(READ_CHUNK_BYTES):
             body += chunk
             if len(body) > MAX_LISTING_BYTES:
                 raise PeerError(f"listing larger than {MAX_LISTING_BYTES} bytes")
-            if time.monotonic() > deadline:
-                raise PeerError(f"listing not complete after {DEADLINE_S:g} s")
     # ValueError covers malformed JSON and invalid UTF-8, RecursionError a
     # deeply nested document.
     try:
@@ -153,6 +159,30 @@ def _listing(peer: str, port: int, timeout: float) -> tuple[set[str], bool]:
     return served_ids(fetch_listing(peer, port, timeout, MODELS_PATH)), False
 
 
+def _within_deadline(ask: Callable[[], T]) -> T:
+    """Run one question to the peer, and give up on it at the deadline."""
+    # The socket timeout bounds one receive, so a peer that sends its
+    # response headers a byte at a time is bounded here alone. The thread
+    # left behind ends with the process.
+    answers: list[T] = []
+    errors: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            answers.append(ask())
+        except BaseException as exc:  # noqa: BLE001  # raised again by the caller
+            errors.append(exc)
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(DEADLINE_S)
+    if errors:
+        raise errors[0]
+    if not answers:
+        raise PeerError(f"no listing after {DEADLINE_S:g} s")
+    return answers[0]
+
+
 def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--peer", required=True, help="host name or address")
@@ -167,7 +197,9 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse_args(sys.argv[1:] if argv is None else argv)
     where = f"{args.peer}:{args.port}"
     try:
-        served, ollama = _listing(args.peer, args.port, args.timeout)
+        served, ollama = _within_deadline(
+            lambda: _listing(args.peer, args.port, args.timeout)
+        )
     except (
         OSError,
         urllib.error.URLError,

@@ -144,7 +144,7 @@ ROOT_PATHS=(); ROOT_SHADOWS=(); ROOT_PROJECTS=(); ROOT_LIFETIMES=(); OTHER_COMMA
 SPEC_RW_DIR=(); SPEC_RW_FILE=(); SPEC_RO=(); SPEC_OVERLAY=()
 BINARY=""; IMAGE_TARGET=""; BUILD_ARG=""; CACHE_BUST_ARG=""; VERSION_ENV=""; DEFAULT_VERSION=""; FACTS_VERSION=""; REPLICA_NAME=""; REPLICA_SCRUBBER=""
 CREDENTIAL_ENV=""; CREDENTIAL_OW_PATH=""; CREDENTIAL_FILE=""; CREDENTIAL_LINK=""; LOGIN_HINT=""; TELEMETRY_OFF=""; PREPARE=""
-SETTINGS_FLAG=""; SETTINGS_ENV=""; SETTINGS_MOUNT=""; MANDATORY_HOST=""; INFERENCE_ALLOW=""; INFERENCE_SHORT=""
+SETTINGS_FLAG=""; SETTINGS_ENV=""; SETTINGS_MOUNT=""; INFERENCE_ALLOW=""; INFERENCE_SHORT=""
 CREDENTIAL_VENDOR=""; PROFILE_IDE=0
 KEY_ENV=""; KEY_ACCOUNT=""; KEY_PROJECT_FILE=""; KEY_URL=""
 PROFILE_TEXT="$(config_py profile)" || exit 1
@@ -173,7 +173,6 @@ while IFS= read -r line; do
     SETTINGS_FLAG)       SETTINGS_FLAG="$v";;
     SETTINGS_ENV)        SETTINGS_ENV="$v";;
     SETTINGS_MOUNT)      SETTINGS_MOUNT="$v";;
-    MANDATORY_HOST)      MANDATORY_HOST="$v";;
     INFERENCE_ALLOW)     INFERENCE_ALLOW="$v";;
     INFERENCE_SHORT)     INFERENCE_SHORT="$v";;
     CREDENTIAL_VENDOR)   CREDENTIAL_VENDOR="$v";;
@@ -459,11 +458,13 @@ if [ "$DO_KEY" = 1 ]; then
   exit 0
 fi
 
+need_value() { [ $# -ge 2 ] || die "$1 needs a value"; }
+
 while [ $# -gt 0 ]; do
   case "$1" in
-    --rw)            RW+=("$2"); shift 2;;
-    --ro)            RO+=("$2"); shift 2;;
-    --allow)         EXTRA_ALLOW+=("$2"); shift 2;;
+    --rw)            need_value "$@"; RW+=("$2"); shift 2;;
+    --ro)            need_value "$@"; RO+=("$2"); shift 2;;
+    --allow)         need_value "$@"; EXTRA_ALLOW+=("$2"); shift 2;;
     --open-egress)      EGRESS="open"; shift;;
     --allowlist-egress) EGRESS="allow-list"; shift;;
     --ide)           IDE=1; shift;;
@@ -1253,12 +1254,11 @@ ALLOW_ARGS=()
 for a in ${EXTRA_ALLOW[@]+"${EXTRA_ALLOW[@]}"}; do ALLOW_ARGS+=(--allow "$a"); done
 EFFECTIVE_ALLOW="$RUNDIR/allowlist.txt"
 if [ "$EGRESS" = allow-list ]; then
-  config_py allowlist "$CONFIG" ${ALLOW_ARGS[@]+"${ALLOW_ARGS[@]}"} > "$EFFECTIVE_ALLOW" || exit 1
-  ALLOW_COUNT="$(grep -c . "$EFFECTIVE_ALLOW" || true)"
   # Under --ow the model is the peer, so a missing vendor entry is not a
   # defect; a present one stays reachable, with no credential behind it.
-  [ "$OW" = 1 ] || [ -z "$MANDATORY_HOST" ] || grep -qxF "$MANDATORY_HOST" "$EFFECTIVE_ALLOW" \
-    || warn "$MANDATORY_HOST is not on the allow-list, so $BINARY will not reach its API. Add it to allow under [egress] in $CONFIG, or start with --allow $MANDATORY_HOST."
+  [ "$OW" = 1 ] && ALLOW_ARGS+=(--ow)
+  config_py allowlist "$CONFIG" ${ALLOW_ARGS[@]+"${ALLOW_ARGS[@]}"} > "$EFFECTIVE_ALLOW" || exit 1
+  ALLOW_COUNT="$(grep -c . "$EFFECTIVE_ALLOW" || true)"
 elif [ ${#EXTRA_ALLOW[@]} -gt 0 ]; then
   warn "--allow has no effect under --open-egress (every destination outside the private ranges is already reachable)"
 fi
@@ -1323,17 +1323,16 @@ if [ "$DO_ACCESS" = 1 ]; then
       *)        printf '\nkey: none stored; run: %s key\n' "$CMD";;
     esac
   fi
-  # Allow rows: the effective list the launch would mount into the proxy, the
-  # trailing entries being this invocation's --allow flags (the config module
-  # appends them last). The deny row is the mode's standing policy.
+  # Allow rows: the effective list the launch would mount into the proxy. A row
+  # the policy's own list lacks came from this invocation's --allow flags.
+  # The deny row is the mode's standing policy.
   if [ "$EGRESS" = allow-list ]; then
     printf '\negress: allow-list, CONNECT :443 through the proxy only\n'
-    n=0; extra_from=$((ALLOW_COUNT - ${#EXTRA_ALLOW[@]}))
+    policy_allow="$(config_py allowlist "$CONFIG" --ow 2>/dev/null || true)"
     while IFS= read -r d; do
       [ -n "$d" ] || continue
-      note=""; [ "$n" -ge "$extra_from" ] && note="  (--allow: this run only)"
+      note=""; grep -qxF -- "$d" <<<"$policy_allow" || note="  (--allow: this run only)"
       printf 'allow  %s%s\n' "$d" "$note"
-      n=$((n+1))
     done < "$EFFECTIVE_ALLOW"
     printf 'deny   every other domain, every port but 443, and the host, LAN and metadata ranges\n'
   else
@@ -1576,15 +1575,19 @@ trap cleanup EXIT
 # inhibit_ipv4 additionally leaves the engine-side bridge interface with NO
 # address. Always attempted, never a setting: the fix for an engine that
 # cannot do it is the engine, and it is told so on every launch.
+INHIBIT_WARNING="this engine does not apply the inhibit_ipv4 network option, which needs Moby 26 or later. The internal network's bridge interface keeps an address inside the engine VM, and a service in that VM bound to 0.0.0.0 could answer on it. Upgrade the container engine to close this."
 if "${DOCKER[@]}" network create --internal \
      -o com.docker.network.bridge.inhibit_ipv4=true \
      --label "$LABEL" "$NET_INT" >/dev/null 2>&1; then
   CREATED_INT=1
+  # An older engine may accept the option and ignore it, so its version decides.
+  ENGINE_MAJOR="$("${DOCKER[@]}" version --format '{{.Server.Version}}' 2>/dev/null | cut -d. -f1 || true)"
+  case "$ENGINE_MAJOR" in ''|*[!0-9]*) ;; *) [ "$ENGINE_MAJOR" -ge 26 ] || warn "$INHIBIT_WARNING";; esac
 else
-  warn "this engine rejected the inhibit_ipv4 network option, which needs Moby 26 or later. The internal network's bridge interface keeps an address inside the engine VM, and a service in that VM bound to 0.0.0.0 could answer on it. Upgrade the container engine to close this."
   "${DOCKER[@]}" network create --internal --label "$LABEL" "$NET_INT" >/dev/null \
     || die "could not create the session's internal network"
   CREATED_INT=1
+  warn "$INHIBIT_WARNING"
 fi
 # A second, per-run network carries the proxy's way out: on the default bridge
 # any container on the engine could use it as an open forward proxy.

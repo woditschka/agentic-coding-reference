@@ -1,10 +1,11 @@
 # Harness Stats
 
-User-level tooling for measuring whether the specialist constellation is using prompt caching efficiently. Two artifacts:
+User-level tooling for measuring whether the specialist constellation is using prompt caching efficiently. Four artifacts:
 
 | Artifact | Purpose | Where it lives once installed |
 |---|---|---|
 | `harness-statusline.sh` | Live statusline showing project, branch, parent model + context %, session-wide token totals and list-price API cost, aggregate cache hit %, last-finished agent (with its cumulative tool count vs the SDK ceiling on subagents), conditional hot-agent and parallel-fan-out indicators. | `~/.claude/harness-statusline.sh` |
+| `accounting.py` | The pricing table and the usage arithmetic behind the cost and savings cells; the statusline and the cache report read it. | `~/.claude/accounting.py` |
 | `cache-report.sh` | On-demand per-agent breakdown: runs, median turns, warm-start %, in-run reuse %, net savings vs no-cache baseline. | `~/.claude/cache-report.sh` |
 | `skills/cache-report/SKILL.md` | Skill that invokes `cache-report.sh` and interprets the output. | `~/.claude/skills/cache-report/SKILL.md` |
 
@@ -23,6 +24,10 @@ The tooling answers two questions that are not visible from the chat UI:
 
 Both scripts assume a POSIX shell environment with **bash 3.2+** (macOS system bash works), **jq**, **git**, **awk**, and **find** (GNU or BSD). They also need a working **stat** (GNU `-c` or BSD `-f`); the script falls back automatically. On Windows the scripts target **WSL** or **Git Bash / MSYS2**; native cmd.exe and PowerShell cannot run them. Install `jq` if it is missing: every metric is computed from JSON via jq, and the statusline degrades to mostly-empty output without it.
 
+`accounting.py` needs **Python 3.11 or later** as the first `python3` on the `PATH`. With an older one, or none, the statusline shows no `$` cost and no `$%` savings cell. Token totals and hit % stay, and the cache report prices with its built-in multipliers.
+
+When `CLAUDE_CONFIG_DIR` is set, the installer and both scripts use that folder in place of `~/.claude`.
+
 ## Installation
 
 ### Recommended: via the setup skill
@@ -39,6 +44,7 @@ The skill detects drift between the repo's copies and any existing `~/.claude/` 
 
 ```bash
 cp tools/harness-stats/harness-statusline.sh   ~/.claude/harness-statusline.sh
+cp tools/harness-stats/accounting.py   ~/.claude/accounting.py
 cp tools/harness-stats/cache-report.sh ~/.claude/cache-report.sh
 mkdir -p ~/.claude/skills/cache-report
 cp tools/harness-stats/skills/cache-report/SKILL.md ~/.claude/skills/cache-report/SKILL.md
@@ -110,7 +116,7 @@ The `⟳` cells appear only when agent teams is enabled (it is in all three samp
 
 Context thresholds track Anthropic team guidance for 200K models (proactive-compact at 50–60%, autocompact at ~83%). Tool-count thresholds are percentages of the cap so they auto-scale if Anthropic changes it. The constants `CTX_GREEN`, `CTX_YELLOW`, `CTX_AUTOCOMPACT_200K`, `CTX_AUTOCOMPACT_1M`, `CREATION_YELLOW`, `CREATION_RED`, `SAVINGS_GREEN`, `SAVINGS_YELLOW`, `TOOLS_PER_RESPONSE_CAP`, `TOOLS_YELLOW_PCT`, `TOOLS_RED_PCT`, `CONT_YELLOW`, `CONT_RED`, `CONT_GLOBAL_YELLOW`, and `CONT_GLOBAL_RED` all live at the top of `harness-statusline.sh`. The per-family rates and cache multipliers live in `accounting.py` (the single pricing source, installed beside it). 1M-context users may want to tighten the CTX values, since quality degrades on absolute tokens, not percentage.
 
-The statusline caches its aggregates per session keyed by transcript mtimes, so the hot path is 7ms warm. A cold miss runs the accounting module once (`accounting.py`), roughly 40–200ms depending on transcript size and subagent count. Cache files live at `${XDG_CACHE_HOME:-~/.cache}/claude-statusline/claude-statusline-<session>.cache`, one per session, in a mode-700 directory. A private cache dir (not a shared `/tmp`) keeps other local users from planting or poisoning a predictable-name cache file whose body is echoed to the terminal. Files older than `CACHE_TTL_MIN` (default 7 days) are auto-swept on the next cache miss in any session, so no manual cleanup is required. Active sessions never expire (each cache write refreshes the mtime); resuming a long-idle session costs one cold render before it is warm again.
+The statusline caches its aggregates per session keyed by transcript mtimes. A cached render starts about 15 short processes and parses no transcript, and its cost does not grow with the number of subagent transcripts. A cold miss runs the accounting module once (`accounting.py`), roughly 40–200ms depending on transcript size and subagent count. Cache files live at `${XDG_CACHE_HOME:-~/.cache}/claude-statusline/claude-statusline-<session>.cache`, one per session, in a mode-700 directory. A private cache dir (not a shared `/tmp`) keeps other local users from planting or poisoning a predictable-name cache file whose body is echoed to the terminal. Files older than `CACHE_TTL_MIN` (default 7 days) are auto-swept on the next cache miss in any session, so no manual cleanup is required. Active sessions never expire (each cache write refreshes the mtime); resuming a long-idle session costs one cold render before it is warm again.
 
 ## Cache Report Output
 
@@ -119,23 +125,23 @@ $ ~/.claude/cache-report.sh
 Cache report session c6e96b49…
 
 Session
-  Tokens:     ▼114.7M ▲376.3k  cache ⊕2.9M ⊖111.7M
+  Tokens:     ▲114.7M ▼376.3k  cache ⊕2.9M ⊖111.7M
   Hit ratio:  97%   Net savings vs no-cache: +87%
 
 Per-agent breakdown
-  Agent                           Runs Median turns Warm-start % In-run reuse % Net savings %        ▼        ⊕        ⊖
+  Agent                           Runs Median turns Warm-start % In-run reuse % Net savings %        ▲        ⊕        ⊖
   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  main                               1        274.0          49%            99%          +89%   ▼49.7M  ⊕550.1k   ⊖49.1M
-  feature-implementer                3         96.0          10%            98%          +87%   ▼38.7M  ⊕869.8k   ⊖37.9M
-  system-design-expert               2         38.5          13%            95%          +84%    ▼8.1M  ⊕443.3k    ⊖7.7M
-  doc-reviewer                       1         76.0          26%            96%          +85%    ▼6.3M  ⊕260.2k    ⊖6.0M
-  test-reviewer                      2         40.5          19%            91%          +80%    ▼3.9M  ⊕299.3k    ⊖3.6M
-  product-requirements-expert        1         46.0           0%            92%          +81%    ▼3.1M  ⊕244.0k    ⊖2.9M
-  code-quality-reviewer              1         61.0           0%            95%          +84%    ▼2.8M  ⊕135.7k    ⊖2.6M
-  security-reviewer                  1         57.0           0%            95%          +83%    ▼2.1M  ⊕112.6k    ⊖2.0M
+  main                               1        274.0          49%            99%          +89%   ▲49.7M  ⊕550.1k   ⊖49.1M
+  feature-implementer                3         96.0          10%            98%          +87%   ▲38.7M  ⊕869.8k   ⊖37.9M
+  system-design-expert               2         38.5          13%            95%          +84%    ▲8.1M  ⊕443.3k    ⊖7.7M
+  doc-reviewer                       1         76.0          26%            96%          +85%    ▲6.3M  ⊕260.2k    ⊖6.0M
+  test-reviewer                      2         40.5          19%            91%          +80%    ▲3.9M  ⊕299.3k    ⊖3.6M
+  product-requirements-expert        1         46.0           0%            92%          +81%    ▲3.1M  ⊕244.0k    ⊖2.9M
+  code-quality-reviewer              1         61.0           0%            95%          +84%    ▲2.8M  ⊕135.7k    ⊖2.6M
+  security-reviewer                  1         57.0           0%            95%          +83%    ▲2.1M  ⊕112.6k    ⊖2.0M
 ```
 
-The trailing three columns mirror the statusline's compact vocabulary: ▼ total input the agent processed, ⊕ tokens it wrote to cache, ⊖ tokens it read from cache. ⊖ ≫ ⊕ means the writes amortized (each `⊕1` was read back ⊖N times); ⊕ ≈ ⊖ means writes barely paid for themselves.
+The trailing three columns mirror the statusline's compact vocabulary: ▲ total input the agent processed, ⊕ tokens it wrote to cache, ⊖ tokens it read from cache. ⊖ ≫ ⊕ means the writes amortized (each `⊕1` was read back ⊖N times); ⊕ ≈ ⊖ means writes barely paid for themselves.
 
 The script emits measurement only, no interpretation. When invoked through the [`cache-report` skill](skills/cache-report/SKILL.md), the LLM reads the table and adds a `Findings` section. That section weighs the metrics against each other (volume × efficiency) and against pipeline context (which agents are one-shot by design). Running the script directly gives the raw table; the skill gives the table plus analysis.
 

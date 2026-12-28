@@ -8,8 +8,11 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse `localhost` or a loopback address as the `[open-weight]` peer, and the message names `"host"` for a server on this machine. They refuse an allow-list entry in a short, hexadecimal or integer address form, and `access` refuses an empty allow-list. `/install-dev` brings the change.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse a writable mount that the host's `PATH` leads through, such as `--rw ~/go` with `~/go/bin` on the `PATH`. The message names the folder; it leaves the `PATH` for that command, or the mount becomes read-only.
+- `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` start with a network when an allow-list names a host beside a domain entry that covers it, such as `--allow .github.com`. An engine older than Moby 26 is warned about on every launch, and `--rw`, `--ro` or `--allow` without a value is refused by name. `/install-dev` brings the fix.
 - The same four commands ignore a `PATH` folder inside the project, such as an activated virtual environment, when they look for `python3` and `docker` on the host. They start as `/bin/bash`. `/install-dev` brings both changes.
+- A relative `[mounts]` entry in a dev command's policy file, such as `~/.gitconfig`, is refused by name, where it was looked up inside the project. An entry starts with `/` or with `$HOME`; `/install-dev` brings the change.
 - Claude Code's pre-approval hook approves a `handoff.py` command only when it is sent from the project's top folder. From any other folder the command takes the ordinary permission prompt.
 - The Non-Goals scope lock stops on a repository git refuses to read, which it took for a folder outside any repository. It also stops on a PRD stored under two spellings.
 - The scope lock and the design-doc audit read a PRD, `docs/system-design.md` or `docs/adr/` committed under another letter case, such as `docs/PRD.md`. Both see an edit that is staged while the working file reads as committed.
@@ -21,13 +24,21 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - `grading.py conventions-map` takes `--feature <req_id>`, which names the requirement to list when the ledger holds more than one open requirement.
 - Claude Code's log guard denies a write to the handoff log whose target follows a backslash and a line break, or a heredoc marker inside an open quote. Both reached the log unchecked.
 - The handoff log drops the direction mark U+061C from a record's text and folds the line breaks U+0085, U+2028 and U+2029 to a space. A timestamp whose clock is not two digits, a colon and two digits shows no time on the board.
+- The board and the statusline price a model id whose major version is followed by a date by its family. The date's first digit read as a minor version.
 - The detection patterns of `security-checks` are a list in the Grep tool's dialect. As table cells, a pattern with alternatives matched none of them, and two Java patterns did not parse.
 - The design expert keeps `README.md`, and in a product workspace each member's README, module design and decision records. A stale line there is fixed in the review round, with no question to the human. Where the fix copies a recorded fact, the main session applies it and no owner is dispatched for it. The implementer leaves `README.md` to the design expert.
 - The gate's audit of a document fix the main session applied measures the change from its text, against the five-line and 200-character limits. It accepts a file in a folder beside the project only for a member `scripts/layout.toml` declares.
 - The testing brief `/init` writes describes what a good suite looks like, and shows with two short examples when a repeated test goes and when it stays. Removing a test that catches nothing of its own counts as much as adding a missing one, for the implementer and the test reviewer.
 - A requirement lists an edge case only where no "Done when" line states the case, so a limit or a refusal is stated once. Existing edge-case numbers stay. Behavior a request wants kept is one criterion.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse a host outside the allow-list before looking its name up. A refused name no longer leaves as a DNS query. `/install-dev` brings the fix.
+- After `codex-dev logout`, a second session of the project that closes later keeps a login made since. It read the missing link as a sign-out of its own and removed that login.
+- `install.sh <tool> reset-config` keeps an earlier `.bak` of other content and stores the old policy as `.bak.<date>` beside it. A second reset leaves the backup of the edited policy in place.
+- The open-weight preflight gives up at its deadline also while the peer's response headers still arrive. It matches a tag the peer lists as written, without Ollama's default suffix. `/install-dev` brings the three changes.
 - `claude-vm` is new: Claude Code and the builds run in a virtual machine under Parallels Desktop on the Mac, and the project travels there and back through git. `/install-claude-vm` installs it ([README](tools/agent-vm/README.md)).
+- The cache report counts one turn per API call, and so does the statusline without `accounting.py`. Claude Code writes one record per content block, so tokens and turns were counted several times.
+- The cache report shows input as `▲` and output as `▼`, as the statusline does; the two were swapped. It reports a long session, whose data outgrew one command-line argument, and prices a one-hour cache write once.
+- The statusline keeps its cells while Claude Code is still writing the last line of the transcript. The cache report keeps its percentages under a comma-radix `LC_ALL` such as `de_DE.UTF-8`.
+- The statusline, the cache report and their installer use the folder `CLAUDE_CONFIG_DIR` names in place of `~/.claude`. The installer writes through a linked `settings.json` and quotes a path that holds a space. `/install-harness-statusline` brings the four changes.
 
 **To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. It proposes the new paragraphs of § The Cost of a Test beside the text `docs/testing-principles.md` has. The owner accepts or declines them, and removes the two older paragraphs on accepting.
 

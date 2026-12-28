@@ -45,6 +45,10 @@ HOST_HELPERS = ("agent_dev.py", "claude_dev_scrub.py", "open_weight_preflight.py
 NEUTRAL_DIRECTORY = "/"
 IMAGE_LABEL = "label=claude-dev.image"
 LAUNCHER_LABEL = "label=claude-dev.launcher"
+POLICY_WITH_A_DOMAIN = '[egress]\nallow = ["api.anthropic.com", ".github.com"]\n'
+HOST_UNDER_THE_DOMAIN = "api.github.com"
+THIS_RUN_ONLY = "this run only"
+VALUE_OPTIONS = ("--rw", "--ro", "--allow")
 V4_SUBNET = "172.30.0.0/16"
 V6_SUBNET = "fd00:1::/64"
 
@@ -155,6 +159,20 @@ class MountFence(unittest.TestCase):
         result = self.tool.access("--allowlist-egress")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("egress: allow-list", result.stdout)
+
+    def test_the_plan_marks_only_the_rows_this_run_added(self):
+        # A per-run host the policy's domain entry covers leaves the list.
+        self.tool.write_policy(POLICY_WITH_A_DOMAIN)
+        result = self.tool.access("--allow", HOST_UNDER_THE_DOMAIN)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(THIS_RUN_ONLY, result.stdout)
+
+    def test_an_option_without_its_value_is_refused_by_name(self):
+        for option in VALUE_OPTIONS:
+            with self.subTest(option=option):
+                result = self.tool.access(option)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"{option} needs a value", result.stderr)
 
     def test_a_symlink_planted_as_a_shadow_parent_is_unlinked_not_followed(self):
         # The session writes its shadow. A link it leaves where the launcher
@@ -304,7 +322,7 @@ class ClaudeSession:
     def launch(self, *flags: str, cwd: pathlib.Path | None = None, **env: str):
         self.tool.write_policy(
             '[egress]\nallow = ["api.anthropic.com"]\n'
-            f'[open-weight]\npeer = "127.0.0.1"\nport = {self.peer_port}\n'
+            f'[open-weight]\npeer = "host"\nport = {self.peer_port}\n'
             '[open-weight.models]\n"claude-opus-5-6" = "glm-5.3:cloud"\n'
         )
         result, record = self.tool.launch(*flags, cwd=cwd, **env)
@@ -340,7 +358,8 @@ class OwLaunch(unittest.TestCase):
         self.assertIn("CLAUDE_SECURESTORAGE_CONFIG_DIR=", session_run)
         self.assertIn("NO_PROXY=localhost,127.0.0.1,proxy", session_run)
         self.assertIn(
-            f"model server: 127.0.0.1:{self.session.peer_port};", result.stderr
+            f"model server: this machine, port {self.session.peer_port};",
+            result.stderr,
         )
         self.assertIn("--ow glm-5.3:cloud <- claude-opus-5-6 (session)", result.stderr)
         self.assertIn('"model":"claude-opus-5-6"', session_exec)

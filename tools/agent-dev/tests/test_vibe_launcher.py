@@ -839,7 +839,7 @@ class VibeSession:
         """Run one launch; return the result and every docker call as an argument list."""
         self.tool.write_policy(
             (policy or POLICY_WITHOUT_OW)
-            + f'\n[open-weight]\npeer = "127.0.0.1"\nport = {self.peer_port}\n'
+            + f'\n[open-weight]\npeer = "host"\nport = {self.peer_port}\n'
             f'[open-weight.models]\n"{SOME_ALIAS}" = "{SOME_MODEL_TAG}"\n'
         )
         result, text = self.tool.launch(*flags, **env_extra)

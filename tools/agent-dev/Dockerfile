@@ -77,7 +77,8 @@ RUN set -eux; \
     rm -rf /tmp/corretto.key "$GNUPGHOME"; \
     echo "deb [signed-by=/usr/share/keyrings/corretto-keyring.gpg] https://apt.corretto.aws stable main" \
       > /etc/apt/sources.list.d/corretto.list; \
-    apt-get update && apt-get install -y java-25-amazon-corretto-jdk; \
+    apt-get update; \
+    apt-get install -y java-25-amazon-corretto-jdk; \
     rm -rf /var/lib/apt/lists/*
 
 # ── Node 26 (official nodejs.org distribution) ──

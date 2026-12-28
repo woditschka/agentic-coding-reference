@@ -105,6 +105,19 @@ REFUSED_DOMAIN_SHAPES = (
     "x.com.",
     "x.com-",
 )
+# Forms an address parser reads as an address and the dotted-quad check does not.
+SHORTHAND_ADDRESSES = ("192.168.1", "127.1", "0x7f000001", "2130706433")
+# Names of the machine that resolves them: for the proxy, its own container.
+LOOPBACK_PEERS = (
+    "localhost",
+    "foo.localhost",
+    "127.0.0.1",
+    "127.0.0.1.",
+    "127.1",
+    "0x7f.1",
+    "2130706433",
+    "0.0.0",
+)
 REFUSED_TOKEN_SHAPES = ("", "a b", "a\tb", "a#b", 'a"b')
 # ipaddress reads the text after a percent sign as an IPv6 zone and accepts
 # any character in it.
@@ -571,6 +584,12 @@ class InterpolatedValueValidation(unittest.TestCase):
                 c.validate_token(bad, ANY_WHAT)
 
 
+MIXED_CASE_DOMAIN = ".Example.COM"
+COVERING_DOMAIN = ".example.com"
+COVERED_BY_DOMAIN = ("example.com", "api.example.com", ".api.example.com")
+SIBLING_OF_DOMAIN = "myexample.com"
+
+
 class DomainValidation(unittest.TestCase):
     def test_hosts_and_subdomain_wildcards_pass(self):
         for entry in VALID_DOMAINS:
@@ -581,12 +600,36 @@ class DomainValidation(unittest.TestCase):
             with self.subTest(entry=entry), self.assertRaises(c.ConfigError):
                 c.validate_domain(entry, SOME_SOURCE)
 
+    def test_a_short_hexadecimal_or_integer_address_is_refused(self):
+        # The proxy refuses each as a numeric host, above the allow rule.
+        for entry in SHORTHAND_ADDRESSES:
+            with self.subTest(entry=entry), self.assertRaises(c.ConfigError):
+                c.validate_domain(entry, SOME_SOURCE)
+
+    def test_an_entry_is_read_in_lower_case(self):
+        self.assertEqual(
+            c.validate_domain(MIXED_CASE_DOMAIN, ANY_WHAT), MIXED_CASE_DOMAIN.lower()
+        )
+
     def test_the_refusal_quotes_the_entry_and_names_the_source(self):
         entry = REFUSED_DOMAIN_SHAPES[0]
         with self.assertRaises(c.ConfigError) as cm:
             c.validate_domain(entry, SOME_SOURCE)
         self.assertIn(f"'{entry}'", str(cm.exception))
         self.assertIn(SOME_SOURCE, str(cm.exception))
+
+
+class CoveredHosts(unittest.TestCase):
+    def test_a_host_a_listed_domain_covers_is_dropped(self):
+        for covered in COVERED_BY_DOMAIN:
+            with self.subTest(covered=covered):
+                self.assertEqual(
+                    c.squid_hosts((covered, COVERING_DOMAIN)), (COVERING_DOMAIN,)
+                )
+
+    def test_a_name_that_only_ends_like_a_listed_domain_stays(self):
+        listed = (COVERING_DOMAIN, SIBLING_OF_DOMAIN)
+        self.assertEqual(c.squid_hosts(listed), listed)
 
 
 class Loading(unittest.TestCase):
@@ -708,6 +751,14 @@ class Loading(unittest.TestCase):
                     self.assertIn(f"mounts.{key}", str(cm.exception))
                     self.assertNotIn(character, str(cm.exception))
 
+    def test_a_mount_path_that_is_not_absolute_is_refused_by_name(self):
+        # Read inside the project, it could be a link a session left there.
+        for path in ("docs", "~/.gitconfig", "./cache"):
+            with self.subTest(path=path):
+                with self.assertRaises(c.ConfigError) as cm:
+                    self._load(f'[mounts]\nro = ["{path}"]\n')
+                self.assertIn("starts with / or with $HOME", str(cm.exception))
+
     def test_a_bad_allow_entry_names_the_file(self):
         path = self._write(f'[egress]\nallow = ["{REFUSED_DOMAIN_SHAPES[0]}"]\n')
         with self.assertRaises(c.ConfigError) as cm:
@@ -785,6 +836,15 @@ class Loading(unittest.TestCase):
             text = f'[open-weight]\npeer = "{peer}"\n{OW_MODELS_TOML}'
             with self.subTest(peer=peer), self.assertRaises(c.ConfigError):
                 self._load(text)
+
+    def test_a_peer_on_the_proxys_own_loopback_is_refused_naming_host(self):
+        # The proxy resolves the peer inside its container, where nothing listens.
+        for peer in LOOPBACK_PEERS:
+            text = f'[open-weight]\npeer = "{peer}"\n{OW_MODELS_TOML}'
+            with self.subTest(peer=peer):
+                with self.assertRaises(c.ConfigError) as cm:
+                    self._load(text)
+                self.assertIn(f'"{c.OW_PEER_HOST}"', str(cm.exception))
 
     def test_an_ow_key_the_table_does_not_read_is_refused_by_name(self):
         for text, named in (

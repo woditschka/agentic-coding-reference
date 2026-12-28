@@ -13,10 +13,10 @@ metadata:
 
 ## What this does
 
-Runs `~/.claude/cache-report.sh` and analyzes the result. The script emits two sections of pure measurement:
+Runs `cache-report.sh` from Claude Code's folder (`~/.claude`, or `CLAUDE_CONFIG_DIR` when set) and analyzes the result. The script emits two sections of pure measurement:
 
-- **Session** — total tokens by category (▼ input, ▲ output, ⊕ cache create, ⊖ cache read), hit %, and net savings vs no-cache baseline.
-- **Per-agent breakdown** — runs, median turns, warm-start %, in-run reuse %, net savings %, plus token volume per agent (▼ ⊕ ⊖), one row per `agentType`.
+- **Session** — total tokens by category (▲ input, ▼ output, ⊕ cache create, ⊖ cache read), hit %, and net savings vs no-cache baseline.
+- **Per-agent breakdown** — runs, median turns, warm-start %, in-run reuse %, net savings %, plus token volume per agent (▲ ⊕ ⊖), one row per `agentType`.
 
 The script does no interpretation; the analysis happens in this skill, which weighs the metrics against each other and against pipeline context to surface what's actually actionable.
 
@@ -29,16 +29,16 @@ Companion to the statusline (`~/.claude/harness-statusline.sh`), which shows liv
 Default — current cwd, most recent session (usually the active session):
 
 ```bash
-~/.claude/cache-report.sh
+"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/cache-report.sh"
 ```
 
 Variants:
 
 | User asks for… | Command |
 |---|---|
-| A specific session | `~/.claude/cache-report.sh <session_id>` |
-| A session in another project | `~/.claude/cache-report.sh <session_id> <project_dir>` |
-| List of available sessions | `~/.claude/cache-report.sh --list` |
+| A specific session | `"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/cache-report.sh" <session_id>` |
+| A session in another project | `"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/cache-report.sh" <session_id> <project_dir>` |
+| List of available sessions | `"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/cache-report.sh" --list` |
 
 ### 2. Always show the script output verbatim
 
@@ -63,7 +63,7 @@ After the verbatim table, append a `**Findings**` heading followed by a short li
 
 **How to weigh findings:**
 
-- **Volume matters.** A low warm-start % on an agent with `▼50M` is far more important than the same % on an agent with `▼500k`. Don't list every threshold-crossing row — list the ones whose volume × inefficiency adds up to real cost.
+- **Volume matters.** A low warm-start % on an agent with `▲50M` is far more important than the same % on an agent with `▲500k`. Don't list every threshold-crossing row — list the ones whose volume × inefficiency adds up to real cost.
 - **Compress redundancy.** If three agents trip the same rule for the same reason (e.g., wide TDD cycle spacing causes warm-start ≤ 20% across implementer/sde/reviewer), emit one finding about the underlying cause, not three near-identical lines.
 - **Use pipeline context.** Pin which one-shot agents are structural (run once per feature by design — e.g., PRD authoring, gated reviewers, security review) and don't flag those as anomalies even if their warm-start is 0%.
 - **Stay short.** A debug command should produce insight, not prose. If everything looks healthy, say "All agents amortize their writes — nothing actionable" in one line and stop.
@@ -80,9 +80,8 @@ Pricing multipliers used (relative to base input price): cache write = 1.25× at
 
 ## Dependencies
 
-- `~/.claude/cache-report.sh` — the underlying script.
+- `cache-report.sh` in Claude Code's folder — the underlying script.
 - `jq` — JSON processing.
-- `numfmt` (GNU coreutils) — token-count formatting; present by default on Linux, may need install on macOS.
 
 ## What this skill does NOT do
 

@@ -254,7 +254,16 @@ def _mount_paths(
                 f"invalid mounts.{key} entry in {where}: {entry!r}. A path "
                 "holds no control character; correct the entry."
             )
-    return tuple(expand_home(entry, home) for entry in entries)
+    paths = tuple(expand_home(entry, home) for entry in entries)
+    for entry, path in zip(entries, paths, strict=True):
+        # A relative path would be read inside the project, where a session
+        # can leave a link to another host file.
+        if not path.startswith("/"):
+            raise ConfigError(
+                f"invalid mounts.{key} entry in {where}: {entry!r}. A mount "
+                "path starts with / or with $HOME; correct the entry."
+            )
+    return paths
 
 
 def validate_token(value: str, what: str) -> str:
@@ -282,16 +291,17 @@ def validate_domain(entry: str, where: str) -> str:
         )
     if ".." in body or body.startswith((".", "-")) or body.endswith((".", "-")):
         raise ConfigError(f"invalid allow-list entry in {where}: {entry!r}")
-    try:
-        ipaddress.ip_address(body)
-    except ValueError:
-        return entry
     # A numeric host is refused above the allow rule and the rule compares
     # names only, so an address entry would look allowed and behave denied.
-    raise ConfigError(
-        f"invalid allow-list entry in {where}: {entry!r}. An address never "
-        "matches a domain rule; name the host instead."
-    )
+    # The proxy's own pattern decides: it also reads a short, hexadecimal or
+    # integer form as an address.
+    if re.search(NUMERIC_HOST_REGEXES[0], body):
+        raise ConfigError(
+            f"invalid allow-list entry in {where}: {entry!r}. An address never "
+            "matches a domain rule; name the host instead."
+        )
+    # The proxy compares names without regard to case.
+    return entry.lower()
 
 
 def _int(table: dict[str, object], key: str, default: int, where: str) -> int:
@@ -302,6 +312,39 @@ def _int(table: dict[str, object], key: str, default: int, where: str) -> int:
     return value
 
 
+def _names_loopback(host: str) -> bool:
+    """Say whether a host is localhost or an address of the machine that resolves it."""
+    # A trailing dot ends a full name, and every name below localhost is loopback.
+    name = host.lower().rstrip(".")
+    if name == "localhost" or name.endswith(".localhost"):
+        return True
+    return _first_octet(name) in (0, 127)
+
+
+_MOST_ADDRESS_PARTS = 4
+
+
+def _number(part: str) -> int:
+    """Read one part of an address as C does: 0x for hexadecimal, a leading 0 for octal."""
+    if part.lower().startswith("0x"):
+        return int(part, 16)
+    return int(part, 8 if part.startswith("0") and len(part) > 1 else 10)
+
+
+def _first_octet(name: str) -> int | None:
+    """Return the first octet of an IPv4 address in any form a resolver reads, None for a name."""
+    # A resolver takes one to four parts, each decimal, octal or hexadecimal,
+    # and a single part is the whole 32-bit address.
+    parts = name.split(".")
+    try:
+        first, *rest = (_number(part) for part in parts)
+    except ValueError:
+        return None
+    if len(parts) > _MOST_ADDRESS_PARTS or min(first, *rest, 0) < 0:
+        return None
+    return first >> 24 if not rest else first
+
+
 def validate_peer(value: str, where: str) -> str:
     """Refuse a peer that is not a host name or an IPv4 address."""
     # The peer lands in squid.conf raw and in a command line: a URL or a
@@ -310,6 +353,11 @@ def validate_peer(value: str, where: str) -> str:
     # IPv6 literal; the squid directives would need bracket forms for it.
     if value == OW_PEER_HOST:
         return value
+    if _names_loopback(value):
+        raise ConfigError(
+            f"invalid {where}.peer: {value!r}. The proxy would look for the model "
+            f'server inside its own container. For a server on this machine write "{OW_PEER_HOST}".'
+        )
     if (
         not value
         or value != value.strip()
@@ -548,6 +596,33 @@ def _validate_placement(policy: ProxyPolicy) -> None:
             validate_token(part, "proxy log folder")
 
 
+def covers(entry: str, host: str) -> bool:
+    """Say whether an allow-list entry admits the host."""
+    # A dot-prefixed entry admits its domain and every name below it.
+    return entry == host or (
+        entry.startswith(".") and f".{host.removeprefix('.')}".endswith(entry)
+    )
+
+
+def squid_hosts(allow: tuple[str, ...]) -> tuple[str, ...]:
+    """Drop each host a listed domain already covers, because squid refuses the pair."""
+    return tuple(
+        host
+        for host in allow
+        if not any(entry != host and covers(entry, host) for entry in allow)
+    )
+
+
+def require_allow_list(allow: tuple[str, ...], mandatory_host: str) -> None:
+    """Refuse an allow-list that names no host."""
+    if not allow:
+        needed = mandatory_host or "the hosts the session needs"
+        raise ConfigError(
+            f"the allow-list is empty, so the session could reach nothing. Add at "
+            f"least {needed}, or launch with --open-egress."
+        )
+
+
 def _validate_policy(policy: ProxyPolicy) -> None:
     """Refuse a policy squid would misread."""
     if policy.mode not in MODES:
@@ -559,12 +634,8 @@ def _validate_policy(policy: ProxyPolicy) -> None:
         )
     for subnet in policy.subnets:
         _validate_subnet(subnet)
-    if policy.mode == "allow-list" and not policy.allow:
-        needed = policy.mandatory_host or "the hosts the session needs"
-        raise ConfigError(
-            f"the allow-list is empty, so the session could reach nothing. Add at "
-            f"least {needed}, or launch with --open-egress."
-        )
+    if policy.mode == "allow-list":
+        require_allow_list(policy.allow, policy.mandatory_host)
     if (policy.ide_gateway is None) != (policy.ide_port is None):
         raise ConfigError("the IDE bridge needs both a gateway and a port")
     validate_token(policy.label, "proxy config label")

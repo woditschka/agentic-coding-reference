@@ -15,6 +15,9 @@ DROPPED_CAPABILITIES = "--cap-drop=ALL"
 NO_NEW_PRIVILEGES = "--security-opt no-new-privileges:true"
 PROXY_USER = "--user proxy"
 INHIBIT_OPTION = "inhibit_ipv4"
+INHIBIT_WARNING = "does not apply the inhibit_ipv4 network option"
+REPORTS_AN_OLD_ENGINE = "echo 25.0.5"
+REPORTS_NO_VERSION = "exit 1"
 
 
 def engine_without_inhibit_stub() -> str:
@@ -24,6 +27,20 @@ def engine_without_inhibit_stub() -> str:
         'printf \'%s\\n\' "$*" >> "$DOCKER_LOG"\n'
         '[ "$1" = context ] && exit 1\n'
         f'case "$*" in *{INHIBIT_OPTION}*) exit 1;; esac\n'
+        'if [ "$1" = network ] && [ "$2" = inspect ] && [ "$3" = -f ] && [[ "$4" == *Subnet* ]]; then\n'
+        "  echo 172.30.0.0/16\n"
+        "fi\n"
+        "exit 0\n"
+    )
+
+
+def engine_stub_whose_version(answer: str) -> str:
+    """Accept every call, the bridge option included, and answer `version` with the given shell line."""
+    return (
+        "#!/usr/bin/env bash\n"
+        'printf \'%s\\n\' "$*" >> "$DOCKER_LOG"\n'
+        '[ "$1" = context ] && exit 1\n'
+        f'[ "$1" = version ] && {answer}\n'
         'if [ "$1" = network ] && [ "$2" = inspect ] && [ "$3" = -f ] && [[ "$4" == *Subnet* ]]; then\n'
         "  echo 172.30.0.0/16\n"
         "fi\n"
@@ -141,6 +158,26 @@ class Hardening(unittest.TestCase):
         for call in created:
             self.assertIn(" --internal ", call)
         self.assertNotIn(INHIBIT_OPTION, created[1])
+        self.assertIn(INHIBIT_WARNING, result.stderr)
+
+    def test_an_older_engine_that_accepts_the_bridge_option_is_still_warned_about(self):
+        write_executable(
+            self.world.stubs / "docker",
+            engine_stub_whose_version(REPORTS_AN_OLD_ENGINE),
+        )
+        result, _ = self.commands.launch("claude-dev")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(INHIBIT_WARNING, result.stderr)
+
+    def test_an_engine_that_reports_no_version_and_takes_the_option_is_not_warned_about(
+        self,
+    ):
+        write_executable(
+            self.world.stubs / "docker", engine_stub_whose_version(REPORTS_NO_VERSION)
+        )
+        result, _ = self.commands.launch("claude-dev")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(INHIBIT_WARNING, result.stderr)
 
 
 if __name__ == "__main__":

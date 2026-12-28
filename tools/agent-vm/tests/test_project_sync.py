@@ -1,5 +1,7 @@
 import contextlib
 import os
+import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
@@ -22,6 +24,10 @@ from tests.support import (
 )
 
 suite_mark = parallel_safe
+
+A_HEADER_LINE_OF_ONE_WORD = b"encoding"
+A_JSON_LIST = "[]"
+DEEPLY_NESTED_JSON = "[" * 200_000
 
 
 class SessionStart(unittest.TestCase):
@@ -397,6 +403,14 @@ class HostileVm(unittest.TestCase):
         self.at.assert_untouched()
         self.assertIn("kept in claude-vm/output-x.", self.at.heard())
 
+    def test_a_state_with_a_header_line_of_one_word_is_refused(self):
+        tree = git(self.at.evil, "rev-parse", "HEAD^{tree}")
+        text = ps._state_text(tree, self.at.head, "main")
+        text = text.replace(b"\n\n", b"\n" + A_HEADER_LINE_OF_ONE_WORD + b"\n\n", 1)
+        with self.assertRaisesRegex(ps.StateError, "not a state this tool recorded"):
+            self.at.fetch(forged_state(self.at.evil, [], message=text))
+        self.at.assert_untouched()
+
     def test_data_that_lacks_an_object_is_refused(self):
         missing = "ab" * 20
         state = forged_state(
@@ -467,6 +481,39 @@ class HostileVm(unittest.TestCase):
         with self.assertRaisesRegex(ps.StateError, "larger than a sync"):
             self.at.fetch(forged_state(self.at.evil, [], message=text))
         self.at.assert_untouched()
+
+
+class SettingsInTheVm(unittest.TestCase):
+    def setUp(self):
+        self.at = Machines(self)
+        self.settings = self.at.guest.home / ".claude" / "settings.json"
+        self.settings.parent.mkdir()
+
+    def chosen_settings(self):
+        """Pack the settings the person chose, as the Mac sends them."""
+        chosen = self.at.root / "claude-vm-settings.json"
+        chosen.write_text("{}")
+        packed = self.at.root / "settings.tar"
+        with tarfile.open(packed, "w") as archive:
+            archive.add(chosen, arcname=chosen.name)
+        return packed
+
+    def test_settings_that_are_no_json_object_are_refused_by_name(self):
+        self.settings.write_text(A_JSON_LIST)
+        with (
+            self.chosen_settings().open("rb") as source,
+            self.assertRaisesRegex(ps.StateError, "holds no JSON object"),
+        ):
+            self.at.guest.run(["take-settings"], source, subprocess.DEVNULL)
+        self.assertEqual(self.settings.read_text(), A_JSON_LIST)
+
+    def test_deeply_nested_json_settings_are_refused_by_name(self):
+        self.settings.write_text(DEEPLY_NESTED_JSON)
+        with (
+            self.chosen_settings().open("rb") as source,
+            self.assertRaisesRegex(ps.StateError, "is no valid JSON"),
+        ):
+            self.at.guest.run(["take-settings"], source, subprocess.DEVNULL)
 
 
 class SelfActingFiles(unittest.TestCase):

@@ -78,6 +78,8 @@ def replica_text(source: Path, cwd: str, *, open_weight: bool = False) -> str:
     # Code could not have read replicates as empty. Compact separators keep
     # a projects-free file byte-identical to the host copy.
     # Deeply nested JSON exhausts the decoder's recursion; it is a defect too.
+    # ValueError covers malformed JSON, invalid UTF-8 and a number too long
+    # to convert.
     try:
         data = json.loads(source.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
@@ -85,7 +87,7 @@ def replica_text(source: Path, cwd: str, *, open_weight: bool = False) -> str:
         return json.dumps(
             scrub_replica(data, cwd, open_weight=open_weight), separators=(",", ":")
         )
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+    except (OSError, ValueError, RecursionError):
         return "{}"
 
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install or update the harness-stats tooling into ~/.claude/. This directory is
+# Install or update the harness-stats tooling into ~/.claude/, or into
+# CLAUDE_CONFIG_DIR when that names Claude Code's folder. This directory is
 # the source of truth; the install-harness-statusline skill is the interactive
 # front-end (drift table -> user approval -> apply).
 #
@@ -12,7 +13,14 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 mode="${1:?usage: install.sh check|apply}"
-dst="$HOME/.claude"
+dst="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+# Claude Code hands statusLine.command to a shell, so a path with a space or
+# another character a shell may read is stored in single quotes, the form
+# every sh takes. A plain path is stored as it is.
+statusline_cmd="$dst/harness-statusline.sh"
+case "$statusline_cmd" in
+  *[!A-Za-z0-9_./-]*) statusline_cmd="'$(printf '%s' "$statusline_cmd" | sed "s/'/'\\\\''/g")'" ;;
+esac
 
 pairs=(
   "harness-statusline.sh|$dst/harness-statusline.sh"
@@ -22,7 +30,8 @@ pairs=(
 )
 
 # Renamed artifacts (old name|successor) whose pre-rename copies may linger in
-# ~/.claude: check reports them, apply removes them.
+# ~/.claude: check reports them, apply moves each aside under the suffix
+# .retired. A file of that name may be the user's own, so none is deleted.
 retired=(
   "cc_accounting.py|accounting.py"
   "statusline.sh|harness-statusline.sh"
@@ -38,7 +47,7 @@ file_status() { # <src> <target>
 }
 
 settings_status() {
-  local f="$dst/settings.json" want="$dst/harness-statusline.sh" cmd
+  local f="$dst/settings.json" want="$statusline_cmd" cmd
   [ -f "$f" ] || { echo "missing (no settings.json)"; return; }
   command -v jq >/dev/null 2>&1 || { echo "unknown (jq not installed)"; return; }
   cmd="$(jq -r '.statusLine.command // empty' "$f" 2>/dev/null || true)"
@@ -57,7 +66,7 @@ check)
   for r in "${retired[@]}"; do
     old="${r%%|*}"
     if [ -f "$dst/$old" ]; then
-      printf '%-60s %s\n' "$dst/$old" "retired (apply removes it; now ${r#*|})"
+      printf '%-60s %s\n' "$dst/$old" "retired (apply moves it to $old.retired; now ${r#*|})"
     fi
   done
   printf '%-60s %s\n' "$dst/settings.json statusLine" "$(settings_status)"
@@ -85,31 +94,40 @@ apply)
   # statusline name.
   for r in "${retired[@]}"; do
     old="${r%%|*}"
-    if [ -f "$dst/$old" ]; then
-      rm "$dst/$old"
-      echo "removed retired $dst/$old (now ${r#*|})"
+    if [ -f "$dst/$old" ] && [ -e "$dst/$old.retired" ]; then
+      echo "kept $dst/$old: $old.retired is taken (now ${r#*|})"
+    elif [ -f "$dst/$old" ]; then
+      mv "$dst/$old" "$dst/$old.retired"
+      echo "moved retired $dst/$old to $old.retired (now ${r#*|})"
     fi
   done
 
   prev="$(jq -r '.statusLine.command // empty' "$dst/settings.json" 2>/dev/null || true)"
-  if [ -n "$prev" ] && [ "$prev" != "$dst/harness-statusline.sh" ]; then
+  if [ -n "$prev" ] && [ "$prev" != "$statusline_cmd" ]; then
     echo "note: replacing statusLine.command (was: $prev)"
   fi
   mkdir -p "$dst"
   # Absolute path in settings.json — "~" is unreliable across Claude Code versions.
-  tmp="$(mktemp)"
+  # The merge is built beside its target, so the move stays on one filesystem.
+  tmp="$(mktemp "$dst/settings.json.XXXXXX")"
   trap 'rm -f "$tmp"' EXIT
   # Own only type and command; a user's padding (and any other statusLine key)
   # survives the merge. padding defaults to 1 when absent.
   if [ -f "$dst/settings.json" ]; then
-    jq --arg cmd "$dst/harness-statusline.sh" \
+    jq --arg cmd "$statusline_cmd" \
        '.statusLine = ((.statusLine // {}) + {type: "command", command: $cmd}) | .statusLine.padding //= 1' \
        "$dst/settings.json" > "$tmp"
   else
-    jq -n --arg cmd "$dst/harness-statusline.sh" \
+    jq -n --arg cmd "$statusline_cmd" \
        '{statusLine: {type: "command", command: $cmd, padding: 1}}' > "$tmp"
   fi
-  mv "$tmp" "$dst/settings.json"
+  # A settings.json that is a link into a dotfiles folder stays one: the
+  # merge is written through it, and the linked file takes it.
+  if [ -L "$dst/settings.json" ]; then
+    cat "$tmp" > "$dst/settings.json"
+  else
+    mv "$tmp" "$dst/settings.json"
+  fi
   echo "merged statusLine into $dst/settings.json"
 
   # Smoke tests — a failing install must not report success. Likely culprits on
@@ -125,7 +143,8 @@ apply)
   # must not break the smoke payload.
   smoke_json="$(jq -n --arg cwd "$PWD" --arg sid "$sid" --arg tp "${latest:-}" \
     '{workspace: {current_dir: $cwd}, cwd: $cwd, session_id: $sid, transcript_path: $tp}')"
-  if out="$(printf '%s' "$smoke_json" | "$dst/harness-statusline.sh" 2>&1)" && [ -n "$out" ]; then
+  # The stored command runs through a shell, as Claude Code runs it.
+  if out="$(printf '%s' "$smoke_json" | sh -c "$statusline_cmd" 2>&1)" && [ -n "$out" ]; then
     echo "smoke: statusline OK"
   else
     echo "FAIL: statusline smoke test — output was: $out" >&2; exit 1

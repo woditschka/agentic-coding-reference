@@ -9,21 +9,23 @@
 #
 # Reads parent transcript + all subagent transcripts for the session, groups by
 # agentType, and reports per-agent: Runs, Median turns, Warm-start %, In-run
-# reuse %, Net savings %, plus token volume (▼ total input, ⊕ cache create,
+# reuse %, Net savings %, plus token volume (▲ total input, ⊕ cache create,
 # ⊖ cache read). The script emits measurement only; the cache-report skill
 # layers the LLM analysis on top.
 
 set -uo pipefail
 
 # Force UTF-8 character semantics in this script's locale. pad_to uses ${#var}
-# to size cells around the multibyte symbols (▼ ⊕ ⊖); under a byte-counting
+# to size cells around the multibyte symbols (▲ ⊕ ⊖); under a byte-counting
 # locale (LC_ALL=C and similar) that returns 3 instead of 1 and the token
 # columns drift. Detect first, override only if needed, and warn (but continue)
 # if no UTF-8 locale is available on the system.
 _locale_probe=$'\xe2\x96\xbc'
 if (( ${#_locale_probe} != 1 )); then
-    for _loc in en_US.UTF-8 C.UTF-8 en_US.utf8 C.utf8; do
-        export LC_ALL="$_loc"
+    # C.UTF-8 is tried first: a host without en_US.UTF-8 often has it, and a
+    # shell that warns about an unknown locale would put that warning first.
+    for _loc in C.UTF-8 en_US.UTF-8 C.utf8 en_US.utf8; do
+        { export LC_ALL="$_loc"; } 2>/dev/null
         _locale_probe=$'\xe2\x96\xbc'
         (( ${#_locale_probe} == 1 )) && break
     done
@@ -37,6 +39,11 @@ unset _locale_probe _loc
 # median turns, human_size). The block above sets LC_CTYPE via LC_ALL only when
 # the locale isn't already UTF-8; LC_NUMERIC=C here keeps the radix a period on
 # comma-locale systems (e.g. de_DE.UTF-8) without disturbing character counting.
+# LC_ALL outranks LC_NUMERIC, so its character rules move to LC_CTYPE first.
+if [[ -n "${LC_ALL:-}" ]]; then
+    export LC_CTYPE="$LC_ALL"
+    unset LC_ALL
+fi
 export LC_NUMERIC=C
 
 # Anthropic input-token pricing multipliers (relative to base input price).
@@ -86,7 +93,7 @@ AGENT_PCT_YELLOW=40
 SAVE_GREEN=30
 
 # Column widths for the per-agent table. Each width fits its full header label
-# on one line. The trailing three "tokens" columns (▼ total input, ⊕ cache
+# on one line. The trailing three "tokens" columns (▲ total input, ⊕ cache
 # create, ⊖ cache read) carry multibyte symbol headers and data; bash printf
 # %Ns counts bytes not display columns, so those three are padded via pad_to
 # (which uses ${#var} character count in UTF-8 locales) rather than printf
@@ -172,7 +179,7 @@ print(mod.slug_for(sys.argv[2]))
 ' "$ACCT_MODULE" "$dir" 2>/dev/null || true)
     fi
     [[ -n "$encoded" ]] || encoded=${dir//[^a-zA-Z0-9]/-}
-    echo "$HOME/.claude/projects/$encoded"
+    echo "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$encoded"
 }
 
 list_sessions() {
@@ -231,6 +238,39 @@ if [[ ! -f "$PARENT_JSONL" ]]; then
     exit 1
 fi
 
+# One turn per API call, in transcript order. Claude Code writes one assistant
+# record per content block, each repeating the call's usage under one request
+# id, so the records of a call merge by the highest value of each field; a
+# record with no request or message id counts alone. accounting.py reads a
+# transcript by the same rule.
+TURNS_JQ='
+    def call_id: (.requestId // .message.id) | if type == "string" and . != "" then . else null end;
+    # Any value but a positive number reads as 0, so one malformed record
+    # does not end the report. Without a 5m key the 5-minute writes are the
+    # flat total minus the 1h count: the flat total would count the 1h
+    # tokens twice.
+    def count: if type == "number" and . > 0 then . else 0 end;
+    def tokens:
+        (.cache_creation | if type == "object" then . else {} end) as $split
+        | (.cache_creation_input_tokens | count) as $written
+        | ($split.ephemeral_1h_input_tokens | count) as $hour
+        | {
+            in:  (.input_tokens | count),
+            cc:  $written,
+            cc5: (if $split.ephemeral_5m_input_tokens == null then ([$written - $hour, 0] | max)
+                  else ($split.ephemeral_5m_input_tokens | count) end),
+            cc1: $hour,
+            cr:  (.cache_read_input_tokens | count),
+            out: (.output_tokens | count)
+        };
+    [inputs | fromjson? | select(type == "object" and .type == "assistant" and (.message.usage? | type) == "object")]
+    | to_entries
+    | group_by(.key as $at | .value | call_id // $at)
+    | sort_by(.[0].key)
+    | map(map(.value.message.usage | tokens)
+        | reduce .[1:][] as $t (.[0]; with_entries(.value = ([.value, $t[.key]] | max))))
+'
+
 # Build a JSON array of per-run records:
 #   [{agent_type, turns: [{in, cc, cr, out}]}, ...]
 # The parent transcript is treated as a single run of agent_type "main".
@@ -240,17 +280,9 @@ build_runs() {
 
     # Parent as one synthetic run. `-nR | inputs | fromjson?` reads JSONL line
     # by line so a single malformed line skips itself instead of failing the
-    # whole transcript (the prior `-s` slurp returned 0 turns on any parse
-    # error anywhere in the file).
+    # whole transcript.
     local turns
-    turns=$(jq -ncR '[inputs | fromjson? | select(.type=="assistant") | .message.usage | {
-        in:  (.input_tokens // 0),
-        cc:  (.cache_creation_input_tokens // 0),
-        cc5: (.cache_creation.ephemeral_5m_input_tokens // (.cache_creation_input_tokens // 0)),
-        cc1: (.cache_creation.ephemeral_1h_input_tokens // 0),
-        cr:  (.cache_read_input_tokens // 0),
-        out: (.output_tokens // 0)
-    }]' "$PARENT_JSONL" 2>/dev/null || echo "[]")
+    turns=$(jq -ncR "$TURNS_JQ" "$PARENT_JSONL" 2>/dev/null || echo "[]")
     printf '{"agent_type":"main","turns":%s}' "$turns"
     first=0
 
@@ -261,14 +293,7 @@ build_runs() {
             jsonl="${meta%.meta.json}.jsonl"
             [[ -f "$jsonl" ]] || continue
             agent_type=$(jq -r '.agentType // "unknown"' "$meta")
-            t=$(jq -ncR '[inputs | fromjson? | select(.type=="assistant") | .message.usage | {
-                in:  (.input_tokens // 0),
-                cc:  (.cache_creation_input_tokens // 0),
-                cc5: (.cache_creation.ephemeral_5m_input_tokens // (.cache_creation_input_tokens // 0)),
-                cc1: (.cache_creation.ephemeral_1h_input_tokens // 0),
-                cr:  (.cache_read_input_tokens // 0),
-                out: (.output_tokens // 0)
-            }]' "$jsonl" 2>/dev/null || echo "[]")
+            t=$(jq -ncR "$TURNS_JQ" "$jsonl" 2>/dev/null || echo "[]")
             (( first == 0 )) && printf ","
             printf '{"agent_type":%s,"turns":%s}' "$(jq -nc --arg s "$agent_type" '$s')" "$t"
             first=0
@@ -277,10 +302,9 @@ build_runs() {
     echo "]"
 }
 
-RUNS=$(build_runs)
-
 # Aggregate by agent type. Emit a JSON object with rows and session totals.
-REPORT=$(jq -n --argjson runs "$RUNS" --argjson create_5m "$CREATE_MULT_5M" --argjson create_1h "$CREATE_MULT_1H" --argjson read_mult "$READ_MULT" '
+# The runs arrive on stdin: a long session outgrows one command-line argument.
+REPORT=$(build_runs | jq --argjson create_5m "$CREATE_MULT_5M" --argjson create_1h "$CREATE_MULT_1H" --argjson read_mult "$READ_MULT" '
     def median:
         sort as $s
         | length as $n
@@ -310,7 +334,7 @@ REPORT=$(jq -n --argjson runs "$RUNS" --argjson create_5m "$CREATE_MULT_5M" --ar
         };
 
     # Group by agent_type, compute aggregates.
-    ($runs | map(. + {stats: run_stats}) | group_by(.agent_type) | map(
+    (map(. + {stats: run_stats}) | group_by(.agent_type) | map(
         .[0].agent_type as $type
         | map(.stats) as $s
         | ($s | map(.n_turns)) as $turn_counts
@@ -357,6 +381,10 @@ REPORT=$(jq -n --argjson runs "$RUNS" --argjson create_5m "$CREATE_MULT_5M" --ar
         }
     }
 ')
+if [[ -z "$REPORT" ]]; then
+    echo "cache-report: the figures for session $SESSION_ID could not be computed, so no report is shown. The error above names the cause." >&2
+    exit 1
+fi
 
 # ANSI escapes — emitted only when stdout is a TTY and NO_COLOR is unset, so
 # piped output (skill invocations, redirects, CI logs) is plain text and the
@@ -398,7 +426,7 @@ color_signed() {
 # Right-align content to a visible-width target. Strips ANSI escapes to compute
 # width, then prints leading spaces followed by the content. Used for any cell
 # whose visible width can't be measured by printf %Ns — ANSI-colored cells, or
-# cells containing multibyte symbols (▼ ⊕ ⊖). Relies on ${#var} returning char
+# cells containing multibyte symbols (▲ ⊕ ⊖). Relies on ${#var} returning char
 # count, which requires a UTF-8 locale for multibyte input.
 pad_to() {
     local content="$1" target="$2"
@@ -420,7 +448,7 @@ read -r S_IN S_CC S_CR S_OUT S_HIT S_SAVE <<<"$(jq -r '"\(.total_input_tokens) \
 
 printf "${BOLD}Session${RESET}\n"
 S_TOTAL_IN=$((S_IN + S_CC + S_CR))
-printf "  ${DIM}Tokens:${RESET}     ▼%s ▲%s  ${DIM}cache${RESET} ⊕%s ⊖%s\n" \
+printf "  ${DIM}Tokens:${RESET}     ▲%s ▼%s  ${DIM}cache${RESET} ⊕%s ⊖%s\n" \
     "$(fmt_tokens "$S_TOTAL_IN")" "$(fmt_tokens "$S_OUT")" \
     "$(fmt_tokens "$S_CC")" "$(fmt_tokens "$S_CR")"
 printf "  ${DIM}Hit ratio:${RESET}  %s%%   ${DIM}Net savings vs no-cache:${RESET} %s\n" \
@@ -433,7 +461,7 @@ echo
 printf "${BOLD}Per-agent breakdown${RESET}\n"
 HEADER_FMT="${BOLD}  %-${COL_AGENT}s %${COL_RUNS}s %${COL_MEDIAN}s %${COL_WARM}s %${COL_INRUN}s %${COL_SAVE}s${RESET}"
 printf "$HEADER_FMT" "Agent" "Runs" "Median turns" "Warm-start %" "In-run reuse %" "Net savings %"
-printf " "; pad_to "${BOLD}▼${RESET}" "$COL_TIN"
+printf " "; pad_to "${BOLD}▲${RESET}" "$COL_TIN"
 printf " "; pad_to "${BOLD}⊕${RESET}" "$COL_CC"
 printf " "; pad_to "${BOLD}⊖${RESET}" "$COL_CR"
 printf "\n"
@@ -452,7 +480,7 @@ while IFS= read -r row; do
     TOT_IN=$(jq -r '.tot_in' <<<"$row")
     TOT_CC=$(jq -r '.tot_cc' <<<"$row")
     TOT_CR=$(jq -r '.tot_cr' <<<"$row")
-    tin_disp="▼$(fmt_tokens $((TOT_IN + TOT_CC + TOT_CR)))"
+    tin_disp="▲$(fmt_tokens $((TOT_IN + TOT_CC + TOT_CR)))"
     cc_disp="⊕$(fmt_tokens "$TOT_CC")"
     cr_disp="⊖$(fmt_tokens "$TOT_CR")"
 

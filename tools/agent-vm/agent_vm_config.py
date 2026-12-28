@@ -198,7 +198,7 @@ def parse_policy(data: Mapping[str, object], where: str) -> Policy:
         )
     try:
         hosts = tuple(
-            shared.validate_domain(h if isinstance(h, str) else "", where).lower()
+            shared.validate_domain(h if isinstance(h, str) else "", where)
             for h in allow
         )
     except shared.ConfigError as exc:
@@ -210,19 +210,6 @@ def parse_policy(data: Mapping[str, object], where: str) -> Policy:
     if MANDATORY_HOST not in hosts:
         raise ConfigError(f"egress.allow needs {MANDATORY_HOST}: Claude Code uses it.")
     return Policy(tuple(dict.fromkeys(hosts)), hooks)
-
-
-def squid_hosts(allow: tuple[str, ...]) -> tuple[str, ...]:
-    """Drop each host a listed domain already covers, because squid refuses the pair."""
-    domains = [h for h in allow if h.startswith(".")]
-    return tuple(
-        host
-        for host in allow
-        if not any(
-            host != domain and f".{host.removeprefix('.')}".endswith(domain)
-            for domain in domains
-        )
-    )
 
 
 def managed_settings(policy: Policy) -> str:
@@ -261,7 +248,7 @@ def tool_versions(dockerfile: str) -> dict[str, str]:
 
 def policy_files(policy: Policy, policy_text: str, dockerfile: str) -> dict[str, str]:
     """Render every file the VM derives from the policy and the versions."""
-    hosts = squid_hosts(policy.allow)
+    hosts = shared.squid_hosts(policy.allow)
     proxy = shared.ProxyPolicy(
         subnets=(f"{LOOPBACK}/32",),
         mode="allow-list",

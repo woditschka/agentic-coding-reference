@@ -262,8 +262,10 @@ def take_settings(source: IO[bytes]) -> None:
     settings = home / "settings.json"
     try:
         held = json.loads(settings.read_text("utf-8")) if settings.exists() else {}
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise ps.StateError(f"{settings} in the VM is no valid JSON: {exc}") from exc
+    if not isinstance(held, dict):
+        raise ps.StateError(f"{settings} in the VM holds no JSON object.")
     held.update(json.loads(chosen.read_text("utf-8")))
     settings.write_text(json.dumps(held, indent=2) + "\n", encoding="utf-8")
     chosen.unlink()

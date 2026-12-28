@@ -990,7 +990,6 @@ def shell_profile(profile: Profile) -> str:
         f"SETTINGS_FLAG={profile.settings_flag}",
         f"SETTINGS_ENV={profile.settings_env}",
         f"SETTINGS_MOUNT={profile.settings_mount}",
-        f"MANDATORY_HOST={profile.mandatory_host}",
         f"INFERENCE_ALLOW={profile.inference_allow}",
         f"INFERENCE_SHORT={profile.inference_short}",
         f"CREDENTIAL_VENDOR={profile.credential_vendor}",

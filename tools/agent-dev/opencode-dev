@@ -64,8 +64,8 @@
 #
 # Env: OPENCODE_DEV_HOME             data dir (default ~/.config/opencode-dev)
 #      OPENCODE_DEV_OPENCODE_VERSION opencode version to build/update: a release,
-#                                    a major line or `latest` (default 1, the
-#                                    newest 1.x release)
+#                                    a major line or `latest` (default 2, the
+#                                    newest 2.x release)
 # The engine also reads the data-dir variable of every other agent-dev tool,
 # only to keep that directory out of this session. OPENCODE_DEV_HOME relocates
 # the config, the Dockerfile and the engine and python modules this script runs

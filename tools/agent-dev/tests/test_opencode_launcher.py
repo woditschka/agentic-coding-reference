@@ -251,7 +251,7 @@ class Launch(unittest.TestCase):
     def launch(self, *flags: str):
         write_ow_policy(
             self.tool,
-            f'\n[open-weight]\npeer = "127.0.0.1"\nport = {self.peer_port}\n'
+            f'\n[open-weight]\npeer = "host"\nport = {self.peer_port}\n'
             '[open-weight.models]\n"claude-opus-5.6" = "glm-5.3:cloud"\n',
         )
         result, record = self.tool.launch(*flags)

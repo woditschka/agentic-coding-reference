@@ -1001,7 +1001,7 @@ def read_state(repo: Repository, commit: str) -> State:
     raw = repo.git("cat-file", "commit", commit)
     text = raw.decode("utf-8", "surrogateescape")
     header, _, message = text.partition("\n\n")
-    fields = [line.split(" ", 1) for line in header.split("\n")]
+    fields = [line.partition(" ")[::2] for line in header.split("\n")]
     values = {name: value for name, value in fields if name in ("tree", "parent")}
     tree, head = values.get("tree", ""), values.get("parent")
     branch = message.rpartition("branch: ")[2].removesuffix("\n")

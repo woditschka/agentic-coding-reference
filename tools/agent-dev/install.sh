@@ -5,7 +5,8 @@
 #   install.sh <tool> apply         install/update the targets (default when no mode is given)
 #   install.sh <tool> update        apply, then rebuild every layer of the tool's image from a
 #                                   freshly pulled Debian (<command> update --all)
-#   install.sh <tool> reset-config  restore the shipped policy file (keeps the old one as .bak)
+#   install.sh <tool> reset-config  restore the shipped policy file (keeps the old one as .bak,
+#                                   or as .bak.<date> beside an earlier .bak)
 # <tool> is claude (the claude-dev command), opencode (the opencode-dev command),
 # vibe (the vibe-dev command) or codex (the codex-dev command). all runs check, apply
 # or update for the four in turn: a failure in one does not stop the next, and the
@@ -207,8 +208,21 @@ case "$MODE" in
     ;;
   reset-config)
     mkdir -p "$DATA"
-    [ -f "$DATA/$POLICY" ] && cp "$DATA/$POLICY" "$DATA/$POLICY.bak" && echo "kept old: $DATA/$POLICY.bak"
-    write_config "$DATA/$POLICY"
+    # A policy that equals the restored text holds no edit, and copying it
+    # would replace the backup of the operator's own.
+    write_config "$DATA/$POLICY.new"
+    # An earlier backup of other content is never replaced either: the
+    # policy then goes beside it under a dated name. A failed copy ends the
+    # run before the policy is touched.
+    if [ -f "$DATA/$POLICY" ] && ! cmp -s "$DATA/$POLICY.new" "$DATA/$POLICY"; then
+      backup="$DATA/$POLICY.bak"
+      if [ -e "$backup" ] && ! cmp -s "$DATA/$POLICY" "$backup"; then
+        backup="$backup.$(date +%Y%m%d%H%M%S)"
+      fi
+      cp "$DATA/$POLICY" "$backup"
+      echo "kept old: $backup"
+    fi
+    mv "$DATA/$POLICY.new" "$DATA/$POLICY"
     echo "restored: $DATA/$POLICY"
     ;;
   *) usage;;

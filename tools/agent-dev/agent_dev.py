@@ -22,11 +22,14 @@ from agent_dev_config import (
     Config,
     ConfigError,
     ProxyPolicy,
+    covers,
     emit_squid_conf,
     load,
     open_weight_policy,
     project_shadow_key,
+    require_allow_list,
     shell_settings,
+    squid_hosts,
     validate_domain,
 )
 from agent_dev_profiles import (
@@ -329,8 +332,17 @@ def link_login(shared: Path, link: Path, phase: str) -> list[str]:
         # The tool's sign-out removes the link and leaves its target.
         _remove(shared)
         events.append("signed-out")
-    if phase == "start" and not linked:
-        link.symlink_to(shared)
+    # The link is back after either phase. A second session of the project
+    # that closes later would read a missing link as a sign-out of its own
+    # and remove a login made since.
+    if not linked:
+        # After a session the events are what the launcher reports: a folder
+        # that takes no link must not hide a sign-out that already happened.
+        try:
+            link.symlink_to(shared)
+        except OSError:
+            if phase == "start":
+                raise
     return events
 
 
@@ -368,6 +380,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     )
     allowlist.add_argument("config")
     allowlist.add_argument("--allow", action="append", default=[])
+    allowlist.add_argument("--ow", dest="open_weight", action="store_true")
     points = verbs.add_parser(
         "mount-points", help="make the shadow's entries for the shared paths on stdin"
     )
@@ -394,6 +407,25 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _reaches_vendor(allow: tuple[str, ...], profile: Profile) -> bool:
+    """Say whether the list admits the host the tool cannot work without."""
+    host = profile.mandatory_host
+    return not host or any(covers(entry, host) for entry in allow)
+
+
+def _vendor_warning(profile: Profile, config_path: str) -> str:
+    host = profile.mandatory_host
+    return (
+        f"{host} is not on the allow-list, so {profile.binary} will not reach its "
+        f"API. Add it to allow under [egress] in {config_path}, or start with "
+        f"--allow {host}."
+    )
+
+
+def _warn(profile: Profile, message: str) -> None:
+    print(f"{profile.command}: {message}", file=sys.stderr)
+
+
 def _render(args: argparse.Namespace, profile: Profile, config: Config) -> str:
     """Render the document one verb asks for."""
     if args.verb == "settings":
@@ -404,7 +436,13 @@ def _render(args: argparse.Namespace, profile: Profile, config: Config) -> str:
     # rewritten.
     extra = tuple(validate_domain(entry, "--allow") for entry in args.allow)
     if args.verb == "allowlist":
-        return "".join(f"{domain}\n" for domain in config.allow + extra)
+        # The launcher asks for the list under allow-list egress alone, and
+        # its `access` verb ends before the proxy rules are rendered.
+        allow = config.allow + extra
+        require_allow_list(allow, profile.mandatory_host)
+        if not args.open_weight and not _reaches_vendor(allow, profile):
+            _warn(profile, _vendor_warning(profile, args.config))
+        return "".join(f"{domain}\n" for domain in squid_hosts(allow))
     return emit_squid_conf(
         ProxyPolicy(
             subnets=tuple(args.subnet),

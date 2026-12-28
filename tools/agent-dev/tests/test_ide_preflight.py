@@ -51,6 +51,8 @@ SOME_ENDPOINT = "/message?sessionId=x"
 SOME_PROBE_PAYLOAD = '{"modules":[]}'
 SOME_TEXT = "secret"
 DEEPLY_NESTED_JSON = "[" * 100_000
+A_NUMBER_OF_5000_DIGITS = b"1" * 5000
+A_VERSION_THAT_IS_NO_TEXT = 2026
 
 HANDSHAKE_TIMEOUT_S = 5.0
 SHORT_DEADLINE_S = 2.0
@@ -234,7 +236,7 @@ class ScriptedMCPServer:
             return response(p._FIRST_PAGE_ID, [])
         if self.mode == "scalar_tool":
             return response(p._FIRST_PAGE_ID, {"tools": [42, {"name": A_POLICY_TOOL}]})
-        if self.mode in ("ok", "ping_before_response"):
+        if self.mode in ("ok", "ping_before_response", "long_number_before_response"):
             return response(
                 p._FIRST_PAGE_ID, {"tools": [{"name": n} for n in self.tools]}
             )
@@ -305,6 +307,10 @@ class ScriptedMCPServer:
         if self.mode == "dribble":
             self._dribble(conn)
             return
+        if self.mode == "long_number_before_response":
+            conn.sendall(
+                self._chunk(b'data: {"id":' + A_NUMBER_OF_5000_DIGITS + b"}\r\n\r\n")
+            )
         if self.mode == "ping_before_response":
             # A server-initiated request whose id collides with the client's
             # pending request id.
@@ -423,6 +429,17 @@ class CheckPortEndToEnd(unittest.TestCase):
         with ScriptedMCPServer(mode="ping_before_response", tools=[A_POLICY_TOOL]) as s:
             r = check(s)
         self.assertEqual(r.code, p.OK)
+
+    def test_a_message_with_a_number_too_long_to_convert_is_skipped(self):
+        with ScriptedMCPServer(mode="long_number_before_response") as s:
+            r = check(s)
+        self.assertEqual(r.code, p.OK)
+
+    def test_a_version_that_is_no_text_is_reported_as_unknown(self):
+        identity = (JETBRAINS_SERVER_NAME, A_VERSION_THAT_IS_NO_TEXT)
+        with ScriptedMCPServer(identity=identity) as s:
+            r = check(s)
+        self.assertIn(f"{JETBRAINS_SERVER_NAME} unknown", report_of(r))
 
     def test_an_escape_sequence_in_a_tool_name_is_drift_and_the_report_is_sanitized(
         self,

@@ -297,9 +297,11 @@ class Session:
             payload = sse_payload(line)
             if not payload or not payload.startswith("{"):
                 continue
+            # ValueError also covers a number too long to convert, which is
+            # no JSONDecodeError.
             try:
                 message = json.loads(payload)
-            except json.JSONDecodeError:
+            except ValueError:
                 continue
             if (
                 isinstance(message, dict)
@@ -494,6 +496,12 @@ def _project_verdict(probe: Probe, verdict: str | None) -> _ProjectVerdict:
     return _ProjectVerdict(probe.project, project_open, unverifiable)
 
 
+def _version_of(server_info: JsonObject) -> str:
+    """Return the version the server states, or "unknown" when it states no text."""
+    version = server_info.get("version")
+    return version if isinstance(version, str) else "unknown"
+
+
 def check_port(probe: Probe) -> PortResult:
     """Probe one port and return its result, never raising."""
     # The TCP pre-probe keeps pod launch fast when no IDE runs: a closed port
@@ -521,7 +529,7 @@ def check_port(probe: Probe) -> PortResult:
     except (
         MCPError,
         http.client.HTTPException,
-        json.JSONDecodeError,
+        ValueError,
         KeyError,
         AttributeError,
         TypeError,
@@ -538,7 +546,7 @@ def check_port(probe: Probe) -> PortResult:
         probe.port,
         code,
         server=server_info.get("name", "unknown"),
-        version=server_info.get("version", "unknown"),
+        version=_version_of(server_info),
         exposed=sorted(exposed),
         extras=extras,
         allowed=sorted(probe.allowed),

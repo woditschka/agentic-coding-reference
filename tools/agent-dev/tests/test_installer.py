@@ -15,6 +15,8 @@ from tests.support import a_folder
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent.parent
 INSTALLER = TOOLS_DIR / "install.sh"
 TIMEOUT_S = 60
+EDITED_POLICY = "# edited\n"
+AN_EARLIER_BACKUP = "# older\n"
 ENGINE_FILES = (
     "agent-dev",
     "host_path.sh",
@@ -422,6 +424,27 @@ class ResetConfig(unittest.TestCase):
         self.assertEqual(
             policy.read_text(), (TOOLS_DIR / "opencode-dev.toml").read_text()
         )
+
+    def test_a_second_reset_keeps_the_backup_of_the_edited_policy(self):
+        self.host.run_installer("opencode", "apply")
+        policy = self.host.data("opencode-dev") / "opencode-dev.toml"
+        policy.write_text(EDITED_POLICY)
+        self.host.run_installer("opencode", "reset-config")
+        result = self.host.run_installer("opencode", "reset-config")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(policy.with_suffix(".toml.bak").read_text(), EDITED_POLICY)
+
+    def test_an_earlier_backup_stays_and_the_policy_is_kept_under_a_dated_name(self):
+        self.host.run_installer("opencode", "apply")
+        policy = self.host.data("opencode-dev") / "opencode-dev.toml"
+        policy.write_text(EDITED_POLICY)
+        backup = policy.with_suffix(".toml.bak")
+        backup.write_text(AN_EARLIER_BACKUP)
+        result = self.host.run_installer("opencode", "reset-config")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(backup.read_text(), AN_EARLIER_BACKUP)
+        dated = [path.read_text() for path in policy.parent.glob("*.toml.bak.*")]
+        self.assertEqual(dated, [EDITED_POLICY])
 
 
 class Usage(unittest.TestCase):

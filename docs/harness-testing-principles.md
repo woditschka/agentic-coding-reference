@@ -199,7 +199,7 @@ Every decoder of agent-written input has one test per applicable shape, named af
 | Eval bench | `evals/tests/` | direct import | 6bc |
 | End-to-end | `harness/tests/test-*.sh` | installs a channel into a throwaway tree, or builds the samples | 6c, 6d, 8, 9 |
 
-`tools/harness-stats/` ships no suite of its own, though it owns the canonical `accounting.py`. That module is covered by the vendored copy's suite, `harness/core/scripts/agent-team/tests/test_accounting.py`, and battery step 2d holds the two copies byte-identical.
+`tools/harness-stats/` owns the canonical `accounting.py`. Its pricing and merge rules are covered by the vendored copy's suite, `harness/core/scripts/agent-team/tests/test_accounting.py`, and battery step 2d holds the two copies byte-identical. The suite under `tools/harness-stats/tests/` covers the statusline, the cache report, the installer, and what `accounting.py` reads from the user's Claude folder.
 
 Install-time verification in a consumer runs the exact installed module list, never discovery; the battery's steps run discovery. Both are described in [`harness-system-design.md`](harness-system-design.md#the-battery).
 
