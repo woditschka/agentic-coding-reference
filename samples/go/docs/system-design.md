@@ -82,7 +82,7 @@ Before adding a dependency, verify:
 
 | Control | Mechanism |
 |---------|-----------|
-| Checksum verification | `go.sum` committed, `go mod verify` in CI |
+| Checksum verification | `go.sum` committed, `go mod verify` in `make security` |
 | Vulnerability scanning | `govulncheck` in `make security` |
 | Dependency review | `go list -m all` reviewed on changes |
 | Minimal transitive deps | Prefer stdlib; fewer deps = smaller attack surface |

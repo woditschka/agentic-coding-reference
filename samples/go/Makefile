@@ -79,9 +79,11 @@ tidy-check:
 
 ci: tidy-check fmt-check vet lint deps-check test build
 
+# The checksum check needs no network, so it runs first: a scan that cannot
+# start must not leave it unrun.
 security:
-	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 	go mod verify
+	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 # Prohibited modules from docs/system-design.md#dependency-policy
 PROHIBITED_MODULES := github.com/stretchr/testify github.com/onsi/gomega \
