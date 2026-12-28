@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 
+> Amendment 2026-12-28: the copy channel no longer reads the missing engine directory as the mark of a former install. It reads the former router `scripts/handoff.py` that names the ledger path. An install that stopped after its copy lists the former engines again, until the router is gone. A project file with a former engine's name is taken for an engine only beside that router, on both channels. A project's own `scripts/handoff.py` that names the ledger path keeps such files listed on every install. The marketplace setup still needs the engine directory to be missing as well, so its prune stands as recorded.
+
 ## Context
 
 A project's `scripts/` directory held 14 entries after an install, and two of them were the project's. The harness delivered its engines, their packages, their suites and two data files there. The project owned `layout.toml` and `backlog.sh`, and `stack.sh` on the generic stack. Nothing in a name said which was which: `backlog.sh` was the project's and `backlog.py` the harness's, `layout.toml` the project's and `layout-defaults.toml` the harness's. A project's own build or deploy script landed in the same directory.

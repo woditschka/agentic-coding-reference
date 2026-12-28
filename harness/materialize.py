@@ -90,6 +90,8 @@ EXTENSIONS_LINE = re.compile(r"^extensions = \[.*\]$")
 VERB_ARGS = 2
 DIAGNOSTIC_LINES = 5
 SUITES_DIR = f"{ENGINE_DIR}/tests/"
+FORMER_ROUTER = "scripts/handoff.py"
+LEDGER_PATH = ".scratch/handoff.jsonl"
 RETIRED_NOTE = "  [retired — harness/retired-paths.txt]"
 
 # Extras paths come from the target's filesystem, so a control character is
@@ -446,10 +448,17 @@ def _as_shipped(rel: str) -> str:
 
 def on_former_layout(target: Path) -> bool:
     """Return whether the project still keeps the harness engines in scripts/ itself."""
-    # Read before an install: until the engine directory exists, scripts/ is
-    # the namespace an older install wrote its engines into. Afterwards every
-    # file beside the engine directory is the project's, whatever its name.
-    return not (target / ENGINE_DIR).is_dir()
+    # The former router marks such an install, and every released router
+    # names the ledger path. Without it every file in scripts/ is the
+    # project's, whatever its name. An install that stopped after its copy
+    # still holds the router, so the engine directory decides nothing.
+    router = target / FORMER_ROUTER
+    try:
+        return router.is_file() and LEDGER_PATH in router.read_text(
+            encoding="utf-8", errors="replace"
+        )
+    except OSError:
+        return False
 
 
 def scan_present(target: Path, dirs: list[str], *, former_layout: bool) -> set[str]:
@@ -467,9 +476,9 @@ def scan_present(target: Path, dirs: list[str], *, former_layout: bool) -> set[s
         if entry.endswith("/") and (target / entry).is_dir():
             present.update(f"{entry}{rel}" for rel in runtime_files(target / entry))
     # A file the manifest retires by name is an older install's leftover,
-    # wherever it sits. Beside the engine directory that holds only on the
-    # install that creates the directory: later, a file there is the
-    # project's, and a retired name on it is a coincidence.
+    # wherever it sits. In scripts/ that holds only while the former router
+    # is there: without it a file there is the project's, and a retired
+    # name on it is a coincidence.
     for entry in read_manifest():
         if entry.endswith("/") or not (target / entry).is_file():
             continue

@@ -56,6 +56,9 @@ UNKNOWN_TOOL = "copilott"
 SLUGS_OUTSIDE_REGISTRY = ("java", "", "..", "../core", "/etc")
 RETIRED_NOTE = "  [retired — harness/retired-paths.txt]"
 A_RETIRED_ENGINE = "scripts/accounting.py"
+# Every released router names the ledger path.
+A_FORMER_ROUTER = 'LOG = ".scratch/handoff.jsonl"\n'
+A_PROJECTS_OWN_SCRIPT = "print('the project wrote this')\n"
 A_RETIRED_SKILL = ".claude/skills/ship/SKILL.md"
 A_RETIRED_SKILL_IN_THE_HOME = ".agents/skills/ship/SKILL.md"
 A_RETIRED_DIRECTORY = ".former-tool/"
@@ -276,6 +279,7 @@ class ExtrasDetection(unittest.TestCase):
     def test_manifest_covered_extra_is_annotated_retired(self):
         # The project is on the former layout: the engines sat in scripts/.
         target = a_target(self)
+        plant(target, materialize.FORMER_ROUTER, A_FORMER_ROUTER)
         plant(target, A_RETIRED_ENGINE)
         plant(target, A_RETIRED_SKILL)
         plant(target, "scripts/my-own-tool.py")
@@ -287,14 +291,24 @@ class ExtrasDetection(unittest.TestCase):
         for folder in (".claude/skills", ".agents/skills"):
             self.assertFalse((target / folder / "ship").exists(), folder)
 
-    def test_a_retired_name_beside_the_engine_directory_is_the_projects(self):
-        # Once the engine directory exists, scripts/ holds the project's own
-        # files, and one of them may carry a name the harness once used.
+    def test_a_retired_name_without_the_former_router_is_the_projects(self):
+        # scripts/ holds the project's own files, and one of them may carry
+        # a name the harness once used.
         target = a_target(self)
-        run_materialize("go", target)
         plant(target, A_RETIRED_ENGINE)
         reported = extras_of(run_materialize("go", target))
         self.assertNotIn(A_RETIRED_ENGINE + RETIRED_NOTE, reported)
+
+    def test_an_install_stopped_after_its_copy_is_still_on_the_former_layout(self):
+        target = a_target(self)
+        plant(target, materialize.FORMER_ROUTER, A_FORMER_ROUTER)
+        (target / materialize.ENGINE_DIR).mkdir(parents=True)
+        self.assertTrue(materialize.on_former_layout(target))
+
+    def test_a_projects_own_router_name_marks_no_former_layout(self):
+        target = a_target(self)
+        plant(target, materialize.FORMER_ROUTER, A_PROJECTS_OWN_SCRIPT)
+        self.assertFalse(materialize.on_former_layout(target))
 
     def test_a_retired_skill_in_the_home_is_annotated_retired(self):
         self.assertEqual(
