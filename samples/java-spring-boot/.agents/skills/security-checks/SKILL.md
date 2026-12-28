@@ -157,17 +157,15 @@ Reachability is rated from the attacker path — the input, the boundary it cros
 
 ## Detection Patterns
 
-Use Grep to search for dangerous code patterns during review:
+Use Grep to search for dangerous code patterns during review. Each pattern is a regular expression in the Grep tool's dialect; plain `grep` reads it with `-E`.
 
-| Pattern | What It Detects |
-|---|---|
-| `append\|concat\|format\|printf\|+.*html\|\.write(` in `src/main/java/` | Unescaped output |
-| `Runtime\|ProcessBuilder\|exec(` in `src/main/java/` | Shell execution |
-| `enableDefaultTyping\|activateDefaultTyping\|setDefaultTyping\|JsonTypeInfo\|WRAPPER_ARRAY` in `src/main/java/` | Unsafe Jackson config |
-| `Files\.\|FileWriter\|FileOutputStream\|BufferedWriter` in `src/main/java/` | File operations |
-| `followLinks\|NOFOLLOW` in `src/main/java/` | Symlink handling |
-| `/tmp/` in `src/main/java/` | System tmp usage (should use `.scratch/tmp/`) |
-| `@ModelAttribute\|@RequestBody\|setAllowedFields\|setDisallowedFields` in `src/main/java/` | Request binding targets and their field allow-lists |
+- `append|concat|format|printf|\+.*html|\.write\(` in `src/main/java/`: unescaped output
+- `Runtime|ProcessBuilder|exec\(` in `src/main/java/`: shell execution
+- `enableDefaultTyping|activateDefaultTyping|setDefaultTyping|JsonTypeInfo|WRAPPER_ARRAY` in `src/main/java/`: unsafe Jackson config
+- `Files\.|FileWriter|FileOutputStream|BufferedWriter` in `src/main/java/`: file operations
+- `followLinks|NOFOLLOW` in `src/main/java/`: symlink handling
+- `/tmp/` in `src/main/java/`: system tmp usage (should use `.scratch/tmp/`)
+- `@ModelAttribute|@RequestBody|setAllowedFields|setDisallowedFields` in `src/main/java/`: request binding targets and their field allow-lists
 
 ## Supply Chain Verification
 

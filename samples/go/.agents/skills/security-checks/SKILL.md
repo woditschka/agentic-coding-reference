@@ -138,20 +138,18 @@ Reachability is rated from the attacker path — the input, the boundary it cros
 
 ## Detection Patterns
 
-Grep the production roots declared in `scripts/layout.toml` for the shapes below. A hit is a candidate, never a verdict: read each in context and rate it per § Severity Classification.
+Grep the production roots declared in `scripts/layout.toml` for the shapes below. A hit is a candidate, never a verdict: read each in context and rate it per § Severity Classification. Each pattern is a regular expression in the Grep tool's dialect; plain `grep` reads it with `-E`.
 
-| Pattern | What It Detects |
-|---|---|
-| `exec\.Command\|exec\.CommandContext` | Process execution — an argument that is not a literal carries injection risk |
-| `fmt\.Sprintf.*SELECT\|fmt\.Sprintf.*INSERT\|db\.Query\|db\.Exec` | Query assembled from strings instead of placeholders |
-| `template\.HTML\|template\.JS\|template\.URL\|template\.CSS` | Contextual escaping bypassed — the value reaches the page raw |
-| `text/template` | Templating without contextual escaping; an HTML sink needs `html/template` |
-| `"unsafe"\|unsafe\.` | Pointer arithmetic outside the type system |
-| `math/rand\|rand\.Intn\|rand\.Read` | Non-cryptographic randomness; a security-relevant value needs `crypto/rand` |
-| `http\.Get\|http\.Post\|http\.NewRequest` | Outbound request — check where the URL comes from and whether the client sets a timeout |
-| `InsecureSkipVerify\|tls\.Config` | TLS verification disabled or relaxed |
-| `filepath\.Join\|os\.Open\|os\.Create\|os\.ReadFile` | Path assembled from input — check for `filepath.Clean` and a containment test |
-| `/tmp/` | System tmp usage (should use `.scratch/tmp/`) |
+- `exec\.Command|exec\.CommandContext`: process execution — an argument that is not a literal carries injection risk
+- `fmt\.Sprintf.*SELECT|fmt\.Sprintf.*INSERT|db\.Query|db\.Exec`: query assembled from strings instead of placeholders
+- `template\.HTML|template\.JS|template\.URL|template\.CSS`: contextual escaping bypassed — the value reaches the page raw
+- `text/template`: templating without contextual escaping; an HTML sink needs `html/template`
+- `"unsafe"|unsafe\.`: pointer arithmetic outside the type system
+- `math/rand|rand\.Intn|rand\.Read`: non-cryptographic randomness; a security-relevant value needs `crypto/rand`
+- `http\.Get|http\.Post|http\.NewRequest`: outbound request — check where the URL comes from and whether the client sets a timeout
+- `InsecureSkipVerify|tls\.Config`: TLS verification disabled or relaxed
+- `filepath\.Join|os\.Open|os\.Create|os\.ReadFile`: path assembled from input — check for `filepath.Clean` and a containment test
+- `/tmp/`: system tmp usage (should use `.scratch/tmp/`)
 
 ## Supply Chain Verification
 
