@@ -22,7 +22,7 @@ metadata:
 
 | Scope | What It Checks |
 |-------|---------------|
-| *(all)* | Go and Java samples, the root CI workflow actions, the agent model pins, and the dated pricing overrides |
+| *(all)* | Go and Java samples, the root CI workflow actions, the battery's Python tools, the agent model pins, and the dated pricing overrides |
 | `go` | `samples/go/go.mod`, `samples/go/Makefile`, `samples/go/README.md`, `samples/go/AGENTS.md`, `harness/init/stacks/go/AGENTS.md` |
 | `java` | `samples/java-spring-boot/build.gradle`, `samples/java-spring-boot/gradle/wrapper/gradle-wrapper.properties`, `samples/java-spring-boot/README.md`, `samples/java-spring-boot/AGENTS.md`, `samples/java-spring-boot/docs/system-design.md`, `harness/init/stacks/java-spring-boot/AGENTS.md`, and the bookstore members under `samples/product-workspace/` (three `build.gradle`, three wrapper properties, the workspace `README.md`) |
 | `actions` | `.github/workflows/*.yml` (SHA-pinned GitHub Actions) |
@@ -75,6 +75,14 @@ Note: track the pinned major line (v5 → latest v5.x) by default; a new major (
 
 The two linters run in CI alone, outside the battery. A bump moves the version and the digest together. Read the digest from the release's asset list (`digest` in the GitHub releases API), never from a downloaded file. When both are installed on the host, run `hadolint tools/agent-dev/Dockerfile` and `actionlint` after a bump and report new findings; when not, say so and continue.
 
+### The battery's Python tools
+
+| Item | Pinned In | Upstream source |
+|------|-----------|-----------------|
+| ruff, mypy, bandit | `tools/agent-dev/Dockerfile` (`'ruff==…' 'mypy==…' 'bandit==…'`), `.github/workflows/checks.yml` (three `pipx install` lines), and for ruff `pyproject.toml` (`required-version`) | https://pypi.org/project/ruff/, https://pypi.org/project/mypy/, https://pypi.org/project/bandit/ |
+
+The battery's toolchain-pins step fails when the sites disagree, so a bump moves all of them in one commit. The dev images need a rebuild after it, and the host's own installs are the user's to update. A newer ruff may format differently. The battery only checks the format, so update the host's ruff first, run `ruff format`, and commit the result with the bump.
+
 ### claude-vm's Ubuntu image
 
 | Item | Pinned In | Upstream source |
@@ -116,7 +124,7 @@ A launcher fact re-read on a newer release also moves `facts_version` in that to
 python3 harness/deps-report.py
 ```
 
-The script owns the collection for every version-table and build-file pin above, including the init skeletons — a bump that skips them scaffolds every new consumer with a stale pin. It prints one row per item and exits non-zero when an item's locations disagree, and when a workflow `uses:` line is not a full-SHA pin with a `# vX.Y.Z` comment. A non-zero exit is an existing drift to fix before any bump. The script's `ITEMS` table is the executable copy of the Pinned-In columns; a new pinned item is added to both. Two rows stay outside the script: direct Go modules (Step 2's `go list -m -u all` covers them) and container base images (deliberate floats — check the Dockerfile by hand when a minor line moves).
+The script owns the collection for every version-table and build-file pin above, including the init skeletons — a bump that skips them scaffolds every new consumer with a stale pin. It prints one row per item and exits non-zero when an item's locations disagree, and when a workflow `uses:` line is not a full-SHA pin with a `# vX.Y.Z` comment. A non-zero exit is an existing drift to fix before any bump. The script's `ITEMS` table is the executable copy of the Pinned-In columns; a new pinned item is added to both. Two rows of those tables stay outside the script. Step 2's `go list -m -u all` covers the direct Go modules. Container base images float on purpose: check the Dockerfile by hand when a minor line moves. The script also collects none of the later tables: the CI linters, the battery's Python tools, the Ubuntu image, the model pins and the pricing overrides. Read those pins from the files their rows name.
 
 ### 2. Fetch Upstream Latest Stable
 
@@ -189,7 +197,7 @@ Rules:
 5. **For Gradle wrapper bumps**, use `./gradlew wrapper --gradle-version <new-version>` (run twice — once to update `gradle-wrapper.properties`, again to regenerate `gradle-wrapper.jar`). Then run the full verify. Commit both the properties file and the jar.
 6. **On failure, do not "fix forward" silently.** Report the failure with the exact output, identify which bump caused it (bisect if multiple), and either revert that single bump or propose a follow-up code change (e.g., a starter rename). Do not ship a half-working update.
 7. **Do not skip hooks or checks** (`--no-verify`, `-x test`, `-x spotlessCheck`) to make a bump appear to succeed.
-8. **For a GitHub Action bump**, there is no local build. Verify the pin before committing. `python3 harness/deps-report.py --resolve-shas` re-fetches each tag's commit SHA (`git ls-remote`; no GitHub CLI needed). It fails when the `# vX.Y.Z` comment lies about what the SHA runs. Confirm the workflow still parses (`python3 -c "import yaml; yaml.safe_load(open(path))"`). The CI run on push is the runtime check.
+8. **For a GitHub Action bump**, there is no local build. Verify the pin before committing. `python3 harness/deps-report.py --resolve-shas` re-fetches each tag's commit SHA (`git ls-remote`; no GitHub CLI needed). It fails when the `# vX.Y.Z` comment lies about what the SHA runs. Run `actionlint` when it is installed; when not, say so and continue. The CI run on push is the runtime check.
 
 A bump is only "done" when its verify command exits 0 with all checks green.
 

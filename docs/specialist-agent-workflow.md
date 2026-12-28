@@ -2,7 +2,7 @@
 
 The architecture behind the agent team, and the staged path to adopting it. The filesystem is the coordination layer: every handoff is a file write, auditable and tool-agnostic, so the pipeline survives sessions, crashes, and tool switches. Adoption is staged: a team stops at the capability level its workload needs. The sections: design principles (§ 1), capability progression (§ 2), canonical layout (§ 3), the per-tool agent pattern (§ 4), maintenance (§ 5), the migration playbook (§ 6).
 
-**Status:** Validated core — architecture, principles, document architecture, cross-tool portability. Reference machinery (specialist pipeline, JSONL handoff contract, reviewer-roster fan-out) is operational. Cost-effectiveness is measured two ways: Harness Stats (root README § Harness Stats) instruments the live session; the eval bench (`evals/README.md`) tracks cost per pass across versions.
+**Status:** Validated core — architecture, principles, document architecture, cross-tool portability. Reference machinery (specialist pipeline, JSONL handoff contract, reviewer-roster fan-out) is operational. Cost-effectiveness is measured two ways: Harness Stats ([adoption guide § Harness Stats](adoption-guide.md#harness-stats)) instruments the live session; the eval bench (`evals/README.md`) tracks cost per pass across versions.
 
 > **Scope note:** The version-stamped tool comparison — rules-file, skill, and agent matrices, model pins, IDE paths, tool choice, sources — lives in [`cross-tool-strategy.md`](cross-tool-strategy.md), refreshed by `update-research`. The same skill refreshes the stamped surfaces kept here: the § 1 Agent Teams status and cost claims, and the § 6 install steps.
 
@@ -159,7 +159,7 @@ The pipeline is three file types: a **rules file** (`AGENTS.md`), portable **ski
 
 Skills are tool-agnostic. Four tools read `.agents/skills/`, and Claude Code reads `.claude/skills/`, a copy the installer rewrites from it. The `handoff-routing` skill carries the routing contract and state-file inventory; the executable table lives in its `route-spec.md` companion. The skill lives in each sample. No per-tool variant exists.
 
-### Agents: one body, four frontmatters
+### Agents: one body, five frontmatters
 
 Every agent is a shared markdown body plus tool-specific frontmatter. Canonical example: the `pipeline-coordinator` body and its Claude Code frontmatter:
 

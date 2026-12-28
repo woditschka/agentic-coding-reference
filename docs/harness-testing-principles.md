@@ -1,6 +1,6 @@
 # Harness Testing Principles
 
-The harness ships a testing brief to every consumer and expects its tests to read as a specification. This document applies that brief to the harness's own suites. Those are the runtime tests under `scripts/agent-team/tests/`, the hook tests, the producer tests under `harness/tests/`, the eval bench and tools suites, and the three bash end-to-end suites. The language-agnostic principles live in the transported [`testing-principles.md`](../harness/core/.claude/skills/doctor/templates/testing-principles.md) template and are not restated here. This document carries the Python realization, the suite layout, and the rules on what not to test.
+The harness ships a testing brief to every consumer and expects its tests to read as a specification. This document applies that brief to the harness's own suites. Those are the runtime tests under `scripts/agent-team/tests/`, the hook tests, the producer tests under `harness/tests/`, the eval bench and tools suites, and the four bash end-to-end suites. The language-agnostic principles live in the transported [`testing-principles.md`](../harness/core/.claude/skills/doctor/templates/testing-principles.md) template and are not restated here. This document carries the Python realization, the suite layout, and the rules on what not to test.
 
 The suites are the harness's executable specification. The battery runs them on every edit, so a test that asserts implementation detail taxes every later refactor. A rule with no test is a rule the next refactor is free to break. The brief therefore pushes in two directions at once: every rule the code enforces has one test that names it, and nothing else is tested.
 
@@ -12,7 +12,7 @@ Where the goals pull apart, the order is protection, readability, speed. A faste
 |---|---|---|---|---|
 | Unit | one function or record over in-memory input | none | at least 70% | `unittest` |
 | Integration | one script or package against a real temporary tree, real git, real subprocess | temporary directory only | at most 25% | `unittest` |
-| End-to-end | one channel installed and exercised as a consumer would | throwaway clone or `HOME` | the three bash suites and the battery's render-faithfulness steps | bash under the battery |
+| End-to-end | one channel installed and exercised as a consumer would, or a sample's real gate run in a copy | throwaway clone or `HOME` | the four bash suites and the battery's render-faithfulness steps | bash under the battery |
 | Contract nets | every command's printed contract, held across a refactor | a baseline checkout beside the tree | `harness/contract-nets.py`, which runs the three at the same time: `replay-ledgers.py` over the recorded eval ledgers, `fuzz-handoff.py` over synthetic ones, `fuzz-grading.py` over synthetic projects | the maintainer, before a refactor commit |
 
 The layers are the code's levels of abstraction, and the transported brief's Test Pyramid, Seams, Coverage, and Cost sections state the rules; this document names where each lands here. The units are the pure engines over records and text: ledger arithmetic, schema checks, the tier derivation, the board's fix-source resolution, feature classification over a diff. The integration layer holds the parse boundaries and the process boundaries: reading a ledger from disk, running `git`, spawning a script. Tests at every layer are sociable, real collaborators below; the integration layer asserts the wiring, one representative decision per branch, never a collaborator's case table. The code side of the same rule is the Single Level of Abstraction Principle in [`harness-code-standards.md`](harness-code-standards.md#single-level-of-abstraction).
@@ -195,9 +195,9 @@ Every decoder of agent-written input has one test per applicable shape, named af
 | Stack slices | `harness/stacks/<stack>/scripts/agent-team/tests/grading/` | same, on the stack's shipped defaults; the project's layout only through the loader | 4 |
 | Hooks | `harness/core/.claude/hooks/test_<hook>.py`, `harness/core/.vibe/hooks/test_<hook>.py`, `harness/core/.codex/hooks/test_<hook>.py` | runs the hook as a subprocess on stdin JSON | 4 |
 | Producer | `harness/tests/`, one file per script or group of battery checks, plus the skeleton-layout pin | `_loader.load` by path, since the scripts keep hyphenated names; the pin imports the core package | 6 |
-| Tools | `tools/agent-dev/tests/`, `tools/agent-vm/tests/` | direct import | 6b |
+| Tools | `tools/agent-dev/tests/`, `tools/agent-vm/tests/`, `tools/deck/tests/` | direct import | 6b |
 | Eval bench | `evals/tests/` | direct import | 6bc |
-| End-to-end | `harness/tests/test-*.sh` | installs a channel into a throwaway tree | 6c, 8, 9 |
+| End-to-end | `harness/tests/test-*.sh` | installs a channel into a throwaway tree, or builds the samples | 6c, 6d, 8, 9 |
 
 `tools/harness-stats/` ships no suite of its own, though it owns the canonical `accounting.py`. That module is covered by the vendored copy's suite, `harness/core/scripts/agent-team/tests/test_accounting.py`, and battery step 2d holds the two copies byte-identical.
 

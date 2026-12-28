@@ -259,7 +259,7 @@ Exit codes are an interface:
 | `doctor.py` | 0 no failing check; 1 any failing check; 2 manifest error or no project |
 | Hooks | allow and log-guard always exit 0, with a decision or nothing. Stop-guard and continue-only exit 0 to allow and 2 to block. Under Vibe the stop guard always exits 0 and prints a `deny` response to block. The continue-only guard's exit 2 denies there because its registration is `strict`. The Vibe spawn guard always exits 0 and prints a `deny` response to deny; its registration is `strict`, so a failing run denies as well. Under Codex CLI the stop guard exits 0 and prints a `block` decision to continue the session; it takes the project from its own location. The Codex agent guard exits 0 and prints a `deny` decision; on its own failure in `spawn` mode it denies. On Python older than 3.11 it exits 2 in every mode: the spawn registration refuses, and the other two turn the exit into a pass. The rules-file guard always exits 0, its stdout a plain-text notice added to the session context. Claude Code treats 2 as the blocking exit whose stderr reaches the model; any other non-zero exit is a non-blocking error |
 | `verify-harness.py` | 0 pass; 1 any failure or a refused `--quick`; 2 usage |
-| `materialize.py`, `init.py` | 0 success; 1 target, layout, or verification failure; 2 usage |
+| `materialize.py`, `init.py` | 0 success; 1 target, layout, or verification failure; 2 usage; `materialize.py` alone, 3 an install older than the upgrade window |
 
 ## Scale and Load
 
@@ -267,8 +267,8 @@ Every input the harness's Python reads is bounded, and no path is hot: the cost 
 
 | Data set or path | Realistic size | Growth | Access pattern | Form |
 |---|---|---|---|---|
-| One slice's handoff ledger (`.scratch/handoff.jsonl`) | Tens of records; the largest recorded eval ledger holds 62 lines | Per dispatch, bounded by the slice's retry and review caps | One appending process at a time; every reader loads the whole file | Read whole into a list of records; routing scans it once per call |
-| The recorded eval corpus (`evals/results/runs/`) | 307 committed ledgers, 7,338 lines in total | Per committed run | Read-only by the replay and summarize scripts | Loaded folder by folder; never indexed |
+| One slice's handoff ledger (`.scratch/handoff.jsonl`) | Tens of records; the largest recorded eval ledger holds 108 lines | Per dispatch, bounded by the slice's retry and review caps | One appending process at a time; every reader loads the whole file | Read whole into a list of records; routing scans it once per call |
+| The recorded eval corpus (`evals/results/runs/`) | 586 committed ledgers, 15,330 lines in total | Per committed run | Read-only by the replay and summarize scripts | Loaded folder by folder; never indexed |
 | A fuzz run (`fuzz-handoff.py`, `fuzz-grading.py`) | 250 ledgers of up to 14 lines, and 25 projects of up to 10 records, by default | Per invocation, by flag | Generated and discarded in one process | Plain lists; the differential comparison is a per-ledger equality |
 | A change set (`scripts/agent-team/changeset.py`) | The working tree's diff against the slice's starting commit: tens of files | Per slice | One reader | Read once through the git gateway; classified by a single pass over the paths |
 

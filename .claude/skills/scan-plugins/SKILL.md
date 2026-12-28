@@ -107,7 +107,7 @@ A team that installs a plugin, or clones the branch `marketplace` or `agent-team
    harness/scan-record.py <OUT>/model
    ```
 
-   The comparison is against the static record, so every line it prints is what the model stage adds, drops or rates differently. Read each added finding as in step 4. `--write` refuses these reports. Report the model, the scanner version and the date with the findings: a model-stage figure without them cannot be compared with the next run.
+   The comparison is against the static record, so each line on a plugin is what the model stage adds, drops or rates differently. The model stage scans the plugins alone. The lines `agent-team: recorded, not scanned` and `marketplace: recorded, not scanned` are therefore expected and are no finding. Read each added finding as in step 4. `--write` refuses these reports. Report the model, the scanner version and the date with the findings: a model-stage figure without them cannot be compared with the next run.
 
    A scan the CLI could not complete (no login, a refused model name, a timeout) is reported with the scanner's message, never retried with another provider.
 

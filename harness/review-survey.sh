@@ -7,7 +7,8 @@
 #   harness/review-survey.sh
 #
 # Sections: word sizes per doc surface, 6-month churn per file (samples/ and
-# plugins/ excluded), and per-file cross-stack overlap line counts.
+# plugins/ excluded), per-file cross-stack overlap line counts, and the
+# commits since the last v* tag.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
