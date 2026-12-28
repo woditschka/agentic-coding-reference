@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 
+> Amendment 2026-12-28: the scope lock no longer stays with the latest record as a whole. A changed Non-Goals row that no override on the log names bounces the latest product entry wherever it sits, so an entry written beside a consultation response is held too. A baseline git cannot read bounces nothing there. The check of each override's quote and source stays with the latest record, and so does the refusal of an unreadable baseline. A committed requirement change still escapes the lock.
+
 ## Context
 
 A review on 2026-11-28 tested the engine that sizes a review and the router that closes a slice. Each case below was reproduced beside a control that took the full roster.

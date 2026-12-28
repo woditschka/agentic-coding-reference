@@ -4,7 +4,7 @@ A leaf over handoff.ledger and handoff.records.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
@@ -59,14 +59,20 @@ def scope_lock_errors(
             continue
         covered.add(non_goal)
         errors.extend(_override_errors(non_goal, item, delta, sources))
-    errors.extend(
+    return errors + unrecorded_row_errors(covered, delta)
+
+
+def unrecorded_row_errors(
+    covered: Collection[str], delta: tuple[str, ...]
+) -> list[str]:
+    """Return an error for each changed Non-Goals row that no override names."""
+    return [
         f"Non-Goals row {non_goal} changed in docs/prd.md, in the working "
         "file or the staged text, with no "
         "scope_overrides entry recording the owner's decision"
         for non_goal in delta
         if non_goal not in covered
-    )
-    return errors
+    ]
 
 
 def _override_errors(

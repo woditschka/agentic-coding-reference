@@ -95,7 +95,7 @@ from .roster import (
     reviewer_roster,
 )
 from .schema import LogEntry, SchemaError, load_schema, validate_record
-from .scope_lock import OverrideSources, scope_lock_errors
+from .scope_lock import OverrideSources, scope_lock_errors, unrecorded_row_errors
 from .tiers import implementer_tier
 
 DecisionKind: TypeAlias = Literal["dispatch", "blocked", "escalate"]
@@ -1199,11 +1199,18 @@ def _product_entry_gate(ctx: RouteContext) -> Decision | None:
     )
     if latest is None or not isinstance(latest.record, PrdEntry):
         return None
-    # The scope lock compares the working tree with the last commit, so it
-    # holds only while the entry is the latest record: once the change is
-    # committed, a re-run would bounce a slice that passed.
-    errors = ctx.gate_errors(latest, "prd-entry") or _slice_continuity_errors(
-        ctx, latest, latest.record
+    # The scope lock compares the working tree with the last commit. Its
+    # check of each override holds only while the entry is the latest
+    # record: once the change is committed, a re-run would bounce a slice
+    # that passed. A changed row no override names is refused wherever the
+    # entry sits, and a committed change leaves no such row. The rows are
+    # the working tree's, so an override on any entry of the log counts. A
+    # baseline git cannot read refuses nothing here: it would bounce a slice
+    # that passed its gate.
+    errors = (
+        ctx.gate_errors(latest, "prd-entry")
+        or unrecorded_row_errors(_overridden_rows(ctx), ctx.non_goal_delta or ())
+        or _slice_continuity_errors(ctx, latest, latest.record)
     )
     if not errors:
         return None
@@ -1213,6 +1220,17 @@ def _product_entry_gate(ctx: RouteContext) -> Decision | None:
         f"prd-entry at line {latest.no} failed its gate; re-dispatch upstream",
         errors,
     )
+
+
+def _overridden_rows(ctx: RouteContext) -> set[str]:
+    """Return the Non-Goals rows a scope override on the log names."""
+    return {
+        override.non_goal_id
+        for entry in ctx.log
+        if isinstance(entry.record, PrdEntry)
+        for override in entry.record.scope_overrides or ()
+        if override.non_goal_id
+    }
 
 
 def _bounce_cap(
