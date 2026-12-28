@@ -281,6 +281,41 @@ Visits are booked `[{A_REQ_ID_WITHOUT_EDGE_CASES}]`.
 
 1. Not an edge case either.
 """
+FIRST_GROUP_REQ = "REQ-OWN-001"
+FIRST_GROUP_SIBLING = "REQ-OWN-002"
+SECOND_GROUP_REQ = "REQ-VIS-001"
+A_LATE_REQ = "REQ-PET-001"
+FIRST_GROUP_CASES = [1, 2]
+SECOND_GROUP_CASES = [1, 2, 3]
+
+
+def an_anchor(req_id):
+    return f'<a id="{req_id.lower()}"></a>\nThe capability.\n'
+
+
+def a_mention(req_id):
+    return f"The capability `[{req_id}]`.\n"
+
+
+ONE_GROUP = (
+    "## Requirements\n\n"
+    + an_anchor(FIRST_GROUP_REQ)
+    + "\n**Edge cases:**\n1. an owner case\n2. another owner case\n\n"
+)
+
+
+def two_groups(naming):
+    """Return a PRD whose one section holds two groups, the requirements named in the given form."""
+    return (
+        "## Requirements\n\n"
+        + naming(FIRST_GROUP_REQ)
+        + naming(FIRST_GROUP_SIBLING)
+        + "\n**Edge cases:**\n1. an owner case\n2. another owner case\n\n"
+        + naming(SECOND_GROUP_REQ)
+        + "\n**Edge cases:**\n1. a visit case\n2. a second\n3. a third\n\n"
+    )
+
+
 A_TEST_IN_A_FOLDER_A_WALK_SKIPS = "src/test/vendor/a_test.txt"
 
 
@@ -550,6 +585,37 @@ class EdgeCaseForms(unittest.TestCase):
         prd = "## G\n`[REQ-G-001]`\n\n### Edge cases\n\n1. first case\n\n## H\n"
 
         self.assertEqual(edge_cases_for(prd, "REQ-G-001"), ("G", [(1, "first case")]))
+
+
+class GroupsUnderOneHeading(unittest.TestCase):
+    """Capability groups that share one section, each with its own edge-case list."""
+
+    def numbers(self, prd, req_id):
+        return [number for number, _ in edge_cases_for(prd, req_id)[1]]
+
+    def test_each_requirement_gets_the_list_of_its_own_group(self):
+        for naming in (an_anchor, a_mention):
+            prd = two_groups(naming)
+            with self.subTest(naming=naming.__name__):
+                self.assertEqual(self.numbers(prd, FIRST_GROUP_REQ), FIRST_GROUP_CASES)
+                self.assertEqual(
+                    self.numbers(prd, SECOND_GROUP_REQ), SECOND_GROUP_CASES
+                )
+
+    def test_requirements_named_above_one_list_share_it(self):
+        prd = two_groups(an_anchor)
+
+        self.assertEqual(self.numbers(prd, FIRST_GROUP_SIBLING), FIRST_GROUP_CASES)
+
+    def test_a_requirement_named_below_the_only_list_shares_it(self):
+        prd = ONE_GROUP + an_anchor(A_LATE_REQ)
+
+        self.assertEqual(self.numbers(prd, A_LATE_REQ), FIRST_GROUP_CASES)
+
+    def test_a_requirement_named_in_the_label_of_a_list_gets_that_list(self):
+        prd = ONE_GROUP + f"**Edge cases ({A_LATE_REQ}):**\n1. a late case\n"
+
+        self.assertEqual(self.numbers(prd, A_LATE_REQ), [1])
 
 
 class CoverageTrace(unittest.TestCase):

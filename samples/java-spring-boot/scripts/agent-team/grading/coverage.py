@@ -245,7 +245,7 @@ def done_when_bullets(prd: str, req_id: str) -> list[str]:
 
 
 def edge_cases_for(prd: str, req_id: str) -> tuple[str | None, list[EdgeCase]]:
-    """Return the heading and numbered edge cases of the first section naming the id, the anchor form preferred."""
+    """Return the heading of the first section naming the id, the anchor form preferred, and the edge cases listed from that naming on."""
     found = _edge_cases_of(prd, req_id)
     return found.group, found.cases
 
@@ -254,27 +254,42 @@ def _edge_cases_of(prd: str, req_id: str) -> _EdgeCases:
     anchor = re.compile(r'id="' + re.escape(req_id.lower()) + r'"')
     mention = re.compile(r"\b" + re.escape(req_id) + r"\b")
     sections = [section for section in _sections(prd) if section.heading]
-    index = next(
-        (i for i, section in enumerate(sections) if anchor.search(section.body)), None
-    )
-    if index is None:
-        index = next(
-            (i for i, section in enumerate(sections) if mention.search(section.body)),
-            None,
-        )
-    if index is None:
+    named = _first_naming(sections, anchor) or _first_naming(sections, mention)
+    if named is None:
         return _EdgeCases(None, [], labelled=False)
+    index, at = named
     group = sections[index]
     labelled = [
         section.body
         for section in _subsections(sections, index)
         if _EDGE_LABEL.match(section.heading)
     ]
-    cases = _numbered_cases(group.body)
+    # Groups may share one heading, each naming its requirements above its
+    # own list, so the list read is the first from the naming on. Position
+    # cannot tell a requirement added below its group's list from one of the
+    # next group. A requirement named below the last list shares the
+    # section's first.
+    below = group.body[group.body.rfind("\n", 0, at) + 1 :]
+    cases = _numbered_cases(below if _has_edge_label(below) else group.body)
     for body in labelled:
         cases.extend(_numbered_cases(body, opened=True))
-    in_body = any(_EDGE_LABEL.match(line) for line in group.body.splitlines())
+    in_body = _has_edge_label(group.body)
     return _EdgeCases(group.heading, cases, labelled=in_body or bool(labelled))
+
+
+def _first_naming(
+    sections: Sequence[_Section], name: re.Pattern[str]
+) -> tuple[int, int] | None:
+    """Return the index of the first section whose body the pattern matches, and where."""
+    for index, section in enumerate(sections):
+        found = name.search(section.body)
+        if found:
+            return index, found.start()
+    return None
+
+
+def _has_edge_label(text: str) -> bool:
+    return any(_EDGE_LABEL.match(line) for line in text.splitlines())
 
 
 def _subsections(sections: Sequence[_Section], index: int) -> Iterator[_Section]:
