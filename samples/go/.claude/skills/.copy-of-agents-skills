@@ -1,6 +1,6 @@
 # Generated copy of .agents/skills/. Edit a skill there: an install rewrites this folder.
 d2d364070aa3a0dbe59be6671c64548bd14239fb05a6e97bb17f770931df0111  adr-template/SKILL.md
-77bde19da0da5b36a5b6d50a8e8e167c5bc68cd0ffbd5d969f5e4d552bfac46c  audit-agents/SKILL.md
+9c656a323010705533f7a48fa997ab781c987022260f842e9bade8debba761e5  audit-agents/SKILL.md
 7bebffe338a27a75957fbaa1c6335f49d31a330e97fc63883bb86908ad746985  audit-docs/SKILL.md
 494a8c82f188b744eb38c9d585e0c2ba15016479ea5ac27d5af8f9bca7f0338e  change-grading/SKILL.md
 62fd310990dcacd7eff134b68720da6c6440c23b0b77a3d7594cb4bff8d7dab6  code-quality-gate/SKILL.md
@@ -31,7 +31,7 @@ a6628a34a4b1c9a31a26aee73ac7ec5659d80f5a6241b1b92541d2aaac348930  goland-doctor/
 4ecce9062b54a116b8154bc42a4fbb974c590eb284375dc20cee2330fc3eeb36  handoff-append/scratch-contract.md
 9e01b4bec37565b2fc27d0d3f85c4c53cccfd837005c700fc238038d7d00b45f  handoff-board/SKILL.md
 3490fd0a8b71da520abf736057543213d1ba59a62914a2a00640cae8e7f7e6c4  handoff-routing/SKILL.md
-6d582c157d0f1872afdb20ffa2df6a59f97dc75d41ae2c2448e9578f33e67b50  handoff-routing/agentic-harness.md
+49b398954494e51addbbb59842ba257c6190d65d92598408af536d9e1fd79039  handoff-routing/agentic-harness.md
 a660d000217a9fef17e5ce5fb82151ef321865fb39a1fd95a27ce7e5df1f5df1  handoff-routing/route-rules.md
 9f1ed50de7b92ec4cb56e12be172e2c2d523c2de300409f58d94091b95300f52  handoff-routing/route-spec.md
 305419264ddfa5b83baf2762c07725195d29147f5aef7b27220239003fbe57c4  intake/SKILL.md

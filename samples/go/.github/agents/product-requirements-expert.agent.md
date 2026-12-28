@@ -3,9 +3,9 @@ name: Product Requirements Expert
 description: Author, refine, and validate product requirements in the PRD. Dispatched on a recorded intake-decision, in consultation mode on a requirement gap, for the next slice of a split, or to revise a REQ.
 tools:
   - read
-  - editFiles
+  - edit
   - search
-  - runTerminalCommand
+  - execute
 model: ['Claude Opus 5.6 (copilot)', 'Claude Opus 5.5 (copilot)']
 toolCallBudget: 27
 ---

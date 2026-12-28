@@ -4,7 +4,7 @@ description: Review test quality, coverage, and adherence to the testing pyramid
 tools:
   - read
   - search
-  - runTerminalCommand
+  - execute
   - idea/get_file_problems
   - idea/get_symbol_info
   - idea/search_symbol

@@ -3,9 +3,9 @@ name: Feature Implementer
 description: Implement features following Test-Driven Development (TDD) and Domain-Driven Design (DDD) practices. Reads current feature scope, derives its tests from the acceptance criteria, writes tests first, then implements code to pass those tests.
 tools:
   - read
-  - editFiles
+  - edit
   - search
-  - runTerminalCommand
+  - execute
   - idea/get_file_problems
   - idea/get_symbol_info
   - idea/search_symbol

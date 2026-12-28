@@ -4,8 +4,8 @@ description: Review code for readability and maintainability following Java/Spri
 tools:
   - read
   - search
-  - runTerminalCommand
-  - fetch
+  - execute
+  - web
   - idea/get_file_problems
   - idea/get_symbol_info
   - idea/search_symbol

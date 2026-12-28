@@ -4,7 +4,7 @@ description: Review test quality, coverage, and adherence to the testing pyramid
 tools:
   - read
   - search
-  - runTerminalCommand
+  - execute
 model: ['Claude Sonnet 5.6 (copilot)', 'Claude Sonnet 5.5 (copilot)']
 toolCallBudget: 27
 ---

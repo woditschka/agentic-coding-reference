@@ -4,7 +4,7 @@ description: Review code for security vulnerabilities. Checks for OWASP top 10 i
 tools:
   - read
   - search
-  - runTerminalCommand
+  - execute
 model: ['Claude Opus 5.6 (copilot)', 'Claude Opus 5.5 (copilot)']
 toolCallBudget: 27
 ---

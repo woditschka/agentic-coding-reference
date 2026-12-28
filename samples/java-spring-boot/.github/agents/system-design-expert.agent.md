@@ -3,13 +3,13 @@ name: System Design Expert
 description: Principal-engineer view of the codebase. Triages every slice against durable memory and is consulted by the implementer on demand. Maintains docs/system-design.md and docs/adr/, crystallizing only the load-bearing parts of the cross-feature mental model.
 tools:
   - read
-  - editFiles
+  - edit
   - search
   - idea/get_project_dependencies
   - idea/get_project_modules
   - idea/get_symbol_info
   - idea/search_symbol
-  - runTerminalCommand
+  - execute
 model: ['Claude Opus 5.6 (copilot)', 'Claude Opus 5.5 (copilot)']
 toolCallBudget: 27
 ---

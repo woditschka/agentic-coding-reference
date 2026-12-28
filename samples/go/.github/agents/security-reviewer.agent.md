@@ -4,7 +4,7 @@ description: Review code for security vulnerabilities. Checks for OWASP top 10 i
 tools:
   - read
   - search
-  - runTerminalCommand
+  - execute
   - goland/get_file_problems
   - goland/get_symbol_info
   - goland/search_symbol

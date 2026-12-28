@@ -4,7 +4,7 @@ description: Review code for security vulnerabilities. Checks for path traversal
 tools:
   - read
   - search
-  - runTerminalCommand
+  - execute
   - idea/get_file_problems
   - idea/get_symbol_info
   - idea/search_symbol

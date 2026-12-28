@@ -4,7 +4,7 @@ description: Review documentation for coherence, structural correctness, and wri
 tools:
   - read
   - search
-  - runTerminalCommand
+  - execute
 model: ['Claude Sonnet 5.6 (copilot)', 'Claude Sonnet 5.5 (copilot)']
 toolCallBudget: 27
 ---

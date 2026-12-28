@@ -3,9 +3,9 @@ name: Feature Implementer Routine
 description: Checklist-tier variant of feature-implementer with identical doctrine. Selected only when the router's ledger-derived tier names routine work; never dispatch it directly.
 tools:
   - read
-  - editFiles
+  - edit
   - search
-  - runTerminalCommand
+  - execute
 model: ['Claude Sonnet 5.6 (copilot)', 'Claude Sonnet 5.5 (copilot)']
 toolCallBudget: 40
 ---

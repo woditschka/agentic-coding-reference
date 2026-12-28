@@ -3,9 +3,9 @@ name: Feature Implementer
 description: Implement features following Test-Driven Development (TDD) and Domain-Driven Design (DDD) practices. Reads current feature scope, derives its tests from the acceptance criteria, writes tests first, then implements code to pass those tests.
 tools:
   - read
-  - editFiles
+  - edit
   - search
-  - runTerminalCommand
+  - execute
 model: ['Claude Opus 5.6 (copilot)', 'Claude Opus 5.5 (copilot)']
 toolCallBudget: 40
 ---

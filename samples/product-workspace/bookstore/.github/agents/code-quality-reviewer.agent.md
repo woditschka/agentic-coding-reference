@@ -4,8 +4,8 @@ description: Review code for readability and maintainability following the proje
 tools:
   - read
   - search
-  - runTerminalCommand
-  - fetch
+  - execute
+  - web
 model: ['Claude Sonnet 5.6 (copilot)', 'Claude Sonnet 5.5 (copilot)']
 toolCallBudget: 27
 ---

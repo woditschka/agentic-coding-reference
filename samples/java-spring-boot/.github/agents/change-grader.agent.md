@@ -4,7 +4,7 @@ description: Grade a passing change for how much human attention it deserves bef
 tools:
   - read
   - search
-  - runTerminalCommand
+  - execute
 model: ['Claude Opus 5.6 (copilot)', 'Claude Opus 5.5 (copilot)']
 toolCallBudget: 20
 ---

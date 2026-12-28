@@ -6,7 +6,7 @@ description: >-
 tools:
   - read
   - search
-  - runTerminalCommand
+  - execute
 model: ['Claude Sonnet 5.6 (copilot)', 'Claude Sonnet 5.5 (copilot)']
 toolCallBudget: 14
 ---
