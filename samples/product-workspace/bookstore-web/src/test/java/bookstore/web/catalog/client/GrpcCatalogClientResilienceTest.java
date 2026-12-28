@@ -28,8 +28,8 @@ import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.resilience.annotation.EnableResilientMethods;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-@SpringBootTest(classes = GrpcCatalogClientResilienceTests.Config.class)
-class GrpcCatalogClientResilienceTests {
+@SpringBootTest(classes = GrpcCatalogClientResilienceTest.Config.class)
+class GrpcCatalogClientResilienceTest {
 
   @Configuration(proxyBeanMethods = false)
   @EnableResilientMethods(proxyTargetClass = true)

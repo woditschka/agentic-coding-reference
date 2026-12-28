@@ -1,12 +1,12 @@
-package com.example.reference;
+package bookstore.web;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 
-class ModularityTests {
+class ModularityTest {
 
   @Test
   void verifyModularity() {
-    ApplicationModules.of(ReferenceApplication.class).verify();
+    ApplicationModules.of(WebApplication.class).verify();
   }
 }

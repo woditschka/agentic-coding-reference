@@ -22,7 +22,7 @@ bookstore.backend
         └── CatalogEndpoint       @GrpcService providing the contract; toResponse() maps outward
 ```
 
-`ModularityTests` fails the build on a boundary breach.
+`ModularityTest` fails the build on a boundary breach.
 
 ## Contracts Implemented
 

@@ -15,7 +15,7 @@ import org.springframework.grpc.client.ImportGrpcClients;
 @SpringBootTest
 @AutoConfigureTestGrpcTransport
 @ImportGrpcClients(types = CatalogGrpc.CatalogBlockingStub.class)
-class CatalogEndpointTests {
+class CatalogEndpointTest {
 
   @Autowired private CatalogGrpc.CatalogBlockingStub catalog;
 

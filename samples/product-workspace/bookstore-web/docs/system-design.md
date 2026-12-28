@@ -25,11 +25,11 @@ bookstore.web
     └── BookController            GET / renders books.html; catches CatalogUnavailable
 ```
 
-`ModularityTests` fails the build on a boundary breach; the resilience proxies are class proxies ([ADR](adr/2026-09-19-class-proxies-for-resilience.md)).
+`ModularityTest` fails the build on a boundary breach; the resilience proxies are class proxies ([ADR](adr/2026-09-19-class-proxies-for-resilience.md)).
 
 ## Contracts Implemented
 
-Consumes `bookstore.v1.Catalog.ListBooks` from the [product design § Contracts](../../bookstore/docs/system-design.md#contracts) through `GrpcCatalogClient`. The consumer-driven contract test is `GrpcCatalogClientTests`, which pins the mapping from the published stubs into `Book`. Implements REQ-BOOK-001 and REQ-BOOK-002.
+Consumes `bookstore.v1.Catalog.ListBooks` from the [product design § Contracts](../../bookstore/docs/system-design.md#contracts) through `GrpcCatalogClient`. The consumer-driven contract test is `GrpcCatalogClientTest`, which pins the mapping from the published stubs into `Book`. Implements REQ-BOOK-001 and REQ-BOOK-002.
 
 ## Principles
 

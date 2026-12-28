@@ -6,7 +6,7 @@ import bookstore.api.ListBooksResponse;
 import bookstore.web.catalog.Book;
 import org.junit.jupiter.api.Test;
 
-class GrpcCatalogClientTests {
+class GrpcCatalogClientTest {
 
   @Test
   void theMapperShouldKeepEveryBookInOrderAndDropOneWithoutATitle() {
