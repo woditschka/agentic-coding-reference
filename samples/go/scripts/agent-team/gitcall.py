@@ -126,9 +126,34 @@ _CHANGE_SET_CONFIG = ("-c", "core.quotepath=false", "-c", "core.renames=true")
 # converter the user's configuration names. It spells each path from the
 # folder it runs in and leaves out a change outside that folder: a project
 # below its repository's top folder reads like one at the top.
-_DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--relative")
+# A moved submodule is a change, whatever the configuration says to ignore.
+_DIFF = (
+    "diff",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--relative",
+    "--ignore-submodules=none",
+)
+# The index entries of the tracked files an ignore rule matches, under the
+# working directory, in the form `update-index --index-info` reads.
+_TRACKED_BUT_IGNORED = (
+    "ls-files",
+    "-z",
+    "--stage",
+    "--full-name",
+    "--cached",
+    "--ignored",
+    "--exclude-standard",
+)
 # A rename is listed under both names: paired, it would hide the name that went.
-_PATHS_AGAINST_HEAD = ("diff", "--relative", "--no-renames", "--name-only", "-z")
+_PATHS_AGAINST_HEAD = (
+    "diff",
+    "--relative",
+    "--no-renames",
+    "--ignore-submodules=none",
+    "--name-only",
+    "-z",
+)
 # merge-base --is-ancestor answers 1 for "not an ancestor"; any other
 # non-zero exit is git's own failure.
 _NOT_AN_ANCESTOR = 1
@@ -1049,6 +1074,24 @@ def tree_of_working_copy(index: Path, root: Root = None) -> str:
     when git fails.
     """
     scratch = {"GIT_INDEX_FILE": str(index)}
+    # An empty index takes every file for untracked, so `add` would leave out
+    # the tracked files an ignore rule matches. A commit records them: their
+    # entries go in first, and `add` then reads each as it reads a tracked file.
+    hidden = _run(*_TRACKED_BUT_IGNORED, root=root, errors="surrogateescape")
+    if hidden.returncode != 0:
+        raise GitError(" ".join(_TRACKED_BUT_IGNORED), hidden.stderr)
+    if hidden.stdout:
+        seeded = _run(
+            "update-index",
+            "-z",
+            "--index-info",
+            root=root,
+            stdin=hidden.stdout,
+            errors="surrogateescape",
+            extra_env=scratch,
+        )
+        if seeded.returncode != 0:
+            raise GitError("update-index --index-info", seeded.stderr)
     _checked("add", "-A", root=root, extra_env=scratch)
     return _checked("write-tree", root=root, extra_env=scratch).strip()
 

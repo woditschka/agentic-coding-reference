@@ -79,6 +79,48 @@ def _git_version() -> tuple[int, int]:
     return int(major), int(minor)
 
 
+A_SUBMODULE = "inner"
+
+
+def commit_empty(repository: Path, subject: str) -> None:
+    """Make an empty commit in a repository outside the fixture."""
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repository),
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            subject,
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def add_a_submodule(test: unittest.TestCase, repo: Repo) -> Path:
+    """Stage a submodule with one commit in the repository and return its checkout."""
+    origin = a_folder(test)
+    subprocess.run(["git", "-C", str(origin), "init", "-q", "-b", "main"], check=True)
+    commit_empty(origin, "inner")
+    repo.git(
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        "-q",
+        str(origin),
+        A_SUBMODULE,
+    )
+    return repo.path / A_SUBMODULE
+
+
 class GitEnvironment(unittest.TestCase):
     def test_the_variables_that_redirect_a_diff_are_dropped(self):
         environment = git_environment(
@@ -505,6 +547,31 @@ class Operations(unittest.TestCase):
 
         self.assertIn("new.txt", self.repo.git("ls-tree", "--name-only", tree))
         self.assertEqual(self.repo.git("status", "--porcelain"), "?? new.txt")
+
+    def test_tree_of_working_copy_holds_the_tracked_files_an_ignore_rule_matches(self):
+        self.repo.write("kept.bin", "old\n")
+        self.repo.write("gone.bin", "old\n")
+        self.repo.commit("two files")
+        self.repo.write(".gitignore", "*.bin\n")
+        self.repo.commit("ignore them")
+        self.repo.write("kept.bin", "edited\n")
+        (self.repo.path / "gone.bin").unlink()
+        self.repo.write("gone.bin/now-a-folder.txt", "x\n")
+
+        tree = gitcall.tree_of_working_copy(a_folder(self) / "index")
+
+        self.assertEqual(self.repo.git("show", f"{tree}:kept.bin"), "edited")
+        self.assertEqual(self.repo.git("ls-tree", "--name-only", tree, "gone.bin"), "")
+
+    def test_a_moved_submodule_is_a_change_under_a_setting_that_ignores_them(self):
+        inner = add_a_submodule(self, self.repo)
+        self.repo.commit("add a submodule")
+        self.repo.git("config", "diff.ignoreSubmodules", "all")
+        commit_empty(inner, "moved")
+
+        tree = gitcall.tree_of_working_copy(a_folder(self) / "index")
+
+        self.assertEqual(gitcall.changed_paths("HEAD", tree), [A_SUBMODULE])
 
     def test_a_git_dir_variable_never_redirects_the_root(self):
         other = a_folder(self)
@@ -942,33 +1009,7 @@ class RewindUnpublishedCommits(unittest.TestCase):
         self.assertEqual(self.repo.read("sub"), "a file\n")
 
     def test_an_untracked_file_inside_a_submodule_is_no_tracked_change(self):
-        inner = a_folder(self)
-        for args in (
-            ("init", "-q", "-b", "main"),
-            (
-                "-c",
-                "user.email=t@example.invalid",
-                "-c",
-                "user.name=t",
-                "commit",
-                "-q",
-                "--allow-empty",
-                "-m",
-                "inner",
-            ),
-        ):
-            subprocess.run(
-                ["git", "-C", str(inner), *args], check=True, capture_output=True
-            )
-        self.repo.git(
-            "-c",
-            "protocol.file.allow=always",
-            "submodule",
-            "add",
-            "-q",
-            str(inner),
-            "inner",
-        )
+        add_a_submodule(self, self.repo)
         self.head = self.repo.commit("add a submodule")
         self.repo.write("inner/build.out", "junk\n")
 

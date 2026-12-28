@@ -6,7 +6,10 @@
 [starts-a-process]
 # The limit rose from 592 with the reads of a staged text and of another case
 # spelling of a path: only git answers them, and each connection has one test.
-"samples/generic/scripts/agent-team test discovery" = 606
+# It rose from 606 with the snapshot's reads of a tracked file an ignore rule
+# matches and of a moved submodule, and the doctor's rows on a linked skills
+# folder: only git and the file system answer them.
+"samples/generic/scripts/agent-team test discovery" = 620
 # The mutation check's tests are among them: its answer is what git and the suites it starts say.
 "harness/tests" = 588
 "evals/tests" = 90
