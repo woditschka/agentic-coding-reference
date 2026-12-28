@@ -104,7 +104,7 @@ List a former engine path in the project's own files with `git grep -nE 'scripts
 
 ## Step 10 in the plugin
 
-A `hook-registration` failure names a leftover hook entry in `.claude/settings.json`. Remove it as step 8 describes; running the installer again changes nothing about it.
+A `hook-registration` failure names a leftover hook entry in `.claude/settings.json`. Remove it as step 8 describes; running the installer again changes nothing about it. A hook the project wrote itself stays: list its path in `[harness] extensions` of `scripts/layout.toml`.
 
 The `audit-docs` skill runs the doctor without the plugin's release date, so its `version-skew` row reads skipped. The row of this step's own doctor run is the one that counts.
 

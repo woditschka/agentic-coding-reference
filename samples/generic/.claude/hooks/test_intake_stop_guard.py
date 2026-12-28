@@ -54,6 +54,9 @@ A_DISPATCH = {
 }
 
 
+A_PROJECT_DIR = "/a/project"
+
+
 class _Proc:
     def __init__(self, returncode=0, stdout=""):
         self.returncode = returncode
@@ -381,18 +384,15 @@ class RouterStart(unittest.TestCase):
     def test_the_engine_starts_isolated_and_writes_no_bytecode(self):
         # -I keeps the PYTHON* variables and the user's site folder out of the
         # engine; the engine puts its own folder on the import path itself.
-        started = []
+        script = Path("scripts/agent-team/handoff.py")
 
-        def runner(argv, **_kwargs):
-            started.append(argv)
-            return _Proc(0, json.dumps(A_DISPATCH))
+        with mock.patch.object(subprocess, "run") as run:
+            hook.run_router(script, A_PROJECT_DIR)
 
-        with _Project() as proj:
-            proj.stop(runner)
-            script = proj.root / "scripts" / "agent-team" / "handoff.py"
-            self.assertEqual(
-                started, [[sys.executable, "-I", "-B", str(script), "route"]]
-            )
+        self.assertEqual(
+            run.call_args.args, ([sys.executable, "-I", "-B", str(script), "route"],)
+        )
+        self.assertEqual(run.call_args.kwargs["cwd"], A_PROJECT_DIR)
 
 
 class RouterOutput(unittest.TestCase):
@@ -476,11 +476,11 @@ class SilentAgentReplay(unittest.TestCase):
         ceiling = 10
         nudged_positions = []
         for _ in range(ceiling):
-            code, _, _ = self.proj.stop(subprocess.run)
+            code, _, _ = self.proj.stop(hook.run_router)
             if code != BLOCK:
                 break
             nudged_positions.append(len(self.proj.ledger.read_text().splitlines()))
-            self.assertEqual(self.proj.stop(subprocess.run), ALLOW)
+            self.assertEqual(self.proj.stop(hook.run_router), ALLOW)
             self.route("--record")
         else:
             self.fail(f"the guard still blocked after {ceiling} turns")

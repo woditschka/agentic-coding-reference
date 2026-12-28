@@ -90,7 +90,7 @@ PROJECT_TOOL_FOLDERS = frozenset((".claude", ".vibe"))
 PLUGIN_HOOK_FOLDER = "hooks"
 COMPARISON_MODULE = "engine_copies"
 
-Runner = Callable[..., "subprocess.CompletedProcess[str]"]
+Runner = Callable[[Path, str], "subprocess.CompletedProcess[str]"]
 Clock = Callable[[], datetime]
 Verdict = tuple[int, str, str]
 
@@ -100,10 +100,24 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def run_router(script: Path, project_dir: str) -> subprocess.CompletedProcess[str]:
+    """Run the engine's route command in the project and return the finished process."""
+    return subprocess.run(
+        # Isolated: no PYTHON* variable and no user site folder reaches
+        # the engine, which puts its own folder on the import path.
+        [sys.executable, "-I", "-B", str(script), "route"],
+        capture_output=True,
+        text=True,
+        timeout=ROUTE_TIMEOUT_SECONDS,
+        cwd=project_dir,
+        check=False,
+    )
+
+
 class Outside(NamedTuple):
     """What the guard reaches outside its process: the router run and the clock."""
 
-    runner: Runner = subprocess.run
+    runner: Runner = run_router
     clock: Clock = utc_now
 
 
@@ -135,7 +149,8 @@ def engines_match(project: Path, plugin: Path | None = PLUGIN_ROOT) -> bool:
 
 def _comparison(plugin: Path) -> ModuleType:
     """Import the plugin's comparison module from its hooks folder, ahead of every other place on the import path."""
-    folder = plugin / PLUGIN_HOOK_FOLDER
+    # The import system spells a module's file from an absolute path entry.
+    folder = (plugin / PLUGIN_HOOK_FOLDER).resolve()
     # A module of the same name imported earlier, or found further down the
     # path, is not the plugin's: the one imported must come from its folder.
     sys.modules.pop(COMPARISON_MODULE, None)
@@ -150,7 +165,7 @@ def _comparison(plugin: Path) -> ModuleType:
 
 
 def route_decision(
-    project_dir: str, runner: Runner = subprocess.run
+    project_dir: str, runner: Runner = run_router
 ) -> dict[str, object] | None:
     """Return the parsed route decision, or None on any malfunction."""
     project = Path(project_dir)
@@ -158,15 +173,7 @@ def route_decision(
     if not ((project / LEDGER).is_file() and script.is_file()):
         return None
     try:
-        proc = runner(
-            # Isolated: no PYTHON* variable and no user site folder reaches
-            # the engine, which puts its own folder on the import path.
-            [sys.executable, "-I", "-B", str(script), "route"],
-            capture_output=True,
-            text=True,
-            timeout=ROUTE_TIMEOUT_SECONDS,
-            cwd=project_dir,
-        )
+        proc = runner(script, project_dir)
     except (OSError, subprocess.SubprocessError):
         return None
     if proc.returncode != 0:
@@ -364,7 +371,7 @@ def _codex_stop(
 def decide(
     payload_text: str,
     project_dir: str,
-    runner: Runner = subprocess.run,
+    runner: Runner = run_router,
     clock: Clock = utc_now,
 ) -> Verdict:
     """Return the exit code, stdout and stderr for one hook payload of any of the three tools."""

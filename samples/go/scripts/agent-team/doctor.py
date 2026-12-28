@@ -90,6 +90,7 @@ WARN: Final[Status] = "WARN"
 DEFAULT_MANIFEST = Path(__file__).resolve().parent / "doctor-expectations.toml"
 _ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _BULLET_RE = re.compile(r"^\s*[-*+]\s")
+_NON_GOAL_ROW_RE = re.compile(r"^ {0,3}\|\s*NG-[0-9]+\s*\|")
 # A gate command splits into words at whitespace and the shell's separators.
 _COMMAND_WORD_BREAK = re.compile(r"[\s;&|()]+")
 # The directory whose scripts Claude Code's settings register. Claude Code
@@ -105,7 +106,7 @@ _AT_PROJECT_ROOT = (
     r'|(?<=\$\{CLAUDE_PROJECT_DIR\}\\"/)|(?<=\$CLAUDE_PROJECT_DIR\\"/)'
     r"|(?<![\w~/.}$\\-])(?:\./)?)"
 )
-_HOOK_MATCHER_RE = re.compile(_AT_PROJECT_ROOT + r"(\.claude/hooks/[\w.-]+)")
+_HOOK_MATCHER_RE = re.compile(_AT_PROJECT_ROOT + r"(\.claude/hooks/[\w./-]+)")
 # Any REQ-shaped token, so a near-miss id fails here rather than at the first
 # ledger append the record schemas reject.
 _REQ_TOKEN_RE = re.compile(r"\bREQ-[A-Z]+-[0-9]+\b")
@@ -577,12 +578,34 @@ def read_project(manifest: Manifest, root: Path) -> Project:
     )
 
 
+class NotUtf8Error(Exception):
+    """A project file a check reads as text is not UTF-8."""
+
+    def __init__(self, path: Path) -> None:
+        """Record the file."""
+        self.path = path
+        super().__init__(f"{path} is not UTF-8 text")
+
+
+def _text(path: Path) -> str:
+    """Return the file's text; raise NotUtf8Error naming it when it is not UTF-8."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise NotUtf8Error(path) from exc
+
+
+def _names_document(name: str, text: str) -> bool:
+    """Return whether the text names the document, apart from a longer file name that ends in it."""
+    return re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-]|\.\w)", text) is not None
+
+
 def _read_layout(path: Path) -> tuple[Table, LayoutFault | None]:
     if not path.is_file():
         return {}, LayoutFault("missing", "")
     try:
         return tomllib.loads(path.read_text(encoding="utf-8")), None
-    except tomllib.TOMLDecodeError as exc:
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         return {}, LayoutFault("unparseable", str(exc))
 
 
@@ -748,7 +771,7 @@ def check_file_entry(spec: FileSpec, root: Path) -> list[Result]:
     path = root / rel
     if not path.is_file():
         return [failed(rel, _absent_roster_entry("this file", spec))]
-    sections = parse_sections(path.read_text(encoding="utf-8"))
+    sections = parse_sections(_text(path))
     results = [passed(rel, "exists")]
     results.extend(
         _section_result(rel, sections, name) for name in spec.required_sections
@@ -829,8 +852,8 @@ def check_cross_doc(manifest: Manifest, root: Path) -> list[Result]:
     if not source.is_file() or not target.is_file():
         return [skipped("cross-doc", "source or target missing (reported above)")]
     pattern = manifest.req_id_pattern
-    source_text = source.read_text(encoding="utf-8")
-    target_text = target.read_text(encoding="utf-8")
+    source_text = _text(source)
+    target_text = _text(target)
     cited = set(pattern.findall(source_text))
     defined = set(pattern.findall(target_text))
     results: list[Result] = []
@@ -883,7 +906,7 @@ def check_handbook_refs(manifest: Manifest, root: Path) -> list[Result]:
         for file in _roster_files(manifest, root)
         if (
             hits := sorted(
-                {name for name in names if name in file.read_text(encoding="utf-8")}
+                {name for name in names if _names_document(name, _text(file))}
             )
         )
     ]
@@ -1017,6 +1040,7 @@ def _runtime_on_disk(root: Path, extensions: Sequence[str]) -> list[str]:
         for base in MARKETPLACE_PLUGIN_PATHS
         for rel in _files_under(root, base)
         if not _under_extension(rel, extensions)
+        and not _ignored_by_design(rel, suites_ignored=False)
     ]
 
 
@@ -1398,7 +1422,7 @@ def check_reviewer_fresh_eyes(manifest: Manifest, root: Path) -> list[Result]:
 
 def _fresh_eyes_result(root: Path, body: Path) -> Result:
     rel = body.relative_to(root).as_posix()
-    text = body.read_text(encoding="utf-8")
+    text = _text(body)
     hits = [token for token in _FORBIDDEN_REVIEWER_REFS if token in text]
     if hits:
         return failed(
@@ -1410,9 +1434,17 @@ def _fresh_eyes_result(root: Path, body: Path) -> Result:
     return passed("reviewer-fresh-eyes", f"{rel!r} reads no working memory")
 
 
-def check_hook_registration(root: Path, channel: str | None) -> list[Result]:
+def check_hook_registration(project: Project) -> list[Result]:
     """Check that hook scripts and settings matchers agree in both directions."""
+    root, channel = project.root, project.channel
     scripts = _hook_scripts(root)
+    # On the marketplace channel the plugin supplies the harness's hooks, so a
+    # script is the project's own only where the layout declares it.
+    declared = [path.rstrip("/") for path in project.extensions]
+
+    def is_own(rel: str) -> bool:
+        return channel != "marketplace" or _under_extension(rel, declared)
+
     registrations = _settings_text(root)
     if scripts and not registrations:
         return [
@@ -1421,19 +1453,26 @@ def check_hook_registration(root: Path, channel: str | None) -> list[Result]:
                 f"{len(scripts)} hook script(s) are in .claude/hooks/ and "
                 "no .claude/settings.json registers them, so none runs. "
                 + (
-                    "Remove them: on the marketplace channel the plugin "
-                    "supplies the hooks."
+                    "Remove a hook of the harness: on the marketplace channel "
+                    "the plugin supplies it. Register the project's own in "
+                    ".claude/settings.json."
                     if channel == "marketplace"
                     else f"{RUN_MATERIALIZE}, which registers the harness's own hooks."
                 ),
             )
         ]
-    results = [_registration_result(rel, registrations, channel) for rel in scripts]
-    if channel == "marketplace":
-        # A registered script is a leftover here, and its matcher row fails:
-        # a pass row beside that failure would contradict it.
-        results = [row for row in results if row.status != PASS]
-    results.extend(_matcher_results(registrations, scripts, channel))
+    rows = [(rel, _registration_result(rel, registrations, channel)) for rel in scripts]
+    # A registered script that is not the project's own draws a failing
+    # matcher row below: a pass row beside it would contradict it.
+    results = [row for rel, row in rows if is_own(rel) or row.status != PASS]
+    registered = sorted(set(_HOOK_MATCHER_RE.findall(registrations)))
+    results.extend(
+        _matcher_failure(name, plugin_supplies=not is_own(name))
+        for name in registered
+        # The file system answers, not the script list: a hook may be any
+        # file, in a folder below, and a registration may name its data.
+        if not (is_own(name) and (root / name).is_file())
+    )
     if results:
         return results
     return [skipped("hook-registration", "no hook scripts in .claude/hooks/")]
@@ -1461,7 +1500,7 @@ def _settings_text(root: Path) -> str:
         if not path.is_file():
             continue
         try:
-            text += path.read_text(encoding="utf-8") + "\n"
+            text += _text(path) + "\n"
         except OSError:
             continue
     return text
@@ -1487,33 +1526,24 @@ def _registration_result(rel: str, registrations: str, channel: str | None) -> R
     )
 
 
-def _matcher_results(
-    registrations: str, scripts: Sequence[str], channel: str | None
-) -> list[Result]:
-    results: list[Result] = []
-    for name in sorted(set(_HOOK_MATCHER_RE.findall(registrations))):
-        if channel == "marketplace":
-            results.append(
-                failed(
-                    "hook-registration",
-                    f"the project's settings register {name}, and on the "
-                    "marketplace channel the plugin supplies the hooks, so "
-                    "the entry is left from another channel. Remove the "
-                    "entry from the settings file.",
-                )
-            )
-        elif name not in scripts:
-            results.append(
-                failed(
-                    "hook-registration",
-                    f"the project's settings register {name}, and that "
-                    "script does not exist, so every matching tool call "
-                    "starts a command that fails. For a script of the "
-                    f"harness, {_lower_first(RUN_MATERIALIZE)}, which "
-                    "restores it. For any other, remove the entry.",
-                )
-            )
-    return results
+def _matcher_failure(name: str, *, plugin_supplies: bool) -> Result:
+    if plugin_supplies:
+        return failed(
+            "hook-registration",
+            f"the project's settings register {name}, and on the "
+            "marketplace channel the plugin supplies the hooks, so "
+            "the entry is left from another channel. Remove the "
+            "entry from the settings file, or list a hook of the "
+            "project's own in [harness] extensions.",
+        )
+    return failed(
+        "hook-registration",
+        f"the project's settings register {name}, and that "
+        "script does not exist, so every matching tool call "
+        "starts a command that fails. For a script of the "
+        f"harness, {_lower_first(RUN_MATERIALIZE)}, which "
+        "restores it. For any other, remove the entry.",
+    )
 
 
 class Headings(NamedTuple):
@@ -2224,7 +2254,7 @@ def check_doc_budgets(manifest: Manifest, project: Project) -> list[Result]:
 
 def _budget_result(spec: FileSpec, budget: Budget, project: Project) -> Result:
     ceiling, source = _budget_ceiling(budget, project.layout)
-    words = count_words((project.root / spec.path).read_text(encoding="utf-8"))
+    words = count_words(_text(project.root / spec.path))
     if words <= ceiling:
         return passed("doc-budget", f"{spec.path} {words}/{ceiling} words ({source})")
     remedy = (
@@ -2254,7 +2284,7 @@ def check_field_tables(manifest: Manifest, root: Path) -> list[Result]:
     path = root / rel
     if not path.is_file():
         return [skipped("field-tables", f"{rel} missing (reported above)")]
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = _text(path).splitlines()
     hits = [
         index + 1
         for index, line in unfenced_lines(lines)
@@ -2283,7 +2313,10 @@ def check_req_acceptance(manifest: Manifest, root: Path) -> list[Result]:
         return [skipped("req-acceptance", f"{rel} missing (reported above)")]
     in_bullet: set[str] = set()
     anywhere: set[str] = set()
-    for _index, line in unfenced_lines(path.read_text(encoding="utf-8").splitlines()):
+    for _index, line in unfenced_lines(_text(path).splitlines()):
+        if _NON_GOAL_ROW_RE.match(line):
+            # A declined requirement has no contract to state.
+            continue
         ids = manifest.req_id_pattern.findall(line)
         anywhere.update(ids)
         if _BULLET_RE.match(line):
@@ -2359,10 +2392,28 @@ def check_skills_tree(manifest: Manifest, project: Project) -> list[Result]:
             failed(
                 "skills-tree",
                 f"{folder} is a symbolic link, and the harness keeps skills "
-                "in real files, so the skills were not checked. Remove the "
-                f"link, then {_lower_first(RUN_MATERIALIZE)}.",
+                "in real files, so the skills were not checked. Replace the "
+                "link with the folder it names, or remove it, then "
+                f"{_lower_first(RUN_MATERIALIZE)}.",
             )
             for folder in linked
+        ]
+    inner = sorted(
+        path.relative_to(root).as_posix()
+        for folder in SKILLS_FOLDERS
+        for path in (root / folder).rglob("*")
+        if path.is_symlink()
+    )
+    if inner:
+        return [
+            failed(
+                "skills-tree",
+                f"{', '.join(inner[:NAMED_PATHS])}: a symbolic link below a "
+                f"skills folder, {len(inner)} in all. The harness keeps "
+                "skills in real files, so the skills were not checked. Replace "
+                "each link with the file it names, or remove it, then "
+                f"{_lower_first(RUN_MATERIALIZE)}.",
+            )
         ]
     if not any((root / folder).is_dir() for folder in SKILLS_FOLDERS):
         return [
@@ -2937,7 +2988,8 @@ def _plugin_date(version_date_file: Path) -> str:
 
 def _stamp_date(root: Path) -> str:
     try:
-        stamps = _stamp_lines((root / "AGENTS.md").read_text(encoding="utf-8"))
+        # A byte-order mark may stand above the stamp.
+        stamps = _stamp_lines((root / "AGENTS.md").read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(
             "no readable AGENTS.md stamp to compare (harness-stamp reports it)"
@@ -2989,7 +3041,7 @@ def run(
     results.extend(check_channel_invariants(project))
     results.extend(check_reviewer_roster(manifest, project))
     results.extend(check_reviewer_fresh_eyes(manifest, root))
-    results.extend(check_hook_registration(root, project.channel))
+    results.extend(check_hook_registration(project))
     results.extend(check_marketplace_tools(project))
     results.extend(check_suites(project))
     results.extend(check_skills_tree(manifest, project))
@@ -3124,7 +3176,8 @@ def _shown(names: Sequence[str]) -> str:
 
 def _comparison(plugin: Path) -> ModuleType:
     """Import the plugin's comparison module from its hooks folder, ahead of every other place on the import path."""
-    folder = plugin / PLUGIN_HOOK_FOLDER
+    # The import system spells a module's file from an absolute path entry.
+    folder = (plugin / PLUGIN_HOOK_FOLDER).resolve()
     # A module of the same name imported earlier, or found further down the
     # path, is not the plugin's: the one imported must come from its folder.
     sys.modules.pop(COMPARISON_MODULE, None)
@@ -3203,6 +3256,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         results = run(root, args.manifest, args.plugin_version_date)
+    except NotUtf8Error as exc:
+        results = [
+            failed(
+                "encoding",
+                f"{exc.path} is not UTF-8 text, so the checks stopped at it "
+                "and no other row was made. Save the file as UTF-8, then run "
+                "the doctor again.",
+            )
+        ]
     except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError, re.error) as exc:
         sys.stderr.write(
             "doctor: the checks stopped on an error and printed no result "
