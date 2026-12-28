@@ -107,6 +107,7 @@ IMPLEMENTABLE_VERDICTS = frozenset({"covered", "minor", "new", "foundational"})
 CONFLICTING_VERDICT = "conflicting"
 REFACTOR_FIRST_VERDICT = "refactor-first"
 REFACTOR_RESUME = "refactor-resume"
+FEATURE_COMPLETE = "feature-complete"
 
 _RecordT = TypeVar("_RecordT", bound=HandoffRecord)
 
@@ -287,7 +288,40 @@ def route_decision(request: RouteInput, gate: GateChecker | None = None) -> Deci
     if isinstance(context, Decision):
         return context
     decision = route_slice(context)
-    return _original_decision(context, decision) or decision
+    decision = _original_decision(context, decision) or decision
+    return _naming_what_is_owed(context, decision)
+
+
+def _naming_what_is_owed(ctx: RouteContext, decision: Decision) -> Decision:
+    """Name on a completed feature what the ledger still owes the other requirements and the owner."""
+    # A reset of the ledger reads the answer: complete with nothing named is
+    # a ledger no slice and no question still needs. A slice run without its
+    # owner leaves open points in its records' notes, so its intake is named.
+    if decision.rule != FEATURE_COMPLETE:
+        return decision
+    others = dict.fromkeys(
+        entry.req_id
+        for entry in ctx.log
+        if isinstance(entry.req_id, str) and entry.req_id not in ("", ctx.req_id)
+    )
+    owed = {
+        "unfinished_requirements": [
+            req_id
+            for req_id in others
+            if route_slice(_requirement_context(ctx, req_id)).rule != FEATURE_COMPLETE
+        ],
+        "unanswered_human_requests": [
+            entry.no for entry in pending_human_requests(ctx.log, superseding=False)
+        ],
+        "owner_absent_intakes": [
+            entry.no
+            for entry in ctx.log
+            if isinstance(entry.record, IntakeDecision)
+            and entry.record.owner_present is False
+        ],
+    }
+    named = {name: value for name, value in owed.items() if value}
+    return dataclasses.replace(decision, context={**decision.context, **named})
 
 
 def _original_decision(ctx: RouteContext, decision: Decision) -> Decision | None:

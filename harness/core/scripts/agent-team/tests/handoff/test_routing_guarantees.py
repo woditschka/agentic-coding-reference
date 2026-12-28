@@ -26,6 +26,9 @@ from tests.handoff.test_routing import (
 )
 from tests.support import A_SLICE, a_slice_record, route
 
+UNFINISHED = "unfinished_requirements"
+UNANSWERED = "unanswered_human_requests"
+OWNER_ABSENT = "owner_absent_intakes"
 A_CHANGED_NON_GOAL = "NG-5"
 SOME_ERRORS = ["acceptance_criteria: fewer than minItems 1"]
 SPLIT_PAIRS = 1000
@@ -184,6 +187,57 @@ class RequirementGateAfterTheDesign(unittest.TestCase):
         ledger = [an_intake(), a_prd(), a_prd(), a_design(), *a_reviewed_build()]
 
         self.assertEqual(route(*ledger, gate=LineGate(2)).rule, "grade")
+
+
+def a_finished_slice(**fields):
+    records = [an_intake(), a_prd(), a_design(), *a_reviewed_build(), a_verdict()]
+    return [{**record, **fields} for record in records]
+
+
+class WhatACompletedFeaturesLedgerStillOwes(unittest.TestCase):
+    """A completed feature names the other requirements in flight and the questions the human has not answered."""
+
+    def test_a_ledger_of_one_finished_requirement_names_none(self):
+        decision = route(*a_finished_slice())
+
+        self.assertEqual(decision.rule, "feature-complete")
+        self.assertNotIn(UNFINISHED, decision.context)
+        self.assertNotIn(UNANSWERED, decision.context)
+        self.assertNotIn(OWNER_ABSENT, decision.context)
+
+    def test_a_requirement_still_in_flight_is_named(self):
+        ledger = [a_prd(req_id=OTHER_REQ_ID), *a_finished_slice()]
+
+        decision = route(*ledger)
+
+        self.assertEqual(decision.rule, "feature-complete")
+        self.assertEqual(decision.context[UNFINISHED], [OTHER_REQ_ID])
+
+    def test_another_finished_requirement_is_not_named(self):
+        ledger = [*a_finished_slice(req_id=OTHER_REQ_ID), *a_finished_slice()]
+
+        self.assertNotIn(UNFINISHED, route(*ledger).context)
+
+    def test_a_question_the_absent_owner_never_answered_is_named(self):
+        asked = a_request(author=IMPLEMENTER, target=HUMAN)
+        asked_on = a_request(author=IMPLEMENTER, target=DESIGNER)
+        intake = an_intake(owner_present=False)
+        ledger = [intake, asked, asked_on, *a_finished_slice()[1:]]
+        its_line = 2
+
+        decision = route(*ledger)
+
+        self.assertEqual(decision.rule, "feature-complete")
+        self.assertEqual(decision.context[UNANSWERED], [its_line])
+
+    def test_a_slice_run_without_its_owner_names_its_intake(self):
+        ledger = [an_intake(owner_present=False), *a_finished_slice()[1:]]
+        the_intake = 1
+
+        decision = route(*ledger)
+
+        self.assertEqual(decision.rule, "feature-complete")
+        self.assertEqual(decision.context[OWNER_ABSENT], [the_intake])
 
 
 class ReintakeDuringReview(unittest.TestCase):

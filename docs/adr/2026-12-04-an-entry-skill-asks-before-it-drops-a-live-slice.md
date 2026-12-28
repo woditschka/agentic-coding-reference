@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 
+> Amendment 2026-12-28: a finished and committed feature no longer stops an entry skill. `feature-complete` clears the removal when three things hold. `route` names no other requirement in flight, no unanswered question to the human and no intake recorded without its owner. `handoff/routing.py` adds them as the context fields `unfinished_requirements`, `unanswered_human_requests` and `owner_absent_intakes`. `.scratch/escalations.md` is absent or empty. The working tree is clean. Every other answer stops and asks as recorded. A live slice still ends only on the owner's word, and the merge after `feature-complete` stays the owner's.
+
 ## Context
 
 Two skills clear `.scratch/` before new work starts: `new-feature` and `next`. Both guard the removal by asking the router first. `no-active-slice` clears it. For any other answer the text said the decision "surfaces to the user", and stopped there.
