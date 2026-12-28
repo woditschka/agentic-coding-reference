@@ -407,6 +407,40 @@ class BashRedirectSignatures(unittest.TestCase):
         self.assertIsNone(hook.decide(json.dumps({"tool_input": "not a dict"})))
 
 
+class ContinuedLines(unittest.TestCase):
+    def test_a_target_after_a_backslash_and_a_line_break_denies(self):
+        for writer in ("echo x >>", "echo x | tee -a"):
+            with self.subTest(writer=writer):
+                self.assertEqual(
+                    hook.decide(bash_payload(f"{writer} \\\n  {LOG}")),
+                    hook.DENY_DECISION,
+                )
+
+    def test_a_target_on_the_continued_line_of_a_heredoc_opener_denies(self):
+        command = f"cat <<'EOF' \\\n  >> {LOG}\nforged\nEOF"
+
+        self.assertEqual(hook.decide(bash_payload(command)), hook.DENY_DECISION)
+
+    def test_a_write_on_the_line_after_a_comment_that_ends_in_a_backslash_denies(self):
+        command = f"echo hi # don't \\\necho x >> {LOG} # don't"
+
+        self.assertEqual(hook.decide(bash_payload(command)), hook.DENY_DECISION)
+
+    def test_a_heredoc_opener_whose_comment_ends_in_a_backslash_ends_its_line(self):
+        # Joined to the opener, the delimiter below would be missed, and the
+        # write would pass as the body up to the later delimiter.
+        command = f"cat <<'EOF' # \\\nEOF\necho x > {LOG}\nEOF"
+
+        self.assertEqual(hook.decide(bash_payload(command)), hook.DENY_DECISION)
+
+    def test_a_quoted_heredoc_body_keeps_its_line_breaks(self):
+        # Joined, the body's last line would hide the delimiter, and the
+        # lines up to a later one would go unread.
+        command = f"cat <<'EOF'\nx\\\nEOF\necho y >> {LOG}\nEOF"
+
+        self.assertEqual(hook.decide(bash_payload(command)), hook.DENY_DECISION)
+
+
 class HeredocHandling(unittest.TestCase):
     def assert_denies(self, command):
         self.assertEqual(hook.decide(bash_payload(command)), hook.DENY_DECISION)
@@ -446,6 +480,14 @@ class HeredocHandling(unittest.TestCase):
         ):
             with self.subTest(first=first):
                 self.assert_denies(f"{first}\necho x >> {LOG}\nEOF")
+
+    def test_a_quoted_heredoc_in_a_command_substitution_of_a_string_is_a_body(self):
+        self.assert_defers(
+            f"git commit -m \"$(cat <<'EOF'\nfix: deny echo x >> {LOG}\nEOF\n)\""
+        )
+
+    def test_a_heredoc_marker_inside_a_string_that_spans_lines_opens_no_body(self):
+        self.assert_denies(f"echo \"note <<'EOF'\n\" > {LOG}\nEOF")
 
     def test_a_heredoc_marker_inside_a_comment_opens_no_body(self):
         for first in ("echo hi # <<'EOF'", "# <<'EOF'", "echo hi;# <<'EOF'"):

@@ -1,12 +1,14 @@
 """Read the ledger's timestamps: ISO-8601 text to seconds, elapsed time, and the clock face."""
 
 import datetime
+import re
 
 SECONDS_PER_MINUTE = 60
 SECONDS_PER_HOUR = 3600
 _DATE_LENGTH = 10
 _HHMM_MIN_LENGTH = 16
 _HHMM = slice(11, 16)
+_CLOCK_TIME = re.compile(r"[0-9]{2}:[0-9]{2}")
 
 
 def seconds_of(value: object) -> float | None:
@@ -34,6 +36,8 @@ def hhmm_of(value: object) -> str | None:
         isinstance(value, str)
         and len(value) >= _HHMM_MIN_LENGTH
         and value[_DATE_LENGTH] == "T"
+        # The value is printed, and only the engine's own stamp is sure to be digits.
+        and _CLOCK_TIME.fullmatch(value[_HHMM])
     ):
         return value[_HHMM]
     return None

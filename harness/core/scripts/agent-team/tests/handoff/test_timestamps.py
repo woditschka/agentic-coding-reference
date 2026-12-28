@@ -61,6 +61,9 @@ class ClockFace(unittest.TestCase):
     def test_a_value_without_the_t_separator_has_no_clock_face(self):
         self.assertIsNone(hhmm_of("2026-07-06 13:32:00"))
 
+    def test_a_time_that_is_not_digits_has_no_clock_face(self):
+        self.assertIsNone(hhmm_of("2026-07-06T\n<!--:00Z"))
+
     def test_a_non_string_has_no_clock_face(self):
         self.assertIsNone(hhmm_of(None))
 

@@ -74,11 +74,12 @@ TYPE_CHECKS: dict[str, Callable[[object], bool]] = {
 }
 
 # Ledger strings are agent-authored and render in the reader's terminal, so
-# no control, direction, or invisible-formatting character survives; the
-# joiners stay because emoji sequences and several scripts spell with them.
-_BREAK_RE = re.compile(r"[\t\n\r\v\f]+")
+# no control or direction character survives, nor a zero-width space or a
+# byte-order mark; the joiners stay because emoji sequences and several
+# scripts spell with them.
+_BREAK_RE = re.compile(r"[\t\n\r\v\f\x85\u2028\u2029]+")
 _CONTROL_RE = re.compile(
-    r"[\x00-\x1f\x7f-\x9f\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]"
+    r"[\x00-\x1f\x7f-\x9f\u061c\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]"
 )
 
 

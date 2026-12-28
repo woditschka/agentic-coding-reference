@@ -758,7 +758,7 @@ class RealSchemas(unittest.TestCase):
 class Sanitizing(unittest.TestCase):
     def test_hidden_and_direction_control_characters_are_dropped(self):
         self.assertEqual(
-            sanitize("a\u202eb\u200bc\u2066d\ufeffe\x1b[31mf"), "abcde[31mf"
+            sanitize("a\u202eb\u200bc\u2066d\ufeffe\x1b[31mf\u061cg"), "abcde[31mfg"
         )
 
     def test_joiners_are_content_and_stay(self):
@@ -767,7 +767,7 @@ class Sanitizing(unittest.TestCase):
         )
 
     def test_line_breaks_fold_to_one_space(self):
-        self.assertEqual(sanitize("a\r\nb\tc"), "a b c")
+        self.assertEqual(sanitize("a\r\nb\tc\u2028d\u2029e\x85f"), "a b c d e f")
 
 
 class Clock(unittest.TestCase):
