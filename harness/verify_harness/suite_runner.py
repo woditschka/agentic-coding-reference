@@ -12,7 +12,8 @@ Two kinds of suite become jobs. A discovery tree gives one job per marked
 class and one job for all the others. A list of suite scripts gives one job
 per script. A tree's run counts the tests discovery listed against the tests
 that ran, so a class a job dropped fails the step; a script is held to its
-exit code, since only the script can count its tests. The scheduling itself,
+exit code and to at least one test run, since only the script can count its
+tests. The scheduling itself,
 serial chain, workers, timing and interrupt, is the task runner's; this module
 turns a suite process into one of its tasks and reads what unittest printed.
 """
@@ -37,6 +38,7 @@ MARK_NAME = "parallel_safe"
 CLASS_MARK = "PARALLEL_SAFE"
 FILE_MARK = "suite_mark"
 RAN = re.compile(r"^Ran (\d+) tests?", re.MULTILINE)
+NO_TEST_RAN = "ran no test: the suite ends without unittest.main(), or holds no test\n"
 STARTED = re.compile(r"^Started a process: (\d+) tests", re.MULTILINE)
 # Runs a suite as Python would and adds the count of tests that start a process.
 COUNTED = (sys.executable, str(Path(__file__).resolve().parent / "counted_suite.py"))
@@ -263,6 +265,7 @@ def tally(
     starting: int | None = 0
     failures = []
     times = []
+    unlisted = {job.label for job in jobs if job.tests is None}
     # The serial jobs come first and each group keeps its order, so a failure
     # reads the same on every run.
     for finished_task in sorted(result.finished, key=lambda done: done.task.parallel):
@@ -271,7 +274,8 @@ def tally(
         # unittest prints its count last, so the last match is the job's own;
         # a test that echoes another run's output comes before it.
         counted = RAN.findall(process.stderr)
-        ran += int(counted[-1]) if counted else 0
+        job_ran = int(counted[-1]) if counted else 0
+        ran += job_ran
         started = STARTED.findall(process.stderr)
         starting = (
             starting + int(started[-1]) if started and starting is not None else None
@@ -286,6 +290,10 @@ def tally(
         )
         if process.returncode != 0:
             failures.append((label, process.stdout + process.stderr))
+        elif label in unlisted and not job_ran:
+            # No listing holds such a job to a count, and a script whose
+            # tests never start exits zero.
+            failures.append((label, NO_TEST_RAN + process.stdout + process.stderr))
     counts = [job.tests for job in jobs]
     listed = (
         None if None in counts else sum(count for count in counts if count is not None)

@@ -27,7 +27,7 @@ The conference deck for the reference: one slide source, two variants, and a lan
 
 ## Presenting
 
-A demo slot is a `<div class="term">` naming its cast in `data-cast`. On a demo slide, the next key plays the recording, or skips to its next marker while it plays. After the recording ends, the next key advances the slide. `Shift` with a next key advances at once, pausing the recording, so a demo can be passed without playing. `S` opens the speaker view with notes and the variant's time budget.
+A demo slot is a `<div class="term">` naming its cast in `data-cast`. On a demo slide, the next key plays the recording, or skips to its next marker while it plays. After the recording ends, the next key advances the slide. `Shift` with a next key advances at once, pausing the recording, so a demo can be passed without playing. `S` opens the speaker view with notes and the variant's time budget. A demo plays only with the audience window focused: a next key pressed in the speaker view advances past the demo slide without playing it.
 
 ## Recording a demo
 

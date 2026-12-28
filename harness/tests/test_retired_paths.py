@@ -57,6 +57,13 @@ class ParseManifest(unittest.TestCase):
                 self.assertEqual(entries, [])
                 self.assertTrue(problems)
 
+    def test_another_spelling_of_a_path_is_a_problem_and_excluded(self):
+        for entry in ("./scripts/old.py", "scripts//old.py", "scripts/./old.py"):
+            with self.subTest(entry=entry):
+                entries, problems = retired_paths.parse_manifest(entry + "\n")
+                self.assertEqual(entries, [])
+                self.assertIn("'scripts/old.py'", problems[0])
+
     def test_surrounding_whitespace_is_a_problem(self):
         _, problems = retired_paths.parse_manifest("  scripts/a.py\n")
         self.assertTrue(problems)

@@ -33,7 +33,6 @@ STALE_DATE = "2026-01-01"
 NEW_DATE = "2026-07-05"
 SYMLINK_BOUND = 10
 NOT_STAMPED = "date not stamped (no VERSION-DATE)"
-FIRST_CONTACT = "--first-contact"
 
 SOURCE = f"""{MEMORY_HEADING}
 
@@ -201,6 +200,7 @@ class ApplyContract(unittest.TestCase):
         self.assertEqual(self.claude.stat().st_mode & 0o777, 0o644)
 
     def test_refresh_reports_and_replaces(self):
+        self.claude.write_text(f"{stamp(STALE_DATE)}\n{TARGET}", encoding="utf-8")
         result = self.run_script(str(self.claude), str(self.root))
         self.assertEqual(result.returncode, 0)
         self.assertEqual(
@@ -224,7 +224,9 @@ class ApplyContract(unittest.TestCase):
         self.assertEqual(self.claude.read_text(encoding="utf-8"), once)
 
     def test_absent_chapter_is_reported_and_left_for_init(self):
-        self.claude.write_text(f"# P\n\n{MEMORY_HEADING}\n\nold\n", encoding="utf-8")
+        self.claude.write_text(
+            f"{stamp(STALE_DATE)}\n# P\n\n{MEMORY_HEADING}\n\nold\n", encoding="utf-8"
+        )
         result = self.run_script(str(self.claude), str(self.root))
         self.assertEqual(
             result.stdout.strip(),
@@ -253,7 +255,10 @@ class ApplyContract(unittest.TestCase):
         self.assertEqual(self.claude.read_text(encoding="utf-8"), before)
 
     def test_a_crlf_target_is_refreshed_and_keeps_its_line_ending(self):
-        self.claude.write_bytes(b"# P\r\n## Memory\r\nold\r\n\r\n## Ours\r\nkept\r\n")
+        self.claude.write_bytes(
+            stamp(STALE_DATE).encode()
+            + b"\r\n# P\r\n## Memory\r\nold\r\n\r\n## Ours\r\nkept\r\n"
+        )
         result = self.run_script(str(self.claude), str(self.root))
         self.assertEqual(result.returncode, 0)
         self.assertIn("1 refreshed", result.stdout)
@@ -274,7 +279,10 @@ class ApplyContract(unittest.TestCase):
         self.assertEqual(after.count("\ufeff"), 1)
 
     def test_a_mixed_ending_file_keeps_each_line_ending(self):
-        self.claude.write_bytes(b"# P\n## Memory\nold\n\n## Ours\nmine\r\nlone\rcr\n")
+        self.claude.write_bytes(
+            stamp(STALE_DATE).encode()
+            + b"\n# P\n## Memory\nold\n\n## Ours\nmine\r\nlone\rcr\n"
+        )
         self.run_script(str(self.claude), str(self.root))
         after = self.claude.read_bytes()
         self.assertNotIn(b"old", after)
@@ -335,10 +343,10 @@ class ApplyContract(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn(NEW_MEMORY_DOCTRINE, real.read_text(encoding="utf-8"))
 
-    def test_first_contact_keeps_a_chapter_the_project_wrote_after_the_harness_one(
+    def test_an_unstamped_file_keeps_a_chapter_the_project_wrote_after_the_harness_one(
         self,
     ):
-        result = self.run_script(str(self.claude), str(self.root), FIRST_CONTACT)
+        result = self.run_script(str(self.claude), str(self.root))
         self.assertEqual(result.returncode, 0)
         lines = self.claude.read_text(encoding="utf-8").splitlines()
         new = lines.index(NEW_MEMORY_DOCTRINE)
@@ -350,60 +358,62 @@ class ApplyContract(unittest.TestCase):
         self.assertIn(f"kept: {MEMORY_HEADING} (project)", result.stdout)
         self.assertIn(f"{SCRATCH_HEADING} (project)", result.stdout)
 
-    def test_first_contact_keeps_no_chapter_of_a_stamped_file(self):
+    def test_a_stamped_file_keeps_no_chapter(self):
         self.claude.write_text(f"{stamp(STALE_DATE)}\n{TARGET}", encoding="utf-8")
-        result = self.run_script(str(self.claude), str(self.root), FIRST_CONTACT)
+        result = self.run_script(str(self.claude), str(self.root))
         text = self.claude.read_text(encoding="utf-8")
         self.assertNotIn("(project)", text)
         self.assertNotIn(OLD_MEMORY_DOCTRINE, text)
         self.assertNotIn("kept", result.stdout)
 
-    def test_first_contact_keeps_no_empty_chapter_and_none_equal_to_the_source(self):
+    def test_an_unstamped_file_keeps_no_empty_chapter_and_none_equal_to_the_source(
+        self,
+    ):
         self.claude.write_text(
             f"# P\n\n{MEMORY_HEADING}\n\n{SCRATCH_HEADING}\n\n"
             f"{NEW_SCRATCH_DOCTRINE}\n\n```text\n{FENCED_HEADING}\n```\n",
             encoding="utf-8",
         )
-        result = self.run_script(str(self.claude), str(self.root), FIRST_CONTACT)
+        result = self.run_script(str(self.claude), str(self.root))
         self.assertNotIn("(project)", self.claude.read_text(encoding="utf-8"))
         self.assertNotIn("kept", result.stdout)
 
-    def test_first_contact_keeps_no_second_copy_beside_a_kept_chapter(self):
-        self.run_script(str(self.claude), str(self.root), FIRST_CONTACT)
+    def test_an_unstamped_file_keeps_no_second_copy_beside_a_kept_chapter(self):
+        self.run_script(str(self.claude), str(self.root))
         once = self.claude.read_text(encoding="utf-8")
-        result = self.run_script(str(self.claude), str(self.root), FIRST_CONTACT)
+        result = self.run_script(str(self.claude), str(self.root))
         self.assertEqual(self.claude.read_text(encoding="utf-8"), once)
         self.assertNotIn("kept", result.stdout)
 
-    def test_first_contact_keeps_text_written_beside_a_kept_chapter_under_a_numbered_heading(
+    def test_an_unstamped_file_keeps_text_written_beside_a_kept_chapter_under_a_numbered_heading(
         self,
     ):
-        self.run_script(str(self.claude), str(self.root), FIRST_CONTACT)
+        self.run_script(str(self.claude), str(self.root))
         once = self.claude.read_text(encoding="utf-8")
         self.claude.write_text(
             once.replace(NEW_MEMORY_DOCTRINE, "Written since."), encoding="utf-8"
         )
-        result = self.run_script(str(self.claude), str(self.root), FIRST_CONTACT)
+        result = self.run_script(str(self.claude), str(self.root))
         text = self.claude.read_text(encoding="utf-8")
         self.assertIn(f"{MEMORY_HEADING} (project 2)\n\nWritten since.", text)
         self.assertIn(f"{MEMORY_HEADING} (project)\n\n{OLD_MEMORY_DOCTRINE}", text)
         self.assertIn(NEW_MEMORY_DOCTRINE, text)
         self.assertIn(f"kept: {MEMORY_HEADING} (project 2)", result.stdout)
 
-    def test_first_contact_keeps_a_chapter_below_a_byte_order_mark(self):
+    def test_an_unstamped_file_keeps_a_chapter_below_a_byte_order_mark(self):
         self.claude.write_bytes(("\ufeff" + TARGET).encode("utf-8"))
-        self.run_script(str(self.claude), str(self.root), FIRST_CONTACT)
+        self.run_script(str(self.claude), str(self.root))
         raw = self.claude.read_bytes().decode("utf-8")
         self.assertTrue(raw.startswith("\ufeff"))
         self.assertEqual(raw.count("\ufeff"), 1)
         self.assertIn(f"{MEMORY_HEADING} (project)\n\n{OLD_MEMORY_DOCTRINE}", raw)
 
-    def test_first_contact_keeps_each_line_ending_of_a_file_that_mixes_them(self):
+    def test_an_unstamped_file_keeps_each_line_ending_of_a_file_that_mixes_them(self):
         mixed = TARGET.replace(
             f"{OLD_MEMORY_DOCTRINE}\n", f"{OLD_MEMORY_DOCTRINE}\r\n"
         ).replace(f"{PROJECT_PROSE}\n", f"{PROJECT_PROSE}\r\n")
         self.claude.write_bytes(mixed.encode("utf-8"))
-        self.run_script(str(self.claude), str(self.root), FIRST_CONTACT)
+        self.run_script(str(self.claude), str(self.root))
         raw = self.claude.read_bytes().decode("utf-8")
         self.assertIn(f"{MEMORY_HEADING} (project)\n\n{OLD_MEMORY_DOCTRINE}\r\n", raw)
         self.assertIn(f"{PROJECT_PROSE}\r\n", raw)
@@ -423,7 +433,7 @@ class ApplyContract(unittest.TestCase):
 
     def test_a_chapter_ends_at_the_heading_below_a_comment_it_holds(self):
         self.claude.write_text(
-            f"{MEMORY_HEADING}\n\n<!--\n## Hidden\n-->\n\nOld.\n\n"
+            f"{stamp(STALE_DATE)}\n{MEMORY_HEADING}\n\n<!--\n## Hidden\n-->\n\nOld.\n\n"
             f"{PROJECT_HEADING}\n\nBuild.\n",
             encoding="utf-8",
         )
@@ -449,14 +459,9 @@ class ApplyContract(unittest.TestCase):
         self.assertIn("comment that never closes holds the line", result.stderr)
         self.assertEqual(self.claude.read_text(encoding="utf-8"), before)
 
-    def test_a_refresh_without_the_option_keeps_no_chapter(self):
-        result = self.run_script(str(self.claude), str(self.root))
-        self.assertNotIn("(project)", self.claude.read_text(encoding="utf-8"))
-        self.assertNotIn("kept", result.stdout)
-
-    def test_first_contact_keeps_a_crlf_chapter_with_its_line_ending(self):
+    def test_an_unstamped_file_keeps_a_crlf_chapter_with_its_line_ending(self):
         self.claude.write_bytes(TARGET.replace("\n", "\r\n").encode("utf-8"))
-        self.run_script(str(self.claude), str(self.root), FIRST_CONTACT)
+        self.run_script(str(self.claude), str(self.root))
         raw = self.claude.read_bytes().decode("utf-8")
         self.assertIn(f"{MEMORY_HEADING} (project)\r\n\r\n{OLD_MEMORY_DOCTRINE}", raw)
         self.assertEqual(raw.count("\r\n"), raw.count("\n"))

@@ -38,7 +38,7 @@ def load(scripts_root: Path, path: Path, name: str) -> ModuleType:
 
 def evaluate(module: ModuleType) -> int:
     """Force every annotation the module declares and return how many objects carried one."""
-    count = 0
+    count = 1 if inspect.get_annotations(module) else 0
     for _name, obj in inspect.getmembers(module):
         if getattr(obj, "__module__", None) != module.__name__:
             continue
@@ -52,12 +52,26 @@ def evaluate(module: ModuleType) -> int:
 def _evaluate_class(cls: type) -> int:
     count = 1 if inspect.get_annotations(cls) is not None else 0
     for _name, member in inspect.getmembers(cls):
-        if (
-            inspect.isroutine(member)
-            and getattr(member, "__module__", None) == cls.__module__
-        ):
-            count += _evaluate_routine(member)
+        count += _evaluate_member(cls, member)
     return count
+
+
+def _evaluate_member(cls: type, member: object) -> int:
+    """Force the annotations of one class member that the class's module defines."""
+    if isinstance(member, property):
+        accessors = (member.fget, member.fset, member.fdel)
+        return sum(_evaluate_member(cls, accessor) for accessor in accessors)
+    if getattr(member, "__module__", None) != cls.__module__:
+        return 0
+    if inspect.isroutine(member):
+        return _evaluate_routine(member)
+    # The qualified name holds the walk to the classes nested in this one, so
+    # a class attribute that names an outer class starts no second pass.
+    if inspect.isclass(member) and member.__qualname__.startswith(
+        f"{cls.__qualname__}."
+    ):
+        return _evaluate_class(member)
+    return 0
 
 
 def _evaluate_routine(routine: Callable[..., object]) -> int:

@@ -35,7 +35,22 @@ if (control / "commit").exists():
     Path("made-by-the-battery").write_text("x")
     subprocess.run(["git", "add", "-A"], check=True)
     subprocess.run(["git", "commit", "-q", "-m", "made by the battery"], check=True)
+if (control / "retag").exists():
+    name = (control / "retag").read_text()
+    subprocess.run(
+        ["git", "tag", "-f", "-a", name, "-m", "made by the battery"], check=True
+    )
 sys.exit(1 if (control / "fail").exists() else 0)
+"""
+
+
+# A git that moves HEAD when the push script asks the remote what it holds,
+# as a second terminal does while the script works.
+GIT_THAT_MOVES_HEAD = """#!/bin/sh
+case "$1" in
+  ls-remote) {git} reset -q --hard {commit} ;;
+esac
+exec {git} "$@"
 """
 
 
@@ -111,6 +126,21 @@ class Checkout:
     def push(self, *args: str) -> subprocess.CompletedProcess[str]:
         # The test process has no terminal, so --yes stands in for the answer.
         return self.run_script(PUSH, *args)
+
+    def retag_during_the_battery(self, name: str) -> None:
+        """Have the battery write the tag again, as another object."""
+        (self.control / "retag").write_text(name)
+
+    def move_head_during_the_evaluation(self, commit: str) -> None:
+        """Have HEAD move to the commit once the push script has read it."""
+        git = shutil.which("git")
+        if git is None:
+            raise AssertionError("git is not on the PATH")
+        shim = self.control / "bin" / "git"
+        shim.parent.mkdir()
+        shim.write_text(GIT_THAT_MOVES_HEAD.format(git=git, commit=commit))
+        shim.chmod(0o755)
+        self.env["PATH"] = f"{shim.parent}{os.pathsep}{self.env['PATH']}"
 
     def battery_runs(self) -> list[str]:
         runs = self.control / "runs"

@@ -12,12 +12,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _loader import ROOT
+from _loader import ROOT, load
 
 sys.path.insert(0, str(ROOT))
 from _battery_support import SOME_MYPY_PATH, run_check
 from verify_harness import battery, suite_runner, text
 from verify_harness.checks import lint, suites, sync
+
+# A name that is generic in the type stubs alone: subscripting it raises.
+STUB_ONLY_GENERIC = "argparse._SubParsersAction[argparse.ArgumentParser]"
 
 
 class BinaryDetection(unittest.TestCase):
@@ -68,9 +71,14 @@ class ScansStayOutOfSkippedTrees(unittest.TestCase):
         targets = lint.bandit_eval_targets(self.base)
         self.assertEqual(self._names(Path(t) for t in targets), ["kept", "top.py"])
 
-    def test_the_placeholder_gate_skips_git_the_run_copies_and_bytecode(self):
+    def test_the_placeholder_gate_skips_git_the_repo_copies_and_bytecode(self):
         root = text.ROOT
-        skipped = [root / ".git", root / "evals" / ".runs", root / "x" / "__pycache__"]
+        skipped = [
+            root / ".git",
+            root / "evals" / ".runs",
+            root / ".claude" / "worktrees",
+            root / "x" / "__pycache__",
+        ]
         kept = [root / "evals", root / "samples" / ".git", root / "evals" / "results"]
         self.assertTrue(all(sync._outside_placeholder_scan(f) for f in skipped))
         self.assertFalse(any(sync._outside_placeholder_scan(f) for f in kept))
@@ -526,6 +534,18 @@ class ImportBoundaries(unittest.TestCase):
             self.assertIn("handoff/routing.py:1", err)
             self.assertIn("handoff.view", err)
 
+    def test_an_undeclared_import_of_an_entry_script_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            scripts = self._copy_trees(td)
+            ledger = scripts / "handoff/ledger.py"
+            ledger.write_text(
+                "import unpublished_range\n" + ledger.read_text(), encoding="utf-8"
+            )
+            failed, err = self._run(td)
+            self.assertTrue(failed)
+            self.assertIn("handoff/ledger.py:1", err)
+            self.assertIn("unpublished_range", err)
+
     def test_bare_import_in_entry_is_named(self):
         with tempfile.TemporaryDirectory() as td:
             scripts = self._copy_trees(td)
@@ -607,6 +627,30 @@ class AnnotationProbe(unittest.TestCase):
 
         self.assertEqual(done.returncode, 1)
         self.assertIn("entry.py: TypeError", done.stdout)
+
+    def test_a_stub_only_generic_fails_wherever_the_module_declares_it(self):
+        probe = load("probe_annotations", "verify_harness/probe_annotations.py")
+        # Python below 3.14 evaluates a module-level annotation at import, so
+        # that case reaches the probe's own evaluation from 3.14 on alone.
+        places = {
+            "module level": f"import argparse\n\nparsers: {STUB_ONLY_GENERIC}\n",
+            "property": (
+                "import argparse\n\n\nclass Holder:\n    @property\n"
+                f"    def parsers(self) -> {STUB_ONLY_GENERIC}:\n"
+                "        raise NotImplementedError\n"
+            ),
+            "nested class": (
+                "import argparse\n\n\nclass Holder:\n    class Inner:\n"
+                f"        def build(self, sub: {STUB_ONLY_GENERIC}) -> None:\n"
+                "            return None\n"
+            ),
+        }
+        for index, (place, source) in enumerate(places.items()):
+            with self.subTest(place=place), tempfile.TemporaryDirectory() as td:
+                entry = Path(td) / "entry.py"
+                entry.write_text(source, encoding="utf-8")
+                with self.assertRaises(TypeError):
+                    probe.evaluate(probe.load(Path(td), entry, f"declared_{index}"))
 
     def test_a_signature_that_evaluates_passes_the_probe(self):
         done = self.probe(

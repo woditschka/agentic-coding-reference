@@ -11,7 +11,7 @@
 #   harness/release-version.sh <new-version>     e.g. 0.1.14
 #
 # Guards: dotted-numeric format, strictly greater than harness/VERSION
-# (forward-only), clean working tree (the release commit must hold only this
+# (forward-only), none of its three tags yet, clean working tree (the release commit must hold only this
 # run's bump and propagation), plugins and branch trees unchanged since the recorded scan,
 # notes waiting under the changelog's Unreleased heading. It never moves
 # harness/UPGRADE-FLOOR: the oldest release an upgrade starts from is the owner's
@@ -34,6 +34,20 @@ fi
 cur="$(read_stamp "$here/VERSION" release-version)"
 if [ "$new" = "$cur" ] || [ "$(printf '%s\n%s\n' "$cur" "$new" | sort -V | tail -1)" != "$new" ]; then
   echo "FAIL: $new is not strictly greater than the current $cur (releases are forward-only)" >&2
+  exit 1
+fi
+
+# A tag of this version that a dropped cut left behind would stop this cut
+# after its commit, where nothing reverts. The branch build continues the
+# published branch where the local one is gone.
+left=""
+for tag in "v$new" "mp-v$new" "cp-v$new"; do
+  if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    left="$left $tag"
+  fi
+done
+if [ -n "$left" ]; then
+  echo "FAIL: a dropped cut of $new left a tag behind ($left ), so nothing was cut — delete each tag, and each local branch marketplace or agent-team that holds a commit of $new, then cut: git tag -d$left; git branch -D marketplace agent-team" >&2
   exit 1
 fi
 
@@ -165,7 +179,10 @@ step="the release commit"
 git commit -m "chore(release): v$new"
 # The release is committed: nothing after it is this run's to revert.
 trap - EXIT HUP INT TERM
-git tag -a "v$new" -m "harness v$new"
+git tag -a "v$new" -m "harness v$new" || {
+  echo "FAIL: the release is committed, the tag v$new is not set and no branch is built — fix, then run: git tag -a v$new -m 'harness v$new' && harness/release-branch.sh build marketplace $new && harness/release-branch.sh build agent-team $new" >&2
+  exit 1
+}
 
 # The marketplace branch gets the release's plugins and the agent-team branch
 # its installer, each as one commit and a slim tag built from the tag above. A

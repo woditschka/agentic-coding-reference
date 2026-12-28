@@ -34,7 +34,8 @@ refuse() {
   exit 1
 }
 
-if [ -n "$(git status --porcelain)" ]; then
+# Every untracked file counts, whatever status.showUntrackedFiles says.
+if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
   refuse "the tree has pending changes, so no battery pass covers it"
 fi
 # A tracked or linked record is content a commit chose, not a pass.

@@ -340,7 +340,10 @@ def check_unit_suites(b: Battery) -> None:
     """Run every maintainer-side unit suite."""
     b.note("harness unit suites")
     if b.quick:
-        b.skip("--quick: harness/ proven untouched by the guard")
+        b.skip(
+            "--quick: harness/ untouched by the guard; the full battery covers "
+            "what the suites read outside the guarded trees"
+        )
         return
     suites = _harness_unit_suites()
     if not suites:

@@ -39,7 +39,7 @@ cd "$root"
 
 fail=0
 
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/marketplace.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 
 built="$tmp/built"

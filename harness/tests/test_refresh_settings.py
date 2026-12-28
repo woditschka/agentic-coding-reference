@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Pin the ensure-present contract of refresh-settings.py."""
 
+import codecs
+import contextlib
 import json
 import subprocess
 import sys
@@ -9,6 +11,9 @@ import unittest
 from pathlib import Path
 
 from _loader import ROOT, load
+from folders import a_folder
+
+refresh_settings = load("refresh_settings", "refresh-settings.py")
 
 _SCRIPT = ROOT / "refresh-settings.py"
 _TEMPLATE = ROOT / "init/core/.claude/settings.json"
@@ -331,6 +336,21 @@ class EnsurePresentRefresh(unittest.TestCase):
         result = self.run_refresh()
         self.assertEqual(result.returncode, 0)
         self.assertEqual(set(registered_pairs(self.read_settings())), EXPECTED_PAIRS)
+
+
+class ByteOrderMark(unittest.TestCase):
+    def test_a_file_that_opens_with_the_mark_gains_the_keys_and_keeps_the_mark(self):
+        settings = a_folder(self) / "settings.json"
+        settings.write_bytes(codecs.BOM_UTF8 + b"{}\n")
+
+        with contextlib.redirect_stdout(None):
+            refresh_settings.main(
+                ["", str(settings), str(_TEMPLATE), str(settings.parent)]
+            )
+
+        held = settings.read_bytes()
+        self.assertTrue(held.startswith(codecs.BOM_UTF8))
+        self.assertIn(AGENT_TEAMS_FLAG, json.loads(held.decode("utf-8-sig"))["env"])
 
 
 class OneRootRule(unittest.TestCase):

@@ -34,7 +34,7 @@ if ! command -v claude >/dev/null 2>&1; then
   exit 0
 fi
 
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/plugin-install.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 # Isolate via HOME — the CLI writes the plugin CACHE to $HOME/.claude/plugins/cache
 # regardless of CLAUDE_CONFIG_DIR, so only a throwaway HOME fully contains it.

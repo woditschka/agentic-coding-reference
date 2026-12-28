@@ -35,6 +35,9 @@ WELL_FORMED = (
     "## [0.6.0] - 2026-11-30\n"
     "\n"
     "<!-- A comment is no note. -->\n"
+    "- A note below a comment.\n"
+    "\n"
+    "**To upgrade:** run the command.\n"
     "\n"
     "## [0.4.13] - 2026-11-04\n"
     "\n"
@@ -46,6 +49,12 @@ WELL_FORMED = (
 )
 NOTHING_UNRELEASED = WELL_FORMED.replace(
     "- A change.\n\n**To upgrade:** run the command.\n\n", "", 1
+)
+A_COMMENT_ALONE_UNRELEASED = NOTHING_UNRELEASED.replace(
+    "## [Unreleased]\n", "## [Unreleased]\n\n<!-- nothing yet -->\n", 1
+)
+A_RELEASE_WITHOUT_A_NOTE = WELL_FORMED.replace(
+    "- A note below a comment.\n\n**To upgrade:** run the command.\n\n", "", 1
 )
 
 
@@ -86,6 +95,16 @@ class Problems(unittest.TestCase):
     def test_a_malformed_release_heading_is_one(self):
         text = WELL_FORMED.replace("## [0.6.0] - 2026-11-30", "## [0.6.0] 2026-11-30")
         self.assertTrue(any("malformed" in p for p in self.problems(text)))
+
+    def test_a_heading_that_names_no_release_is_one(self):
+        text = WELL_FORMED.replace("- A note.\n", "- A note.\n\n## Fixed\n\nProse.\n")
+        self.assertIn("malformed release heading '## Fixed'", self.problems(text))
+
+    def test_a_release_without_a_note_is_one(self):
+        self.assertEqual(
+            self.problems(A_RELEASE_WITHOUT_A_NOTE),
+            ["## [0.6.0] - 2026-11-30: no note — a release says what changed"],
+        )
 
     def test_a_sub_heading_in_a_release_is_one(self):
         text = WELL_FORMED.replace("- A note.\n", "### Changed\n\n- A note.\n")
@@ -156,6 +175,10 @@ class Pending(unittest.TestCase):
         code, shown = self.run_pending(NOTHING_UNRELEASED)
         self.assertEqual(code, changelog.FAILURE_EXIT)
         self.assertIn("before the cut", shown)
+
+    def test_a_comment_alone_is_no_waiting_note(self):
+        code, _ = self.run_pending(A_COMMENT_ALONE_UNRELEASED)
+        self.assertEqual(code, changelog.FAILURE_EXIT)
 
     def test_the_release_verb_writes_the_stamped_section(self):
         with tempfile.TemporaryDirectory() as td:

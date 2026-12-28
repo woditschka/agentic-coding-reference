@@ -3,7 +3,7 @@
 # tooling on Windows clones with core.autocrlf=true.
 *.sh text eol=lf
 # Gradle's wrapper batch script is a Windows file; keep its CRLF endings in
-# the index so the four committed copies stay byte-identical.
+# the working tree so the four committed copies stay byte-identical.
 *.bat text eol=crlf
 
 # The samples' runtime is materialized byte-for-byte from /harness by
@@ -11,16 +11,19 @@
 # its diffs in review; verify-harness step 3 gates its faithfulness. Only the
 # harness-delivered paths are marked — project-owned files (AGENTS.md, docs/,
 # layout.toml, settings.json, stack.sh, build files) stay fully reviewable.
-samples/*/.claude/agents/** linguist-generated=true
-samples/*/.claude/skills/** linguist-generated=true
-samples/*/.agents/skills/** linguist-generated=true
-samples/*/.claude/templates/** linguist-generated=true
-samples/*/.github/agents/** linguist-generated=true
-samples/*/.opencode/agents/** linguist-generated=true
-samples/*/.vibe/agents/** linguist-generated=true
-samples/*/.codex/agents/** linguist-generated=true
-samples/*/schemas/** linguist-generated=true
-samples/*/scripts/agent-team/** linguist-generated=true
+samples/**/.claude/agents/** linguist-generated=true
+samples/**/.claude/hooks/** linguist-generated=true
+samples/**/.claude/skills/** linguist-generated=true
+samples/**/.agents/skills/** linguist-generated=true
+samples/**/.claude/templates/** linguist-generated=true
+samples/**/.github/agents/** linguist-generated=true
+samples/**/.opencode/agents/** linguist-generated=true
+samples/**/.vibe/agents/** linguist-generated=true
+samples/**/.vibe/hooks/** linguist-generated=true
+samples/**/.codex/agents/** linguist-generated=true
+samples/**/.codex/hooks/** linguist-generated=true
+samples/**/schemas/** linguist-generated=true
+samples/**/scripts/agent-team/** linguist-generated=true
 
 # The deck's vendored libraries are upstream release files, pinned by version
 # in their directory names; their diffs are noise. The casts bundle is

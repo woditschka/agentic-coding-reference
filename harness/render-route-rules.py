@@ -10,7 +10,7 @@ harness/core/scripts/agent-team/handoff.py, and writes the complete rule
 inventory to
 harness/core/.claude/skills/handoff-routing/route-rules.md: every rule
 `route` can print, with its decision kind and dispatch target. --check
-compares instead of writing and exits 1 on drift (battery step 3j). A
+compares instead of writing and exits 1 on drift, which the battery reads. A
 non-literal rule argument is an error — the inventory must be total, so
 the constructors accept only literal rule names.
 

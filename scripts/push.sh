@@ -48,10 +48,12 @@ esac
 
 cd "$(git rev-parse --show-toplevel)"
 
+# The option names every untracked file, whatever status.showUntrackedFiles
+# says: the battery reads a file the committed tree lacks.
 refuse_pending_changes() {
-  if [ -n "$(git status --porcelain)" ]; then
+  if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
     echo "push: $1" >&2
-    git status --short >&2
+    git status --short --untracked-files=all >&2
     exit 1
   fi
 }
@@ -122,6 +124,12 @@ tags="$(
     [ -n "$(remote_hash "refs/tags/$tag")" ] || printf '%s ' "$tag"
   done
 )"
+
+# Each tag is pushed as the object it names here, when the list is built.
+tag_refspecs=""
+for tag in $tags; do
+  tag_refspecs="$tag_refspecs$(git rev-parse "refs/tags/$tag"):refs/tags/$tag "
+done
 
 # A generated branch grows by one commit per release and is never rewound.
 # Append what the remote lacks of branch $1, with tags $2*, to three lists:
@@ -200,6 +208,7 @@ $(
       exit 1
     }
     generated_tags="$generated_tags$tag "
+    tag_refspecs="$tag_refspecs$(git rev-parse "refs/tags/$tag"):refs/tags/$tag "
     generated_list="$generated_list  tag $tag
 "
   done
@@ -252,28 +261,28 @@ if [ -L .scratch ] || [ -L "$record" ] || git ls-files --error-unmatch -- "$reco
   echo "push: $record is tracked or a link; remove it, then run again" >&2
   exit 1
 fi
-tree="$(git rev-parse 'HEAD^{tree}')"
+tree="$(git rev-parse "$head^{tree}")"
 if [ -f "$record" ] && [ "$(cat "$record")" = "$tree" ]; then
   echo "push: the battery already passed on this tree"
 else
   harness/verify-harness.py --strict </dev/null
   refuse_pending_changes "the battery left changes in the tree; nothing was pushed"
-  # A commit made while the battery ran means it read a mix of two trees.
-  if [ "$(git rev-parse HEAD)" != "$head" ]; then
-    echo "push: HEAD moved while the battery ran; nothing was pushed, run again" >&2
-    exit 1
-  fi
-  mkdir -p .scratch
-  printf '%s\n' "$tree" > "$record"
 fi
+# The pass covers the listed commit only while it is the checked-out one: a
+# battery that ran across a move of HEAD read a mix of two trees.
+if [ "$(git rev-parse HEAD)" != "$head" ]; then
+  echo "push: HEAD moved after the list was built; nothing was pushed, run again" >&2
+  exit 1
+fi
+mkdir -p .scratch
+printf '%s\n' "$tree" > "$record"
 
-# The evaluated commit is pushed by hash, so the push is the list shown above.
+# Every branch and tag is pushed by the hash read when the list was built, so
+# the push is the list shown above. push.followTags would add annotated tags
+# the list never showed.
 set --
 [ "$push_branch" -eq 0 ] || set -- "$head:refs/heads/$branch"
-for refspec in $generated_refspecs; do
+for refspec in $generated_refspecs $tag_refspecs; do
   set -- "$@" "$refspec"
 done
-for tag in $tags $generated_tags; do
-  set -- "$@" "refs/tags/$tag"
-done
-exec git push --atomic "$remote" "$@"
+exec git push --atomic --no-follow-tags "$remote" "$@"

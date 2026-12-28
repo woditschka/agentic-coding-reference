@@ -18,6 +18,7 @@ from _battery_support import STACKS
 from verify_harness import text
 from verify_harness.checks import sync
 
+A_MACHINE_FILE = ".DS_Store"
 THE_ONE_MODEL = "mistral-5-flash"
 ANOTHER_VIBE_ALIAS = "another-alias"
 
@@ -367,6 +368,23 @@ class SkillReach(unittest.TestCase):
                 )
             self.assertIn("rel-link.md: agents-dir-relative skill link", problems)
             self.assertIn("ghost.md: preloads 'ghost', not a shipped skill", problems)
+
+    def test_a_variant_that_preloads_an_unshipped_skill_is_named(self):
+        with tempfile.TemporaryDirectory() as td:
+            core, plugins = self._tree(td)
+            self._agent(core, "good.md")
+            self._agent(core, "good-routine.md", skills=("ghost",))
+            variant = core / ".claude/agents/good-routine.md"
+            variant.write_text(
+                variant.read_text(encoding="utf-8").replace(
+                    "name: x\n", "name: x\nvariant-of: good\n"
+                ),
+                encoding="utf-8",
+            )
+            self.assertIn(
+                "good-routine.md: preloads 'ghost', not a shipped skill",
+                self._problems(core, plugins),
+            )
 
     def test_a_project_skill_path_left_in_a_plugin_is_named(self):
         with tempfile.TemporaryDirectory() as td:
@@ -951,6 +969,32 @@ class VariantRule(unittest.TestCase):
             problems = sync._variant_problems(*self._layer(td, variant_effort=""))
             self.assertEqual(len(problems), 1)
             self.assertIn("effort pin missing", problems[0])
+
+    def test_a_plain_mirror_on_the_other_tiers_pin_fails_on_its_surface(self):
+        with tempfile.TemporaryDirectory() as td:
+            layer, _ = self._layer(td)
+            self._agent(
+                layer / sync.CLAUDE_AGENTS / "test-reviewer.md",
+                name="test-reviewer",
+                model="claude-sonnet-5-5",
+            )
+            for mirror_dir, suffix in sync.MIRROR_SURFACES:
+                self._agent(
+                    layer / mirror_dir / f"test-reviewer{suffix}", model="Sonnet"
+                )
+            self.assertEqual(sync._tier_pin_problems(layer), [])
+            drifted, suffix = sync.MIRROR_SURFACES[0]
+            self._agent(layer / drifted / f"test-reviewer{suffix}", model="Opus")
+            (problem,) = sync._tier_pin_problems(layer)
+            self.assertIn(f"mirror pin drift in {layer.resolve() / drifted}", problem)
+            self.assertIn("claude-sonnet-5-5 agents pin Opus, Sonnet", problem)
+
+    def test_finder_metadata_in_a_mirror_folder_is_no_stray_mirror(self):
+        with tempfile.TemporaryDirectory() as td:
+            layer, _ = self._layer(td)
+            mirror_dir, _suffix = sync.MIRROR_SURFACES[0]
+            (layer / mirror_dir / A_MACHINE_FILE).write_bytes(b"")
+            self.assertEqual(sync._stray_mirror_problems(layer), [])
 
     def test_a_mirror_off_its_tiers_pin_fails_per_surface(self):
         with tempfile.TemporaryDirectory() as td:

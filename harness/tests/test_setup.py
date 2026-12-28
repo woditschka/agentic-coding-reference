@@ -17,6 +17,13 @@ USAGE_EXIT = 2
 FAILURE_EXIT = 1
 UNLISTED = "scripts/agent-team/json.py"
 NOTHING_REPLACED = "setup: nothing would be replaced, and nothing was written.\n"
+LAYOUT = "scripts/layout.toml"
+A_SHIPPED_PATH = "scripts/agent-team/handoff.py"
+AN_OWN_TEST = "scripts/agent-team/mine/test_own.py"
+A_FORMER_ROUTER = "scripts/handoff.py"
+A_FORMER_ROUTER_TEXT = 'LEDGER = ".scratch/handoff.jsonl"\n'
+A_FORMER_ENGINE = "scripts/accounting.py"
+AN_OWN_CHAPTER = "# Widget\n\n## Memory\n\nOur own memory rules.\n"
 
 _holder: list[tempfile.TemporaryDirectory[str]] = []
 
@@ -124,6 +131,70 @@ class CommandLine(unittest.TestCase):
         self.assertFalse(marker.exists(), "a module on PYTHONPATH was loaded")
 
 
+class ChannelDeclaration(unittest.TestCase):
+    def setUp(self):
+        self.project = a_go_project(self)
+        self.project.scaffold()
+        self.layout = self.project.path / LAYOUT
+
+    def test_a_marketplace_declaration_in_another_toml_spelling_is_read(self):
+        text = self.layout.read_text(encoding="utf-8")
+        self.layout.write_text(
+            text.replace("[harness]", "  [ harness ]"), encoding="utf-8"
+        )
+
+        done = self.project.run_setup(self.project.path, "--preview")
+
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+    def test_a_layout_that_is_no_toml_stops_the_install_and_is_named(self):
+        self.layout.write_text("[harness\n", encoding="utf-8")
+
+        done = self.project.run_setup(self.project.path)
+
+        self.assertEqual(done.returncode, FAILURE_EXIT)
+        self.assertIn(f"{LAYOUT} could not be read as TOML (", done.stderr)
+        self.assertIn("(at line 1, column", done.stderr)
+        self.assertFalse((self.project.path / "scripts" / "agent-team").exists())
+
+
+class DeclaredExtension(unittest.TestCase):
+    def test_an_extension_at_a_path_the_plugin_ships_stops_the_install_unwritten(self):
+        project = a_go_project(self)
+        project.scaffold()
+        layout = project.path / LAYOUT
+        text = layout.read_text(encoding="utf-8")
+        declared = text.replace("extensions = []", f'extensions = ["{A_SHIPPED_PATH}"]')
+        self.assertNotEqual(declared, text)
+        layout.write_text(declared, encoding="utf-8")
+
+        done = project.run_setup(project.path)
+
+        self.assertEqual(done.returncode, FAILURE_EXIT)
+        self.assertIn(f"so nothing was installed: {A_SHIPPED_PATH}. ", done.stderr)
+        self.assertFalse((project.path / "scripts" / "agent-team").exists())
+
+
+class FormerLayout(unittest.TestCase):
+    """A project whose engines an earlier release left in scripts/ itself."""
+
+    def setUp(self):
+        self.project = a_go_project(self)
+        self.project.scaffold()
+        scripts = self.project.path
+        (scripts / A_FORMER_ROUTER).write_text(A_FORMER_ROUTER_TEXT, encoding="utf-8")
+        (scripts / A_FORMER_ENGINE).write_text("x = 1\n", encoding="utf-8")
+
+    def test_a_copy_that_stops_has_removed_the_former_engines_already(self):
+        # A file where the engine folder belongs stops the copy at its start.
+        (self.project.path / "scripts" / "agent-team").write_text("", encoding="utf-8")
+
+        done = self.project.run_setup(self.project.path)
+
+        self.assertNotEqual(done.returncode, 0)
+        self.assertFalse((self.project.path / A_FORMER_ENGINE).exists())
+
+
 class UnlistedFiles(unittest.TestCase):
     def setUp(self):
         self.project = a_go_project(self)
@@ -176,6 +247,15 @@ class UnlistedFiles(unittest.TestCase):
         self.assertIn("4 file(s)", named)
         self.assertFalse((engines / "test_plain.py").exists())
 
+    def test_the_install_keeps_a_test_file_in_a_folder_that_is_not_the_plugins(self):
+        own = self.project.path / AN_OWN_TEST
+        own.parent.mkdir()
+        own.write_text("x = 1\n", encoding="utf-8")
+
+        self.project.run_setup(self.project.path)
+
+        self.assertTrue(own.exists())
+
     def test_the_install_keeps_the_file_names_it_and_starts_no_engine(self):
         done = self.project.run_setup(self.project.path)
         self.assertEqual(done.returncode, FAILURE_EXIT, done.stdout)
@@ -199,6 +279,20 @@ class FirstContact(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         rules = (self.project.path / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("## Memory (project)\n\nOur own memory rules.", rules)
+        self.assertIn("kept: ## Memory (project)", done.stdout)
+
+
+class UnstampedRulesFile(unittest.TestCase):
+    """A scaffolded project whose rules file carries no stamp of a release."""
+
+    def setUp(self):
+        self.project = a_go_project(self)
+        self.project.scaffold()
+        (self.project.path / "AGENTS.md").write_text(AN_OWN_CHAPTER, encoding="utf-8")
+
+    def test_a_chapter_the_project_wrote_under_a_managed_heading_is_kept(self):
+        done = self.project.run_setup()
+
         self.assertIn("kept: ## Memory (project)", done.stdout)
 
 

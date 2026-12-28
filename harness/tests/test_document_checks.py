@@ -118,6 +118,13 @@ class RootLinks(unittest.TestCase):
         self.assertFalse(passed)
         self.assertIn("README.md:3 -> docs/absent.md", printed)
 
+    def test_a_link_in_another_letter_case_than_the_file_name_fails(self) -> None:
+        # A file system that ignores letter case finds the file; the published
+        # page does not.
+        passed, printed = self.links_from_the_readme("[guide](docs/GUIDE.md)")
+        self.assertFalse(passed)
+        self.assertIn("README.md:3 -> docs/GUIDE.md", printed)
+
     def test_a_link_to_an_absent_heading_fails(self) -> None:
         passed, printed = self.links_from_the_readme("[gone](docs/guide.md#last-steps)")
         self.assertFalse(passed)

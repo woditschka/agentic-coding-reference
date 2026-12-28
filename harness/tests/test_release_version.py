@@ -278,6 +278,37 @@ class RefusedCut(unittest.TestCase):
         self.assertIn("not clean", result.stderr)
         self.assertTrue((self.checkout.work / "left-by-the-owner").exists())
 
+    def test_a_tag_of_the_version_left_by_a_dropped_cut_stops_the_cut_uncommitted(
+        self,
+    ):
+        before = self.checkout.git("rev-parse", "HEAD")
+        for prefix in ("v", "mp-v", "cp-v"):
+            with self.subTest(prefix):
+                left = f"{prefix}{THE_NEXT_RELEASE}"
+                self.checkout.tag(left)
+
+                result = cut(self.checkout)
+
+                self.assertIn(f"left a tag behind ( {left} )", result.stderr)
+                self.assertEqual(self.checkout.git("rev-parse", "HEAD"), before)
+                self.checkout.git("tag", "-d", left)
+
+
+class UntaggedCut(unittest.TestCase):
+    def test_a_tag_step_that_fails_names_the_commands_that_finish_the_release(self):
+        checkout = a_checkout_at_a_release(self)
+        checkout.git("config", "tag.gpgSign", "true")
+        checkout.git("config", "gpg.program", "false")
+
+        result = cut(checkout)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"run: git tag -a v{THE_NEXT_RELEASE}", result.stderr)
+        self.assertIn(
+            f"harness/release-branch.sh build agent-team {THE_NEXT_RELEASE}",
+            result.stderr,
+        )
+
 
 class PassingCut(unittest.TestCase):
     def setUp(self):

@@ -8,7 +8,7 @@ harness/init/core/gitignore-runtime.txt: the fixed header with the .scratch/
 ledger line and the local-files sections every channel carries, then one line
 per runtime path, a directory in its /* form so a
 declared extension can be re-included beneath it. --check compares instead of
-writing and exits 1 on drift (battery step 3m). The roster is the one place a
+writing and exits 1 on drift, which the battery reads. The roster is the one place a
 shipped file is registered; the block follows it.
 
 The default mode writes only when the content changed. Stdlib only.

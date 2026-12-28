@@ -56,7 +56,8 @@ refuses a tree with no recorded pass.
 scripts/, or .githooks/. It refuses to run while
 any of those trees is dirty against HEAD; only then does it skip, with a loud
 SKIP line each, the steps that re-render or execute those trees (2c, 3, 4, 5,
-6, 6c, 6d, 8, 9).
+6, 6c, 6d, 8, 9). The suites of step 6 also read files outside those
+trees, which the full battery covers.
 Every static check still runs. The tools/ and evals/ suites (6b, 6bc) run
 whenever either tree carries a pending change and skip jointly when both are
 clean; a gitignored dev-run artifact still has its derived views validated

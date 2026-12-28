@@ -20,6 +20,7 @@ from _battery_support import STACKS, run_check
 from verify_harness import text
 from verify_harness.checks import suites, sync
 
+A_MACHINE_FILE = ".DS_Store"
 SOME_TAG = "v9.9.9\n"
 GIT_DESCRIBE_NO_TAG = 128
 A_RETIRED_PATH = "scripts/accounting.py"
@@ -281,6 +282,88 @@ class RootGitignore(unittest.TestCase):
         self.assertEqual(len(sync.root_gitignore_problems(text)), 1)
 
 
+class SingleRulesFile(unittest.TestCase):
+    """The root, the workspace umbrella and each member hold AGENTS.md alone, and no per-tool skills folder."""
+
+    UMBRELLA = "samples/product-workspace/bookstore"
+    MEMBER = "samples/product-workspace/bookstore-api"
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve()
+        for project in ("", self.UMBRELLA, self.MEMBER):
+            (self.root / project).mkdir(parents=True, exist_ok=True)
+            (self.root / project / "AGENTS.md").write_text("# Rules\n")
+
+    def problems(self):
+        with mock.patch.object(sync, "ROOT", self.root):
+            return sync._displaced_rules_file_problems()
+
+    def test_a_workspace_of_single_rules_files_passes(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_a_codex_override_fails_wherever_it_sits(self):
+        for project in ("", self.UMBRELLA, self.MEMBER):
+            with self.subTest(project=project):
+                override = self.root / project / sync.CODEX_RULES_OVERRIDE
+                override.write_text("# Other rules\n")
+                (problem,) = self.problems()
+                self.assertIn(f"carries {sync.CODEX_RULES_OVERRIDE}", problem)
+                override.unlink()
+
+    def test_a_per_tool_skills_folder_in_the_umbrella_fails(self):
+        (self.root / self.UMBRELLA / ".codex/skills").mkdir(parents=True)
+        (problem,) = self.problems()
+        self.assertIn("bookstore carries .codex/skills", problem)
+
+
+class UmbrellaOwnedFiles(unittest.TestCase):
+    """The workspace umbrella holds the generic skeletons verbatim, its layout and bindings aside."""
+
+    def problems_with(self, target, content):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name).resolve()
+        shutil.copytree(text.ROOT / sync.UMBRELLA, root / sync.UMBRELLA)
+        (root / sync.UMBRELLA / target).write_text(content, encoding="utf-8")
+        with mock.patch.object(sync, "ROOT", root):
+            return "\n".join(sync._umbrella_owned_problems())
+
+    def test_a_skeleton_copy_that_differs_is_named(self):
+        problems = self.problems_with(".vibe/config.toml", "# edited\n")
+        self.assertIn(".vibe/config.toml differs from its init skeleton", problems)
+
+    def test_the_umbrellas_own_layout_may_differ(self):
+        problems = self.problems_with("scripts/layout.toml", "# own\n")
+        self.assertNotIn("scripts/layout.toml differs", problems)
+
+
+class SampleRosterFolders(unittest.TestCase):
+    """A sample's roster checks read the rows under their heading and the files a project commits."""
+
+    def test_a_skill_row_under_another_heading_does_not_count(self):
+        rules = text.read_text(text.ROOT / "samples/go/AGENTS.md")
+        readme = text.read_text(text.ROOT / "samples/go/.claude/agents/README.md")
+        row = next(
+            line for line in rules.splitlines() if line.startswith("| `tdd-workflow`")
+        )
+        moved = rules.replace(row + "\n", "") + f"\n## Elsewhere\n\n{row}\n"
+        self.assertEqual(sync._skills_table_problems("go", rules, readme), [])
+        (problem,) = sync._skills_table_problems("go", moved, readme)
+        self.assertIn("no row for shipped skill 'tdd-workflow'", problem)
+
+    def test_finder_metadata_beside_the_adr_readme_passes(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        adr = Path(folder.name) / "samples/go/docs/adr"
+        adr.mkdir(parents=True)
+        for name in ("README.md", A_MACHINE_FILE):
+            (adr / name).write_bytes(b"")
+        with mock.patch.object(sync, "ROOT", Path(folder.name)):
+            self.assertEqual(sync._adr_placement_problems("go"), [])
+
+
 class RetiredPathsCheck(unittest.TestCase):
     """The retired-paths check fails on a reintroduced entry, an uncovered deletion, and a tagless strict checkout."""
 
@@ -407,8 +490,9 @@ class ReleaseListCheck(unittest.TestCase):
         return f"## [{version}] - {date}\n"
 
     def test_a_changelog_headed_by_the_current_release_passes(self):
-        failed, _ = self._run("## [Unreleased]\n\n" + self._current_heading())
-        self.assertFalse(failed)
+        release = self._current_heading() + "\n- A change.\n\n**To upgrade:** run it.\n"
+        failed, out = self._run("## [Unreleased]\n\n" + release)
+        self.assertFalse(failed, out)
 
     def test_a_changelog_without_the_current_release_fails(self):
         failed, out = self._run("## [Unreleased]\n\n## [0.0.1] - 2026-01-01\n")

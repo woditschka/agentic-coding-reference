@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           (cd scripts/agent-team && python3 -B -m unittest discover -s tests -t .)
-          for suite in .claude/hooks/test_*.py; do python3 -B "$suite"; done
+          for suite in .claude/hooks/test_*.py .vibe/hooks/test_*.py .codex/hooks/test_*.py; do python3 -B "$suite"; done
       - name: Refuse a Python below the floor in one line and run the plugin hook suite
         working-directory: harness/tests
         run: |

@@ -808,6 +808,34 @@ class OlderInstall(unittest.TestCase):
         self.assertIn("Delete the entry '.claude/skills' from skill_paths", report)
 
 
+class WindowsLineEndings(unittest.TestCase):
+    """A project file a rename touches keeps the line ending it had."""
+
+    def setUp(self):
+        self.root = a_folder(self)
+        (self.root / "scripts").mkdir()
+        self.files = {
+            LAYOUT: f'[harness]\r\nextensions = ["{CLAUDE_COPY}/{AN_OWN_SKILL}"]\r\n',
+            ".gitignore": f"build/\r\n!{CLAUDE_COPY}/{AN_OWN_SKILL}/\r\n",
+        }
+        for rel, text in self.files.items():
+            (self.root / rel).write_bytes(text.encode())
+
+    def test_a_renamed_extension_changes_its_own_line_alone(self):
+        skills_tree = materialize.skills_tree
+        moved = skills_tree.Settle(HOME, removed=(CLAUDE_COPY,))
+
+        with materialize.write_guard.write_scope(self.root):
+            skills_tree.carried_extensions(self.root, moved)
+
+        for rel, text in self.files.items():
+            with self.subTest(rel):
+                self.assertEqual(
+                    (self.root / rel).read_bytes().decode(),
+                    text.replace(CLAUDE_COPY, HOME),
+                )
+
+
 class Links(unittest.TestCase):
     """No install writes through a link at a skills folder, and none places one."""
 

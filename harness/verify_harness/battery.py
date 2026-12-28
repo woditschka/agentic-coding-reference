@@ -217,9 +217,10 @@ def head_commit() -> str:
 
 
 def git_status(*paths: str) -> str:
-    """Return the porcelain status of the given paths."""
+    """Return the porcelain status of the given paths, every untracked file named."""
+    # The option holds whatever status.showUntrackedFiles says.
     result = subprocess.run(
-        ["git", "status", "--porcelain", "--", *paths],
+        ["git", "status", "--porcelain", "--untracked-files=all", "--", *paths],
         capture_output=True,
         text=True,
         cwd=ROOT,

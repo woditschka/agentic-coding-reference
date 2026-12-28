@@ -21,12 +21,7 @@ metadata:
 
 # update-diagrams
 
-The architecture figures in the README, the docs, and the deck are draw.io
-diagrams: documentation, which drifts when the harness changes unless someone
-redraws it. The eval-trend data figure is rendered by `evals/render_figure.py`,
-and the slide figures by `tools/deck/figures.py` through
-`tools/deck/deck.py build`; the rest are hand-authored. This skill keeps every
-figure faithful and on-style.
+The architecture figures in the README, the docs, and the deck are draw.io diagrams: documentation, which drifts when the harness changes unless someone redraws it. The eval-trend data figure is rendered by `evals/render_figure.py`, and the slide figures by `tools/deck/figures.py` through `tools/deck/deck.py build`; the rest are hand-authored. This skill keeps every figure faithful and on-style.
 
 ## Figures
 
@@ -34,19 +29,15 @@ figure faithful and on-style.
 |---|---|---|---|
 | `pipeline-flow.drawio` → `.drawio.png` | README — "Why This Exists" (the "in one minute" summary) | The pipeline as three stacked layers — a long-term-memory band of durable specs on top, the vertical specialist flow inside four nested loop bands in the middle, a short-term-memory `handoff.jsonl` band on the bottom — with the coordinator as a slim routing layer between the flow and the log | the agent roster, loop model, routing, handoff record types, or durable-spec set change; or to adopt the slide figures' memory-band pair, solid long-term and dashed short-term (§ Slide figures) |
 | `harness-lifecycle.drawio` → `.drawio.png` | `docs/adoption-guide.md` — "Distribution channels" | One `/harness` source fanning into the three channels | a channel is added/removed, a script is renamed, or the plugin count changes |
-| `spec-flow.drawio` → `.drawio.png` | `specialist-agent-workflow.md` — "How Specs Flow Through the Pipeline" (sole figure; the prior ASCII was removed as redundant, and the figure's `alt` text carries the full flow for text-only readers) | Long-term specs → owning agents → short-term handoff records → implementer, with the consultation-request return path | the spec owners, record types, or consultation routing change; or to adopt the slide figures' memory-band pair (§ Slide figures) |
-| `claude-dev-egress.drawio` → `.drawio.png` | `tools/agent-dev/README.md` — "Egress: the session has no route out" (replaced the prior ASCII; the `alt` text carries the topology for text-only readers) | The host machine as the outer band nesting the engine VM, with the JetBrains IDE card and `last-egress.log` chip below the VM; inside it the two per-run networks, the session innermost and the accent proxy straddling both, the internet outside — the accent dashed IDE pinhole drops straight from the proxy to the IDE, the muted verdict-log drop lands on the chip | the network topology, proxy policy, IDE bridge, or log path changes (ADR 2026-07-29 supersessions) |
+| `spec-flow.drawio` → `.drawio.png` | `specialist-agent-workflow.md` — "How Specs Flow Through the Pipeline" (sole figure; its `alt` text carries the full flow for text-only readers) | Long-term specs → owning agents → short-term handoff records → implementer, with the consultation-request return path | the spec owners, record types, or consultation routing change; or to adopt the slide figures' memory-band pair (§ Slide figures) |
+| `claude-dev-egress.drawio` → `.drawio.png` | `tools/agent-dev/README.md` — "Egress: the session has no route out" (the `alt` text carries the topology for text-only readers) | The host machine as the outer band nesting the engine VM, with the JetBrains IDE card and `last-egress.log` chip below the VM; inside it the two per-run networks, the session innermost and the accent proxy straddling both, the internet outside — the accent dashed IDE pinhole drops straight from the proxy to the IDE, the muted verdict-log drop lands on the chip | the network topology, proxy policy, IDE bridge, or log path changes (ADR 2026-07-29 supersessions) |
 | `human-teams.drawio` → `.drawio.png` | `docs/human-teams.md` — "The Same Flight Levels, One Agent-Team per Person" | Three person bands side by side, each holding a person pill, an agent-team card, a private `.scratch/` chip, and a slice-branch line; a solid team-board band above with ranked and claimed REQ chips; a dashed shared-repository band below with the durable-doc chips, the commit rule, and the accent `scripts/backlog.sh` chip. Accent dashed double arrows rise from each team to the board (one standalone accent label in the gap names the `/next` read and claim); muted dashed double arrows drop to the repository | the per-person/shared split changes, the connector contract changes, a shared surface is added, or the durable-doc set changes; or to adopt the slide figures' memory-band pair (§ Slide figures) |
 | `pipeline-slide-memory.drawio` → `.drawio.png` | `docs/deck/slides.html` — the "Memory" slide | The human and the agent-team joined by the conversation. Long-term memory under both: a `docs/` folder of the four specs beside the code box. Short-term memory under the agent-team alone: `.scratch/` holding `handoff.jsonl` | the durable-spec set, the memory split, or the deck's palette changes; rendered by `tools/deck/figures.py`, never hand-edited (§ Slide figures) |
-| `pipeline-slide-routing.drawio` → `.drawio.png` | `docs/deck/slides.html` — the "Agent-team" slide | The specialist flow left to right inside the four named loop bands, the consultation and rework returns, the slim long-term band above the flow, and the router between the flow and the slim short-term band | the roster, the loop model, the routing, or the deck's palette changes; rendered by `tools/deck/figures.py`, never hand-edited (§ Slide figures) |
+| `pipeline-slide-routing.drawio` → `.drawio.png` | `docs/deck/slides.html` — the "Loops" slide | The specialist flow left to right inside the four named loop bands, the consultation and rework returns, the slim long-term band above the flow, and the router between the flow and the slim short-term band | the roster, the loop model, the routing, or the deck's palette changes; rendered by `tools/deck/figures.py`, never hand-edited (§ Slide figures) |
 | `pipeline-slide-seat-team.drawio`, `-assisted`, `-in`, `-on` → `.drawio.png` | `docs/deck/slides.html` — the seat slide | Who stands where over a team's loops, one render per seat | the seats, the step names, the loop model, or the deck's palette changes; rendered by `tools/deck/figures.py`, never hand-edited (§ Slide figures) |
 | `eval-trend.drawio` → `.drawio.png` | README — "The Eval Bench" · `evals/results/TREND.md` header (embed emitted by `summarize.py`) | A dated data figure rendered by `evals/render_figure.py` from `evals/results/trend-data.json` (the machine-readable derived view): five aligned panels over one ordinal version axis — cost of a clearing rep (successful reps only; features as rolling-mean trends, the refusal task as a raw dashed ~$1 line), wall (median delivery wall of the clearing reps per task, in the cost panel's encoding and at its height), burn rate (spend per delivery minute, same encoding), reliability (share of reps clearing the bar, plus the known-defect clear rate as a dashed rolling-mean trend in the same unit), and quality (blind-judge mean per rubric facet, one raw line per facet, 1–5) | a recorded sweep changes the story — a new spike, an era boundary — never after every sweep; each redraw re-derives the lines from `trend-data.json` via `evals/render_figure.py` and re-stamps the snapshot date |
 
-Each figure is committed as **two files**: the `.drawio` text source (diffable;
-hand-edited for the doc figures, script-rendered for eval-trend and the slide
-figures) and
-the `.drawio.png` render with embedded XML (re-openable in draw.io, referenced
-by the home doc in the table above).
+Each figure is committed as **two files**: the `.drawio` text source (diffable; hand-edited for the doc figures, script-rendered for eval-trend and the slide figures) and the `.drawio.png` render with embedded XML (re-openable in draw.io, referenced by the home doc in the table above).
 
 ## When to run
 
@@ -58,26 +49,13 @@ by the home doc in the table above).
 
 ## House style
 
-**For the doc figures, the committed `.drawio` sources are the canonical exemplars of this style.**
-A regeneration or a new figure opens them, reuses their exact styles, and
-matches them. This section records only the *intentions* behind the
-style and the techniques the XML cannot explain — the concrete values live in
-the sources alone. For the slide figures the values live in
-`tools/deck/figures.py`, and § Slide figures states how the intentions carry
-over to a hall.
+**For the doc figures, the committed `.drawio` sources are the canonical exemplars of this style.** A regeneration or a new figure opens them, reuses their exact styles, and matches them. This section records only the *intentions* behind the style and the techniques the XML cannot explain — the concrete values live in the sources alone. For the slide figures the values live in `tools/deck/figures.py`, and § Slide figures states how the intentions carry over to a hall.
 
-One restrained palette, one accent, typographic hierarchy, generous grid. The
-composition carries the concept — nested bands for loops, a left-to-right fan for
-distribution. Flat (no shadows), no XML comments.
+One restrained palette, one accent, typographic hierarchy, generous grid. The composition carries the concept — nested bands for loops, a left-to-right fan for distribution. Flat (no shadows), no XML comments.
 
 ### Why this style — the intentions behind the specifics
 
-The doc figures aim at an **editorial, printed-book register**. Five
-intentions drive every value below. Hold the intentions when the spec runs out —
-a new figure, an unlisted case — and the additions stay coherent. The slide
-figures hold the first three in the projection register, and the shape rule of
-the fourth; the fifth they hand to the slide's heading and the speaker
-(§ Slide figures).
+The doc figures aim at an **editorial, printed-book register**. Five intentions drive every value below. Hold the intentions when the spec runs out — a new figure, an unlisted case — and the additions stay coherent. The slide figures hold the first three in the projection register, and the shape rule of the fourth; the fifth they hand to the slide's heading and the speaker (§ Slide figures).
 
 - **Color is semantic, never decorative.** The single accent marks the control element — the coordinator, the source, the loop and channel labels. Everything else is ink on white or muted grey. Hence one accent rather than a palette, muted secondary text, and flat fills. A reader learns "accent = the spine" once.
 - **The composition teaches the concept before the words.** Layout encodes the idea: nested bands are nested loops; a fan is one source and many channels. Pick the geometry that makes the structure legible pre-verbally; text only confirms it.
@@ -89,10 +67,7 @@ When extending the style, ask: does this stay editorial, keep color semantic, an
 
 ### Palette, typography, and shape values
 
-For a doc figure, read them from the committed `.drawio` sources — copy an
-existing element's style string rather than re-deriving values. For a slide
-figure, read the style tables in `tools/deck/figures.py`. Three techniques worth naming
-because a fresh read of the XML does not reveal *why*:
+For a doc figure, read them from the committed `.drawio` sources — copy an existing element's style string rather than re-deriving values. For a slide figure, read the style tables in `tools/deck/figures.py`. Three techniques worth naming because a fresh read of the XML does not reveal *why*:
 
 - **`whiteSpace=wrap` is mandatory on every card** — without it, text overruns the box.
 - **XML mechanics that fail silently**: escape `&`, `<`, `>` in labels as entities, and give every edge a child `mxGeometry` with `relative="1"`. A fresh element missing either renders broken; copy an existing element rather than authoring one from scratch.

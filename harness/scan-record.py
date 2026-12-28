@@ -50,6 +50,7 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import registry  # noqa: E402
 import write_guard  # noqa: E402
 
 RECORD = HERE / "marketplace" / "scan-record.json"
@@ -76,7 +77,6 @@ BRANCH_VERSIONED = (
     "plugins/*/.claude-plugin/*.json",
 )
 VERSION_AS_SCANNED = b"{{VERSION}}"
-MACHINE_FILES = frozenset({".DS_Store"})
 MACHINE_DIRS = frozenset({"__pycache__"})
 BASELINED_SUFFIX = "-baseline"
 # The digests of the plugins as --begin found them before their scan, kept
@@ -199,7 +199,7 @@ def _plugin_files(plugin_dir: Path) -> list[Path]:
         for name in (*files, *links):
             path = base / name
             relative = path.relative_to(plugin_dir).as_posix()
-            if relative not in RELEASE_WRITTEN and name not in MACHINE_FILES:
+            if relative not in RELEASE_WRITTEN and name not in registry.MACHINE_FILES:
                 found.append(path)
     return sorted(found)
 

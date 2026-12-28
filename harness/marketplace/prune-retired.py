@@ -55,7 +55,6 @@ def parse_manifest(text: str) -> list[str]:
         if (
             Path(entry).is_absolute()
             or ".." in parts
-            or "." in parts
             or not parts
             or "#" in entry
             or any(ch.isspace() for ch in entry)

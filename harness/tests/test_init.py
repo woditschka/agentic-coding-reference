@@ -55,6 +55,10 @@ HARNESS_TABLE_SPELLINGS = (
 )
 ENGINE_PREFIX = "python3 scripts/agent-team/"
 A_PROJECT_EDIT = "# kept by the project\n"
+AN_ENGINE = "scripts/agent-team/handoff.py"
+AN_OWN_AGENT = ".claude/agents/mine.md"
+CRLF_LAYOUT = b'test_name_pattern = "^Test"\r\n'
+CRLF_GITIGNORE = b"build/\r\n"
 UNLOADABLE_GIT_MODULE = "init: gitcall.py could not be loaded"
 SCAFFOLDED_FILES = (
     "AGENTS.md",
@@ -110,6 +114,15 @@ class Scaffold(unittest.TestCase):
     def write_layout(self, text):
         (self.target / "scripts").mkdir()
         (self.target / "scripts/layout.toml").write_text(text, encoding="utf-8")
+
+    def track(self, *rels, target=None):
+        """Write each file and add the whole folder to a new git repository."""
+        target = target or self.target
+        for rel in rels:
+            (target / rel).parent.mkdir(parents=True, exist_ok=True)
+            (target / rel).write_text("x\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(target)], check=True)
+        subprocess.run(["git", "-C", str(target), "add", "-A"], check=True)
 
     def test_shipped_backlog_skeleton_is_unbound(self) -> None:
         spec = importlib.util.spec_from_file_location(
@@ -505,6 +518,20 @@ class Scaffold(unittest.TestCase):
         self.assertIn("[harness]", layout)
         self.assertIn('channel = "manifest"', layout)
 
+    def test_project_files_with_crlf_endings_keep_them_on_every_line(self):
+        (self.target / "scripts").mkdir()
+        files = {"scripts/layout.toml": CRLF_LAYOUT, ".gitignore": CRLF_GITIGNORE}
+        for rel, held in files.items():
+            (self.target / rel).write_bytes(held)
+
+        run_init(self.target, "go", channel="manifest")
+
+        for rel, held in files.items():
+            with self.subTest(rel):
+                after = (self.target / rel).read_bytes()
+                self.assertGreater(len(after), len(held))
+                self.assertEqual(after.count(b"\n"), after.count(b"\r\n"))
+
     def test_marketplace_settings_carry_no_project_hook_matchers(self):
         # The plugin registers its hooks via its own hooks.json; a project-side
         # matcher would name a script that never exists on disk there.
@@ -656,29 +683,29 @@ class Scaffold(unittest.TestCase):
         self.assertEqual(lines.count(A_RUNTIME_IGNORE), 1)
 
     def test_tracked_runtime_reports_untrack_note(self):
-        skill = self.target / ".claude/skills/tdd-workflow/SKILL.md"
-        skill.parent.mkdir(parents=True)
-        skill.write_text("x\n", encoding="utf-8")
-        subprocess.run(["git", "init", "-q", str(self.target)], check=True)
-        subprocess.run(["git", "-C", str(self.target), "add", "-A"], check=True)
+        self.track(".claude/skills/tdd-workflow/SKILL.md", AN_ENGINE)
         result = run_init(self.target, "go", channel="manifest")
         self.assertIn("tracked-runtime-file(s)-need-untracking", result.stdout)
         self.assertIn("git", result.stderr)
         self.assertIn("rm -r --cached --ignore-unmatch", result.stderr)
 
+    def test_a_project_with_no_tracked_engine_is_told_its_tracked_files_by_name(self):
+        # The plugin's setup made the engine folder, which git ignores.
+        self.track(AN_OWN_AGENT)
+        (self.target / "scripts/agent-team").mkdir(parents=True)
+
+        said = run_init(self.target, "go", channel="manifest").stderr
+
+        self.assertIn(f"init left them tracked: {AN_OWN_AGENT}.", said)
+        self.assertIn("or list the project's own in [harness] extensions", said)
+        self.assertNotIn("rm -r --cached", said)
+
     def test_the_untrack_command_quotes_a_declared_extension(self):
         extension = ".claude/skills/$(touch made)"
-        skill = self.target / ".claude/skills/tdd-workflow/SKILL.md"
-        skill.parent.mkdir(parents=True)
-        skill.write_text("x\n", encoding="utf-8")
-        layout = self.target / "scripts/layout.toml"
-        layout.parent.mkdir(parents=True)
-        layout.write_text(
-            f"[harness]\nchannel = 'manifest'\nextensions = ['{extension}']\n",
-            encoding="utf-8",
+        self.write_layout(
+            f"[harness]\nchannel = 'manifest'\nextensions = ['{extension}']\n"
         )
-        subprocess.run(["git", "init", "-q", str(self.target)], check=True)
-        subprocess.run(["git", "-C", str(self.target), "add", "-A"], check=True)
+        self.track(".claude/skills/tdd-workflow/SKILL.md", AN_ENGINE)
         result = run_init(self.target, "go", channel="manifest")
         command = next(
             line for line in result.stderr.splitlines() if "rm -r --cached" in line
@@ -691,12 +718,8 @@ class Scaffold(unittest.TestCase):
 
     def test_the_untrack_command_names_no_folder_a_message_would_alter(self):
         target = self.target.parent / (self.target.name + "\u200bx")
-        skill = target / ".claude/skills/tdd-workflow/SKILL.md"
-        skill.parent.mkdir(parents=True)
         self.addCleanup(shutil.rmtree, target, ignore_errors=True)
-        skill.write_text("x\n", encoding="utf-8")
-        subprocess.run(["git", "init", "-q", str(target)], check=True)
-        subprocess.run(["git", "-C", str(target), "add", "-A"], check=True)
+        self.track(".claude/skills/tdd-workflow/SKILL.md", AN_ENGINE, target=target)
         result = run_init(target, "go", channel="manifest")
         lines = result.stderr.splitlines()
         command = next(line for line in lines if "rm -r --cached" in line)

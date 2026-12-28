@@ -13,6 +13,7 @@ from _loader import load
 registry = load("registry", "registry.py")
 
 DEFAULT_CHANNEL = "copy"
+AN_ENGINE_FILE = "guard.py"
 UNREADABLE_MODE = 0o000
 READABLE_MODE = 0o644
 
@@ -205,6 +206,18 @@ class UnsafeExtensionPath(unittest.TestCase):
         bad += ["a\u202eb", "a\u2028b", "a\u200bb"]
         for p in bad:
             self.assertTrue(registry.unsafe_extension_path(p), repr(p))
+
+
+class RuntimeFiles(unittest.TestCase):
+    def test_a_file_the_operating_system_left_in_a_folder_is_no_runtime_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "hooks").mkdir()
+            (Path(td) / "hooks" / AN_ENGINE_FILE).write_text("", encoding="utf-8")
+            (Path(td) / "hooks" / ".DS_Store").write_bytes(b"\x00")
+
+            listed = list(registry.runtime_files(Path(td)))
+
+        self.assertEqual(listed, [f"hooks/{AN_ENGINE_FILE}"])
 
 
 class StackDetection(unittest.TestCase):

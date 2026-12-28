@@ -12,7 +12,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest import mock
 
 from _loader import ROOT, load
@@ -57,7 +57,19 @@ SLUGS_OUTSIDE_REGISTRY = ("java", "", "..", "../core", "/etc")
 RETIRED_NOTE = "  [retired — harness/retired-paths.txt]"
 A_RETIRED_ENGINE = "scripts/accounting.py"
 A_RETIRED_SKILL = ".claude/skills/ship/SKILL.md"
+A_RETIRED_SKILL_IN_THE_HOME = ".agents/skills/ship/SKILL.md"
 A_RETIRED_DIRECTORY = ".former-tool/"
+A_SHIPPED_AGENT = ".claude/agents/README.md"
+DECLARATIONS_OF_A_SHIPPED_PATH = (
+    A_SHIPPED_AGENT,
+    ".agents/skills/tdd-workflow",
+    ".claude/skills/tdd-workflow/",
+    f"./{A_SHIPPED_AGENT}",
+    A_SHIPPED_AGENT.replace("/", "//", 1),
+    A_SHIPPED_AGENT.upper(),
+)
+NO_SUITE_LINE = "verify: this channel installs no test suite, so none ran\n"
+AN_OWN_CHAPTER = "## Writing Standards\n\nHouse rule: tabs only.\n"
 A_STAMP_BELOW_THE_FLOOR = "<!-- harness: 2026-01-01 -->\n# Rules\n"
 INSTALLED_SPEC_VERSION = "0.9.9"
 STALE_SPEC_VERSION = "0.1.0"
@@ -136,6 +148,16 @@ def plant(target, rel, content=ANY_CONTENT):
     path = target / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
+
+
+def is_suite_file(rel):
+    path = PurePosixPath(rel)
+    return "tests" in path.parts[:-1] or path.name.startswith("test_")
+
+
+def assert_crlf_throughout(case, path):
+    held = path.read_bytes()
+    case.assertEqual(held.count(b"\n"), held.count(b"\r\n"), held)
 
 
 class RosterParity(unittest.TestCase):
@@ -273,6 +295,21 @@ class ExtrasDetection(unittest.TestCase):
         plant(target, A_RETIRED_ENGINE)
         reported = extras_of(run_materialize("go", target))
         self.assertNotIn(A_RETIRED_ENGINE + RETIRED_NOTE, reported)
+
+    def test_a_retired_skill_in_the_home_is_annotated_retired(self):
+        self.assertEqual(
+            materialize._extra_line(A_RETIRED_SKILL_IN_THE_HOME, [A_RETIRED_SKILL]),
+            A_RETIRED_SKILL_IN_THE_HOME + RETIRED_NOTE,
+        )
+
+    def test_claude_codes_copy_of_a_retired_skill_is_left_to_the_home(self):
+        target = a_target(self)
+        plant(target, A_RETIRED_SKILL)
+        plant(target, A_RETIRED_SKILL_IN_THE_HOME)
+
+        present = materialize.scan_present(target, [], former_layout=False)
+
+        self.assertNotIn(A_RETIRED_SKILL, present)
 
     def test_a_retired_directory_outside_the_runtime_dirs_is_reported(self):
         # A retired tool surface is no runtime dir any more, so the extras
@@ -646,6 +683,37 @@ class MarketplaceChannel(unittest.TestCase):
         for engine in ENGINE_SLIVER:
             self.assertTrue((target / engine).is_file(), engine)
 
+    def test_an_install_without_a_suite_says_so_and_claims_no_pass(self):
+        said = io.StringIO()
+
+        with contextlib.redirect_stdout(said):
+            failures = materialize.verify_runtime(a_target(self), [])
+
+        self.assertEqual((failures, said.getvalue()), (0, NO_SUITE_LINE))
+
+    def test_the_install_holds_no_file_of_a_test_suite(self):
+        prefixes = materialize.excluded_prefixes(["claude"], "marketplace")
+
+        created, _ = materialize.plan_install("go", a_target(self), prefixes)
+
+        self.assertEqual([rel for rel in created if is_suite_file(rel)], [])
+
+
+class DeclaredExtensions(unittest.TestCase):
+    def test_a_release_that_ships_a_file_at_a_declared_extension_stops_unwritten(self):
+        for declared in DECLARATIONS_OF_A_SHIPPED_PATH:
+            with self.subTest(declared):
+                target = a_target(self, COPY_LAYOUT + f'extensions = ["{declared}"]\n')
+                request = materialize.parse_request(["", "go", str(target)])
+
+                with self.assertRaises(materialize.MaterializeError) as stopped:
+                    materialize.resolve_install(request)
+
+                self.assertIn(
+                    f"so nothing was installed: {declared}. ",
+                    stopped.exception.message,
+                )
+
 
 class VibePathMove(unittest.TestCase):
     """The project's Vibe files follow the harness scripts to their new place."""
@@ -681,6 +749,18 @@ class VibePathMove(unittest.TestCase):
             (target / ".vibe/hooks.toml").read_text(encoding="utf-8"),
             'command = "python3 scripts/agent-team/handoff.py route"\n',
         )
+
+    def test_a_file_with_windows_line_endings_keeps_them(self):
+        target = a_target(self)
+        plant(target, "scripts/agent-team/handoff.py")
+        (target / ".vibe").mkdir()
+        (target / ".vibe/config.toml").write_bytes(
+            self.FORMER.replace("\n", "\r\n").encode()
+        )
+
+        self.assertIn(".vibe/config.toml", materialize.move_former_paths(target))
+
+        assert_crlf_throughout(self, target / ".vibe/config.toml")
 
     def test_a_longer_path_ending_in_a_former_name_stays(self):
         target = a_target(self)
@@ -754,6 +834,17 @@ class SpecVersionRestamp(unittest.TestCase):
             (target / "scripts" / "layout.toml").read_text(encoding="utf-8"),
             COPY_LAYOUT,
         )
+
+    def test_a_layout_with_windows_line_endings_keeps_them(self):
+        target = self.target_with_layout("")
+        (target / "scripts/layout.toml").write_bytes(
+            f'[harness]\r\nspec_version = "{STALE_SPEC_VERSION}"\r\n'.encode()
+        )
+
+        status = materialize.restamp_spec_version(target)
+
+        self.assertIn(f"restamped to {INSTALLED_SPEC_VERSION}", status)
+        assert_crlf_throughout(self, target / "scripts/layout.toml")
 
     def test_a_full_run_restamps_the_scaffolded_layout(self):
         target = a_target(
@@ -1047,6 +1138,16 @@ class RecordExtension(unittest.TestCase):
         self.assertIn("already recorded", r.stdout)
         self.assertEqual(self._layout(target), layout)
 
+    def test_a_gitignore_with_windows_line_endings_keeps_them(self):
+        target = self._target("manifest")
+        (target / ".gitignore").write_bytes(b"build/\r\ndist/\r\n")
+
+        with materialize.write_guard.write_scope(target):
+            added = materialize._reinclude(target, AN_EXTENSION_AGENT)
+
+        self.assertTrue(added)
+        assert_crlf_throughout(self, target / ".gitignore")
+
     def test_a_layout_with_windows_line_endings_keeps_them(self):
         target = self._target("copy")
         (target / "scripts/layout.toml").write_bytes(
@@ -1251,6 +1352,16 @@ class RulesFileMigration(unittest.TestCase):
         stdout = run_materialize("go", target)
         rules = (target / "AGENTS.md").read_text("utf-8")
         self.assertIn("## Writing Standards (project)\n\nHouse rule: tabs only.", rules)
+        self.assertIn("kept: ## Writing Standards (project)", stdout)
+
+    def test_a_chapter_an_unstamped_rules_file_holds_under_a_managed_heading_is_kept(
+        self,
+    ):
+        target = a_target(self, COPY_LAYOUT)
+        plant(target, "AGENTS.md", "# Widget\n\n" + AN_OWN_CHAPTER)
+
+        stdout = run_materialize("go", target)
+
         self.assertIn("kept: ## Writing Standards (project)", stdout)
 
     def test_a_stamped_legacy_rules_file_keeps_no_chapter(self):

@@ -5,15 +5,23 @@ Each test holds the scratch repository of gated_checkout.py.
 """
 
 import subprocess
+import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
+from _loader import ROOT
 from gated_checkout import BRANCH, HOOK, PUSH, RECORD, REPO, a_gated_checkout
 from marks import parallel_safe
+
+sys.path.insert(0, str(ROOT))
+from verify_harness import battery
 
 # Every test here writes only under its own temporary folder and only reads
 # the repository, so the battery runs this script beside the others.
 suite_mark = parallel_safe
+
+A_FORGOTTEN_FILE = "forgotten"
 
 
 class Hook(unittest.TestCase):
@@ -147,6 +155,35 @@ class Hook(unittest.TestCase):
         self.assertEqual(self.checkout.pushed_ref("refs/heads/gone"), "")
 
 
+class HiddenUntrackedFiles(unittest.TestCase):
+    """A checkout whose git setting keeps untracked files out of a plain status."""
+
+    def setUp(self):
+        self.checkout = a_gated_checkout(self)
+        self.checkout.push("--yes")
+        self.checkout.git("config", "status.showUntrackedFiles", "no")
+        (self.checkout.work / A_FORGOTTEN_FILE).write_text("x")
+
+    def test_the_push_refuses_the_tree_as_one_with_pending_changes(self):
+        result = self.checkout.push("--yes")
+
+        self.assertIn("pending changes", result.stderr)
+
+    def test_the_hook_refuses_the_tree_as_one_with_pending_changes(self):
+        result = self.checkout.run_script(HOOK)
+
+        self.assertIn("pending changes", result.stderr)
+
+    def test_the_battery_reads_the_file_as_a_pending_change(self):
+        with (
+            mock.patch.object(battery, "ROOT", self.checkout.work),
+            mock.patch.dict("os.environ", self.checkout.env, clear=True),
+        ):
+            status = battery.git_status()
+
+        self.assertIn(A_FORGOTTEN_FILE, status)
+
+
 class Push(unittest.TestCase):
     def setUp(self):
         self.checkout = a_gated_checkout(self)
@@ -171,13 +208,15 @@ class Push(unittest.TestCase):
         self.assertNotIn(" first\n", result.stdout)
         self.assertIn("tag v1.2.3", result.stdout)
 
-    def test_a_release_tag_is_pushed_with_its_branch(self):
+    def test_a_release_tag_is_pushed_with_its_branch_as_it_was_listed(self):
         self.checkout.tag("v1.2.3")
+        listed = self.checkout.git("rev-parse", "v1.2.3")
+        self.checkout.retag_during_the_battery("v1.2.3")
+
         result = self.checkout.push("--yes")
+
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            self.checkout.pushed_tag("v1.2.3"), self.checkout.git("rev-parse", "v1.2.3")
-        )
+        self.assertEqual(self.checkout.pushed_tag("v1.2.3"), listed)
 
     def test_a_release_without_its_generated_branch_is_not_pushed(self):
         for name, marker in (
@@ -226,6 +265,15 @@ class Push(unittest.TestCase):
     def test_a_tag_that_is_no_release_tag_stays_local(self):
         self.checkout.tag("scratch")
         self.checkout.push("--yes")
+        self.assertEqual(self.checkout.pushed_tag("scratch"), "")
+
+    def test_a_tag_git_is_set_to_send_along_stays_local_too(self):
+        self.checkout.git("config", "push.followTags", "true")
+        self.checkout.tag("scratch")
+
+        self.checkout.push("--yes")
+
+        self.assertNotEqual(self.checkout.pushed_commit(), "")
         self.assertEqual(self.checkout.pushed_tag("scratch"), "")
 
     def test_a_release_tag_off_the_branch_stays_local(self):
@@ -349,6 +397,19 @@ class Push(unittest.TestCase):
         self.assertIn("HEAD moved", result.stderr)
         self.assertEqual(self.checkout.pushed_commit(), "")
         self.assertFalse((self.checkout.work / RECORD).exists())
+
+    def test_a_commit_dropped_after_the_list_was_built_is_not_pushed(self):
+        self.checkout.push("--yes")
+        passed = self.checkout.pushed_commit()
+        self.checkout.commit("second")
+        # Without the hook, which holds a branch to the checked-out commit.
+        self.checkout.git("config", "--unset", "core.hooksPath")
+        self.checkout.move_head_during_the_evaluation(passed)
+
+        result = self.checkout.push("--yes")
+
+        self.assertIn("HEAD moved", result.stderr)
+        self.assertEqual(self.checkout.pushed_commit(), passed)
 
     def test_the_gate_runs_without_the_hook_installed(self):
         self.checkout.git("config", "--unset", "core.hooksPath")

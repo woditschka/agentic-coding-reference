@@ -193,6 +193,14 @@ class Tally(unittest.TestCase):
         )
         self.assertEqual((outcome.listed, outcome.dropped()), (None, False))
 
+    def test_a_job_without_a_listed_count_that_ran_no_test_fails(self):
+        jobs = [job("silent", parallel=False), job("counted", parallel=False)]
+        results = {"silent": finished(0), "counted": finished(1)}
+        outcome = suite_runner.run_jobs(
+            jobs, workers=SOME_CORES, run=self._run(results)
+        )
+        self.assertEqual(outcome.failures, (("silent", suite_runner.NO_TEST_RAN),))
+
     def test_failures_keep_label_and_output_serial_jobs_first(self):
         jobs = [
             job("beside", parallel=True),

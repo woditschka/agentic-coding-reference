@@ -101,7 +101,7 @@ def rel(path: Path) -> str:
 
 
 def read_raw(path: Path) -> str:
-    """Read a file without newline translation, so a CRLF mirror fails the fence check."""
+    """Read a file without newline translation, so a CRLF mirror differs from its rendered text."""
     return path.read_bytes().decode("utf-8")
 
 

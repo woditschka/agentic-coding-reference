@@ -61,7 +61,7 @@ def releases(text: str) -> list[tuple[str, str]]:
 
 
 def unreleased_notes(text: str) -> str | None:
-    """Return the text under the unreleased heading up to the next section, or None without the heading."""
+    """Return the text under the unreleased heading up to the next section, comments left out, or None without the heading."""
     lines = text.splitlines()
     if UNRELEASED not in lines:
         return None
@@ -70,7 +70,8 @@ def unreleased_notes(text: str) -> str | None:
         (i for i in range(start, len(lines)) if lines[i].startswith("## ")),
         len(lines),
     )
-    return "\n".join(lines[start:end]).strip()
+    noted = [line for line in lines[start:end] if not line.startswith("<!--")]
+    return "\n".join(noted).strip()
 
 
 def problems(text: str, version: str, date: str) -> list[str]:
@@ -94,7 +95,7 @@ def problems(text: str, version: str, date: str) -> list[str]:
     found.extend(
         f"malformed release heading {heading!r}"
         for heading in text.splitlines()
-        if heading.startswith("## [")
+        if heading.startswith("## ")
         and heading != UNRELEASED
         and _SECTION_RE.match(heading) is None
     )
@@ -127,6 +128,8 @@ def _style_problems(text: str) -> list[str]:
     found = []
     for heading, lines in _release_sections(text):
         if not lines:
+            if heading != UNRELEASED and _owes_upgrade_line(heading):
+                found.append(f"{heading}: no note — a release says what changed")
             continue
         if any(line.startswith("#") for line in lines):
             found.append(f"{heading}: a sub-heading — a release is one flat list")

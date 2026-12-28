@@ -358,6 +358,10 @@ VERBATIM_OWNED_FILES = frozenset(
         ".codex/hooks.json",
     }
 )
+# The workspace umbrella is a generic-stack consumer. It declares its members
+# in the layout and binds its own checks, so those two files are its own.
+UMBRELLA = Path("samples/product-workspace/bookstore")
+UMBRELLA_OWN_FILES = frozenset({"scripts/layout.toml", "scripts/stack.sh"})
 
 # The hand-owned parallel file pairs, gated on rosters and vocabulary, never
 # prose.
@@ -674,6 +678,33 @@ def _variant_mirror_problems(
     return problems
 
 
+def _tier_pin_problems(layer: Path) -> list[str]:
+    """Hold each surface that runs more than one model to one mirror pin per base model."""
+    # The mirror frontmatter is hand-owned, so a plain agent's mirror on the
+    # other tier's pin differs from its base in nothing another check reads.
+    plain = _plain_agents(layer)
+    tiers: dict[str | None, list[_AgentFile]] = {}
+    for agent in plain:
+        tiers.setdefault(agent.scalar("model"), []).append(agent)
+    problems: list[str] = []
+    for mirror_dir, suffix in MIRROR_SURFACES:
+        # A surface whose plain agents all pin one value runs one model.
+        if len(_surface_pins(layer, mirror_dir, suffix, plain)) == 1:
+            continue
+        pins = {
+            model: _surface_pins(layer, mirror_dir, suffix, agents)
+            for model, agents in tiers.items()
+        }
+        problems.extend(
+            f"mirror pin drift in {rel(layer / mirror_dir)}: the layer's "
+            f"{model or 'unpinned'} agents pin {', '.join(sorted(found))} — "
+            "one base model maps to one pin on a surface"
+            for model, found in pins.items()
+            if len(found) > 1
+        )
+    return problems
+
+
 def _surface_pins(
     layer: Path, mirror_dir: str, suffix: str, agents: list[_AgentFile]
 ) -> set[str]:
@@ -833,6 +864,8 @@ def _stray_mirror_problems(layer: Path) -> list[str]:
         if not directory.is_dir():
             continue
         for file in sorted(path for path in directory.iterdir() if path.is_file()):
+            if file.name in registry.MACHINE_FILES:
+                continue
             problem = _stray_mirror_problem(layer, mirror_dir, suffix, file)
             if problem:
                 problems.append(problem)
@@ -852,6 +885,7 @@ def check_agent_body_parity(b: Battery) -> None:
             )
         for path in bases:
             problems.extend(_agent_base_problems(layer, _AgentFile.load(path)))
+        problems.extend(_tier_pin_problems(layer))
         problems.extend(_stray_mirror_problems(layer))
     b.report(problems, "all per-tool bodies and descriptions identical")
 
@@ -1079,8 +1113,8 @@ def _frontmatter_problems(file: Path, agents_dir: str) -> list[str]:
     return problems
 
 
-# ADR 2026-10-08, now in 2026-07-02-tiered-maintainer-workflow: agents hold no Skill tool,
-# so a skill not preloaded is an on-demand read by path, never a search. A base
+# Agents hold no Skill tool, so a skill not preloaded is an on-demand read by
+# path, never a search. A base
 # body states the backticked project form; the packager rewrites it per plugin
 # tool, so no plugin may carry the project form and only Claude's may carry
 # the plugin-root variable.
@@ -1132,10 +1166,12 @@ def skill_reach_problems(
         shipped = core_skills | _skill_names(layer)
         for path in _surface_files(layer, CLAUDE_AGENTS, ".md"):
             agent = _AgentFile.load(path)
+            problems.extend(_preload_problems(path, agent, shipped))
+            # A variant's body is rendered from its target, which is held here.
             if agent.scalar("variant-of"):
                 continue
             bases += 1
-            problems.extend(_base_reach_problems(path, agent, shipped))
+            problems.extend(_base_reach_problems(path, agent))
     if not bases:
         problems.append("no agent bases scanned — roster empty or path renamed")
     # A plugin directory is named <namespace>-<stack> for Claude and
@@ -1169,8 +1205,17 @@ def _plugin_reach_problems(path: Path, tool: str, content: str) -> list[str]:
     return problems
 
 
-def _base_reach_problems(path: Path, agent: _AgentFile, shipped: set[str]) -> list[str]:
-    """Return one base agent's skill-reach problems: the rule, the link form, the preload names."""
+def _preload_problems(path: Path, agent: _AgentFile, shipped: set[str]) -> list[str]:
+    """Return the skills one agent preloads that no layer ships."""
+    return [
+        f"{rel(path)}: preloads {name!r}, not a shipped skill"
+        for name in _frontmatter_skills(agent.text)
+        if name not in shipped
+    ]
+
+
+def _base_reach_problems(path: Path, agent: _AgentFile) -> list[str]:
+    """Return one base agent's skill-reach problems: the rule and the link form."""
     problems: list[str] = []
     body = "\n".join(agent.body)
     match = SKILLS_SECTION.search(body)
@@ -1184,11 +1229,6 @@ def _base_reach_problems(path: Path, agent: _AgentFile, shipped: set[str]) -> li
             f"{rel(path)}: agents-dir-relative skill link ({LOCAL_SKILL_LINK}) "
             f"— use {PROJECT_SKILL_PATH}<name>/`"
         )
-    problems.extend(
-        f"{rel(path)}: preloads {name!r}, not a shipped skill"
-        for name in _frontmatter_skills(agent.text)
-        if name not in shipped
-    )
     return problems
 
 
@@ -1582,6 +1622,15 @@ def check_faithfulness(b: Battery) -> None:
 CODEX_RULES_OVERRIDE = "AGENTS.override.md"
 
 
+def _per_tool_skills_folders() -> tuple[str, ...]:
+    """Name the skills folder beside each tool's agents, which no project holds."""
+    return tuple(
+        row["agents_dir"].rsplit("/", 1)[0] + "/skills"
+        for tool, row in TOOLS.items()
+        if tool != "claude"
+    )
+
+
 def _skills_folder_problems(project: Path, shown: str) -> list[str]:
     """Hold a sample's skills to the rule: the home, Claude Code's equal copy, real files, no link."""
     # A sample enables Claude Code, so it holds both folders.
@@ -1628,20 +1677,8 @@ def _skills_folder_problems(project: Path, shown: str) -> list[str]:
 def _surface_presence_problems(stack: str) -> list[str]:
     """Check one sample against the cross-tool layout rules."""
     sample = ROOT / "samples" / stack
-    mirror_skill_dirs = tuple(
-        row["agents_dir"].rsplit("/", 1)[0] + "/skills"
-        for tool, row in TOOLS.items()
-        if tool != "claude"
-    )
     agent_dirs = tuple(row["agents_dir"] for row in TOOLS.values())
-    forbidden = (
-        "CLAUDE.md",
-        ".claude/CLAUDE.md",
-        "CLAUDE.local.md",
-        ".github/copilot-instructions.md",
-        CODEX_RULES_OVERRIDE,
-        *mirror_skill_dirs,
-    )
+    forbidden = (*SECOND_RULES_FILES, *_per_tool_skills_folders())
     required = ("AGENTS.md", *agent_dirs)
     problems = [
         f"samples/{stack}/{path} exists — AGENTS.md is the single rules "
@@ -1759,12 +1796,14 @@ def root_gitignore_problems(text: str) -> list[str]:
 
 # The second rules files no project carries. A CLAUDE.md variant at the
 # repository root, or in a directory between it and a sample, displaces the
-# rules of every project below it, tracked or not.
+# rules of every project below it, tracked or not; Codex CLI reads its
+# override in place of AGENTS.md the same way.
 SECOND_RULES_FILES = (
     "CLAUDE.md",
     ".claude/CLAUDE.md",
     "CLAUDE.local.md",
     ".github/copilot-instructions.md",
+    CODEX_RULES_OVERRIDE,
 )
 
 
@@ -1792,6 +1831,13 @@ def _displaced_rules_file_problems() -> list[str]:
             for name in SECOND_RULES_FILES
             if (directory / name).exists() or (directory / name).is_symlink()
         )
+    problems.extend(
+        f"{rel(project)} carries {folder} — skills sit in .agents/skills/, "
+        "with Claude Code's copy in .claude/skills/"
+        for project in projects
+        for folder in _per_tool_skills_folders()
+        if (project / folder).exists() or (project / folder).is_symlink()
+    )
     return problems
 
 
@@ -1839,6 +1885,7 @@ def _skills_table_problems(
     # Presence is judged against the parsed rows, not a whole-file substring,
     # so a row under the wrong heading never satisfies the roster.
     readme_rows = set(section_rows(agents_readme, r"^## Skills"))
+    rules_rows = section_rows(rules_file, r"^## (Agent Usage|Stack-specific skills)")
     shipped = _shipped_skills(stack)
     problems = []
     if not readme_rows:
@@ -1847,7 +1894,7 @@ def _skills_table_problems(
             "'## Skills' — roster empty or heading renamed"
         )
     for name in shipped:
-        if f"| `{name}`" not in rules_file:
+        if name not in rules_rows:
             problems.append(
                 f"{sample}/AGENTS.md skills table has no row for shipped skill '{name}'"
             )
@@ -1862,7 +1909,7 @@ def _skills_table_problems(
         )
     problems.extend(
         f"{sample}/AGENTS.md skills table row '{row}' names no shipped skill — ghost row"
-        for row in section_rows(rules_file, r"^## (Agent Usage|Stack-specific skills)")
+        for row in rules_rows
         if row not in shipped
     )
     problems.extend(
@@ -1895,8 +1942,11 @@ def _as_scaffolded(sample: bytes) -> bytes:
     return sample.replace(b'suites = "committed"', b'suites = "ignored"')
 
 
-def _owned_file_problems(stack: str) -> list[str]:
+def _owned_file_problems(
+    stack: str, project: Path, verbatim: frozenset[str] = VERBATIM_OWNED_FILES
+) -> list[str]:
     """Check presence of every project-owned file and byte-identity of the verbatim ones."""
+    shown = rel(project)
     owned = [
         ("AGENTS.md", HERE / "init/stacks" / stack / "AGENTS.md"),
         (".claude/settings.json", HERE / "init/core/.claude/settings.json"),
@@ -1913,24 +1963,29 @@ def _owned_file_problems(stack: str) -> list[str]:
         owned.append(("scripts/stack.sh", stack_sh))
     problems = []
     for target, source in owned:
-        sample_file = ROOT / "samples" / stack / target
+        sample_file = project / target
         if not sample_file.is_file():
-            problems.append(
-                f"samples/{stack}/{target} missing (project-owned committed file)"
-            )
+            problems.append(f"{shown}/{target} missing (project-owned committed file)")
         elif not source.is_file():
             problems.append(
                 f"{rel(source)} missing — no init skeleton source for {target}"
             )
         elif (
-            target in VERBATIM_OWNED_FILES
+            target in verbatim
             and _as_scaffolded(sample_file.read_bytes()) != source.read_bytes()
         ):
             problems.append(
-                f"samples/{stack}/{target} differs from its init skeleton "
+                f"{shown}/{target} differs from its init skeleton "
                 f"{rel(source)} — copy the skeleton over it"
             )
     return problems
+
+
+def _umbrella_owned_problems() -> list[str]:
+    """Hold the workspace umbrella's project-owned files to the generic skeletons."""
+    return _owned_file_problems(
+        "generic", ROOT / UMBRELLA, VERBATIM_OWNED_FILES - UMBRELLA_OWN_FILES
+    )
 
 
 def _brief_path(template_name: str) -> str:
@@ -2060,7 +2115,13 @@ def _adr_placement_problems(stack: str) -> list[str]:
     """Check that the sample's decision log holds only its README."""
     adr_dir = ROOT / "samples" / stack / "docs/adr"
     entries = (
-        sorted(path.name for path in adr_dir.iterdir()) if adr_dir.is_dir() else []
+        sorted(
+            path.name
+            for path in adr_dir.iterdir()
+            if path.name not in registry.MACHINE_FILES
+        )
+        if adr_dir.is_dir()
+        else []
     )
     if entries == ["README.md"]:
         return []
@@ -2077,7 +2138,7 @@ def _stack_roster_problems(stack: str) -> list[str]:
     return [
         *_skills_table_problems(stack, rules_file, agents_readme),
         *_agents_readme_problems(stack, agents_readme),
-        *_owned_file_problems(stack),
+        *_owned_file_problems(stack, ROOT / "samples" / stack),
         *_brief_problems(stack),
         *_realization_problems(stack),
         *_adr_placement_problems(stack),
@@ -2137,6 +2198,7 @@ def check_roster_sync(b: Battery) -> None:
     problems = _hook_registration_problems()
     for stack in STACKS:
         problems.extend(_stack_roster_problems(stack))
+    problems.extend(_umbrella_owned_problems())
     problems.extend(_root_skill_table_problems())
     problems.extend(_sample_brief_drift_problems())
     b.report(problems, "tables, skeleton coverage and sample briefs in sync")
@@ -2144,12 +2206,13 @@ def check_roster_sync(b: Battery) -> None:
 
 def _outside_placeholder_scan(folder: Path) -> bool:
     """Name the folders the placeholder gate stays out of."""
-    # evals/.runs holds whole repo copies and .scratch the built plugins, whose
-    # tokens belong to sources the gate already scans.
+    # evals/.runs and .claude/worktrees hold whole repo copies and .scratch the
+    # built plugins, whose tokens belong to sources the gate already scans.
     return folder in (
         ROOT / ".git",
         SCRATCH,
         ROOT / "evals" / ".runs",
+        ROOT / ".claude" / "worktrees",
     ) or (folder.name == "__pycache__")
 
 
@@ -2319,8 +2382,7 @@ def _enforcer_pin_problems() -> list[str]:
 
 
 # The Scoping Pre-Check doctrine has one canonical statement and five role
-# restatements (ADR 2026-10-08, now in 2026-07-02-tiered-maintainer-workflow). The pin holds
-# all six: a change to any one fails the battery until every restatement has
+# restatements. The pin holds all six: a change to any one fails the battery until every restatement has
 # been reviewed and the file regenerated, so the copies cannot drift unseen.
 PRE_CHECK_SOURCES: tuple[tuple[str, str, str], ...] = (
     (
@@ -2596,13 +2658,34 @@ def _anchors_of(path: Path) -> set[str]:
     return heading_anchors(read_text(path))
 
 
+@cache
+def _listed_names(folder: Path) -> frozenset[str]:
+    """Return the names a directory lists."""
+    return frozenset(path.name for path in folder.iterdir())
+
+
+def _spelled_as_listed(path: Path) -> bool:
+    """Tell whether a path exists under the names its directories list."""
+    # A file system that ignores letter case resolves a link the published
+    # page does not, so each part below the root is held to the listed
+    # spelling.
+    if not path.exists():
+        return False
+    resolved = path.resolve()
+    return all(
+        part.name in _listed_names(part.parent)
+        for part in (resolved, *resolved.parents)
+        if ROOT in part.parents
+    )
+
+
 def _link_problem(source: Path, target: str) -> str | None:
     """Name why a link target does not resolve from source, or None when it does."""
     if target.startswith(_EXTERNAL_LINK_SCHEMES) or "{{" in target or "<" in target:
         return None
     path_part, _, fragment = target.partition("#")
     destination = source.parent / path_part if path_part else source
-    if path_part and not destination.exists():
+    if path_part and not _spelled_as_listed(destination):
         return f"-> {target}"
     if (
         fragment
@@ -2977,9 +3060,8 @@ def _live_manifest_entries(entries: list[str], produced: set[str]) -> list[str]:
     )
 
 
-# The promise of ADR 2026-12-17-the-upgrade-floor-moves-by-decision: an install
-# of the promised floor is upgraded until this date, and any install for six
-# months after its release.
+# The upgrade promise: an install of the promised floor is upgraded until this
+# date, and any install for six months after its release.
 PROMISED_FLOOR = "v0.2.0"
 PROMISED_UNTIL = datetime.date(2027, 6, 30)
 SUPPORT_DAYS = 183

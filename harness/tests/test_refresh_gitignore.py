@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The gitignore refresh: channel-aware ensure-present lines under a one-time header, and one line for the engine folder."""
 
+import contextlib
+import io
 import subprocess
 import sys
 import tempfile
@@ -8,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from _loader import ROOT, load
+from folders import a_folder
 
 _SCRIPT = ROOT / "refresh-gitignore.py"
 
@@ -29,6 +32,8 @@ OFFCOPY_LINES = [
     ".claude/skills/*",
     "scripts/agent-team/*",
 ]
+CRLF_FILE = b"build/\r\ndist/\r\n"
+LATIN_1_FILE = "# caf\u00e9\nbuild/\n".encode("latin-1")
 
 
 class DesiredLines(unittest.TestCase):
@@ -73,7 +78,9 @@ class RefreshedText(unittest.TestCase):
     def test_project_lines_and_reincludes_are_kept_verbatim(self):
         project = "node_modules/\n!.claude/skills/my-extension/\n"
         out, _ = rg.refreshed_text(project, TEMPLATE, MANIFEST)
-        self.assertTrue(out.startswith(project))
+        added = {*OFFCOPY_LINES, *rg.HEADER.splitlines()}
+        kept = [line for line in out.splitlines() if line not in added]
+        self.assertEqual(kept, project.splitlines())
 
     def test_an_unterminated_final_line_is_not_corrupted(self):
         out, _ = rg.refreshed_text("node_modules/", TEMPLATE, COPY)
@@ -157,20 +164,38 @@ class OneEngineLine(unittest.TestCase):
         cases = {
             "a path below a re-included folder": (
                 listed + "!scripts/agent-team/mine/\nscripts/agent-team/mine/cache/\n",
-                {"mine/a.py": False, "mine/cache/b": True, "handoff.py": True},
+                {
+                    f"{ENGINES}mine/a.py": False,
+                    f"{ENGINES}mine/cache/b": True,
+                    f"{ENGINES}handoff.py": True,
+                },
             ),
             "a nested re-include": (
                 "scripts/agent-team/*\n!scripts/agent-team/handoff/\n"
                 "scripts/agent-team/handoff/*\n!scripts/agent-team/handoff/mine.py\n",
-                {"handoff/mine.py": False, "handoff/text.py": True},
+                {
+                    f"{ENGINES}handoff/mine.py": False,
+                    f"{ENGINES}handoff/text.py": True,
+                },
             ),
             "a re-include above the listed files": (
                 "!scripts/agent-team/mine.py\n" + listed,
-                {"mine.py": False, "handoff.py": True, "gate.py": True},
+                {
+                    f"{ENGINES}mine.py": False,
+                    f"{ENGINES}handoff.py": True,
+                    f"{ENGINES}gate.py": True,
+                },
             ),
             "a re-include alone": (
                 "!/scripts/agent-team/mine.py",
-                {"mine.py": False, "handoff.py": True},
+                {f"{ENGINES}mine.py": False, f"{ENGINES}handoff.py": True},
+            ),
+            "a re-include in a folder whose line the file lacks": (
+                "!.claude/skills/mine/\n",
+                {
+                    ".claude/skills/mine/SKILL.md": False,
+                    ".claude/skills/other/SKILL.md": True,
+                },
             ),
         }
         for name, (text, ignored) in cases.items():
@@ -181,13 +206,43 @@ class OneEngineLine(unittest.TestCase):
                 (Path(td) / ".gitignore").write_text(out, encoding="utf-8")
                 for path, expected in ignored.items():
                     answer = subprocess.run(
-                        ["git", "-C", td, "check-ignore", "-q", ENGINES + path],
+                        ["git", "-C", td, "check-ignore", "-q", path],
                         check=False,
                     )
                     self.assertEqual(answer.returncode == 0, expected, path)
 
     def test_a_file_without_engine_lines_is_untouched(self):
         self.assertEqual(rg.with_one_engine_line("build/"), ("build/", 0))
+
+
+class ProjectFile(unittest.TestCase):
+    def setUp(self):
+        folder = a_folder(self)
+        self.target = folder / ".gitignore"
+        self.block = folder / "block.txt"
+        self.block.write_text(TEMPLATE, encoding="utf-8")
+        self.said = io.StringIO()
+
+    def refresh(self):
+        with contextlib.redirect_stderr(self.said), contextlib.redirect_stdout(None):
+            return rg.main(["", str(self.target), str(self.block), MANIFEST])
+
+    def test_a_file_with_crlf_endings_keeps_them_on_every_line(self):
+        self.target.write_bytes(CRLF_FILE)
+
+        self.refresh()
+
+        after = self.target.read_bytes()
+        self.assertEqual(after.count(b"\n"), after.count(b"\r\n"))
+
+    def test_a_file_that_is_not_utf8_is_named_and_left_unchanged(self):
+        self.target.write_bytes(LATIN_1_FILE)
+
+        code = self.refresh()
+
+        self.assertEqual(code, rg.FAILURE_EXIT)
+        self.assertIn(".gitignore is not UTF-8 text", self.said.getvalue())
+        self.assertEqual(self.target.read_bytes(), LATIN_1_FILE)
 
 
 class CommandLineContract(unittest.TestCase):

@@ -115,8 +115,8 @@ strict = true
 python_version = "3.11"
 # The full harness-core Python is typed (ADR 2026-07-17, now in 2026-07-06-the-python-core). The changeset,
 # handoff, and grading logic are packages (ADR 2026-07-17, now in 2026-07-06-the-python-core);
-# this scope names the three package dirs, the cost overlay (accounting), and the
-# doctor. Every module is annotated and mypy --strict clean, imports followed
+# this scope names the three package dirs, the cost overlay (accounting), the
+# doctor, the other engine modules, and the hooks. Every module is annotated and mypy --strict clean, imports followed
 # for real. Strict here means the annotations are complete and sound — it is
 # not uniform record-type rigor: handoff carries the frozen dataclasses and
 # assert_never exhaustiveness of the typed-core ADR, while grading is still
@@ -143,6 +143,7 @@ files = [
     "harness/core/scripts/agent-team/doctor.py",
     "harness/core/scripts/agent-team/project.py",
     "harness/core/scripts/agent-team/gitcall.py",
+    "harness/core/scripts/agent-team/bounded_check.py",
     # producer-side orchestration (widening tranche by tranche):
     "harness/registry.py",
     "harness/write_guard.py",
@@ -170,8 +171,16 @@ files = [
     "harness/marketplace/engines-notice.py",
     "harness/marketplace/prune-retired.py",
     "harness/marketplace/verify-install.py",
-    # The comparison module beside the hooks, which verify-install.py imports.
+    # The comparison module beside the hooks, which verify-install.py imports,
+    # and the hooks.
     "harness/core/.claude/hooks/engine_copies.py",
+    "harness/core/.claude/hooks/handoff-allow.py",
+    "harness/core/.claude/hooks/handoff-log-guard.py",
+    "harness/core/.claude/hooks/intake-stop-guard.py",
+    "harness/core/.claude/hooks/rules-file-guard.py",
+    "harness/core/.claude/hooks/sendmessage-continue-only.py",
+    "harness/core/.vibe/hooks/vibe_spawn_guard.py",
+    "harness/core/.codex/hooks/codex_agent_guard.py",
     # The battery: the verify_harness package plus its launcher. The hyphenated
     # launcher cannot clash with the package — verify-harness.py is not a valid
     # module name (ADR 2026-07-18, now in 2026-07-06-the-python-core).

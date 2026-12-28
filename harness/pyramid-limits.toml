@@ -14,7 +14,10 @@
 # It rose from 630 with the read of a committed file from a nested checkout.
 "samples/generic/scripts/agent-team test discovery" = 631
 # The mutation check's tests are among them: its answer is what git and the suites it starts say.
-"harness/tests" = 588
+# The limit rose from 588 with the installers' stops before the first write, a
+# tag that moves during a push and the leftover tags of a release: an installer
+# run, git and the shell answer them.
+"harness/tests" = 603
 # The limit rose from 90 with what the runner reads from git and a child
 # process: a dirty tree, the Vibe pin of a tag, and a run's captured output.
 "evals/tests" = 94

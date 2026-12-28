@@ -10,6 +10,8 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 - A tracker connector in `scripts/backlog.sh` runs under `pipefail`: a command that fails ahead of a pipe fails `/next`, where the board came back empty. A filter that may match nothing, such as `grep`, ends in `|| true`, and `awk 'NR<=50'` takes the place of `head -50`.
 - `build-tool.sh verify` fails a check whose verb in `scripts/stack.sh` stops under the file's own `set -e`. Such a verb was reported as `OK`.
+- `/materialize` and the plugin's setup stop before the first write when the release ships a file at a path `[harness] extensions` lists. The message names each path; the project renames its file or removes the entry.
+- The plugin's setup stops on a `scripts/layout.toml` that is not valid TOML and names the parse error. It reads the channel in every TOML spelling of the table, such as `[ harness ]`.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse `localhost` or a loopback address as the `[open-weight]` peer, and the message names `"host"` for a server on this machine. They refuse an allow-list entry in a short, hexadecimal or integer address form, and `access` refuses an empty allow-list. `/install-dev` brings the change.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse a writable mount that the host's `PATH` leads through, such as `--rw ~/go` with `~/go/bin` on the `PATH`. The message names the folder; it leaves the `PATH` for that command, or the mount becomes read-only.
 - A Gate 1 bounce behind an answer to the product expert's own question names that answer. The expert was sent back without it and asked again.
@@ -50,6 +52,13 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - The design-doc audit accepts a new non-goal ADR under the product expert's `prd-entry`. It failed the gate for a newly added Non-Goals row, which needs no scope override.
 - The testing brief `/init` writes describes what a good suite looks like, and shows with two short examples when a repeated test goes and when it stays. Removing a test that catches nothing of its own counts as much as adding a missing one, for the implementer and the test reviewer.
 - A requirement lists an edge case only where no "Done when" line states the case, so a limit or a refusal is stated once. Existing edge-case numbers stay. Behavior a request wants kept is one criterion.
+- An `AGENTS.md` with no harness stamp keeps a chapter the project wrote under a managed heading as `## <title> (project)`, on every install and upgrade. Only a first install or a folded `CLAUDE.md` kept it.
+- An install keeps Windows line endings in `scripts/layout.toml` and `.gitignore`, and a byte-order mark in `.claude/settings.json`. A `.gitignore` that is not UTF-8 is named and left unchanged.
+- In `.gitignore`, a missing line for a runtime folder is placed above the project's first re-include of a path in that folder. Appended below it, the line made git ignore the path again.
+- `/init` names up to five tracked files in the runtime folders and both ways out: untrack the harness's, or list the project's own under `[harness] extensions`. It prints the `git rm -r --cached` command only where git tracks an engine.
+- On the marketplace channel `/materialize` installs no test suite and says that none ran. The plugin's setup keeps a `test_*.py` in a folder of the project's own under `scripts/agent-team/`.
+- The plugin's setup removes the engines an earlier release left in `scripts/` before it copies. A copy that stops halfway leaves none for a later run to pass over.
+- The extras report of `/materialize` marks a retired skill under `.agents/skills/` as retired and lists it once, not again for Claude Code's copy. A `.DS_Store`, `Thumbs.db` or `desktop.ini` in a runtime folder is ignored.
 - On the Java stack, `build-tool.sh test aTest` runs a test by its bare method name. `/init` writes the verb; an existing `scripts/stack.sh` stays as the project has it.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse a host outside the allow-list before looking its name up. A refused name no longer leaves as a DNS query. `/install-dev` brings the fix.
 - After `codex-dev logout`, a second session of the project that closes later keeps a login made since. It read the missing link as a sign-out of its own and removed that login.
