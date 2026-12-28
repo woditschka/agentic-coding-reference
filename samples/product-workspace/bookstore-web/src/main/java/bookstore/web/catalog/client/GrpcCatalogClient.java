@@ -14,8 +14,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Binds the catalog port to the gRPC contract. Every call carries a deadline; a failed call is
- * retried with backoff because the read is idempotent; at most a handful run at once, so a slow
- * backend cannot absorb every request thread; the mapper keeps the wire shape out of the domain.
+ * retried with backoff because the read is idempotent; at most a handful run at once and a call
+ * beyond them is rejected at once, so a slow backend cannot absorb every request thread; the mapper
+ * keeps the wire shape out of the domain.
  */
 @Component
 public class GrpcCatalogClient implements CatalogClient {
@@ -36,7 +37,7 @@ public class GrpcCatalogClient implements CatalogClient {
       maxRetries = MAX_RETRIES,
       delay = 100,
       multiplier = 2)
-  @ConcurrencyLimit(CONCURRENT_CALLS)
+  @ConcurrencyLimit(limit = CONCURRENT_CALLS, policy = ConcurrencyLimit.ThrottlePolicy.REJECT)
   public List<Book> fetchBooks() {
     try {
       return fromResponse(

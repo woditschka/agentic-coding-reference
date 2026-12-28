@@ -92,7 +92,7 @@ Before adding a dependency, verify:
 | Threat | Attack Vector | Mitigation |
 |--------|--------------|------------|
 | Malformed catalog data reaching the page | A served book with a blank title | The web adapter's mapper drops it; a blank title never becomes a domain value |
-| A slow or absent backend exhausting the web module | Page requests piling up on a hanging gRPC call | Per-call deadline, bounded retries, a concurrency limit, and the degraded page |
+| A slow or absent backend exhausting the web module | Page requests piling up on a hanging gRPC call | Per-call deadline, bounded retries, a concurrency limit that rejects the call beyond it, and the degraded page |
 | Wire-level eavesdropping | Plaintext gRPC | Accepted for the sample on one machine (NG-2); a deployment adds TLS through SSL bundles |
 
 ## Implementation Order

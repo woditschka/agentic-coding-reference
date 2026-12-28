@@ -3,4 +3,6 @@ spring:
     name: bookstore-backend
   grpc:
     server:
+      # The web module runs on the same machine; no other host reaches the port.
+      address: 127.0.0.1
       port: 9090

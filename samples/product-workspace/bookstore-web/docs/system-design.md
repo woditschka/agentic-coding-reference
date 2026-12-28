@@ -5,7 +5,7 @@
 
 ## Overview
 
-A Spring Boot application with two Modulith modules. `catalog` holds the `Book` value and `CatalogService`. Under `client/` sit the outbound port `CatalogClient` and its adapter, whose static mapper keeps the wire shape out of the domain; `config/` imports the stub. `books` holds the page controller, which sees only the service. The adapter carries the product's resilience rules: a deadline per call, a retry with backoff because the read is idempotent, and a concurrency limit. A `CatalogUnavailable` failure is what the page turns into a notice.
+A Spring Boot application with two Modulith modules. `catalog` holds the `Book` value and `CatalogService`. Under `client/` sit the outbound port `CatalogClient` and its adapter, whose static mapper keeps the wire shape out of the domain; `config/` imports the stub. `books` holds the page controller, which sees only the service. The adapter carries the product's resilience rules: a deadline per call, a retry with backoff because the read is idempotent, and a concurrency limit. The limit rejects a call beyond it, and `CatalogService` turns the rejection into `CatalogUnavailable`. That failure is what the page turns into a notice.
 
 ## Package Structure
 
