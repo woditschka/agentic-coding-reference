@@ -62,4 +62,6 @@ base_red = [
     "theSpecialtyDirectoryShouldRender",
     "theSpecialtyDirectoryShouldListEverySeededSpecialty",
     "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty",
+    "theSpecialtyDirectoryShouldLeaveOutAVetHoldingNoSpecialty",
+    "theSpecialtyDirectoryShouldNameEachVetUnderItsOwnSpecialty",
 ]

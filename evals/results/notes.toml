@@ -181,6 +181,20 @@ cost falls 16% — unattributed; a watch item, not a believed shift."""
 
 
 [[note]]
+date = 2026-12-29
+task = "specialty-directory"
+text = """
+The oracle gained two tests of behavior the prompt already pinned: a
+vet holding no specialty is absent from the page, and each vet stands
+under its own specialty. The source changes of the 117 recorded passes
+were applied to the SUT head b5f0516 and run against both: 113 pass, 2
+did not build there, and 2 fail the first test (v0.1.28 r3 and v0.2.4
+r3, whose page lists a vet without a specialty). Those two rows keep
+their recorded pass under the earlier assertions. No recorded pass from
+v0.3.0 onward changes, so the series from there compares across the
+fingerprint change."""
+
+[[note]]
 date = 2026-08-21
 task = "specialty-directory"
 version = "v0.3.5"

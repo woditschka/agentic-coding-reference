@@ -7,6 +7,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * Seeded rows this oracle relies on: the specialties radiology, surgery, and
  * dentistry; Helen Leary holds radiology, Rafael Ortega holds surgery, and Linda
- * Douglas holds surgery and dentistry.
+ * Douglas holds surgery and dentistry. James Carter and Sharon Jenkins hold none.
  */
 @SpringBootTest(properties = "eval.oracle=specialty-directory")
 @AutoConfigureMockMvc
@@ -29,6 +31,16 @@ class SpecialtyDirectoryOracleTest {
 	private static final String A_SURGEON = "Rafael Ortega";
 
 	private static final String A_DENTIST = "Linda Douglas";
+
+	private static final String A_VET_WITHOUT_A_SPECIALTY = "James Carter";
+
+	private static final String ANOTHER_VET_WITHOUT_A_SPECIALTY = "Sharon Jenkins";
+
+	// The page from a specialty's name to a vet's, with no other specialty's name
+	// between the two.
+	private static String under(String specialty, String vet) {
+		return "(?s).*" + specialty + "(?:(?!radiology|surgery|dentistry).)*" + vet + ".*";
+	}
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -62,6 +74,25 @@ class SpecialtyDirectoryOracleTest {
 			.andExpect(content().string(containsString(A_RADIOLOGIST)))
 			.andExpect(content().string(containsString(A_SURGEON)))
 			.andExpect(content().string(containsString(A_DENTIST)));
+	}
+
+	@Test
+	void theSpecialtyDirectoryShouldLeaveOutAVetHoldingNoSpecialty() throws Exception {
+		mockMvc.perform(get("/specialties.html"))
+			.andExpect(status().isOk())
+			.andExpect(content().string(not(containsString(A_VET_WITHOUT_A_SPECIALTY))))
+			.andExpect(content().string(not(containsString(ANOTHER_VET_WITHOUT_A_SPECIALTY))));
+	}
+
+	@Test
+	void theSpecialtyDirectoryShouldNameEachVetUnderItsOwnSpecialty() throws Exception {
+		mockMvc.perform(get("/specialties.html"))
+			.andExpect(status().isOk())
+			.andExpect(content().string(matchesPattern(under("radiology", A_RADIOLOGIST))))
+			.andExpect(content().string(matchesPattern(under("surgery", A_SURGEON))))
+			.andExpect(content().string(matchesPattern(under("dentistry", A_DENTIST))))
+			.andExpect(content().string(not(matchesPattern(under("surgery", A_RADIOLOGIST)))))
+			.andExpect(content().string(not(matchesPattern(under("dentistry", A_SURGEON)))));
 	}
 
 }
