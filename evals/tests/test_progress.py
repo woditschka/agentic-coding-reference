@@ -511,7 +511,7 @@ class RunningCell(unittest.TestCase):
         self.bench = a_bench(self)
 
     def test_the_unfinished_cell_is_named_with_its_milestones(self) -> None:
-        cell = running_cell(self.LOG)
+        cell = running_cell(self.LOG, A_LABEL)
 
         self.assertIsNotNone(cell)
         assert cell is not None
@@ -522,7 +522,9 @@ class RunningCell(unittest.TestCase):
 
     def test_a_finished_cell_is_not_running(self) -> None:
         self.assertIsNone(
-            running_cell(self.LOG + "  -> complete · oracle 3/3 · $2.50 · 600s\n")
+            running_cell(
+                self.LOG + "  -> complete · oracle 3/3 · $2.50 · 600s\n", A_LABEL
+            )
         )
 
     def test_the_report_marks_the_running_cell_and_appends_its_timeline(self) -> None:
@@ -537,6 +539,13 @@ class RunningCell(unittest.TestCase):
         self.assertIn(f"| {A_TASK} r2 | RUNNING |", table)
         self.assertIn(f"| {A_TASK} r1 | pending |", table)
         self.assertIn(f"| {A_REFUSAL} r2 | pending |", table)
+
+    def test_the_running_cell_of_another_version_in_the_same_log_is_not_this_sweeps(
+        self,
+    ) -> None:
+        other = self.LOG.replace(A_LABEL, A_BASE)
+
+        self.assertIn(f"| {A_TASK} r1 | pending |", "\n".join(self.bench.lines(other)))
 
 
 class UnsafeText(unittest.TestCase):
@@ -585,7 +594,7 @@ class UnsafeText(unittest.TestCase):
             f"  [00:30] {UNSAFE_WORD} · {UNSAFE_WORD} · REQ-A-001 — {UNSAFE_WORD}\n"
         )
 
-        cell = running_cell(log)
+        cell = running_cell(log, A_LABEL)
 
         self.assertEqual(
             cell and cell.steps,
@@ -646,6 +655,15 @@ class MalformedRunFolder(unittest.TestCase):
         )
 
         self.assertIn("| 0.0m | $0.00 |", self.bench.row(A_TASK))
+
+    def test_a_review_that_blocked_counts_as_sent_back(self) -> None:
+        reviews = [
+            {"type": "review-feedback", "verdict": verdict}
+            for verdict in ("blocked", "changes_requested", "approved")
+        ]
+        self.bench.a_run(A_LABEL, A_TASK, records=reviews)
+
+        self.assertIn("· 2 sent back", self.bench.row(A_TASK))
 
     def test_a_pipeline_that_is_a_string_reads_as_empty(self) -> None:
         self.bench.a_run(A_LABEL, A_TASK, pipeline="str")
@@ -708,7 +726,13 @@ class LatestTagged(unittest.TestCase):
         for version in ("v0.4.9", "v0.4.13", A_LABEL):
             (self.bench.runs / version / "2026-08-04-a-task-r1").mkdir(parents=True)
 
-        self.assertEqual(progress.latest_tagged(self.bench.runs), "v0.4.13")
+        self.assertEqual(progress.latest_tagged(self.bench.runs, A_LABEL), "v0.4.13")
+
+    def test_the_reported_version_is_no_base_for_itself(self) -> None:
+        for version in ("v0.4.9", "v0.4.13"):
+            (self.bench.runs / version / "2026-08-04-a-task-r1").mkdir(parents=True)
+
+        self.assertEqual(progress.latest_tagged(self.bench.runs, "v0.4.13"), "v0.4.9")
 
     def test_a_version_recorded_on_another_tool_alone_is_no_base(self) -> None:
         (self.bench.runs / "v0.4.9" / "2026-08-04-a-task-r1").mkdir(parents=True)
@@ -717,10 +741,10 @@ class LatestTagged(unittest.TestCase):
                 parents=True
             )
 
-        self.assertEqual(progress.latest_tagged(self.bench.runs), "v0.4.9")
+        self.assertEqual(progress.latest_tagged(self.bench.runs, A_LABEL), "v0.4.9")
 
     def test_a_missing_runs_directory_has_no_default_base(self) -> None:
-        self.assertIsNone(progress.latest_tagged(self.bench.runs))
+        self.assertIsNone(progress.latest_tagged(self.bench.runs, A_LABEL))
 
 
 class CommandLine(unittest.TestCase):

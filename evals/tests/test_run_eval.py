@@ -247,6 +247,15 @@ class DevLabel(unittest.TestCase):
         self.assertRegex(label, r"\Adev-[0-9a-f]{8}(-dirty)?\Z")
 
 
+class CapturedOutput(unittest.TestCase):
+    def test_a_byte_that_is_no_utf8_is_replaced_and_the_output_kept(self) -> None:
+        script = "import sys; sys.stdout.buffer.write(b'Stra\\xdfe')"
+
+        captured = run_eval.sh([sys.executable, "-c", script])
+
+        self.assertEqual(captured.stdout, "Stra\ufffde")
+
+
 class AttemptName(unittest.TestCase):
     def test_the_attempt_suffixes_the_run_name_with_time_of_day(self) -> None:
         now = datetime.datetime(2026, 8, 22, 14, 32, 7, tzinfo=datetime.UTC)
@@ -331,6 +340,13 @@ class EvalDefinitionsDirty(unittest.TestCase):
         (run_dir / "manifest.json").write_text("{}", encoding="utf-8")
 
         self.assertFalse(run_eval.eval_definitions_dirty(self.repo))
+
+    def test_a_new_run_folder_under_results_leaves_the_whole_tree_clean(self) -> None:
+        run_dir = self.repo / "evals" / "results" / "runs" / "v0.2.0" / "r1"
+        run_dir.mkdir(parents=True)
+        (run_dir / "manifest.json").write_text("{}", encoding="utf-8")
+
+        self.assertFalse(run_eval.tree_dirty(self.repo, "."))
 
     def test_an_edited_task_definition_is_dirty(self) -> None:
         (self.repo / "evals" / "tasks" / "task.toml").write_text("id = 2\n", "utf-8")

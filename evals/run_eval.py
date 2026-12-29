@@ -53,6 +53,7 @@ from summarize import (
     NO_PIPELINE_RECORD,
     RECOST_MAX_GAP,
     RESULT_SCHEMA,
+    json_lines,
 )
 from timing_page import cost_tokens
 from timing_record import write_timing_record
@@ -98,6 +99,9 @@ SIGKILL_EXIT = 137
 GRADLE_TAIL_CHARS = 6000
 LOG_TAIL_CHARS = 4000
 JUDGE_TAIL_CHARS = 2000
+# The prompt is one command-line argument, and Linux caps one at 128 KiB.
+MAX_JUDGE_PROMPT_BYTES = 120_000
+PROMPT_OVER_BOUND = f"the judge prompt is over {MAX_JUDGE_PROMPT_BYTES} bytes"
 PROBE_TAIL_CHARS = 200
 DETAIL_CHARS = 100
 LIVE_LINE_CHARS = 160
@@ -299,7 +303,9 @@ def sh(
         timeout=timeout,
         stdin=subprocess.DEVNULL,
         capture_output=True,
-        text=True,
+        # A diff or a build log can hold bytes that are no UTF-8.
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
 
@@ -407,6 +413,25 @@ def resolve_base(cfg: Config, *, offline: bool) -> str:
     return sha
 
 
+def tree_dirty(repo: Path, scope: str) -> bool:
+    """Tell whether a part of the tree differs from its commit, outside the results tree."""
+    # The results tree is left out: a sweep's own run folders are untracked
+    # there, and would mark every cell after the first as dirty.
+    status = sh(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "status",
+            "--porcelain",
+            "--",
+            scope,
+            ":(exclude)evals/results",
+        ]
+    )
+    return bool(status.stdout.strip())
+
+
 def resolve_version(spec: str) -> VersionRef:
     """Resolve a version spec: a tag label, or 'dev' as the working tree."""
     if spec != "dev":
@@ -418,7 +443,7 @@ def resolve_version(spec: str) -> VersionRef:
     # Eight digits at least, whatever length git abbreviates to by itself:
     # the label of one commit reads the same in every sweep.
     head = sh(["git", "-C", str(REPO), "rev-parse", "--short=8", "HEAD"]).stdout.strip()
-    dirty = bool(sh(["git", "-C", str(REPO), "status", "--porcelain"]).stdout.strip())
+    dirty = tree_dirty(REPO, ".")
     label = f"dev-{head}" + ("-dirty" if dirty else "")
     expected = (REPO / "harness" / "VERSION").read_text(encoding="utf-8").strip()
     return VersionRef(label=label, kind="dev", expected_version=expected)
@@ -657,7 +682,7 @@ class ExecMode:
     def agent_argv(self, claude_args: list[str]) -> list[str]:
         """Wrap the claude argv in the executor's own command."""
         if self.name == "claude-dev":
-            # No host directory is mounted read-write: a container-poisoned
+            # The runner adds no read-write mount: a container-poisoned
             # cache must never reach host-side gradle.
             argv = ["claude-dev"]
             for host in BUILD_EGRESS_HOSTS:
@@ -1424,13 +1449,13 @@ def agent_claude_args(
 def no_pipeline_run(
     status: str, entries: int, kind: str, *, ledger_oversize: bool
 ) -> bool:
-    """Tell whether a complete implementing run never ran the pipeline."""
+    """Tell whether a complete implementing run, by the records its session wrote, never ran the pipeline."""
     # A correct refusal can decline at intake and write no record; an
     # oversize ledger reads as zero entries but is a pipeline run.
     return (
         kind != KIND_REFUSAL
         and status == "complete"
-        and entries == 0
+        and entries <= 0
         and not ledger_oversize
     )
 
@@ -1439,13 +1464,13 @@ def _ledger_records(ledger: Path) -> Iterator[dict[str, Any]]:
     """Yield the parseable records of an agent-authored ledger, refusing a non-object line."""
     # errors="replace": one invalid byte must not throw past the oracle. A
     # non-object line is a broken ledger, and the cell records it as its error.
-    lines = ledger.read_text(encoding="utf-8", errors="replace").splitlines()
+    lines = json_lines(ledger.read_text(encoding="utf-8", errors="replace"))
     for number, line in enumerate(lines, 1):
         if not line.strip():
             continue
         try:
             record = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if not isinstance(record, dict):
             raise TypeError(f"{ledger}: line {number}: ledger record is not an object")
@@ -1662,9 +1687,10 @@ class LedgerTail:
         except OSError:
             return None
 
-    def _format_lines(self, chunk: bytes) -> list[str]:
-        """Render every complete record in the chunk."""
-        lines: list[str] = []
+    @staticmethod
+    def _records(chunk: bytes) -> list[dict[str, Any]]:
+        """Parse every complete record in the chunk."""
+        records: list[dict[str, Any]] = []
         for raw in chunk.splitlines():
             if not raw.strip():
                 continue
@@ -1673,8 +1699,8 @@ class LedgerTail:
             except (ValueError, RecursionError):
                 continue
             if isinstance(parsed, dict):
-                lines.append(format_ledger_record(parsed) + self._tier_note(parsed))
-        return lines
+                records.append(parsed)
+        return records
 
     def poll(self) -> list[str]:
         """Return the lines of the records appended since the last poll."""
@@ -1692,10 +1718,14 @@ class LedgerTail:
         if consumed == 0:
             return []
         self.offset += consumed
-        lines = self._format_lines(chunk[:consumed])
-        if len(lines) > LIVE_MAX_LINES_PER_POLL:
-            surplus = len(lines) - LIVE_MAX_LINES_PER_POLL
-            lines = lines[:LIVE_MAX_LINES_PER_POLL]
+        records = self._records(chunk[:consumed])
+        # The tier lookup starts a process, so only the kept records get one.
+        lines = [
+            format_ledger_record(record) + self._tier_note(record)
+            for record in records[:LIVE_MAX_LINES_PER_POLL]
+        ]
+        if len(records) > LIVE_MAX_LINES_PER_POLL:
+            surplus = len(records) - LIVE_MAX_LINES_PER_POLL
             lines.append(f"(+{surplus} more record(s) this poll)")
         return lines
 
@@ -1968,7 +1998,18 @@ def collect_handoff(workdir: Path, out_dir: Path, log: Path) -> int:
         log_to(log, "handoff ledger", f"over {MAX_LEDGER_BYTES} bytes — not copied")
         return 0
     (out_dir / "handoff.jsonl").write_bytes(content)
+    return _record_count(content)
+
+
+def _record_count(content: bytes) -> int:
+    """Count the non-blank lines of a ledger's bytes."""
     return sum(1 for line in content.splitlines() if line.strip())
+
+
+def seeded_records(workdir: Path) -> int:
+    """Count the ledger records the runner wrote before the session starts."""
+    ledger = workdir / ".scratch" / "handoff.jsonl"
+    return _record_count(ledger.read_bytes()) if ledger.is_file() else 0
 
 
 def keep_access_records(source: Path, out_dir: Path) -> None:
@@ -2282,7 +2323,7 @@ def implementer_windows(
     marks: list[tuple[int, float, str, str | None]] = []
     # errors="replace": one invalid byte must not cost the rep its cost record.
     text = ledger.read_text(encoding="utf-8", errors="replace")
-    for no, line in enumerate(text.splitlines(), 1):
+    for no, line in enumerate(json_lines(text), 1):
         try:
             record = json.loads(line)
         except (ValueError, RecursionError):
@@ -2325,7 +2366,7 @@ def implementer_windows(
 def _stage_marks(acc: ModuleType, ledger: Path) -> list[tuple[float, str, str | None]]:
     """Return the timestamped (seconds, type, author) marks of the ledger records."""
     marks: list[tuple[float, str, str | None]] = []
-    for line in ledger.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in json_lines(ledger.read_text(encoding="utf-8", errors="replace")):
         try:
             record = json.loads(line)
         except (ValueError, RecursionError):
@@ -2373,7 +2414,8 @@ def stage_slices(
                 "totals": acc.aggregate(rows),
             }
         )
-        wall_start = secs
+        # A mark from before the session's first row closes no session time.
+        wall_start = max(wall_start, secs)
     if index < len(ordered):
         tail = [(model, usage) for _t, model, usage in ordered[index:]]
         slices.append(
@@ -2778,6 +2820,9 @@ def _judge_sample(
     except subprocess.TimeoutExpired:
         log_to(judge.log, f"judge sample {index + 1}", "TIMEOUT")
         return None, 0.0
+    except OSError as error:
+        log_to(judge.log, f"judge sample {index + 1}", f"not started: {error}")
+        return None, 0.0
     parsed = parse_json_object(proc.stdout)
     if parsed is None:
         log_to(
@@ -2799,17 +2844,24 @@ def _judge_sample(
         return None, cost
 
 
+def unjudged_record(cfg: JudgeConfig, error: str, cost: float) -> dict[str, Any]:
+    """Build the recorded verdict of a judgment that gave no sample, with its reason."""
+    return {
+        "rubric": cfg.rubric.name,
+        "model": cfg.model,
+        "samples": [],
+        "error": error,
+        "cost_usd": round(cost, 4),
+    }
+
+
 def verdict_record(
     cfg: JudgeConfig, samples: list[dict[str, Any]], dropped: int, cost: float
 ) -> dict[str, Any]:
     """Build the recorded verdict from the parsed samples: the median and spread per facet."""
     record: dict[str, Any] = {"rubric": cfg.rubric.name, "model": cfg.model}
     if not samples:
-        return record | {
-            "samples": [],
-            "error": "no parsable samples",
-            "cost_usd": round(cost, 4),
-        }
+        return unjudged_record(cfg, "no parsable samples", cost)
     scores = {facet: [s[facet] for s in samples] for facet in JUDGE_FACETS}
     return record | {
         "dropped_patch_files": dropped,
@@ -2830,6 +2882,8 @@ def run_judge(
     if not clean_patch.strip():
         return None
     prompt = _judge_prompt(judge, clean_patch)
+    if len(prompt.encode("utf-8")) > MAX_JUDGE_PROMPT_BYTES:
+        return unjudged_record(judge.cfg.judge, PROMPT_OVER_BOUND, 0.0)
     # The cwd sits outside this repository: claude -p walks the cwd upward
     # for project context and would find the root rules file.
     judge_cwd = Path(tempfile.mkdtemp(prefix="agent-team-eval-judge-"))
@@ -2929,21 +2983,7 @@ def _cli_version(cell: CellRun) -> str:
 
 def eval_definitions_dirty(repo: Path = REPO) -> bool:
     """Tell whether the eval definitions differ from the commit the manifest names."""
-    # The results tree is left out: a sweep's own run folders are untracked
-    # there, and would mark every cell after the first as dirty.
-    status = sh(
-        [
-            "git",
-            "-C",
-            str(repo),
-            "status",
-            "--porcelain",
-            "--",
-            "evals",
-            ":(exclude)evals/results",
-        ]
-    )
-    return bool(status.stdout.strip())
+    return tree_dirty(repo, "evals")
 
 
 def _cell_manifest(cell: CellRun) -> dict[str, Any]:
@@ -3181,14 +3221,19 @@ def _agent_facts(
     }
 
 
-def _apply_substrate_gates(cell: CellRun, result: dict[str, Any], entries: int) -> None:
+def _apply_substrate_gates(
+    cell: CellRun, result: dict[str, Any], entries: int, seeded: int
+) -> None:
     """Relabel an era arm's run that never engaged or abandoned the pipeline."""
     # A current version's engagement and halts are the measured behavior;
     # only never-engaged infrastructure defects are discarded.
     ledger = cell.workdir / ".scratch" / "handoff.jsonl"
     oversize = ledger.is_file() and ledger.stat().st_size > MAX_LEDGER_BYTES
     status = str(result["status"])
-    if no_pipeline_run(status, entries, cell.task.kind, ledger_oversize=oversize):
+    # The runner's own seed is no sign of a pipeline, so it does not count.
+    if no_pipeline_run(
+        status, entries - seeded, cell.task.kind, ledger_oversize=oversize
+    ):
         result["status"] = "no-pipeline"
     elif slice_abandoned(cell.out_dir, cell.task.kind, status):
         result["status"] = "truncated-pipeline"
@@ -3201,13 +3246,14 @@ def _collect(
     cell: CellRun,
     result: dict[str, Any],
     session_id: str | None,
+    seeded: int,
 ) -> None:
     """Collect the ledger, the costs, and the pipeline facts, best effort."""
     guard = best_effort(result, cell.log, "collection")
     entries = guard(collect_handoff, cell.workdir, cell.out_dir, cell.log)
     # A guard failure in collection (entries None) never voids the paid rep.
     if cell.sweep.options.era_contract and entries is not None:
-        _apply_substrate_gates(cell, result, entries)
+        guard(_apply_substrate_gates, cell, result, entries, seeded)
     costs = guard(collect_costs, cell, session_id)
     # Without a cost record no transcript was copied to read the timing from.
     if costs is not None:
@@ -3291,6 +3337,7 @@ def _run_cell_steps(
 ) -> None:
     """Run the installed cell's steps in order: baseline, agent, collection, measurement, judge."""
     baseline_sha = _install(cell, manifest)
+    seeded = seeded_records(cell.workdir)
     suite_green_base: bool | None = None
     if not cell.sweep.options.no_baseline:
         seed_build = GradleBuild(
@@ -3302,7 +3349,7 @@ def _run_cell_steps(
     turn = run_agent(cell)
     result.update(_agent_facts(turn.reported, turn.wall_seconds, turn.status))
     turn.require_stopped()
-    _collect(cell, result, (turn.reported or {}).get("session_id"))
+    _collect(cell, result, (turn.reported or {}).get("session_id"), seeded)
     _measure(cell, result, baseline_sha, suite_green_base=suite_green_base)
     _judge_if_due(cell, result, baseline_sha)
 
@@ -3336,7 +3383,7 @@ def quarantine_reason(result: Mapping[str, Any], leaks: list[str]) -> str:
         )
     if status == "no-pipeline":
         return (
-            "no-pipeline gate: empty handoff ledger — the run measured "
+            "no-pipeline gate: no handoff record from the session — the run measured "
             "the bare model, not the harness"
         )
     return f"abandonment gate: {result.get('truncation')}"
@@ -3507,12 +3554,12 @@ def _content_blocks(path: Path) -> Iterator[dict[str, Any]]:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return
-    for line in text.splitlines():
+    for line in json_lines(text):
         if "subagent_type" not in line and "agentId" not in line:
             continue
         try:
             record = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         message = record.get("message") if isinstance(record, dict) else None
         content = message.get("content") if isinstance(message, dict) else None
@@ -3813,6 +3860,14 @@ class JudgeScope:
     # run keeps its score, so a new pin never re-grades the series unasked.
     rejudge: bool = False
 
+    def covers_version(self, label: str) -> bool:
+        """Tell whether a run folder's version label is in scope; `dev` names every dev label."""
+        if not self.versions:
+            return True
+        return label in self.versions or (
+            "dev" in self.versions and label.startswith("dev-")
+        )
+
 
 ALL_RUNS = JudgeScope()
 
@@ -3848,7 +3903,7 @@ def _judge_candidates(
     eligible: list[_JudgeCandidate] = []
     for result_path in sorted(runs_dir.glob("*/*/result.json")):
         out_dir = result_path.parent
-        if scope.versions and out_dir.parent.name not in scope.versions:
+        if not scope.covers_version(out_dir.parent.name):
             continue
         try:
             result = json.loads(result_path.read_text(encoding="utf-8"))
@@ -3915,9 +3970,12 @@ def _judge_candidate(
     if verdict is None:
         print("  -> empty sanitized patch; nothing to judge")
         return None
+    # A patch too large to judge stays so on every later sweep: its error
+    # is recorded, and it is no failure of this one.
+    failed = None if verdict.get("error") == PROMPT_OVER_BOUND else False
     if "error" in verdict and _scored(candidate.result):
         print(f"  -> {verdict['error']}; the recorded score stays")
-        return False
+        return failed
     parsed, requested = (
         len(verdict.get("samples", [])),
         verdict.get("samples_requested"),
@@ -3930,7 +3988,7 @@ def _judge_candidate(
     write_json(candidate.result_path, candidate.result)
     if "error" in verdict:
         print(f"  -> {verdict['error']} · ${verdict['cost_usd']:.2f}")
-        return False
+        return failed
     median = verdict["median"]
     facets = " ".join(f"{k} {median[k]}" for k in JUDGE_FACETS)
     print(f"  -> {facets} · ${verdict['cost_usd']:.2f}")

@@ -1,5 +1,6 @@
 """Unit suite for the runner's judge sweep: its command, its samples, and its contract."""
 
+import errno
 import io
 import json
 import tempfile
@@ -8,6 +9,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest import mock
 
 import run_eval
 from judge_verdict import FACET_QUESTIONS, INVENTORIES
@@ -19,6 +21,7 @@ from run_eval import (
     load_config,
 )
 
+from tests.folders import a_folder
 from tests.support import (
     FEATURE_TASK_ID,
     PAGED_TASK_ID,
@@ -28,6 +31,7 @@ from tests.support import (
 )
 
 SOME_VERSION_LABEL = "v0.2.0"
+A_DEV_LABEL = "dev-0123abcd-dirty"
 
 
 class JudgeArgv(unittest.TestCase):
@@ -50,6 +54,49 @@ class VerdictRecord(unittest.TestCase):
         record = run_eval.verdict_record(load_config().judge, samples, 0, 1.0)
 
         self.assertEqual(record["median"], dict.fromkeys(JUDGE_FACETS, 4.0))
+
+
+class JudgeCall(unittest.TestCase):
+    """One judgment of a recorded patch, with no judge process started."""
+
+    A_SMALL_BOUND = 10
+
+    def setUp(self) -> None:
+        out = a_folder(self)
+        (out / "change.patch").write_text(
+            "diff --git a/src/A.java b/src/A.java\n+class A {}\n", encoding="utf-8"
+        )
+        self.judge = run_eval.JudgeInput(
+            cfg=load_config(),
+            task_prompt=SOME_PROMPT,
+            brief_repo=out,
+            brief_commit="0" * 40,
+            out_dir=out,
+            log=out / "run.log",
+        )
+
+    def test_a_prompt_past_the_bound_is_recorded_as_unjudged(self) -> None:
+        no_output = SimpleNamespace(returncode=1, stdout="", stderr="")
+
+        with (
+            mock.patch.object(run_eval, "MAX_JUDGE_PROMPT_BYTES", self.A_SMALL_BOUND),
+            mock.patch.object(run_eval, "sh", return_value=no_output),
+        ):
+            record = run_eval.run_judge(self.judge, use_claude_dev=True)
+
+        assert record is not None
+        self.assertEqual(
+            (record["samples"], record["error"]), ([], run_eval.PROMPT_OVER_BOUND)
+        )
+
+    def test_a_judge_that_cannot_be_started_gives_no_sample(self) -> None:
+        session = run_eval._JudgeSession(["claude"], self.judge.out_dir, {})
+        too_long = OSError(errno.E2BIG, "Argument list too long")
+
+        with mock.patch.object(run_eval, "sh", side_effect=too_long):
+            sample = run_eval._judge_sample(self.judge, session, 0)
+
+        self.assertEqual(sample, (None, 0.0))
 
 
 class JudgeRuns(unittest.TestCase):
@@ -135,6 +182,19 @@ class JudgeRuns(unittest.TestCase):
         }
         (out / "result.json").write_text(json.dumps(payload), encoding="utf-8")
         return out
+
+    def test_a_patch_too_large_to_judge_records_its_error_and_fails_no_sweep(
+        self,
+    ) -> None:
+        out = self.record("r1")
+        unjudged = {"samples": [], "error": run_eval.PROMPT_OVER_BOUND, "cost_usd": 0.0}
+
+        code = self.invoke(unjudged)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            self.result_of(out)["quality_judge"]["error"], run_eval.PROMPT_OVER_BOUND
+        )
 
     def test_a_run_on_another_tool_is_judged(self) -> None:
         out = self.record("r1")
@@ -249,6 +309,12 @@ class JudgeRuns(unittest.TestCase):
             scope=run_eval.JudgeScope((SOME_VERSION_LABEL,), (FEATURE_TASK_ID,)),
         )
         self.assertEqual(len(self.calls), 1)
+
+    def test_the_dev_version_covers_the_run_folders_of_every_dev_label(self) -> None:
+        dev_runs = run_eval.JudgeScope(versions=("dev",))
+
+        self.assertTrue(dev_runs.covers_version(A_DEV_LABEL))
+        self.assertFalse(dev_runs.covers_version(SOME_VERSION_LABEL))
 
     def test_a_refusal_run_is_never_judged(self) -> None:
         out = self.record("r1", kind="refusal")

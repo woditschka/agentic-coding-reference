@@ -328,6 +328,9 @@ class TokenUsage(unittest.TestCase):
             cost_usd("mistral-large-4-0", (1_000_000, 900_000, 10_000)), 0.154
         )
 
+    def test_cached_input_past_the_input_count_has_no_cost(self):
+        self.assertIsNone(cost_usd("mistral-large-4-0", (100, 900, 0)))
+
     def test_a_model_the_table_lacks_has_tokens_and_no_cost(self):
         self.plant(ROOT, a_summary(ROOT, (10, 0, 1)), model="another-model")
 
@@ -342,6 +345,12 @@ class TokenUsage(unittest.TestCase):
     def test_one_unreadable_summary_yields_no_usage_instead_of_a_partial_sum(self):
         self.plant(ROOT, a_summary(ROOT, (10, 0, 1)))
         self.plant("child-1", {"entry": {"session": {"rootSessionId": ROOT}}})
+
+        self.assertIsNone(read_usage(self.state, ROOT))
+
+    def test_a_session_without_a_summary_yields_no_usage_instead_of_a_partial_sum(self):
+        self.plant(ROOT, a_summary(ROOT, (10, 0, 1)))
+        (self.store / "child-1").mkdir()
 
         self.assertIsNone(read_usage(self.state, ROOT))
 

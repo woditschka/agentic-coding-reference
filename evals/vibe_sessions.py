@@ -26,6 +26,7 @@ from session_records import (
     mapping,
     object_lines,
     plain_directory,
+    word,
 )
 from timing_events import (
     PARENT,
@@ -196,9 +197,9 @@ class _Effect(NamedTuple):
     state: dict[str, Any]
 
     @property
-    def tool(self) -> object:
+    def tool(self) -> str | None:
         """Return the name of the tool called."""
-        return self.detail.get("toolName")
+        return word(self.detail.get("toolName"))
 
     @property
     def process(self) -> dict[str, Any]:
@@ -218,7 +219,7 @@ class _Chunks:
     def take(self, entry: dict[str, Any]) -> None:
         """Read one chunk entry."""
         created = clock_milliseconds(entry.get("createdAt"))
-        if entry.get("type") not in TIMED_ENTRIES or created is None:
+        if word(entry.get("type")) not in TIMED_ENTRIES or created is None:
             return
         # An entry that states no later moment, or an earlier one, ends as it starts.
         ended = max(clock_milliseconds(entry.get("updatedAt")) or created, created)
@@ -305,7 +306,7 @@ class _ToolClasses:
     def _process_read(self, effect: _Effect) -> ToolClass:
         """Class a read of a background process by the process, and note one that ended."""
         process = effect.process
-        name = process.get("processId")
+        name = word(process.get("processId"))
         if name not in self.running_builds:
             return "other_tools"
         if process.get("status") != PROCESS_RUNNING:

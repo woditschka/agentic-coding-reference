@@ -73,21 +73,24 @@ class CostRecordShapes(unittest.TestCase):
 
 
 class ScratchFolder(unittest.TestCase):
-    def test_the_folder_whose_record_names_the_run_is_the_runs_session(self) -> None:
+    def test_every_folder_whose_record_names_the_run_is_a_session_of_it(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             runs = Path(tmp)
-            for stamp, recorded in (("a", None), ("b", RUN), ("c", "another-run")):
+            for stamp, recorded in (
+                ("a", None),
+                ("b", RUN),
+                ("c", "another-run"),
+                ("d", RUN),
+            ):
                 (runs / stamp).mkdir()
                 (runs / stamp / "vibe-run.json").write_text(
                     json.dumps({"recorded": recorded}), encoding="utf-8"
                 )
 
-            found = record_timing._scratch_folder(runs, "vibe-run.json", RUN)
+            found = list(record_timing._scratch_folders(runs, "vibe-run.json", RUN))
+            none = list(record_timing._scratch_folders(runs, "vibe-run.json", "no-run"))
 
-            self.assertEqual(found, runs / "b")
-            self.assertIsNone(
-                record_timing._scratch_folder(runs, "vibe-run.json", "no-run")
-            )
+        self.assertEqual((found, none), ([runs / "b", runs / "d"], []))
 
 
 class RecordedRun(unittest.TestCase):
@@ -177,6 +180,16 @@ class RecordedRun(unittest.TestCase):
         code, said = self.run_command("--check")
         self.assertEqual(code, 1)
         self.assertIn(f"{VERSION}/{RUN}/timing.json: its token totals differ", said)
+
+    def test_the_check_names_a_record_whose_cost_record_is_gone(self) -> None:
+        self.run_command("--version", VERSION)
+        (self.folder / "agent-costs.json").unlink()
+        code, said = self.run_command("--check")
+        self.assertEqual(code, 1)
+        self.assertIn(
+            f"{VERSION}/{RUN}/timing.json: no readable cost record stands beside it",
+            said,
+        )
 
     def test_the_check_names_a_record_that_breaks_its_schema(self) -> None:
         (self.folder / "timing.json").write_text(

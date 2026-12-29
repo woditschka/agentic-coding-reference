@@ -27,7 +27,7 @@ base_red = [
     "theNegativePageRequestShouldRenderTheFirstListingPage",
 ]
 
-# Known-defect probes (README § Known-defect probes). A probe reads the added
+# Named-defect probes (README § Named-defect probes). A probe reads the added
 # lines of the committed diff; a hit names one defect the bench has seen.
 #
 # Seen in the dev-d80578fd sweep of 2026-10-24: the implementer renamed the

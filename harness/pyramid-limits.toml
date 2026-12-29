@@ -12,7 +12,9 @@
 "samples/generic/scripts/agent-team test discovery" = 620
 # The mutation check's tests are among them: its answer is what git and the suites it starts say.
 "harness/tests" = 588
-"evals/tests" = 90
+# The limit rose from 90 with what the runner reads from git and a child
+# process: a dirty tree, the Vibe pin of a tag, and a run's captured output.
+"evals/tests" = 94
 # The limit rose from 356 with the tests of the host's PATH: the rule is shell
 # code that runs before python can start, so only a launch shows it.
 "tools/agent-dev/tests" = 367

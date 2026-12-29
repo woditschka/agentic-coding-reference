@@ -176,8 +176,10 @@ def record_problems(record: object, costs: object) -> list[str]:
     if not isinstance(record, dict):
         return ["holds no JSON object"]
     errors = record_errors(record)
-    if errors or not isinstance(costs, dict):
+    if errors:
         return errors
+    if not isinstance(costs, dict):
+        return ["no readable cost record stands beside it"]
     if record_tokens(record) != cost_tokens(costs):
         return ["its token totals differ from the cost record's"]
     return []

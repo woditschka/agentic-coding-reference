@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from session_records import clock_seconds, count, mapping, object_lines
+from session_records import clock_seconds, count, mapping, object_lines, word
 from timing_events import (
     PARENT,
     Event,
@@ -86,7 +86,7 @@ class _Scan:
         stamp = clock_seconds(record.get("timestamp"))
         if stamp is None:
             return
-        kind = record.get("type")
+        kind = word(record.get("type"))
         payload = mapping(record.get("payload"))
         if kind == "session_meta":
             # An agent's file repeats its parent's record after its own.
@@ -102,7 +102,7 @@ class _Scan:
             self.last_input = stamp
 
     def _item(self, payload: dict[str, Any], stamp: float) -> None:
-        kind = payload.get("type")
+        kind = word(payload.get("type"))
         call_id = str(payload.get("call_id"))
         if kind in CALLS:
             self.calls[call_id] = _OpenCall(self._tool_class(payload), stamp)
@@ -118,7 +118,7 @@ class _Scan:
 
     def _tool_class(self, payload: dict[str, Any]) -> ToolClass:
         """Class a tool call by its tool and, for a shell call, by the script it carries."""
-        name = payload.get("name")
+        name = word(payload.get("name"))
         if name in WAIT_TOOLS:
             return "child_wait"
         if name == SHELL_TOOL:

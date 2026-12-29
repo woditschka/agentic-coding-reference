@@ -34,12 +34,13 @@ COSTS_FILE = "agent-costs.json"
 WRITTEN = "written"
 
 
-def _scratch_folder(runs: Path, record_name: str, run_name: str) -> Path | None:
-    """Return the local folder of the session a recorded run came from."""
+def _scratch_folders(runs: Path, record_name: str, run_name: str) -> Iterator[Path]:
+    """Yield the local folder of each session that names a recorded run."""
+    # A run name holds no version, so two sessions can name the same run:
+    # the caller's token comparison tells them apart.
     for record in sorted(runs.glob(f"*/{record_name}")):
         if mapping(json_file(record)).get("recorded") == run_name:
-            return record.parent
-    return None
+            yield record.parent
 
 
 def _claude_readings(version: str, run_name: str) -> Iterator[Reading]:
@@ -51,21 +52,27 @@ def _claude_readings(version: str, run_name: str) -> Iterator[Reading]:
 
 
 def _codex_readings(run_name: str) -> Iterator[Reading]:
-    """Yield the reading of the thread files a recorded Codex run left."""
-    scratch = _scratch_folder(run_codex.CODEX_RUNS, run_codex.RUN_RECORD, run_name)
-    root_id = run_codex.root_thread_id(scratch / "session.jsonl") if scratch else None
-    files = run_codex.thread_files(run_codex.CODEX_STATE, root_id) if root_id else None
-    if files:
-        yield codex_reading(files)
+    """Yield the reading of the thread files each session of a recorded Codex run left."""
+    for scratch in _scratch_folders(
+        run_codex.CODEX_RUNS, run_codex.RUN_RECORD, run_name
+    ):
+        root_id = run_codex.root_thread_id(scratch / "session.jsonl")
+        files = (
+            run_codex.thread_files(run_codex.CODEX_STATE, root_id) if root_id else None
+        )
+        if files:
+            yield codex_reading(files)
 
 
 def _vibe_readings(run_name: str) -> Iterator[Reading]:
-    """Yield the reading of the store a recorded Vibe run left."""
-    scratch = _scratch_folder(run_vibe.VIBE_RUNS, run_vibe.RUN_RECORD, run_name)
-    root_id = run_vibe.root_session_id(scratch / "session.jsonl") if scratch else None
-    store = run_vibe.session_store(run_vibe.VIBE_STATE, root_id) if root_id else None
-    if scratch and root_id and store:
-        yield vibe_reading(store, root_id, scratch / run_vibe.WATCHED_REQUESTS)
+    """Yield the reading of the store each session of a recorded Vibe run left."""
+    for scratch in _scratch_folders(run_vibe.VIBE_RUNS, run_vibe.RUN_RECORD, run_name):
+        root_id = run_vibe.root_session_id(scratch / "session.jsonl")
+        store = (
+            run_vibe.session_store(run_vibe.VIBE_STATE, root_id) if root_id else None
+        )
+        if root_id and store:
+            yield vibe_reading(store, root_id, scratch / run_vibe.WATCHED_REQUESTS)
 
 
 def readings(folder: Path) -> Iterator[Reading]:

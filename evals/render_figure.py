@@ -983,6 +983,12 @@ def _export_png(source: Path, png: Path) -> int:
     return 0
 
 
+def png_path(out: Path) -> Path:
+    """Return where the picture of a figure source is exported."""
+    # The default source is embedded as `.drawio.png`, however its path is spelled.
+    return out.with_suffix(".drawio.png" if out.resolve() == FIGURE else ".png")
+
+
 def main(argv: list[str]) -> int:
     """Render the figure source, then export its PNG."""
     parser = argparse.ArgumentParser(prog="evals/render_figure.py", allow_abbrev=False)
@@ -1002,8 +1008,7 @@ def main(argv: list[str]) -> int:
         return 1
     out.write_text(text, encoding="utf-8")
     print(f"figure source written: {out}")
-    png = out.with_suffix(".drawio.png") if out == FIGURE else out.with_suffix(".png")
-    return _export_png(out, png)
+    return _export_png(out, png_path(out))
 
 
 if __name__ == "__main__":

@@ -76,6 +76,16 @@ class DeclaredMethod(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertIsNone(declared_method(line))
 
+    def test_the_arm_of_a_wrapped_ternary_is_no_declaration(self) -> None:
+        for arm in ("? showForm(model)", ": showList(model)"):
+            with self.subTest(arm=arm):
+                self.assertIsNone(declared_method(arm))
+
+    def test_a_generic_method_names_its_method(self) -> None:
+        for line in ("<T> T load(int id) {", "public <T> List<T> load(int id) {"):
+            with self.subTest(line=line):
+                self.assertEqual(declared_method(line), "load")
+
     def test_a_control_statement_is_no_declaration(self) -> None:
         self.assertIsNone(declared_method("else if (found) {"))
 
@@ -168,6 +178,85 @@ class RequestMappings(unittest.TestCase):
             declared_functions(as_added(added)), [Function("showOwner", "GET /vets")]
         )
 
+    def test_a_line_of_a_text_block_declares_nothing(self) -> None:
+        added = [
+            '@Query("""',
+            "SELECT count(v) FROM Visit v",
+            "WHERE LOWER(v.description) LIKE :text",
+            '""")',
+            "int countMatching(String text);",
+        ]
+
+        self.assertEqual(
+            declared_functions(as_added(added)), [Function("countMatching")]
+        )
+
+    def test_a_text_block_that_opens_on_its_own_line_declares_nothing(self) -> None:
+        added = [
+            "String query =",
+            '"""',
+            "void looksLikeAMethod() {",
+            '""";',
+            "int countMatching(String text);",
+        ]
+
+        self.assertEqual(
+            declared_functions(as_added(added)), [Function("countMatching")]
+        )
+
+    def test_a_mapping_at_the_end_of_a_hunk_does_not_reach_the_next_hunk(self) -> None:
+        hunks = [
+            "@@ -10,2 +10,2 @@",
+            ' @GetMapping("/owners/find")',
+            "@@ -40,2 +40,3 @@",
+            "+private Owner load(int ownerId) {",
+        ]
+
+        self.assertEqual(declared_functions(hunks), [Function("load")])
+
+    def test_a_hunk_that_starts_inside_a_text_block_keeps_the_methods_after_it(
+        self,
+    ) -> None:
+        hunks = [
+            "@@ -10,3 +10,4 @@",
+            " WHERE v.id > 0",
+            ' """)',
+            "+int countMatching(String text);",
+        ]
+
+        self.assertEqual(declared_functions(hunks), [Function("countMatching")])
+
+    def test_a_second_top_level_type_does_not_take_the_first_types_prefix(
+        self,
+    ) -> None:
+        added = [
+            '@RequestMapping("/owners")',
+            "class OwnerController {",
+            "}",
+            "class VetController {",
+            '@GetMapping("/vets")',
+            A_METHOD,
+        ]
+
+        self.assertEqual(
+            declared_functions(as_added(added)), [Function("showOwner", "GET /vets")]
+        )
+
+    def test_a_nested_type_without_a_mapping_keeps_the_class_prefix(self) -> None:
+        added = [
+            '@RequestMapping("/owners/{ownerId}")',
+            "class OwnerController {",
+            "\trecord Form(String lastName) {",
+            "\t}",
+            '@GetMapping("/edit")',
+            A_METHOD,
+        ]
+
+        self.assertEqual(
+            declared_functions(as_added(added)),
+            [Function("showOwner", "GET /owners/{ownerId}/edit")],
+        )
+
     def test_a_mapping_is_used_once(self) -> None:
         added = ['@GetMapping("/vets")', A_METHOD, "private int count(int page) {"]
 
@@ -191,6 +280,30 @@ class RequestMappings(unittest.TestCase):
 class EnclosingFunctions(unittest.TestCase):
     def test_a_line_changed_inside_a_method_names_it(self) -> None:
         hunks = ["@@ -1,3 +1,4 @@", OPEN_METHOD, "+\t\taudit(ownerId);", CLOSE_METHOD]
+
+        self.assertEqual(enclosing_functions(hunks), ["showOwner"])
+
+    def test_a_line_changed_inside_a_text_block_names_no_method(self) -> None:
+        hunks = [
+            "@@ -1,4 +1,5 @@",
+            ' \t@Query("""',
+            " \tSELECT count(v) FROM Visit v",
+            "+\tWHERE v.id > 0",
+            ' \t""")',
+        ]
+
+        self.assertEqual(enclosing_functions(hunks), [])
+
+    def test_a_hunk_that_starts_inside_a_text_block_names_the_method_after_it(
+        self,
+    ) -> None:
+        hunks = [
+            "@@ -1,5 +1,6 @@",
+            ' \t""")',
+            OPEN_METHOD,
+            "+\t\taudit(ownerId);",
+            CLOSE_METHOD,
+        ]
 
         self.assertEqual(enclosing_functions(hunks), ["showOwner"])
 

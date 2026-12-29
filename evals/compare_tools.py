@@ -17,6 +17,7 @@ import signal
 import statistics
 import subprocess
 import sys
+import tomllib
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
@@ -26,11 +27,13 @@ from typing import NamedTuple
 import summarize
 from run_eval import (
     BENCH_LOCK,
+    REPO,
     RUNS_DIR,
     SCRATCH,
     load_config,
     load_tasks,
     resolve_base,
+    sh,
 )
 from summarize import KIND_REFUSAL, TOOL_CLAUDE, TOOL_TITLES, Run
 from tool_runs import tagged_version
@@ -43,6 +46,10 @@ TIME_LIMIT_MINUTES = 120
 STOPPED = 130
 # The session ran to its end or to the limit; any other status says it broke.
 RAN = frozenset({summarize.STATUS_COMPLETE, summarize.STATUS_TIMEOUT})
+# Every Vibe agent file of a version pins one model, and the root runs on it.
+TOOL_VIBE = "vibe"
+OWN_MODEL = "the runner's own"
+VIBE_AGENT_FILE = "harness/core/.vibe/agents/pipeline-coordinator.toml"
 
 
 class Cell(NamedTuple):
@@ -67,6 +74,7 @@ class Record(NamedTuple):
     interrupted: list[Path]
     limits: dict[str, int]
     bases: set[str]
+    models: dict[str, set[str]]
 
 
 class Runner:
@@ -118,7 +126,7 @@ def _json_file(path: Path) -> dict[str, object] | None:
 
 def read_record(version_dir: Path) -> Record:
     """Count the version's recorded runs per cell, and name the broken and interrupted ones."""
-    record = Record(Counter(), [], [], {}, set())
+    record = Record(Counter(), [], [], {}, set(), {})
     for path in sorted(version_dir.glob("*/manifest.json")):
         manifest = _json_file(path)
         result = _json_file(path.parent / "result.json")
@@ -137,6 +145,9 @@ def read_record(version_dir: Path) -> Record:
             record.limits[tool] = max(limit, record.limits.get(tool, 0))
         if isinstance(sut, dict) and sut.get("sha"):
             record.bases.add(str(sut["sha"]))
+        model = manifest.get("model_requested")
+        if isinstance(model, str):
+            record.models.setdefault(tool, set()).add(model)
     return record
 
 
@@ -153,7 +164,38 @@ def owed_cells(
     ]
 
 
-def cell_command(cell: Cell, version: str, limit: int) -> list[str]:
+def vibe_pin(version: str) -> str | None:
+    """Return the model the version's Vibe agent files pin, or None when it shows none."""
+    shown = sh(["git", "-C", str(REPO), "show", f"{version}:{VIBE_AGENT_FILE}"])
+    try:
+        pin = tomllib.loads(shown.stdout).get("active_model")
+    except tomllib.TOMLDecodeError:
+        return None
+    return pin if isinstance(pin, str) else None
+
+
+def root_model(tool: str, version: str, recorded: Mapping[str, set[str]]) -> str | None:
+    """Return the root model a tool's runs name, or None for the runner's own; refuse two recorded ones."""
+    # A tool with recorded runs of the version keeps their model. Without
+    # one, a Vibe root takes the pin of the version's agent files, since a
+    # tag's Vibe configuration defines no other model.
+    if tool == TOOL_CLAUDE:
+        return None
+    named = sorted(recorded.get(tool, ()))
+    if len(named) > 1:
+        raise RuntimeError(
+            f"the version's recorded {TOOL_TITLES[tool]} runs are on more than one"
+            f" root model ({', '.join(named)}), and a comparison needs every"
+            " run on one"
+        )
+    if named:
+        return named[0]
+    return vibe_pin(version) if tool == TOOL_VIBE else None
+
+
+def cell_command(
+    cell: Cell, version: str, limit: int, model: str | None = None
+) -> list[str]:
     """Build the runner's command line for one run of a cell."""
     python = [sys.executable, "-u"]
     chosen = ["--version", version, "--task", cell.task]
@@ -163,7 +205,8 @@ def cell_command(cell: Cell, version: str, limit: int) -> list[str]:
         options = ["--reps", "1", "--exec", "claude-dev", "--keep-workdir", "--offline"]
         return [*python, runner, *chosen, "--timeout-minutes", str(limit), *options]
     runner = str(EVALS / f"run_{cell.tool}.py")
-    return [*python, runner, *chosen, "--time-limit-minutes", str(limit)]
+    named = ["--model", model] if model else []
+    return [*python, runner, *chosen, *named, "--time-limit-minutes", str(limit)]
 
 
 def judge_command(version: str) -> list[str]:
@@ -210,9 +253,12 @@ def _hours(minutes: float) -> str:
 
 
 def plan_lines(
-    owed: Sequence[Cell], typical: Mapping[Cell, Typical], judge_cost: float
+    owed: Sequence[Cell],
+    typical: Mapping[Cell, Typical],
+    judge_cost: float,
+    models: Mapping[str, str | None],
 ) -> list[str]:
-    """State the runs owed per tool with their expected cost and time, then the total."""
+    """State the runs owed per tool with their expected cost, time and root model, then the total."""
     lines = []
     for tool in dict.fromkeys(cell.tool for cell in owed):
         cells = [cell for cell in owed if cell.tool == tool]
@@ -223,7 +269,11 @@ def plan_lines(
             f" ${sum(t.cost for t in known):.0f}"
             f" and {_hours(sum(t.minutes for t in known))}"
         )
-        lines.append(f"{line}, {unknown} without a record" if unknown else line)
+        if unknown:
+            line += f", {unknown} without a record"
+        if tool != TOOL_CLAUDE:
+            line += f", root model: {models.get(tool) or OWN_MODEL}"
+        lines.append(line)
     known = [typical[cell] for cell in owed if cell in typical]
     lines.append(
         f"Total: {len(owed)} run(s), about ${sum(t.cost for t in known):.0f} and"
@@ -246,7 +296,8 @@ def run_cells(
         print(
             f"[{index}/{len(owed)}] {TOOL_TITLES[cell.tool]} · {cell.task}", flush=True
         )
-        code = runner(cell_command(cell, version_dir.name, limit))
+        model = root_model(cell.tool, version_dir.name, before.models)
+        code = runner(cell_command(cell, version_dir.name, limit, model))
         after = read_record(version_dir)
         # A run that misses the bar is a result and the comparison goes on. A
         # broken one says the bench or the tool's login fails, and the next
@@ -334,6 +385,12 @@ def _check_base(bases: set[str]) -> None:
     """Refuse to run on another fixture commit than the version's recorded runs."""
     cfg = load_config()
     local = resolve_base(cfg, offline=True)
+    if len(bases) > 1:
+        raise RuntimeError(
+            "the version's recorded runs are on more than one fixture commit"
+            f" ({', '.join(sorted(sha[:7] for sha in bases))}), and a"
+            " comparison needs every run on one"
+        )
     expected = bases or {resolve_base(cfg, offline=False)}
     if expected != {local}:
         raise RuntimeError(
@@ -387,7 +444,10 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
         to_score = _unscored(runs, version_dir.name) + sum(
             tasks[cell.task].kind != KIND_REFUSAL for cell in owed
         )
-        plan = plan_lines(owed, typical, typical_judge_cost(runs) * to_score)
+        models = {
+            tool: root_model(tool, version_dir.name, record.models) for tool in tools
+        }
+        plan = plan_lines(owed, typical, typical_judge_cost(runs) * to_score, models)
         print("\n".join(plan), flush=True)
         unusable = _unusable(record, keep_broken=args.keep_broken)
         if args.plan:

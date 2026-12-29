@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest import mock
 
 import run_eval
 from run_eval import (
@@ -240,6 +241,18 @@ class LedgerTailPoll(unittest.TestCase):
         lines = self.tail.poll()
         self.assertEqual(len(lines), LIVE_MAX_LINES_PER_POLL + 1)
         self.assertEqual(lines[-1], f"(+{overflow} more record(s) this poll)")
+
+    def test_a_record_flood_derives_a_tier_for_the_printed_records_alone(self) -> None:
+        for _ in range(LIVE_MAX_LINES_PER_POLL + 10):
+            self.append(
+                '{"type": "dispatch-start", "author": "feature-implementer",'
+                f' "req_id": "{SOME_REQ_ID}"}}\n'
+            )
+
+        with mock.patch.object(LedgerTail, "_tier_note", return_value="") as derived:
+            self.tail.poll()
+
+        self.assertEqual(derived.call_count, LIVE_MAX_LINES_PER_POLL)
 
 
 class EgressRecordFilter(unittest.TestCase):

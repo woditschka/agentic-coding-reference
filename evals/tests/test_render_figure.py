@@ -3,7 +3,9 @@ the success-only cost arithmetic, the smoother, and the stamped subtitle."""
 
 import datetime
 import json
+import os
 import unittest
+from pathlib import Path
 from typing import Any
 
 import render_figure
@@ -85,6 +87,20 @@ def payload_with(match: dict[str, Any], **changes: Any) -> dict[str, Any]:
 
 def first_line_with(text: str, needle: str) -> str:
     return next(line for line in text.splitlines() if needle in line)
+
+
+class PicturePath(unittest.TestCase):
+    def test_the_default_source_spelled_as_a_relative_path_keeps_its_embedded_name(
+        self,
+    ) -> None:
+        relative = Path(os.path.relpath(render_figure.FIGURE))
+
+        self.assertEqual(render_figure.png_path(relative).name, "eval-trend.drawio.png")
+
+    def test_another_source_gets_a_plain_picture_name(self) -> None:
+        self.assertEqual(
+            render_figure.png_path(Path("a-figure.drawio")).name, "a-figure.png"
+        )
 
 
 class Payload(unittest.TestCase):

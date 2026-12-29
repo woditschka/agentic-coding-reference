@@ -362,11 +362,11 @@ def _session_tokens(
 
 
 def cost_usd(model: str | None, tokens: tuple[int, int, int]) -> float | None:
-    """Price a run's tokens by the model's table entry; None for a model the table lacks."""
+    """Price a run's tokens by the model's table entry; None for a model the table lacks or counts that do not add up."""
     price = PRICES.get(model or "")
-    if price is None:
-        return None
     total_input, cached, output = tokens
+    if price is None or cached > total_input:
+        return None
     dollars = (
         (total_input - cached) * price.input
         + cached * price.cached_input
@@ -390,10 +390,14 @@ def read_usage(state: Path, root_id: str) -> Usage | None:
     store = session_store(state, root_id)
     if store is None:
         return None
-    summaries = [_json_file(path) for path in store.glob(f"*/{SESSION_SUMMARY}")]
+    try:
+        sessions = [entry for entry in store.iterdir() if entry.is_dir()]
+    except OSError:
+        return None
+    summaries = [_json_file(session / SESSION_SUMMARY) for session in sessions]
     # The store is one project's, and a run's project is fresh, so every
-    # session in it belongs to this root. One that does not read, or names
-    # another root, means the sum would be wrong.
+    # session in it belongs to this root. One without a summary, with one
+    # that does not read, or of another root means the sum would be wrong.
     counted = [
         _session_tokens(summary, root_id) if summary is not None else None
         for summary in summaries

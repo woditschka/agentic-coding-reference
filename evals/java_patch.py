@@ -53,6 +53,14 @@ _STRING_CONSTANT = re.compile(r'\bString\s+([A-Z][A-Z0-9_]*)\s*=\s*"([^"]*)"\s*;
 # that does not close on its line.
 _STRING = re.compile(r'"((?:[^"\\]|\\.)*)("?)')
 _ANY_VERB = "Request"
+_TEXT_BLOCK = '"""'
+_TERNARY_ARMS = frozenset({"?", ":"})
+# What stands before the quotes that open a text block, on their line or at
+# the end of the line above. A hunk can start inside a block, so quotes after
+# anything else are read as its end. A hunk that starts inside a block whose
+# last line ends in one of these, above closing quotes alone on their line,
+# is misread as opening one.
+_OPENS_A_STRING = ("(", "=", ",", "+", "?", ":", "return")
 
 _TEST_MARK = re.compile(r"^@(Test|ParameterizedTest)\b")
 _PARAMETERIZED = "ParameterizedTest"
@@ -174,9 +182,36 @@ def declared_method(source: str) -> str | None:
     *kind, name = words
     if not _NAME.fullmatch(name) or name in _NOT_A_NAME:
         return None
-    if set(kind) & (_NOT_A_TYPE | _MODIFIERS):
+    # `? name(` and `: name(` are the arms of a wrapped ternary.
+    if set(kind) & (_NOT_A_TYPE | _MODIFIERS) or kind[0] in _TERNARY_ARMS:
         return None
     return name if all(_TYPE_WORD.fullmatch(word) for word in kind) else None
+
+
+@dataclass
+class _TextBlockWalk:
+    """Where a walk over a hunk's lines stands relative to a text block."""
+
+    inside: bool = False
+    opener_above: bool = False
+
+    def passes(self, source: str) -> bool:
+        """Tell whether the line is a text block's content, and move past it."""
+        was_inside, line = self.inside, source.strip()
+        if was_inside:
+            self.inside = _TEXT_BLOCK not in line
+        else:
+            # An opening `"""` ends its line. Alone on its line it opens a
+            # block only below a line that leaves a string due.
+            before, quotes, after = line.rpartition(_TEXT_BLOCK)
+            due = self.opener_above if not before else self._opens(before)
+            self.inside = bool(quotes) and not after and due
+        self.opener_above = self._opens(line)
+        return was_inside
+
+    @staticmethod
+    def _opens(text: str) -> bool:
+        return text.rstrip().endswith(_OPENS_A_STRING)
 
 
 def _request_mapping(line: str, constants: dict[str, str]) -> tuple[str, str] | None:
@@ -197,25 +232,36 @@ def declared_functions(hunks: Iterable[str]) -> list[Function]:
     # An unchanged line counts for what stands around a method: the type
     # below a mapping, and a constant's value. Only an added line declares.
     kept = [
-        (line[0] == "+", line[1:].strip())
+        line
         for line in hunks
-        if line[:1] in ("+", " ") and len(line) <= MAX_LINE_CHARS
+        if line[:1] in ("+", " ", "@") and len(line) <= MAX_LINE_CHARS
     ]
     constants = {
         found.group(1): found.group(2)
-        for _added, line in kept
+        for line in kept
         if (found := _STRING_CONSTANT.search(line))
     }
     functions: list[Function] = []
     pending: tuple[str, str] | None = None
     prefix = ""
-    for added, line in kept:
+    text = _TextBlockWalk()
+    for marked in kept:
+        if marked.startswith("@"):
+            # The next hunk is another place in the file: no mapping reaches it.
+            pending, text = None, _TextBlockWalk()
+            continue
+        added, line = marked[0] == "+", marked[1:].strip()
+        # A line of a text block is a string's content, whatever it looks like.
+        if text.passes(line):
+            continue
         mapping = _request_mapping(line, constants)
         if mapping is not None:
             pending = mapping
         elif _TYPE.match(line):
-            # A mapping above a type is the path prefix of its methods.
-            prefix, pending = pending[1] if pending else "", None
+            # A mapping above a type is the path prefix of its methods; an
+            # indented type is nested, and leaves the outer prefix standing.
+            kept_prefix = prefix if marked[1:2].isspace() else ""
+            prefix, pending = pending[1] if pending else kept_prefix, None
         elif name := declared_method(line):
             if added:
                 verb, path = pending or ("", "")
@@ -250,14 +296,16 @@ def enclosing_functions(hunks: Iterable[str]) -> list[str]:
     # indent. A method the change declares is not existing.
     found: list[str] = []
     current: _OpenMethod | None = None
+    text = _TextBlockWalk()
     for line in hunks:
         if line.startswith("@@"):
-            current = None
+            current, text = None, _TextBlockWalk()
             continue
         if len(line) > MAX_LINE_CHARS:
             continue
         mark, source = line[:1], line[1:].rstrip()
-        declared = declared_method(source) if mark != "-" else None
+        was_text = text.passes(source) if mark != "-" else text.inside
+        declared = declared_method(source) if mark != "-" and not was_text else None
         if declared and (current is None or current.in_body):
             indent = source[: len(source) - len(source.lstrip())]
             current = _OpenMethod(declared, indent, existing=mark == " ")

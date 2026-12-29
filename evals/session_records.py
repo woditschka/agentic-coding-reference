@@ -112,6 +112,12 @@ def count(value: object) -> int:
     return 0
 
 
+def word(value: object) -> str | None:
+    """Return a JSON string as it is, and any other value as None."""
+    # A list or an object cannot be looked up in a set of names.
+    return value if isinstance(value, str) else None
+
+
 def mapping(value: object) -> dict[str, Any]:
     """Return a JSON object as it is, and any other value as an empty one."""
     return value if isinstance(value, dict) else {}

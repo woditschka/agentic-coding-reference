@@ -122,6 +122,8 @@ _TREND_BULLETS = (
     " Models column names each row's models. A `!` marks a settled"
     " same-pin move past 30% with no explaining note (Settled moves without"
     " a note, below).",
+    "- `(bound)` in the Δ cell marks a move computed from a lower-bound"
+    " figure (`>=`); the true move may differ either way.",
     "- `(base)` in the Δ cell marks a move between rows whose reps ran on"
     " different SUT bases: it carries the SUT's drift beside the"
     " version's (README § Epochs).",
@@ -356,8 +358,7 @@ def _added_lines_by_file(patch: str) -> dict[str, list[str]]:
             continue
         if line.startswith("+++ ") and after_minus:
             after_minus = False
-            target = line[4:].strip()
-            current = None if target == "/dev/null" else target.removeprefix("b/")
+            current = _header_path(line[4:])
             if current is not None:
                 files.setdefault(current, [])
             continue
@@ -576,11 +577,7 @@ def scope_facts(records: list[dict[str, object]], patch: str) -> ScopeFacts | No
         return None
     # docs/ is the experts' surface, written on the slice's behalf; every
     # other file counts toward the implementer's scope.
-    # The added-line scan keys a quoted header by its quoted name.
-    by_file = {
-        _unquoted(path).removeprefix("b/") if path.startswith('"') else path: lines
-        for path, lines in _added_lines_by_file(patch).items()
-    }
+    by_file = _added_lines_by_file(patch)
     files = sorted(p for p in _patch_files(patch) if not _under(p, _DOCS_ROOT))
     return ScopeFacts(
         files=len(files),
@@ -1051,7 +1048,7 @@ def _read_json(path: Path) -> dict[str, object] | None:
         return None
     try:
         loaded = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError:
+    except (ValueError, RecursionError):  # deeply nested JSON recurses
         return None
     if isinstance(loaded, dict):
         return loaded
@@ -1712,7 +1709,10 @@ def validate_notes(notes: tuple[Note, ...], runs: list[Run]) -> None:
 
 def version_key(label: str) -> tuple[int, tuple[int, ...] | str]:
     """Return the sort key placing tagged versions numerically before other labels."""
-    if label.startswith("v") and all(part.isdigit() for part in label[1:].split(".")):
+    # isdigit() alone accepts digits int() refuses, such as a superscript.
+    if label.startswith("v") and all(
+        part.isascii() and part.isdigit() for part in label[1:].split(".")
+    ):
         return (0, tuple(int(part) for part in label[1:].split(".")))
     return (1, label)
 
@@ -1787,10 +1787,14 @@ def delta_cell(
     if prev_runs is None:
         return ""
     cur, prev = _unit_cost(cell_runs), _unit_cost(prev_runs)
-    if cur is None or prev is None or prev == 0:
+    # A cell whose spend went entirely unrecorded compares as zero: the
+    # move measures nothing.
+    if cur is None or prev is None or cur <= 0 or prev <= 0:
         return "—"
     move = f"{(cur - prev) / prev * 100:+.0f}%"
     marks = _condition_marks(cell_runs, prev_runs)
+    if _spend_bound(cell_runs) or _spend_bound(prev_runs):
+        marks += " (bound)"
     if pin_change:
         return f"{move} (model){marks}"
     return (f"{move} !" if flagged else move) + marks
@@ -3060,7 +3064,7 @@ def grader_concordance_section(runs: list[Run]) -> list[str]:
         " bar or the advisory judge? Judge quality is a"
         " run's mean over its facet medians; the cell holds the median of"
         " those means across the group's judged runs, `—` when the judge"
-        " ran on none.",
+        " ran on none or under more than one model or rubric.",
         "",
         "| Verdict | Runs | Bar cleared | Median judge quality |",
         "|---|---|---|---|",
@@ -3073,7 +3077,9 @@ def grader_concordance_section(runs: list[Run]) -> list[str]:
         quality = [
             statistics.mean(r.judge_median.values()) for r in group if r.judge_median
         ]
-        quality_cell = f"{statistics.median(quality):.1f}" if quality else "—"
+        # Scores of two judge models or rubrics are no one series.
+        judges = {(r.judge_model, r.judge_rubric) for r in group if r.judge_median}
+        quality_cell = f"{statistics.median(quality):.1f}" if len(judges) == 1 else "—"
         lines.append(
             f"| {scrub(verdict)} | {len(group)} | {cleared}/{len(group)}"
             f" | {quality_cell} |"
@@ -3360,6 +3366,13 @@ def gate_verbs_run(records: list[dict[str, object]]) -> tuple[str, ...]:
     return tuple(sorted(verbs)[:MAX_GATE_VERBS])
 
 
+def json_lines(text: str) -> list[str]:
+    """Split JSON Lines text into its lines."""
+    # On the newline alone: splitlines() also breaks on separators that a
+    # JSON writer leaves unescaped inside a string, which cuts a record in two.
+    return text.split("\n")
+
+
 def ledger_records(out_dir: Path) -> list[dict[str, object]]:
     """Parse the folder's handoff ledger, reading a missing or oversized file as empty."""
     # A malformed or non-object line is skipped, and the size cap holds
@@ -3368,7 +3381,7 @@ def ledger_records(out_dir: Path) -> list[dict[str, object]]:
     if not ledger.is_file() or ledger.stat().st_size > MAX_LEDGER_BYTES:
         return []
     records: list[dict[str, object]] = []
-    for line in ledger.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in json_lines(ledger.read_text(encoding="utf-8", errors="replace")):
         try:
             record = json.loads(line)
         except (ValueError, RecursionError):  # deeply nested JSON recurses
@@ -4156,25 +4169,25 @@ def _delivery(
     # Proportional netting, the same rule as Run.agent_spend: the two cost
     # sources price the run differently, so a cross-basis subtraction would
     # over-net.
-    cost = facts.agent.get("total_cost_usd")
-    wall = folder.result.get("wall_seconds")
+    wall = finite(folder.result.get("wall_seconds"))
     delivery_wall = (
         max(wall - (grading.seconds if grading else 0.0), 0.0)
-        if isinstance(wall, (int, float))
+        if wall is not None
         else None
     )
     accounted_total = finite(facts.accounted.get("cost"))
-    delivery_spend: float | None = None
-    if isinstance(cost, (int, float)):
-        delivery_spend = float(cost)
-        if grading and accounted_total:
-            fraction = min(grading.spend / accounted_total, 1.0)
-            delivery_spend = float(cost) * (1.0 - fraction)
-    elif "basis" in facts.accounted:
-        # A run on another tool states no cost of its own: the priced
-        # tokens are its one figure, with their basis beside them.
-        delivery_spend = accounted_total
+    # A run on another tool, or one that ended without a result, states no
+    # cost of its own: the priced tokens are its one figure.
+    reported = finite(facts.agent.get("total_cost_usd"))
+    delivery_spend = reported if reported is not None else accounted_total
+    if delivery_spend is not None and grading and accounted_total:
+        delivery_spend *= 1.0 - min(grading.spend / accounted_total, 1.0)
     return delivery_spend, delivery_wall
+
+
+TRANSCRIPT_BASIS = (
+    "priced from the session's transcripts; the session reported no cost of its own"
+)
 
 
 def _cost_gap_lines(facts: _PageFacts) -> list[str]:
@@ -4229,6 +4242,11 @@ def _figure_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
     basis = facts.accounted.get("basis")
     if isinstance(basis, str):
         lines += ["", f"Spend basis: {scrub(basis)}"]
+    elif (
+        finite(facts.agent.get("total_cost_usd")) is None
+        and finite(facts.accounted.get("cost")) is not None
+    ):
+        lines += ["", f"Spend basis: {TRANSCRIPT_BASIS}"]
     if grading:
         lines += [
             "",
@@ -4666,6 +4684,8 @@ def _missed_part(r: Run) -> str:
         return "time limit" if r.status == STATUS_TIMEOUT else "session broke"
     if r.unfinished:
         return "reviews open"
+    if r.task_kind == KIND_REFUSAL and r.src_files_changed is None:
+        return "diff unrecorded"
     if r.task_kind == KIND_REFUSAL and r.src_files_changed != 0:
         return "source changed"
     return "tests"

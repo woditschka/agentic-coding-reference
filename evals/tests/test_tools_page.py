@@ -1135,6 +1135,13 @@ class TaskTable(unittest.TestCase):
 
         self.assertEqual(row["Clear"], "1/2<br>r2: source changed")
 
+    def test_a_refusal_run_without_a_recorded_diff_is_named_as_such(self) -> None:
+        page = tools_page(a_refusal_run("vibe", rep=1, src_files_changed=None))
+
+        row = by_tool(table_under(page, f"### {REFUSAL_TASK}"))["Mistral Vibe"]
+
+        self.assertEqual(row["Clear"], "0/1<br>r1: diff unrecorded")
+
     def test_reps_that_ended_alike_show_one_outcome(self) -> None:
         rows = self.rows(a_run("codex", rep=1), a_run("codex", rep=2))
 

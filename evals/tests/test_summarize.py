@@ -1,6 +1,7 @@
 """Unit suite for the trend aggregation: the quality bar, the cost-per-pass
 cell, the pin row key, the notes, and the render-path scrubbing."""
 
+import dataclasses
 import io
 import json
 import re
@@ -73,7 +74,7 @@ from summarize import (
     waste_cell,
 )
 
-from tests.support import SOME_MODEL, UNMEASURED_VERSION
+from tests.support import DEEPLY_NESTED_JSON, SOME_MODEL, UNMEASURED_VERSION
 
 SOME_VERSION = "v0.2.0"
 OLDER_VERSION = "v0.1.0"
@@ -1628,6 +1629,18 @@ class DeltaAndBurnCell(unittest.TestCase):
     def test_a_missing_unit_cost_renders_a_dash(self) -> None:
         self.assertEqual(delta_cell([a_run(oracle_ok=False)], [a_run()]), "—")
 
+    def test_a_cell_whose_spend_went_wholly_unrecorded_has_no_move(self) -> None:
+        unrecorded = [a_run(cost=None, accounted_cost=None)]
+
+        self.assertEqual(delta_cell(unrecorded, [a_run(cost=3.0)]), "—")
+        self.assertEqual(delta_cell([a_run(cost=3.0)], unrecorded), "—")
+
+    def test_a_move_from_a_lower_bound_carries_the_bound_mark(self) -> None:
+        partly = [a_run(cost=None, accounted_cost=None), a_run(rep=2, cost=9.0)]
+
+        self.assertEqual(delta_cell(partly, [a_run(cost=3.0)]), "+50% (bound)")
+        self.assertEqual(delta_cell([a_run(cost=9.0)], partly), "+100% (bound)")
+
     def test_an_unexplained_settled_move_carries_the_mark(self) -> None:
         self.assertEqual(
             delta_cell([a_run(cost=4.5)], [a_run(cost=3.0)], flagged=True), "+50% !"
@@ -2015,6 +2028,9 @@ class HeadlineSection(unittest.TestCase):
         patch_notes(self, None)
         text = render([a_run()], include_figure=False)
         self.assertLess(text.index("### At a glance"), text.index("### Trend by task"))
+
+    def test_a_label_with_a_digit_that_is_no_number_orders_as_text(self) -> None:
+        self.assertEqual(version_key("v1.\u00b2"), (1, "v1.\u00b2"))
 
     def test_tag_versions_order_numerically_before_dev_labels(self) -> None:
         ordered = sorted([DEV_VERSION, "v0.10.0", SOME_VERSION], key=version_key)
@@ -2519,6 +2535,9 @@ def a_manifest(**overrides: Any) -> dict[str, Any]:
     return manifest
 
 
+TOO_LARGE_FOR_A_FLOAT = 10**400
+
+
 def a_result(**overrides: Any) -> dict[str, Any]:
     result: dict[str, Any] = {
         "status": "complete",
@@ -2556,6 +2575,28 @@ class RunPage(unittest.TestCase):
         page = render_run_page(a_manifest(), a_result(), [])
         self.assertIn("`editWorks` — passed", page)
         self.assertIn("`wiringWorks` — failed", page)
+
+    def test_a_run_without_a_self_report_shows_the_spend_its_transcripts_price(
+        self,
+    ) -> None:
+        result = a_result(status="timeout")
+        result["agent"] |= {"total_cost_usd": None, "accounted": {"cost": 12.34}}
+
+        page = render_run_page(a_manifest(), result, [])
+
+        self.assertIn("| $12.34 | 10m |", page)
+        self.assertIn(f"Spend basis: {summarize.TRANSCRIPT_BASIS}", page)
+
+    def test_a_run_with_a_self_report_states_no_spend_basis(self) -> None:
+        self.assertNotIn("Spend basis", render_run_page(a_manifest(), a_result(), []))
+
+    def test_figures_too_large_for_a_number_render_the_placeholder(self) -> None:
+        result = a_result(wall_seconds=TOO_LARGE_FOR_A_FLOAT)
+        result["agent"]["total_cost_usd"] = TOO_LARGE_FOR_A_FLOAT
+
+        page = render_run_page(a_manifest(), result, [])
+
+        self.assertIn("| ? | ? |", page)
 
     def test_a_string_oracle_count_renders_the_placeholder_never_raw(self) -> None:
         result = a_result()
@@ -3772,6 +3813,23 @@ class GraderConcordance(unittest.TestCase):
         text = "\n".join(grader_concordance_section(runs))
         self.assertIn("| skim | 3 | 3/3 | 4.0 |", text)
 
+    def test_scores_of_two_rubrics_give_no_one_figure(self) -> None:
+        runs = [
+            a_run(
+                rep=rep,
+                grader_verdict="skim",
+                judge_median=dict.fromkeys(JUDGE_FACETS, score),
+                judge_rubric=rubric,
+            )
+            for rep, (score, rubric) in enumerate(
+                ((4.0, SOME_RUBRIC), (2.0, "rubric-v2.md")), start=1
+            )
+        ]
+
+        text = "\n".join(grader_concordance_section(runs))
+
+        self.assertIn("| skim | 2 | 2/2 | — |", text)
+
     def test_a_single_verdict_states_no_spread(self) -> None:
         lines = grader_concordance_section([a_run(grader_verdict="skim")])
         self.assertNotIn("Bar clearance", "\n".join(lines))
@@ -3788,6 +3846,15 @@ class GraderConcordance(unittest.TestCase):
         self.assertFalse(any("bad |" in line for line in lines))
 
 
+class RecordFile(unittest.TestCase):
+    def test_deeply_nested_json_reads_as_no_record(self) -> None:
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        (folder / "result.json").write_text(DEEPLY_NESTED_JSON, encoding="utf-8")
+
+        self.assertIsNone(summarize._read_json(folder / "result.json"))
+
+
 class LedgerRecords(unittest.TestCase):
     """The shared ledger reader — run_eval imports it, so its hardening is
     the seam's single behavior."""
@@ -3801,6 +3868,16 @@ class LedgerRecords(unittest.TestCase):
     def test_malformed_and_non_object_lines_are_skipped(self) -> None:
         out_dir = self.folder_with_text('{ broken\n[1, 2]\n{"type": "a"}\n')
         self.assertEqual(ledger_records(out_dir), [{"type": "a"}])
+
+    def test_a_separator_inside_a_record_does_not_cut_the_record(self) -> None:
+        for separator in ("\u2028", "\u2029", "\x85"):
+            with self.subTest(separator=separator):
+                record = {"type": "a", "summary": f"a line{separator}another"}
+                out_dir = self.folder_with_text(
+                    json.dumps(record, ensure_ascii=False) + "\n"
+                )
+
+                self.assertEqual(ledger_records(out_dir), [record])
 
     def test_a_missing_or_oversized_ledger_reads_as_empty(self) -> None:
         empty_dir = Path(tempfile.mkdtemp())
@@ -4302,6 +4379,18 @@ class NamedDefectProbe(unittest.TestCase):
         self.assertEqual(
             summarize.defect_hits(patch, (self._probe(),)),
             {"owner-mass-assignment": True},
+        )
+
+    def test_a_defect_in_a_file_whose_path_git_quotes_hits(self) -> None:
+        probe = dataclasses.replace(self._probe(), files="src/main/java")
+        patch = (
+            '--- "a/src/main/java/Visit\\303\\204.java"\n'
+            '+++ "b/src/main/java/Visit\\303\\204.java"\n'
+            "+    public String f(@ModelAttribute Owner owner) {\n"
+        )
+
+        self.assertEqual(
+            summarize.defect_hits(patch, (probe,)), {"owner-mass-assignment": True}
         )
 
     def test_a_guard_on_an_added_line_clears_the_hit(self) -> None:

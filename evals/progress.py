@@ -24,6 +24,7 @@ from summarize import (
     bar_version,
     completion_label,
     finite,
+    review_counts,
 )
 
 EVALS = Path(__file__).resolve().parent
@@ -41,7 +42,7 @@ RUN_DATE = r"\d{4}-\d{2}-\d{2}"
 CLAUDE_RUN = re.compile(
     rf"{RUN_DATE}-(?!.*-(?:{'|'.join(OTHER_TOOLS)})-r\d+\Z).+-r\d+", re.ASCII
 )
-CELL_HEAD = re.compile(r"\[(\d+)/(\d+) · \S+ · (\S+) · r(\d{1,6})\]")
+CELL_HEAD = re.compile(r"\[\d+/\d+ · (\S+) · (\S+) · r(\d{1,6})\]")
 MILESTONE = re.compile(r"  \[(\d+:\d+)\] (\S+) · (\S+) · \S+(?: — (.*))?")
 IMPLEMENTER = "feature-implementer"
 # The ledger notes worth a line: what a reader would otherwise open the folder for.
@@ -157,8 +158,9 @@ def task_kinds(tasks_dir: Path) -> dict[str, str]:
     return kinds
 
 
-def latest_tagged(runs_dir: Path) -> str | None:
-    """Return the highest tagged version that has Claude Code run folders, or None."""
+def latest_tagged(runs_dir: Path, reported: str) -> str | None:
+    """Return the highest tagged version beside the reported one that has Claude Code run folders, or None."""
+    # The reported sweep's own runs are no recorded range to read it against.
     try:
         entries = [entry for entry in runs_dir.iterdir() if entry.is_dir()]
     except OSError:
@@ -166,7 +168,9 @@ def latest_tagged(runs_dir: Path) -> str | None:
     versions = [
         (tuple(int(part) for part in match.groups()), entry.name)
         for entry in entries
-        if (match := TAGGED.fullmatch(entry.name)) and _has_claude_run(entry)
+        if entry.name != reported
+        and (match := TAGGED.fullmatch(entry.name))
+        and _has_claude_run(entry)
     ]
     return max(versions)[1] if versions else None
 
@@ -278,12 +282,7 @@ def rep_of(folder: Path, kind: str) -> Rep | None:
     run = bench_run(result, kind, started_of(folder))
     records = ledger(folder)
     counts = Counter(record["type"] for record in records)
-    sent_back = sum(
-        1
-        for record in records
-        if record["type"] == "review-feedback"
-        and record.get("verdict") == "changes_requested"
-    )
+    sent_back = review_counts(records).sent_back
     detail = f"{grade_label(result, run)} · {counts['dispatch-start']} disp · {sent_back} sent back"
     flags = shortfalls(result, run, counts["build-failure"])
     if flags:
@@ -356,12 +355,13 @@ def ledger_notes(folder: Path) -> list[str]:
     return notes
 
 
-def running_cell(log_text: str) -> RunningCell | None:
-    """Return the cell the sweep log shows unfinished, or None."""
+def running_cell(log_text: str, label: str) -> RunningCell | None:
+    """Return the cell of the labelled sweep that the log shows unfinished, or None."""
+    # One log holds every version of a paired sweep, each under its own label.
     cells = re.split(r"(?m)^(?=\[\d+/\d+ )", log_text)
     current = cells[-1] if cells else ""
     head = CELL_HEAD.match(current)
-    if head is None or "\n  -> " in current:
+    if head is None or head.group(1) != label or "\n  -> " in current:
         return None
     steps = []
     for line in current.splitlines()[1:]:
@@ -371,7 +371,7 @@ def running_cell(log_text: str) -> RunningCell | None:
         clock, who, what, detail = step.groups()
         tail = f" — {clean(detail)}" if detail else ""
         steps.append(f"  {clock}  {clean(who)} · {clean(what)}{tail}")
-    return RunningCell(head.group(3), int(head.group(4)), tuple(steps))
+    return RunningCell(head.group(2), int(head.group(3)), tuple(steps))
 
 
 def reported_kinds(sweep: Sweep) -> dict[str, str]:
@@ -385,7 +385,7 @@ def reported_kinds(sweep: Sweep) -> dict[str, str]:
 def report(sweep: Sweep, log_text: str = "") -> list[str]:
     """Render the sweep's table, its totals, and the running cell's timeline."""
     kinds = reported_kinds(sweep)
-    running = running_cell(log_text)
+    running = running_cell(log_text, sweep.label)
     ranges = {
         task: recorded_range(sweep.runs_dir, sweep.base, task, kind)
         for task, kind in kinds.items()
@@ -484,7 +484,7 @@ def main(argv: Sequence[str]) -> int:
     sweep = Sweep(
         args.label,
         args.reps,
-        args.base or latest_tagged(RUNS),
+        args.base or latest_tagged(RUNS, args.label),
         tasks=tuple(args.tasks),
     )
     print("\n".join(report(sweep, log_text)))

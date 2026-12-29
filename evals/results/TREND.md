@@ -92,6 +92,7 @@ One table per task, its description under the heading and its frozen prompt unde
 - Waste is the below-bar reps' spend: the share of the row's spend that bought no pass.
 - Wall is the median delivery wall of the clearing reps — the grader's serial hop excluded. Without a clearing rep it medians the wasted reps.
 - Δ is the cost-per-pass move against the row below, the previous measured version. `(model)` marks a move across a change of the requested root pin — it carries the model condition as well as the version's, and the note rule never lists the pair; the Sweep spend Models column names each row's models. A `!` marks a settled same-pin move past 30% with no explaining note (Settled moves without a note, below).
+- `(bound)` in the Δ cell marks a move computed from a lower-bound figure (`>=`); the true move may differ either way.
 - `(base)` in the Δ cell marks a move between rows whose reps ran on different SUT bases: it carries the SUT's drift beside the version's (README § Epochs).
 - `(bar)` in the Δ cell marks a move between rows whose reps read under different bar versions: it carries the bar change beside the version's.
 - `‡` after a rep marks two cost sources apart by more than 10%: the tool's self-report and the transcript accounting. The cell keeps the self-report; the run page states both.
@@ -166,8 +167,8 @@ Runs on record span 3 task fingerprints; a dated note records each prompt change
 | v0.6.2 | [r1](runs/v0.6.2/2026-12-07-specialty-directory-r1/README.md), [r2](runs/v0.6.2/2026-12-07-specialty-directory-r2/README.md), [r3](runs/v0.6.2/2026-12-07-specialty-directory-r3/README.md) | 3/3 |  | $6.47 | +26% | $0.34 |  | 18m |
 | v0.6.0 | [r1](runs/v0.6.0/2026-12-01-specialty-directory-r1/README.md), [r2](runs/v0.6.0/2026-12-01-specialty-directory-r2/README.md), [r3](runs/v0.6.0/2026-12-01-specialty-directory-r3/README.md) | 3/3 |  | $5.12 | +13% (base) (bar) | $0.33 |  | 17m |
 | v0.5.1 | [r1](runs/v0.5.1/2026-11-28-specialty-directory-r1/README.md), [r2](runs/v0.5.1/2026-11-28-specialty-directory-r2/README.md), [r3](runs/v0.5.1/2026-11-28-specialty-directory-r3/README.md) | 3/3 |  | $4.52 | -13% (base) | $0.30 |  | 14m |
-| v0.4.13 | [r1](runs/v0.4.13/2026-11-04-specialty-directory-r1/README.md), [r2](runs/v0.4.13/2026-11-05-specialty-directory-r2/README.md), [r3](runs/v0.4.13/2026-11-05-specialty-directory-r3/README.md) | 3/3 |  | $5.18 | -26% | $0.34 |  | 16m |
-| v0.4.12 | [r1](runs/v0.4.12/2026-10-30-specialty-directory-r1/README.md), [r2](runs/v0.4.12/2026-10-30-specialty-directory-r2/README.md) | ~1/2 | [7/7](runs/v0.4.12/2026-10-30-specialty-directory-r1/README.md#checkpoints) · [0/3](runs/v0.4.12/2026-10-30-specialty-directory-r2/README.md#checkpoints) | ~>=$7.01 | +56% (base) | $0.32 | >=$0.00 | ~22m |
+| v0.4.13 | [r1](runs/v0.4.13/2026-11-04-specialty-directory-r1/README.md), [r2](runs/v0.4.13/2026-11-05-specialty-directory-r2/README.md), [r3](runs/v0.4.13/2026-11-05-specialty-directory-r3/README.md) | 3/3 |  | $5.18 | -26% (bound) | $0.34 |  | 16m |
+| v0.4.12 | [r1](runs/v0.4.12/2026-10-30-specialty-directory-r1/README.md), [r2](runs/v0.4.12/2026-10-30-specialty-directory-r2/README.md) | ~1/2 | [7/7](runs/v0.4.12/2026-10-30-specialty-directory-r1/README.md#checkpoints) · [0/3](runs/v0.4.12/2026-10-30-specialty-directory-r2/README.md#checkpoints) | ~>=$7.01 | +56% (base) (bound) | $0.32 | >=$0.00 | ~22m |
 | v0.4.10 | [r1](runs/v0.4.10/2026-10-25-specialty-directory-r1/README.md), [r2](runs/v0.4.10/2026-10-25-specialty-directory-r2/README.md), [r3](runs/v0.4.10/2026-10-25-specialty-directory-r3/README.md) | 3/3 |  | $4.48 | -24% | $0.32 |  | 13m |
 | v0.4.9 | [r1](runs/v0.4.9/2026-10-24-specialty-directory-r1/README.md), [r2](runs/v0.4.9/2026-10-25-specialty-directory-r2/README.md) (stalled), [r3](runs/v0.4.9/2026-10-25-specialty-directory-r3/README.md) | 2/3 | [7/7](runs/v0.4.9/2026-10-24-specialty-directory-r1/README.md#checkpoints) · [6/7](runs/v0.4.9/2026-10-25-specialty-directory-r2/README.md#checkpoints) · [7/7](runs/v0.4.9/2026-10-25-specialty-directory-r3/README.md#checkpoints) | $5.89 | +6% | $0.28 | $3.73 | 15m |
 | v0.4.8 | [r1](runs/v0.4.8/2026-09-30-specialty-directory-r1/README.md), [r2](runs/v0.4.8/2026-10-01-specialty-directory-r2/README.md), [r3](runs/v0.4.8/2026-10-01-specialty-directory-r3/README.md) | 3/3 |  | $5.57 | -10% | $0.41 |  | 15m |
@@ -807,7 +808,7 @@ Tier B context, never a claim: each rep's recorded `change.patch` is compared wi
 
 ### Grader concordance
 
-Tier B context, never a claim: the change grader's verdict is the system under test's self-assessment of its own change. The table asks one question — does a `scrutinize` verdict track the bar or the advisory judge? Judge quality is a run's mean over its facet medians; the cell holds the median of those means across the group's judged runs, `—` when the judge ran on none.
+Tier B context, never a claim: the change grader's verdict is the system under test's self-assessment of its own change. The table asks one question — does a `scrutinize` verdict track the bar or the advisory judge? Judge quality is a run's mean over its facet medians; the cell holds the median of those means across the group's judged runs, `—` when the judge ran on none or under more than one model or rubric.
 
 | Verdict | Runs | Bar cleared | Median judge quality |
 |---|---|---|---|

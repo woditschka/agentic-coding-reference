@@ -26,6 +26,8 @@ START_MS = int(START.timestamp() * 1000)
 ROOT = "11111111-2222-3333-4444-555555555555"
 CHILD = "child-aaaaaaaaaaaaaaaaaaaaaaaa"
 REVIEWER = "doc-reviewer"
+# A JSON value that is no string, where a record states a name.
+NO_NAME: list[str] = ["a", "list"]
 BUILD = "scripts/agent-team/build-tool.sh test"
 
 
@@ -232,6 +234,64 @@ class ClaudeTranscript(unittest.TestCase):
 
     def test_an_empty_transcript_yields_no_session(self) -> None:
         self.assertEqual(self.read([]).events, ())
+
+
+class NamesOfAnotherForm(unittest.TestCase):
+    """A record that states a list where a name belongs is read, and the name is no known one."""
+
+    def setUp(self) -> None:
+        self.folder = a_folder(self)
+
+    def test_a_claude_tool_call_without_a_name_is_another_tool(self) -> None:
+        call = {"type": "tool_use", "id": "u1", "name": NO_NAME, "input": {}}
+        records = [
+            a_claude_request("r1", 0),
+            a_claude_response("r1", 2, content=[call]),
+            a_claude_result("u1", 3),
+        ]
+
+        reading = claude_reading([write_lines(self.folder / "root.jsonl", records)])
+
+        self.assertEqual(
+            [call.tool_class for call in tool_calls(reading)], ["other_tools"]
+        )
+
+    def test_a_codex_record_and_tool_call_without_a_name_are_read(self) -> None:
+        records = [
+            a_codex_meta("t1"),
+            {"type": NO_NAME, "timestamp": at(1), "payload": {}},
+            a_codex_item("function_call", "c1", 2, name=NO_NAME),
+            a_codex_item("function_call_output", "c1", 3),
+            a_codex_usage("t1", 4),
+        ]
+
+        reading = codex_reading([write_lines(self.folder / "rollout-a.jsonl", records)])
+
+        self.assertEqual(
+            [call.tool_class for call in tool_calls(reading)], ["other_tools"]
+        )
+
+    def test_a_vibe_entry_and_tool_call_without_a_name_are_read(self) -> None:
+        entries = [
+            a_turn(an_action(1), 0),
+            {"type": NO_NAME, "createdAt": START_MS},
+            an_effect("file_system.bash", 1_000, 2_000)
+            | {"detail": {"toolName": NO_NAME}},
+        ]
+        session = self.folder / ROOT
+        (session / "chunks").mkdir(parents=True)
+        (session / "chunks" / "a.json").write_text(
+            json.dumps(entries), encoding="utf-8"
+        )
+        (session / "listing-summary.json").write_text(
+            json.dumps(a_summary(ROOT)), encoding="utf-8"
+        )
+
+        reading = vibe_reading(self.folder, ROOT)
+
+        self.assertEqual(
+            [call.tool_class for call in tool_calls(reading)], ["other_tools"]
+        )
 
 
 def a_codex_meta(thread: str, role: str | None = None) -> dict[str, Any]:
@@ -852,19 +912,26 @@ class RunningJournal(unittest.TestCase):
 
         self.assertFalse(self.out.exists())
 
-    def test_a_watch_that_breaks_leaves_no_file_and_the_session_goes_on(self) -> None:
-        for number in (10, 20, 30):
-            write_lines(
-                self.journal / f"00000000000000{number}.jsonl",
-                a_journal_request(an_action(number), 0, 1_000),
-            )
+    def test_a_watch_that_breaks_removes_the_file_it_wrote_and_the_session_goes_on(
+        self,
+    ) -> None:
+        write_lines(
+            self.journal / "0000000000000010.jsonl",
+            a_journal_request(an_action(10), 0, 1_000),
+        )
 
         with (
-            mock.patch.object(vibe_watch, "MAX_FOLLOWED_FILES", 2),
-            JournalWatch(lambda: self.store, self.out),
+            mock.patch.object(vibe_watch, "MAX_FOLLOWED_FILES", 1),
+            JournalWatch(lambda: self.store, self.out) as watch,
         ):
-            pass
+            watch.poll()
+            written = self.out.exists()
+            write_lines(
+                self.journal / "0000000000000020.jsonl",
+                a_journal_request(an_action(20), 0, 1_000),
+            )
 
+        self.assertTrue(written)
         self.assertFalse(self.out.exists())
 
     def test_a_session_that_ends_is_polled_once_more(self) -> None:

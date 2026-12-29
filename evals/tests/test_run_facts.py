@@ -33,6 +33,9 @@ from tests.folders import a_folder
 from tests.support import DEEPLY_NESTED_JSON, SOME_MODEL, SOME_REQ_ID
 
 SOME_RECORD_COUNT = 19
+# The separators a JSON writer leaves unescaped inside a string.
+UNESCAPED_SEPARATORS = ("\u2028", "\u2029", "\x85")
+THE_SEED_ALONE = 1
 A_COMPLETE_RESULT: dict[str, Any] = {"status": "complete"}
 AN_IMPLEMENTED_RESULT: dict[str, Any] = {
     "status": "complete",
@@ -90,6 +93,13 @@ class LedgerCopy(unittest.TestCase):
         self.ledger.write_bytes(b'{"type": "a"}\n\xff\xfe\n')
 
         self.assertEqual(self.copied(), 2)
+
+    def test_the_records_the_runner_seeded_are_counted_before_the_session(
+        self,
+    ) -> None:
+        self.ledger.write_text('{"type": "intake-decision"}\n', encoding="utf-8")
+
+        self.assertEqual(run_eval.seeded_records(self.workdir), THE_SEED_ALONE)
 
     def test_a_ledger_past_the_bound_is_not_copied(self) -> None:
         with mock.patch.object(run_eval, "MAX_LEDGER_BYTES", 10):
@@ -278,6 +288,27 @@ class StageSlices(unittest.TestCase):
             [first + on_boundary, second, third],
         )
         self.assertEqual(slices[0]["wall_seconds"], float((10 - 2) * 60))
+
+    def test_a_record_from_before_the_first_usage_row_adds_no_wall_to_the_next_slice(
+        self,
+    ) -> None:
+        seeded, session_start, first_record = 0, 5, 7
+        ledger = a_ledger_of(
+            self,
+            [
+                {"type": "intake-decision", "ts": minute_stamp(seeded)},
+                {"type": "prd-entry", "ts": minute_stamp(first_record)},
+            ],
+        )
+
+        slices = stage_slices(
+            self.acc, ledger, [a_usage_row(self.acc, session_start, 10)]
+        )
+
+        self.assertEqual(
+            [s["wall_seconds"] for s in slices],
+            [0.0, float((first_record - session_start) * 60)],
+        )
 
     def test_a_non_string_author_is_dropped_not_embedded(self) -> None:
         ledger = a_ledger_of(
@@ -843,6 +874,52 @@ class NoPipelineRun(unittest.TestCase):
         )
 
 
+class SubstrateGates(unittest.TestCase):
+    """An era arm's run is relabelled by the records its session wrote."""
+
+    def relabelled(self, entries: int) -> str:
+        cell = SimpleNamespace(
+            workdir=a_folder(self),
+            out_dir=a_folder(self),
+            task=SimpleNamespace(kind="feature"),
+        )
+        result: dict[str, Any] = {"status": "complete"}
+        run_eval._apply_substrate_gates(cell, result, entries, THE_SEED_ALONE)
+        return str(result["status"])
+
+    def test_a_ledger_holding_the_runners_seed_alone_trips_the_gate(self) -> None:
+        self.assertEqual(self.relabelled(THE_SEED_ALONE), "no-pipeline")
+
+    def test_a_record_beside_the_seed_keeps_the_run(self) -> None:
+        self.assertEqual(self.relabelled(THE_SEED_ALONE + 1), "complete")
+
+
+class Collection(unittest.TestCase):
+    def test_a_broken_ledger_on_an_era_arm_is_a_collection_error_and_no_lost_rep(
+        self,
+    ) -> None:
+        out_dir = a_folder(self)
+        (out_dir / "handoff.jsonl").write_text('"no object"\n', encoding="utf-8")
+        cell = SimpleNamespace(
+            workdir=a_folder(self),
+            out_dir=out_dir,
+            log=out_dir / "run.log",
+            task=SimpleNamespace(kind="feature"),
+            arm=None,
+            sweep=SimpleNamespace(options=SimpleNamespace(era_contract=True)),
+        )
+        result: dict[str, Any] = {"status": "complete", "agent": {}}
+
+        with (
+            mock.patch.object(run_eval, "collect_handoff", return_value=2),
+            mock.patch.object(run_eval, "collect_costs", return_value=None),
+            mock.patch.object(run_eval, "cell_route", return_value=None),
+        ):
+            run_eval._collect(cell, result, None, THE_SEED_ALONE)  # type: ignore[arg-type]
+
+        self.assertIn("not an object", result["collection_errors"][0])
+
+
 class SliceAbandoned(unittest.TestCase):
     def _out_dir(self, root: Path, types: list[str]) -> Path:
         out = root / "out"
@@ -975,6 +1052,39 @@ class PipelineIncomplete(unittest.TestCase):
             out = self._out_dir(Path(tmp), [{"type": "dispatch-start"}])
             self.assertEqual(
                 pipeline_incomplete(out, "feature", AN_IMPLEMENTED_RESULT),
+                "built but never reviewed",
+            )
+
+    def test_a_separator_inside_a_record_does_not_cut_the_record(self) -> None:
+        for separator in UNESCAPED_SEPARATORS:
+            with (
+                self.subTest(separator=separator),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                out = self._out_dir(Path(tmp), [])
+                unconverged = self._review("test-reviewer", "changes_requested")
+                unconverged["summary"] = f"a line{separator}another"
+                lines = [
+                    json.dumps(record, ensure_ascii=False)
+                    for record in ({"type": "build-pass"}, unconverged)
+                ]
+                (out / "handoff.jsonl").write_text("\n".join(lines) + "\n", "utf-8")
+
+                self.assertEqual(
+                    pipeline_incomplete(out, "feature", A_COMPLETE_RESULT),
+                    "review cycle unconverged: test-reviewer",
+                )
+
+    def test_deeply_nested_json_is_skipped_not_raised(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self._out_dir(Path(tmp), [{"type": "build-pass"}])
+            ledger = out / "handoff.jsonl"
+            ledger.write_text(
+                ledger.read_text() + DEEPLY_NESTED_JSON + "\n", encoding="utf-8"
+            )
+
+            self.assertEqual(
+                pipeline_incomplete(out, "feature", A_COMPLETE_RESULT),
                 "built but never reviewed",
             )
 

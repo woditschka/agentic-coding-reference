@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from session_records import clock_seconds, count, mapping, object_lines
+from session_records import clock_seconds, count, mapping, object_lines, word
 from timing_events import (
     PARENT,
     Event,
@@ -126,7 +126,7 @@ def _blocks(message: dict[str, Any], kind: str) -> Iterator[dict[str, Any]]:
 
 def _tool_class(block: dict[str, Any]) -> ToolClass:
     """Class a tool call by its tool and, for a shell call, by its command."""
-    name = block.get("name")
+    name = word(block.get("name"))
     if name in DISPATCH_TOOLS:
         return "child_wait"
     if name == SHELL_TOOL:
