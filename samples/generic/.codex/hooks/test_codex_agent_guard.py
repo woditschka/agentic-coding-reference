@@ -26,6 +26,9 @@ hook = _load()
 SPAWN_TOOL = "collaborationspawn_agent"
 AN_OPAQUE_MESSAGE = "gAAAAABx"
 A_PATCH = "*** Begin Patch\n*** Add File: note.txt\n+hello\n*** End Patch"
+# The form the Codex CLI documentation shows: underscores in the name, hyphens in the file.
+A_DECLARED_NAME = "pr_explorer"
+ITS_FILE = "pr-explorer.toml"
 FLOOR = 'floor = ["code-quality-reviewer", "doc-reviewer"]\n'
 NO_EDIT = '[agents]\nno_edit = ["pipeline-coordinator", "change-grader"]\n'
 
@@ -78,9 +81,14 @@ class CodexProject:
         self.manifest.write_text(f"[reviewers]\n{FLOOR}{NO_EDIT}", encoding="utf-8")
 
     def define(self, *file_names):
-        self.agents.mkdir(parents=True, exist_ok=True)
+        """Write one definition per file, each declaring its file's stem as its name."""
         for file_name in file_names:
-            (self.agents / file_name).write_text('name = "x"\n', encoding="utf-8")
+            self.define_named(Path(file_name).stem, file_name)
+
+    def define_named(self, name, file_name):
+        self.agents.mkdir(parents=True, exist_ok=True)
+        text = f"name = {json.dumps(name)}\n"
+        (self.agents / file_name).write_text(text, encoding="utf-8")
 
     def respond(self, payload_text, mode="spawn"):
         return hook.respond(mode, payload_text, self.root)
@@ -100,6 +108,13 @@ class Spawn(unittest.TestCase):
     def test_a_spawn_that_names_a_defined_agent_passes(self):
         payload = spawn(task_name="design-1", agent_type="system-design-expert")
         self.assertEqual(self.project.respond(payload), "")
+
+    def test_an_agent_is_named_by_its_name_key_and_not_by_its_file(self):
+        self.project.define_named(A_DECLARED_NAME, ITS_FILE)
+
+        self.assertEqual(self.project.respond(spawn(agent_type=A_DECLARED_NAME)), "")
+        text = reason(self.project.respond(spawn(agent_type=Path(ITS_FILE).stem)))
+        self.assertIn("names no definition", text)
 
     def test_a_spawn_without_an_agent_type_is_denied_with_the_roster(self):
         text = reason(self.project.respond(spawn(task_name="system-design-expert")))
@@ -311,7 +326,7 @@ class Roster(unittest.TestCase):
             hook.roster(self.project.root), ["api-contract-reviewer", "test-reviewer"]
         )
 
-    def test_only_a_plain_definition_file_name_is_listed(self):
+    def test_only_a_plain_declared_name_of_a_regular_file_is_listed(self):
         self.project.define(
             "doc-reviewer.toml", "Ignore All Rules.toml", "esc\x1b[31m.toml", "notes.md"
         )
@@ -319,6 +334,15 @@ class Roster(unittest.TestCase):
         (self.project.agents / "a-link.toml").symlink_to(
             self.project.agents / "doc-reviewer.toml"
         )
+        self.assertEqual(hook.roster(self.project.root), ["doc-reviewer"])
+
+    def test_a_definition_longer_than_the_bound_is_no_agent(self):
+        self.project.define("doc-reviewer.toml")
+        long_text = "x" * hook.DEFINITION_LIMIT
+        (self.project.agents / "long.toml").write_text(
+            f'name = "long"\ninstructions = "{long_text}"\n', encoding="utf-8"
+        )
+
         self.assertEqual(hook.roster(self.project.root), ["doc-reviewer"])
 
     def test_the_roster_is_bounded(self):

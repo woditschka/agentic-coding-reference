@@ -16,6 +16,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse a writable mount that the host's `PATH` leads through, such as `--rw ~/go` with `~/go/bin` on the `PATH`. The message names the folder; it leaves the `PATH` for that command, or the mount becomes read-only.
 - A Gate 1 bounce behind an answer to the product expert's own question names that answer. The expert was sent back without it and asked again.
 - A new non-goal ADR passes the design-doc audit when the ADR index changes with it. The audit named `docs/adr/README.md` as uncovered.
+- A project's own Codex CLI agent can be started when its name holds an underscore or a capital, or differs from its file's name. The spawn guard reads the `name` key of each definition, as Codex CLI does.
 - The Copilot CLI agents' tool grants name `execute`, `edit` and `web`, the names GitHub's reference lists. It ignores the former names `runTerminalCommand`, `editFiles` and `fetch`.
 - `/new-feature` and `/next` start new work without asking once the last feature is finished and committed. They still ask while another requirement is in flight, the feature ran without its owner, a question to the owner is unanswered, or the working tree has changes. Content in `.scratch/escalations.md` makes them ask too.
 - Where a PRD's capability groups share one heading, a requirement named above its own group's edge-case list is checked against that list. The build-pass gate checked it against the first group's list before.

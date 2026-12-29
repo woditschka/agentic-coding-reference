@@ -62,7 +62,7 @@ Two properties of Codex have one guard each. Both come from one script, `.codex/
 ### The Root Is Told to Start Agents From Their Definitions
 
 - **Property.** A spawn without `agent_type` starts a copy of the root or the built-in default agent. No definition's instructions or model apply. Read from the first tool generation's handler in the source of 0.177.3; not read for the second generation, the one observed. A named spawn was observed to load its definition.
-- **Measure.** A `PreToolUse` hook on the spawn tool denies a spawn whose `agent_type` is not the name of a definition file in `.codex/agents/`. Codex's built-in `default`, `explorer` and `worker` are refused unless the project defines them. It matches both tool generations: `collaborationspawn_agent`, observed, and `multi_agent_v1spawn_agent`, read from source. A `SessionStart` notice lists the roster and the spawn form.
+- **Measure.** A `PreToolUse` hook on the spawn tool denies a spawn whose `agent_type` is not the `name` key of a definition file in `.codex/agents/`. Codex's built-in `default`, `explorer` and `worker` are refused unless the project defines them. It matches both tool generations: `collaborationspawn_agent`, observed, and `multi_agent_v1spawn_agent`, read from source. A `SessionStart` notice lists the roster and the spawn form.
 - **Failure mode.** The guard fails closed: a payload it cannot read denies the spawn. Its registration refuses the spawn, with a line naming the step, when the repository, the script or `python3` is missing.
 - **On Claude Code.** No counterpart is needed: the agent name is the spawn argument.
 - **State.** Tested against the logged payload shape. No denial has been observed in a session.

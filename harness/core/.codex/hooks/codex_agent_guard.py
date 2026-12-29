@@ -21,10 +21,13 @@ each naming its mode as the one argument:
   is none of the three is read as `spawn`.
 
 The roster is the directory: every definition under `.codex/agents/`, the
-project's own beside the harness's. A built-in Codex agent that the project
-does not define is refused. The reviewers are the ones the doctor reads: the
-floor in `scripts/agent-team/doctor-expectations.toml` and `extra_reviewers`
-in `scripts/layout.toml`. The other agents that change no file are `no_edit`
+project's own beside the harness's. A definition's name is its `name` key,
+which is what Codex CLI starts an agent by; the file's name plays no part.
+The hook runs before every spawn, so it reads the first 64 files in name
+order, each up to 128 KiB: a definition past either bound is no agent here.
+A built-in Codex agent that the project does not define is refused. The
+reviewers are the ones the doctor reads: the floor in
+`scripts/agent-team/doctor-expectations.toml` and `extra_reviewers` in `scripts/layout.toml`. The other agents that change no file are `no_edit`
 under `[agents]` in the same manifest. The project is the folder two above
 this file's, so the session's working directory plays no part.
 """
@@ -90,24 +93,29 @@ PATCH_REFUSED_NO_EDIT = (
     "agent's record through the engine."
 )
 
-# A file name or a declared name reaches the model's context, so only a plain
-# name is listed or printed, and only so many of them.
-_PLAIN_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}", re.ASCII)
+# A declared name reaches the model's context, so only a plain name is
+# listed or printed, and only so many of them.
+_PLAIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", re.ASCII)
+# A spawn waits for this hook, so one call reads this many definition files
+# and this much of each. The longest shipped definition is under 20 KiB.
 ROSTER_LIMIT = 64
+DEFINITION_LIMIT = 128 << 10
 
 
 def roster(project: Path = PROJECT) -> list[str]:
-    """Return the names of the agent definitions on disk, sorted; none when unreadable."""
+    """Return the plain names the regular definition files declare, sorted; none when the folder is unreadable."""
     try:
-        files = sorted((project / AGENTS_DIR).glob("*.toml"))
+        files = sorted((project / AGENTS_DIR).glob("*.toml"))[:ROSTER_LIMIT]
     except OSError:
         return []
-    names = [
-        path.stem
-        for path in files
-        if path.is_file() and not path.is_symlink() and _PLAIN_NAME.fullmatch(path.stem)
-    ]
-    return names[:ROSTER_LIMIT]
+    names = (_table(path, DEFINITION_LIMIT).get("name") for path in files)
+    return sorted(
+        {
+            name
+            for name in names
+            if isinstance(name, str) and _PLAIN_NAME.fullmatch(name)
+        }
+    )
 
 
 def _listed(names: list[str]) -> str:
@@ -118,14 +126,14 @@ def _listed(names: list[str]) -> str:
     )
 
 
-def _table(path: Path) -> dict[str, object]:
+def _table(path: Path, limit: int = READ_LIMIT) -> dict[str, object]:
     """Return a project TOML file's content; empty when it is absent, too long or unreadable."""
     try:
         if path.is_symlink() or not path.is_file():
             return {}
         with path.open("rb") as handle:
-            raw = handle.read(READ_LIMIT + 1)
-        return tomllib.loads(raw.decode("utf-8")) if len(raw) <= READ_LIMIT else {}
+            raw = handle.read(limit + 1)
+        return tomllib.loads(raw.decode("utf-8")) if len(raw) <= limit else {}
     except (OSError, ValueError, RecursionError):
         return {}
 
@@ -150,17 +158,6 @@ def reviewers(manifest: dict[str, object], project: Path = PROJECT) -> set[str]:
 def no_edit_agents(manifest: dict[str, object]) -> set[str]:
     """Return the names the manifest lists as changing no file, beside the reviewers."""
     return _names(manifest, "agents", "no_edit")
-
-
-def is_defined(name: str, project: Path = PROJECT) -> bool:
-    """Tell whether a plain name is the stem of a regular definition file."""
-    if not _PLAIN_NAME.fullmatch(name):
-        return False
-    path = project / AGENTS_DIR / f"{name}.toml"
-    try:
-        return path.is_file() and not path.is_symlink()
-    except OSError:
-        return False
 
 
 def denial(reason: str) -> str:
@@ -201,7 +198,8 @@ def _patch_response(payload: dict[str, object], project: Path) -> str:
 def _spawn_response(payload: dict[str, object], project: Path) -> str:
     tool_input = payload.get("tool_input")
     agent_type = tool_input.get("agent_type") if isinstance(tool_input, dict) else None
-    if isinstance(agent_type, str) and is_defined(agent_type, project):
+    names = roster(project)
+    if isinstance(agent_type, str) and agent_type in names:
         return ""
     if not (isinstance(agent_type, str) and agent_type.strip()):
         refusal = SPAWN_REFUSED
@@ -210,7 +208,7 @@ def _spawn_response(payload: dict[str, object], project: Path) -> str:
         refusal = SPAWN_UNKNOWN.format(name=agent_type)
     else:
         refusal = SPAWN_NO_NAME
-    return denial(refusal + _listed(roster(project)))
+    return denial(refusal + _listed(names))
 
 
 def respond(mode: str, payload_text: str, project: Path = PROJECT) -> str:
