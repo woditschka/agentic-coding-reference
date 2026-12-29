@@ -15,7 +15,7 @@ metadata:
 
 ## Project Testing Policy (read from the brief)
 
-The policy values this review enforces are project-owned and live in [`docs/testing-principles.md`](../../../docs/testing-principles.md): the test pyramid ratios (§ Test Pyramid), the coverage measure (§ Coverage), the mocking policy (§ Mocking Policy), and the naming school (§ Test Naming). Every other section of the brief is binding too. Read the brief in full before reviewing and enforce what it says, not remembered defaults — the brief is the contract that survives harness upgrades. If the brief contradicts itself or the code under review reveals a gap in it, raise a `clarify` finding against the brief instead of silently substituting your own values.
+The policy values this review enforces are project-owned and live in `docs/testing-principles.md`: the test pyramid ratios (§ Test Pyramid), the coverage measure (§ Coverage), the mocking policy (§ Mocking Policy), and the naming school (§ Test Naming). Every other section of the brief is binding too. Read the brief in full before reviewing and enforce what it says, not remembered defaults — the brief is the contract that survives harness upgrades. If the brief contradicts itself or the code under review reveals a gap in it, raise a `clarify` finding against the brief instead of silently substituting your own values.
 
 ## Test Placement
 
@@ -100,14 +100,7 @@ func FuzzParseInput(f *testing.F) {
 
 ### File Naming
 - `*_test.go` in same package for unit tests
-- `*_integration_test.go` with build tag for integration tests
-
-### Build Tags for Integration Tests
-```go
-//go:build integration
-
-package mypackage_test
-```
+- `*_integration_test.go` for integration tests, with no build tag: the gate's `go test ./...` then compiles and runs them
 
 ### Test Data
 - Place fixtures in `testdata/` directory

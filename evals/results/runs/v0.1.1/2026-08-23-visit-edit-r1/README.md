@@ -518,7 +518,8 @@ index b608caa..38385c7 100644
 
 ### REQ-VIS-003 — Correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

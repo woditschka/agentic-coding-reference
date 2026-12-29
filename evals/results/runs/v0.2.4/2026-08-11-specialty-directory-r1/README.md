@@ -155,7 +155,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-SPEC-001 — Specialty directory
 
-2 review rounds · 2 build-passes · no grade yet
+2 review rounds · 2 build-passes · no grade yet  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

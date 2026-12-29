@@ -473,7 +473,8 @@ index 208758c..b746a58 100644
 
 ### REQ-VET-003 — Staff can view the specialty directory listing each specialty with the veterinarians holding it
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

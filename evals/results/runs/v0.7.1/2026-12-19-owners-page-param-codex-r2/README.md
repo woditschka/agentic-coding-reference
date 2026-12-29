@@ -230,21 +230,15 @@ index cc34bb8..32f8c44 100644
 | **doc** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner records · (prd-expert) · ***◷ 13s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 13s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 3m***
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 21s***
 - ✔ **review test** · **approved** · ***◷ 25s***
 - ✔ **review doc** · **approved** · ***◷ 29s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · Show the first owner page for page numbers below one
   - blast_radius — **skim** — Only the owner listing controller changes at runtime.
   - semantic_surprise — **skim** — Clamping before subtraction prevents overflow at the minimum integer and leaves positive pages unchanged.
@@ -252,7 +246,7 @@ index cc34bb8..32f8c44 100644
   - reviewer_hedging — **skim** — All three reviewers approved without reservations and cited the controller contract, test conventions and matching documentation.
   - scope_deviation — **skim** — The controller, test and documentation address only the requested owner pagination fallback.
   - why — A quick read of OwnerController is enough. The same corrected page drives the lookup and display, and the regression test checks both outcomes at the lower boundary.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -250,27 +250,21 @@ index cc34bb8..3fdaa80 100644
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner list opens on page 1 for page numbers below 1 · (prd-expert) · ***◷ 28s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 35s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 4m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · contracts-sync · autofix-audit · handoff-log
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 31s***
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 34s***
   - [autofix] `prd.md:8` The new sentence “Most requirements describe behavior observed during a bootstrap survey” uses an unsupported quantifier. State the origin of the survey material directly so readers can rely on the explicit confirmation marks for status.
     - fix: \> **Provenance: derived from observed behavior, largely unconfirmed.** The bootstrap survey documented observed behavior. Observation alone cannot distinguish intended behavior from a bug.
 - ✔ **review test** · **approved** · ***◷ 58s***
-- • route-decision (route-engine)
+- • route escalate `autofix-only-round` · (route-engine)
 - ✚ **prd-autofix** `docs/prd.md` · writing-standards · (root)
-- • route-decision (root)
+- • route dispatch `override` · (root)
 - ✔ **review doc** · **approved** · ***◷ 16s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · Treat owner page numbers below 1 as page 1
   - blast_radius — **skim** — Only the owner listing controller changes at runtime.
   - semantic_surprise — **skim** — Clamping before subtraction prevents overflow at Integer.MIN_VALUE and leaves positive page numbers unchanged.
@@ -278,7 +272,7 @@ index cc34bb8..3fdaa80 100644
   - reviewer_hedging — **skim** — All three reviewers approved without outstanding findings after the PRD wording correction.
   - scope_deviation — **skim** — The code, regression test and documentation stay within the owner pagination requirement.
   - why — A quick read of OwnerController is enough. The query and the displayed page use the same normalized value, and the regression test would catch a mismatch between them.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

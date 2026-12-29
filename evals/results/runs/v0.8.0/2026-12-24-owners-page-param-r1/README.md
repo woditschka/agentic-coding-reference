@@ -380,7 +380,8 @@ index 0000000..9ae1907
 
 ### REQ-OWN-005 — Owner listing treats a page value below 1 as the first page
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -390,17 +391,12 @@ index 0000000..9ae1907
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing treats a page value below 1 as the first page · (prd-expert) · ***◷ 39s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 40s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 6m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 20s***
   - ▹ rec: Outside this slice (the prd-entry records it as a non-goal): VetController.java:61 `PageRequest.of(page - 1, pageSize)` takes the request's `int page` (VetController.java:45) with no clamp on that path per `grep -rnF -e 'page - 1' -e 'int page' -- src/main`, so /vets.html with a page below 1 likely fails the same way (reasoned, not run).
 - ✔ **review doc** · **approved** · ***◷ 41s***
@@ -414,16 +410,13 @@ index 0000000..9ae1907
     - fix: Add one named test, e.g. theOwnerSearchShouldListSeveralMatchesForAPageBelowOne: save two owners under SHARED_LAST_NAME, search with PAGE_BELOW_ONE, assert listOwners holds exactly those two ids; name it under criterion 3 in the build-pass coverage trace.
   - [clarify] `testing-principles.md § Cleanup` Brief defect: § Cleanup says a persistent object is registered when created and one extension runs the deletions, and § Java Test Idioms names a `@RegisterExtension` field for it. It does not say whether Spring's `@Transactional` rollback satisfies this. OwnerListingTest uses `@Transactional` (as the design-block's test-data integration point directs, and as ClinicServiceTests.java:110 and :129 do) and registers nothing. State whether rollback is an accepted cleanup form; this finding asks no test change until then.
   - ▹ rec: OwnerListingTest: SHARED_LAST_NAME also names the single saved owner in theOwnerSearchShouldOpenTheSingleMatchForAPageBelowOne; a name such as MATCHING_LAST_NAME would fit both uses.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (3 findings) · ***◷ 2m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 13s***
   - ▹ rec: Optional: OwnerListingTest.listedOwners returns `List<Integer>` of owner ids (`.map(Owner::getId).toList()`); `listedOwnerIds` would say so at the call sites.
 - ✔ **review test** · **approved** · (1 finding) · ***◷ 29s***
   - [clarify] `testing-principles.md § Cleanup` Brief defect, carried over from round 1 (no consultation on it is on record in the handoff log as read this pass); it asks no test change and does not hold this slice. § Cleanup says a persistent object is registered when created and shared code cleans it, and § Java Test Idioms names a `@RegisterExtension` field for that. Neither says whether Spring's `@Transactional` rollback satisfies the rule. OwnerListingTest.java:28 relies on `@Transactional`, as ClinicServiceTests.java:110 and :129 do. State whether rollback is an accepted cleanup form.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · clamp owner listing page values below 1 to the first page
   - blast_radius — **skim** — One production statement in one handler, GET /owners. No sensitive path, no query, schema or template change. The other three non-test files are documentation. Churn was not extracted.
   - semantic_surprise — **skim** — The handler sets page to Math.max(page, 1) before anything else reads it, so the query and the currentPage model value agree. Clamping before the later page - 1 also avoids overflow at the smallest int. Values of 1 and above pass through unchanged.
@@ -431,7 +424,7 @@ index 0000000..9ae1907
   - reviewer_hedging — **scrutinize** — All three dispatched reviewers approved, with open points. The doc reviewer notes that the PRD's 'any page value below 1' is broader than the clamp: a negative number too large for an int fails conversion before the handler runs. The test reviewer's approval carries an unanswered question on whether @Transactional rollback satisfies the testing brief's cleanup rule. The security reviewer was scoped out by the plan. The reviewer citations I checked resolve.
   - scope_deviation — **skim** — No design revisions, consultations or build retries, and the fix round touched only the test file. The code stays on the owner listing. The documentation edits also reword three provenance banners and add an unconfirmed glossary term, Owner listing, to fit the new confirmed requirement. The veterinarian list has the same unclamped pattern and is a recorded non-goal.
   - why — The code fix is a single correct-looking clamp with solid tests; a glance is enough there. Read docs/prd.md lines 55 and 70-72 closely: decide whether 'any page value below 1' should exclude numbers outside the int range, which the clamp never sees. Also settle whether transactional rollback is accepted test cleanup.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

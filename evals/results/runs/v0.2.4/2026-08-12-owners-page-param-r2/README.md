@@ -214,7 +214,8 @@ index dd379a5..e1ea9c8 100644
 
 ### REQ-OWN-005
 
-3 review rounds · 2 build-passes · grade **SKIM**
+3 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |

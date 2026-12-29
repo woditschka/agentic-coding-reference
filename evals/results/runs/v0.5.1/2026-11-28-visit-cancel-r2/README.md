@@ -43,11 +43,9 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 0 review rounds · 0 build-passes · no grade yet
 
 - ◇ **intake** Feature request: staff sometimes book a visit for the wrong pet or the wrong day. Add cancelling: the owner detail page offers a cancel action beside each upcoming visit, and cancelling removes that visit from the pet's record. Cover the new behavior with tests. · (human)
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Do you reopen NG-5 and NG-4 for visits? Options: (A) Keep both rows as recorded: the request is declined and the run ends with no change. (B) Narrow NG-5 to allow cancelling an upcoming visit (date later than today), and narrow NG-4 to allow removing a cancelled visit; past visits stay immutable and owner and pet deletion stays out. (C) Narrow NG-5 only, recording a cancelled visit as cancelled and kept on the pet's record, so NG-4 stands unchanged. Recommendation: A, since the 2026-08-08 decision named this exact capability and the problem statement (wrong pet or wrong day) is not new information against it; if you want the capability, C is the narrower reopening because it leaves NG-4 intact, though it contradicts the request's 'removes that visit'. On A I record nothing. On B or C I quote your decision verbatim in the prd-entry scope_overrides for each changed row, write a superseding non-goal ADR, add REQ-VIS-003 to the Visits narrative with Done-when bullets, and scope one slice.
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Re-raise of line 4, unchanged: do you reopen NG-5 and NG-4 for visits? (A) Keep both rows: the request is declined, no change. (B) Narrow NG-5 to allow cancelling an upcoming visit and NG-4 to allow removing it; past visits stay immutable, owner and pet deletion stays out. (C) Narrow NG-5 only: a cancelled visit stays on the pet's record marked cancelled; NG-4 stands. Recommendation: A. On B or C I quote your decision verbatim in scope_overrides for each changed row, write a superseding non-goal ADR, add REQ-VIS-003 to the Visits narrative with Done-when bullets, and scope one slice.
-- • route-decision (route-engine)
+- • route blocked `owner-absent-repeat` · (route-engine)
 
 ## Agents
 

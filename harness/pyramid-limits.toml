@@ -8,8 +8,11 @@
 # spelling of a path: only git answers them, and each connection has one test.
 # It rose from 606 with the snapshot's reads of a tracked file an ignore rule
 # matches and of a moved submodule, and the doctor's rows on a linked skills
-# folder: only git and the file system answer them.
-"samples/generic/scripts/agent-team test discovery" = 620
+# folder: only git and the file system answer them. It rose from 620 with the
+# reads under a user's git settings, of a sparse checkout and of a shallow
+# clone, and a verb stopped by its own shell options: git and bash answer them.
+# It rose from 630 with the read of a committed file from a nested checkout.
+"samples/generic/scripts/agent-team test discovery" = 631
 # The mutation check's tests are among them: its answer is what git and the suites it starts say.
 "harness/tests" = 588
 # The limit rose from 90 with what the runner reads from git and a child

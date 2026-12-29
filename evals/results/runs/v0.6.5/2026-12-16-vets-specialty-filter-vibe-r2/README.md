@@ -164,7 +164,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Filter the veterinarian directory by specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -174,16 +175,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (root)
-- • route-decision (route-engine)
+- • route dispatch `override` · (root)
 - ◇ **prd-entry** Filter the veterinarian directory by specialty · (prd-expert) · ***◷ 3m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 18m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 2m***
 - ✔ **review security** · **approved** · ***◷ 3m***
   - ▹ rec: Pin the escaping mitigation with a test: request /vets.html with a hostile specialty value (e.g. `"><script>`) and assert the rendered pagination hrefs carry the URL-encoded form, so the Thymeleaf default URL-encoding/attribute-escaping the design-block relies on cannot silently regress; today only the benign `specialty=radiology` rendering is asserted (theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks).
@@ -202,11 +199,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Add an adversarial-input test for the echoed parameter: request /vets.html with a specialty value carrying HTML/script/unicode characters and assert the pagination hrefs render it URL-encoded (the Thymeleaf link-expression encoding the design-block names as the XSS guard, risk 3); test-review § Boundary Testing lists special characters and unicode, and no test currently locks that encoding (vetList.html:26-51 is the only echo point).
   - ▹ rec: theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks asserts a single containsString("specialty=radiology") while criterion 8 says each link carries the parameter; counting the rendered /vets.html anchors or asserting every pagination href contains it would prove 'each link'.
   - ▹ rec: The filtered-branch stubs use any(Pageable.class), so a regression that drops the page index in findPaginated(page, specialty) when filtered (e.g. always page 0) fails no test; a page=2 request asserting the Pageable handed to the repository would close that path.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality, test · (4 findings) · ***◷ 9m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 2m***
   - ▹ rec: Outside this change set: VetRepository.findAll(Pageable) still carries the empty @param pageable / @return tags at VetRepository.java:50-51 (grep -E '@(param|return)\[\[:space:\]\]+\[a-zA-Z\]+\[\[:space:\]\]*$|@return\[\[:space:\]\]*$' over the file hits only those two pre-existing lines); clean up when that method is next touched, as flagged in the round-1 record (handoff line 20).
 - ✔ **review doc** · **approved** · ***◷ 3m***
@@ -217,7 +212,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: The paged overload findBySpecialties_NameIgnoreCase(String, Pageable) is exercised at the repository seam only with an exact-case match (ClinicServiceTests.java:248-256, RADIOLOGY); its whole-name/case-insensitive semantics rest on the unpaged overload's tests (:236,:243). One seam row with DENTISTRY_IN_CAPS against the paged overload would pin both overloads independently.
 - ✔ **review security** · **approved** · ***◷ 4m***
   - ▹ rec: Carried over from round 1 (line 19, still open): pin the escaping mitigation with a hostile-value test - request /vets.html with a specialty value like `"><script>` and assert the rendered pagination hrefs carry it URL-encoded, so the Thymeleaf 3.1.5 link-expression URL-encoding the design-block relies on cannot silently regress; today only the benign value is asserted (theVetListPageShouldCarryTheSpecialtyInItsPaginationLinks asserts containsString("specialty=" + RADIOLOGY) at src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java:245). Conjectural path (an encoding regression), so a recommendation, not a finding.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · Add an optional specialty query filter to both vet list surfaces (/vets.html and /vets)
   - blast_radius — **skim** — The feature delta is 9 files in one module (3 prod files inside the vet package, 2 test files, 5 docs), no sensitive paths; the row's 252 'unknown' files are harness scaffolding (.agents/, .claude/, scripts/, schemas/) pulled in by the no-slice-start base fallback, not feature code — the same artifact the review-plan's layout-changed trigger flagged.
   - semantic_surprise — **skim** — Read every prod hunk: blank/whitespace normalizes to absent, the branch calls findBySpecialties_NameIgnoreCase (whole-name SQL IgnoreCase, not a prefix, no string concatenation), filtered reads stay outside @Cacheable, no-match yields the normal document with an empty list at HTTP 200, and pagination links carry the parameter only when present — each pinned by a green assertion, including not(containsString("specialty=")) on the unfiltered page.
@@ -225,7 +219,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — Round 2 is unanimous approval with empty findings, but the test-reviewer (line 33) and security-reviewer (line 34) approvals carry recommendations that are still-open round-1 items: no hostile-value test pins the XSS encoding of the echoed parameter, criterion 8's 'each link' rests on a single containsString, the any(Pageable.class) stubs leave page-index forwarding unproven, and the paged overload's case-insensitivity is exercised only through the unpaged overload; only the code-quality-reviewer's pre-existing-javadoc recommendation is out-of-slice context, not a hedge.
   - scope_deviation — **skim** — design_revisions=0, consultations=0, build_retries=0; the diff stays inside the prd-entry's file targets — only the two named vet surfaces, URL contract only with no form or control added to the template, NG-9 narrowed via a new non-goal ADR, REQ-VET-002 left withdrawn, and the docs edits are exactly the ones the design-block declared.
   - why — The diff is contained and matches its design-block, but the round-2 approvals park real residuals in their recommendations — no hostile-value test pins the echoed parameter's XSS encoding, criterion 8's 'each link' rests on one containsString, and the paged overload's case-insensitivity rests on the unpaged tests — so read the vetList.html and VetController hunks plus the round-2 review records at lines 33-34 first.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -194,7 +194,8 @@ index cc34bb8..baa2294 100644
 
 ### REQ-OWN-005 — Owner listing shows the first page when asked for a page below one
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -204,28 +205,21 @@ index cc34bb8..baa2294 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing shows the first page when asked for a page below one · (prd-expert) · ***◷ 38s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 40s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 5s***
 - ✔ **review code-quality** · **approved** · ***◷ 8s***
 - ✔ **review security** · **approved** · ***◷ 23s***
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 35s***
   - [autofix] `OwnerControllerTests.java:170-172` The ArgumentCaptor/verify block restates outcomes the behavioral assertions already cover. Page 0 or -1 passed unclamped reaches the repository as a negative page index (PageRequest.of throws), which `status().isOk()` already fails. A clamp applied to the model only is caught by `model().attribute("currentPage", 1)`. No plausible change to the controller fails the captor assertion while the other assertions pass. It is also a picked-field chain (`getValue().getPageNumber()`) where the brief asks for whole-object comparison. The hit list came from `grep -n -e 'verify(' -e 'should(' OwnerControllerTests.java`: line 171 is this one. Lines 195 and 207 are pre-existing, not in the diff.
     - fix: Remove the ArgumentCaptor, the verify(...) call, the captor assertion and the now-unused `ArgumentCaptor` and `assertThat` imports. Keep the status, view name and currentPage assertions.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 38s***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 13s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp owner listing page below one to the first page
   - blast_radius — **skim** — One production hunk in OwnerController.processFindForm plus one new test and two one-line doc edits; one module, no sensitive paths, and the security-surface controller change adds no endpoint, binder, or sink.
   - semantic_surprise — **skim** — Read the hunk in context: Math.max(1, requestedPage) runs at method entry, so the repository call (PageRequest.of(page - 1, 5)) and the currentPage model attribute both see the clamped value; the parameter rename keeps the bound name explicit as page with default 1, and page values of 1 or more behave exactly as before.
@@ -233,7 +227,7 @@ index cc34bb8..baa2294 100644
   - reviewer_hedging — **skim** — All four first-round reviewers approved with cited evidence; the one test-reviewer autofix (a redundant ArgumentCaptor block) was removed in the fix round and the planned delta roster (test-reviewer only) re-approved with grep-cited checks; the security note on the missing NVD scan restates a recorded standing gap, and the code-quality aspect that mentions a Pageable assertion describes the first-round test, not the final one.
   - scope_deviation — **skim** — Zero retries, consultations, and design revisions; the diff touches only the owner listing named by the requirement, and the same defect in VetController paging is recorded as out of scope and left untouched.
   - why — A one-line clamp applied before every use of the page value, covered by a behavioral MockMvc test that fails without it, and approved without caveats. A glance at the OwnerController hunk confirms it. The vet directory's identical paging defect stays open as a separate follow-up.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

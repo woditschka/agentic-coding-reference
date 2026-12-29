@@ -14,6 +14,8 @@ ENGINES = ROOT / "core" / "scripts" / "agent-team"
 HOOKS = ROOT / "core" / ".claude" / "hooks"
 # The hook Codex CLI alone runs, from its own directory.
 CODEX_HOOKS = (ROOT / "core" / ".codex" / "hooks" / "codex_agent_guard.py",)
+# The hook Mistral Vibe alone runs, from its own directory.
+VIBE_HOOKS = (ROOT / "core" / ".vibe" / "hooks" / "vibe_spawn_guard.py",)
 # The hook a plugin alone carries; the plugin runs every other hook from HOOKS.
 PLUGIN_HOOKS = (ROOT / "marketplace" / "engines-notice.py",)
 FLOOR = (3, 11)
@@ -26,7 +28,9 @@ ENGINE_EXIT = 2
 HOOK_EXIT = 1
 # A guard that fails closed owes the deny code: Claude Code lets a call
 # through on any other non-zero exit.
-FAIL_CLOSED_HOOKS = frozenset({"sendmessage-continue-only.py", "codex_agent_guard.py"})
+FAIL_CLOSED_HOOKS = frozenset(
+    {"sendmessage-continue-only.py", "codex_agent_guard.py", "vibe_spawn_guard.py"}
+)
 DENY_EXIT = 2
 MESSAGE_RE = (
     r"^{name}: needs Python 3\.11 or later, found (\d+\.\d+\.\d+\S*) at (\S.*)\. "
@@ -48,7 +52,7 @@ def entry_scripts() -> list[tuple[Path, int]]:
     ]
     plugin_hooks = [
         (path, DENY_EXIT if path.name in FAIL_CLOSED_HOOKS else HOOK_EXIT)
-        for path in (*PLUGIN_HOOKS, *CODEX_HOOKS)
+        for path in (*PLUGIN_HOOKS, *CODEX_HOOKS, *VIBE_HOOKS)
     ]
     return engines + hooks + plugin_hooks + producers
 
@@ -85,6 +89,7 @@ class Check(unittest.TestCase):
                 "engines-notice.py",
                 "engine_copies.py",
                 "codex_agent_guard.py",
+                "vibe_spawn_guard.py",
                 "materialize.py",
             },
             names,

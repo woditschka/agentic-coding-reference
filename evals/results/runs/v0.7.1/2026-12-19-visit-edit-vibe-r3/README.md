@@ -164,7 +164,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — A booked visit's date and description can be corrected
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -174,15 +175,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** A booked visit's date and description can be corrected · (prd-expert) · ***◷ 9m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 8m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 14m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review security** · **changes_requested** · (1 finding) · ***◷ 2m***
   - **[blocked]** `VisitController.java:133` The new edit handler binds the persisted Owner whole from the request: `@ModelAttribute Owner owner` (VisitController.java:133) with only `id`/`*.id` disallowed (VisitController.java:58), so extra parameters — firstName, lastName, address, city, telephone — bind onto the loaded owner and `owners.save(owner)` (VisitController.java:138) persists them with no `@Valid` on Owner; a caller posting `telephone=abc` or a blank `firstName` alongside a valid date and description writes values that `@Pattern \d{10}` (Owner.java:61) and `@NotBlank` (Person.java:33) refuse on the owner routes (OwnerController.java:145 `@Valid Owner`). The same unscoped Owner binding pre-exists on booking (VisitController.java:115) and in PetController (PetController.java:108,145); this change extends that weakness to a new mutating route, and no test asserts owner fields stay unbound.
   - ▹ rec: VisitValidator.validate casts `(Visit) obj` unguarded (VisitValidator.java:33); the framework flow is safe because the binder checks `supports()` before invoking validate, but a direct call with another type throws ClassCastException — an instanceof guard would make the contract explicit.
@@ -199,11 +196,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Recorded open point, stated in one clause and not re-blocked per review-workflow § Artifact Ownership: docs/adr/README.md:75 omits an index row for docs/adr/2026-12-19-non-goal-visit-correction-and-cancellation.md and its 2026-08-08 row title pre-dates the NG-5 narrowing — named for its owner in the prd-entry (handoff line 4) and design-block (line 7) notes.
   - ▹ rec: Recorded open point, not re-blocked: docs/architecture-principles.md:92 still lists the non-future-visit-date check among controller-held rules and goes stale with this slice — named for the brief owner in the design-block (line 7) notes.
   - ▹ rec: Recorded judgment, not re-blocked: the owner-confirmed no-link sentence at docs/prd.md:105 carries no REQ tag or Done-when bullet; the product-requirements-expert recorded the constraint as a slice non-goal in the prd-entry (line 4) notes.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← security, code-quality, test · (4 findings) · ***◷ 8m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: Recorded open point, not re-raised as a finding: the booking handler keeps unscoped `@ModelAttribute Owner owner` (VisitController.java:115) while the edit handler now disables binding (VisitController.java:133); the asymmetry and the open owner question are recorded in .scratch/escalations.md (REQ-VIS-003 fix round 1 section).
 - ✔ **review security** · **approved** · ***◷ 3m***
@@ -211,7 +206,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Recorded open point, stated in one clause and not re-blocked per review-workflow § Artifact Ownership: the owner-field clause of the Threat Model row at docs/system-design.md:198 claims bean-validation constraints cover owner form fields reaching persistence, but Owner binds with no @Valid on the booking route (VisitController.java:115, saved at :122) and the pet routes (PetController.java:108,145) — each verified by direct read this round; only the new edit route now refuses owner binding (VisitController.java:133) — so the row's qualification rides the owner's recorded open question in .scratch/escalations.md (whether to extend the binding control to those routes) rather than being re-blocked here.
 - ✔ **review test** · **approved** · ***◷ 6m***
   - ▹ rec: When the recorded binding debt at .scratch/escalations.md:55-61 (unscoped Owner binding on booking, VisitController.java:115, and PetController.java:108,145) is resolved, reuse the pinning pattern of theVisitCorrectionShouldNotBindOwnerFieldsFromTheRequest (VisitControllerTests.java:247): set known values on the persisted owner, POST tampered parameters, assert the persisted fields unchanged.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add visit-correction routes and move the non-future-date rule into a form validator
   - blast_radius — **skim** — Prod delta is three files in the owner package of one module — Pet.getVisit, the VisitController loader and handlers, new VisitValidator — plus three test files and six doc files, with no sensitive paths; the reach points worth a glance are the shared visit loader and the booking handler's validation wiring, both read.
   - semantic_surprise — **skim** — Every hunk read: the one existing-flow change, the non-future-date check moving from the booking handler into VisitValidator, is logic-identical (same field, same typeMismatch.visitDate code), added via addValidators so bean validation keeps running, ADR-recorded with its consequences, and pinned by unchanged pre-existing booking tests; the loader's optional-visitId branch preserves booking and refuses out-of-graph visits, and the reused template posts to the current URL, so the correction form submits to /edit.
@@ -219,7 +213,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four round-2 approvals have empty findings and their citations spot-check exactly, but three carry recommendations lists converging on one residual: the unscoped whole-Owner binding pre-existing on booking (VisitController.java:115) and PetController — the same weakness class the round-1 blocked finding fixed on the edit route — parked as an open owner question in ephemeral .scratch/escalations.md:55-61, not in the security brief, while a durable Threat Model row claim rides on that record; a late-round recommendations list is where parked residual reaches the human.
   - scope_deviation — **skim** — Zero design revisions, consultations, and build retries; the diff delivers the slice's named surface, the booking-handler rule move was placed by the pre-implementation design-block and the visit-date-rule ADR rather than wandering in the fix round, the fix-round delta touched only the binding=false hardening and test refactors answering round-1 findings, and every doc edit traces to the intake decision, the prd-entry, or the design-block.
   - why — The code reads clean — every hunk checked, the booking-rule move refusal-identical and pinned by unchanged tests. The flag is reviewer hedging: three round-2 approvals park the unhardened whole-Owner binding on booking as an open owner question recorded only in ephemeral .scratch. Read those recommendation lines and .scratch/escalations.md:55-61 before merging; give the open question a durable home or consciously accept the asymmetry.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

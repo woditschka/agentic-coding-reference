@@ -132,7 +132,7 @@ If `.scratch/handoff.jsonl` contains no `design-doc-autofix` records, skip silen
 
 ### Triage dispatch: append a `design-block` record
 
-Schema: [`schemas/scratch/design-block.schema.json`](../../../schemas/scratch/design-block.schema.json).
+Schema: `schemas/scratch/design-block.schema.json`.
 
 **Required fields:**
 
@@ -158,7 +158,7 @@ Schema: [`schemas/scratch/design-block.schema.json`](../../../schemas/scratch/de
 
 ### Consultation dispatch: append a `consultation-response` record
 
-Schema: [`schemas/scratch/consultation-response.schema.json`](../../../schemas/scratch/consultation-response.schema.json).
+Schema: `schemas/scratch/consultation-response.schema.json`.
 
 **Required fields:** `type`, `req_id`, `ts` (stamped by `append`; never composed by the author), `author`, `in_response_to` (line number of the matching consultation-request), `answer`.
 

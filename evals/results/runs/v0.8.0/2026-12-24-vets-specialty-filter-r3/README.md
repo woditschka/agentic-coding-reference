@@ -151,7 +151,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Reader can filter the veterinarian directory by specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -161,15 +162,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (4) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Reader can filter the veterinarian directory by specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **new** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 12m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 24s***
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: VetController.java:76,86: `findVetsHolding` returns `Collection<Vet>`, but `findPaginatedHolding` cuts pages by position, which relies on a stable encounter order. Declaring `List<Vet>` (what `toList()` already yields) would tell the next reader the order matters.
@@ -190,7 +187,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: noPaginationLinkShouldCarryAFilterWithoutOne pins the order and repetition of the links with containsExactly (line 173); containsOnly over the four URLs would still catch a `specialty=` suffix and survive a reordered pager.
   - ▹ rec: theVetListedUnderAFilterShouldShowEverySpecialtyTheyHold matches the markup `>name <` (line 104), so a template whitespace change would fail it without a behavior change.
   - ▹ rec: Whether the TEMPLATE_EXPRESSION row of everyPaginationLinkShouldCarryTheFilterUnchanged would fail under a preprocessing implementation was not verified in this review.
-- • route-decision (route-engine)
 - ✚ **doc-autofix** `docs/adr/2026-12-24-in-memory-specialty-filter.md` · structural · (root)
 - ✚ **doc-autofix** `docs/adr/2026-12-24-in-memory-specialty-filter.md` · structural · (root)
 - ✚ **doc-autofix** `docs/adr/2026-12-24-in-memory-specialty-filter.md` · structural · (root)
@@ -198,13 +194,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 19s***
   - ▹ rec: Carried from round 1, on unchanged code and not blocking. VetController.java:86 `private Collection<Vet> findVetsHolding(String specialty)`: its result is cut into pages by position (line 76 `Collection<Vet> matches = findVetsHolding(specialty);`), so declaring `List<Vet>` would tell the next reader that order matters.
   - ▹ rec: Carried from round 1, on unchanged code and not blocking. Vet.java:75 `The one definition of a specialty match, so that no database collation decides it.` gives the reason but not the contract; adding `whole name, any letter case` would state the match semantics at the declaration.
 - ✔ **review doc** · **approved** · ***◷ 22s***
 - ✔ **review test** · **approved** · ***◷ 32s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter the vet directory by specialty
   - blast_radius — **skim** — Production code changes in three files of one feature: Vet, VetController and vetList.html. There is no schema, dependency, cache or repository change. The six unclassified paths are documentation. The template edit rebuilds every pagination link, so unfiltered pages are touched too, and a test pins their exact URLs.
   - semantic_surprise — **skim** — The hunks do what the request says. Matching is whole-name equalsIgnoreCase, a blank value takes the old read path, and slicing uses the pageable's long offset. The request value enters links as an encoded link parameter, and the change removes the template preprocessing these links used. Filtered pages are cut in memory from the cached full list, a trade-off the ADR records.
@@ -212,7 +206,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All reviewers ended at approved, with reservations. A tested-as-spec finding (no test failed if a filtered page overflowed) needed a fix round, and its closure was confirmed by reading, not by running the mutation. The test reviewer left unverified whether the template-expression test row would fail under a preprocessing implementation. Two code-quality recommendations remain open: return List instead of Collection, and state the match rule in the Javadoc.
   - scope_deviation — **skim** — The change stays within the three owner decisions: NG-9 narrowed by ADR, a fresh REQ-VET-004 for the JSON document, and no page control. The fix round touched only tests and wording. There were no consultations, design revisions or build retries, and the open questions are recorded in the PRD.
   - why — I found no defect in the code; reviewer reservations alone raise this grade. Before merging, read the pagination links in vetList.html, where request input reaches the page and the injection test's strength is unverified, and findPaginatedHolding in VetController. Then accept or apply the two small recommendations.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

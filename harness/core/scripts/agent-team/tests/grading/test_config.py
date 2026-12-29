@@ -23,6 +23,7 @@ _SCRIPTS = Path(__file__).resolve().parents[3]
 A_GLOB = "x/**"
 AN_EXTRA_REVIEWER = "style-reviewer"
 A_STRANGER = "stranger-reviewer"
+A_LAYOUT_OUTSIDE_UTF8 = b"# caf\xe9\n"
 A_PROJECT_LAYOUT = 'test = ["**/*_test.txt"]\nprod_roots = ["src/"]\n'
 STACK_DEFAULTS = (
     "[conventions]\ncomment_markers = ['//']\nconstruction = 'new\\s+X'\n"
@@ -173,6 +174,15 @@ class LayoutLoad(unittest.TestCase):
             load_layout(Path(tmp))
         with self.assertRaises(LayoutError):
             load_from_text("test = [\n")
+
+    def test_a_layout_outside_utf8_is_a_layout_fault(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(LayoutError):
+            (Path(tmp) / "layout.toml").write_bytes(A_LAYOUT_OUTSIDE_UTF8)
+            load_layout(Path(tmp))
+
+    def test_a_harness_key_that_is_no_table_is_a_layout_fault(self):
+        with self.assertRaises(LayoutError):
+            load_from_text(A_PROJECT_LAYOUT + 'harness = "copy"\n')
 
     def test_a_non_list_classification_key_is_rejected(self):
         for key in ("test", "prod_roots", "sensitive"):

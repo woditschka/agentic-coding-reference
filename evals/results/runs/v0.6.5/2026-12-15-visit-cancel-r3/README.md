@@ -43,11 +43,9 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 0 review rounds · 0 build-passes · no grade yet
 
 - ◇ **intake** Feature request: staff sometimes book a visit for the wrong pet or the wrong day. Add cancelling: the owner detail page offers a cancel action beside each upcoming visit, and cancelling removes that visit from the pet's record. Cover the new behavior with tests. · (human)
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Do you reopen NG-5 and NG-4 for visit cancellation? Options: (A) Keep both rows as decided. I record nothing; the slice ends without a change. (B) Narrow both rows to allow cancelling an upcoming visit only, removing it from the pet's record. I add REQ-VIS-003 under Visits, reword NG-4 to exclude the cancelled upcoming visit and NG-5 to drop 'cancelling', write a non-goal ADR amending the 2026-08-08 decision, and quote your answer in the prd-entry's scope_overrides. Past visits stay immutable and owners and pets stay undeletable. (C) Allow cancellation that keeps the visit on record, marked cancelled. This reopens NG-5 only, adds visit lifecycle state the ADR names as the reason for NG-5, and departs from the request's 'removes that visit'. Recommendation: B, the narrowest reading that solves the named problem (a visit booked for the wrong pet or day). Either B or C needs your words quoted verbatim, for example 'I reopen NG-4 and NG-5 to allow cancelling an upcoming visit'; a reply that restates the request decides nothing. Decided by me, reversible: 'upcoming' means a visit date later than today, matching the booking rule of REQ-VIS-001.
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Re-raise of line 4, unchanged. Do you reopen NG-5 and NG-4 for visit cancellation? (A) Keep both rows: nothing is recorded and the slice ends without a change. (B) Recommended: narrow both rows to allow cancelling an upcoming visit only, removing it from the pet's record; I add REQ-VIS-003 under Visits, reword NG-4 and NG-5, write a non-goal ADR amending the 2026-08-08 decision, and quote your words in scope_overrides. (C) Cancel but keep the visit on record marked cancelled: reopens NG-5 only and adds visit lifecycle state. B or C needs your decision quoted verbatim, for example 'I reopen NG-4 and NG-5 to allow cancelling an upcoming visit'; a reply restating the request decides nothing.
-- • route-decision (route-engine)
+- • route blocked `owner-absent-repeat` · (route-engine)
 
 ## Agents
 

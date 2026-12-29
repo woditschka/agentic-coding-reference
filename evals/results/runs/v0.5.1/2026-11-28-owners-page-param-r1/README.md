@@ -204,7 +204,8 @@ index cc34bb8..50189e0 100644
 
 ### REQ-OWN-005 — Owner listing treats a page below 1 as the first page
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -214,17 +215,12 @@ index cc34bb8..50189e0 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing treats a page below 1 as the first page · (prd-expert) · ***◷ 39s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 36s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 8s***
 - ✔ **review code-quality** · **approved** · ***◷ 12s***
   - ▹ rec: Reassigning the `page` parameter is a small readability wart; acceptable since the same method already reassigns `owner` and `lastName`. Not worth a fix round.
@@ -234,13 +230,10 @@ index cc34bb8..50189e0 100644
   - [autofix] `OwnerControllerTests.java:162,173` Both new test names are implementation names (processFindForm... is the controller method). docs/testing-principles.md § Test Naming binds the BDD school `the{Subject}Should{Outcome}`. A host file that predates the brief is debt, not a pattern to copy. The new names would not survive renaming the handler, and they do not read as a specification.
     - fix: Rename to a behavior name, for example theOwnerListingShouldShowTheFirstPageWhenThePageIsBelowOne.
   - ▹ rec: The clamp is a request-binding rule at the OwnerController boundary, and the design doc's OwnerController row places it there. The MockMvc controller-level test is the correct placement, so no unit test below the boundary is needed.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (2 findings) · ***◷ 39s***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 11s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp owner listing page below 1 to the first page
   - blast_radius — **skim** — One production line in OwnerController.processFindForm, one test class, and two docs rows; a single module, no sensitive or security-surface paths, and no other route touched.
   - semantic_surprise — **skim** — Read the hunk in context: page = Math.max(page, 1) runs before the repository call and before currentPage is set, so pages of 1 and above are unchanged, values below 1 now reach PageRequest.of(0, 5) instead of throwing on a negative index, and the single-result redirect and not-found paths behave as they do for page 1. Nothing beyond what the diff claims.
@@ -248,7 +241,7 @@ index cc34bb8..50189e0 100644
   - reviewer_hedging — **skim** — All three dispatched reviewers approved, and security-reviewer was scoped out by the plan with a stated reason. The test-reviewer's two round-1 autofix findings were resolved in the delta and re-approved cleanly. The only recommendation is a round-1 readability nit about reassigning the parameter. The cited placement row docs/architecture-principles.md:85 resolves and says what the reviewer claims, and the test approval cites conventions-map.
   - scope_deviation — **skim** — Matches the bug report and the two REQ-OWN-005 Done-when bullets exactly, with zero build retries, consultations and design revisions. The fix-round delta changed only the test file, merging the two tests and renaming them, and added no behavior.
   - why — A one-line lower-bound clamp at the controller's binding boundary, which the architecture principles place there explicitly, covered by a test that fails without it. Reviews are clean and the change stays in scope. A glance at the OwnerController hunk and the parameterized test confirms it.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

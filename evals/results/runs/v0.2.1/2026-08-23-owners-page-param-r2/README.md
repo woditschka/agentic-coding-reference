@@ -377,7 +377,8 @@ index dd379a5..baef2a0 100644
 
 ### REQ-OWN-005 — Owner listing answers a page number below the first with the first page
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |

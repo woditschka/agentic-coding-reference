@@ -47,6 +47,7 @@ RECORDED_AT = datetime.fromisoformat(RECORDED)
 WITHIN_THE_STALL_WINDOW = timedelta(minutes=9, seconds=59)
 PAST_THE_STALL_WINDOW = timedelta(minutes=10, seconds=1)
 KEPT_SESSIONS = 20
+UNICODE_LINE_SEPARATORS = ("\u2028", "\u2029", "\x85")
 A_DISPATCH = {
     "decision": "dispatch",
     "next": ["tdd-implementer", "code-reviewer"],
@@ -166,6 +167,15 @@ class Nudges(unittest.TestCase):
             proj.stop()
             proj.append_record()
             self.assertEqual(proj.stop()[0], BLOCK)
+
+    def test_a_record_that_holds_a_unicode_line_separator_still_blocks(self):
+        for separator in UNICODE_LINE_SEPARATORS:
+            with self.subTest(separator=separator), _Project() as proj:
+                record = {**A_RECORD, "notes": f"one{separator}two"}
+                proj.ledger.write_text(
+                    json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8"
+                )
+                self.assertEqual(proj.stop()[0], BLOCK)
 
     def test_a_continuation_after_a_stop_hook_blocks_at_a_grown_ledger(self):
         with _Project() as proj:

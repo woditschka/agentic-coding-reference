@@ -193,7 +193,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-001 — Filter the veterinarian directory page by specialty
 
-2 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**
+2 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -221,7 +222,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `VetControllerTests.java:110` `not(containsString(...))` is written as `org.hamcrest.Matchers.not(containsString("James Carter"))` — fully qualified — while `containsString` and `hasSize` are statically imported at the top of the file. The sibling test class `OwnerControllerTests.java` static-imports `not` (line 42), which is the established pattern. The inconsistency is jarring: a reader will look for a reason the qualification is needed and find none. Add `import static org.hamcrest.Matchers.not;` and remove the fully-qualified prefix.
     - fix: Add `import static org.hamcrest.Matchers.not;` to the import block and replace `org.hamcrest.Matchers.not(containsString("James Carter"))` with `not(containsString("James Carter"))`.
 - ✎ **review test** · **changes_requested** · (4 findings) · ***◷ 3m***
-  - [autofix] `VetControllerTests.java:94,105,114,122` All 17 new or touched test methods violate the project BDD naming school (testing-principles.md § Test Naming). The school requires the{Subject}Should{Outcome}. Every new method uses an implementation-oriented prefix instead: hasSpecialty*, html*, machineReadable*, showVetListHtml. Touching a test obligates renaming (VetControllerTests.java:94 showVetListHtml was touched when hasSize(2) was added). Examples of compliant names: theVetShouldMatchAHeldSpecialtyByWholeName, theHtmlDirectoryShouldListOnlyMatchingVetsWhenFilteredBySpecialty, theMachineReadableSurfaceShouldReturnOnlyMatchingVets.
+  - [autofix] `VetTests.java:50,55,60,65; src/test/ja` All 17 new or touched test methods violate the project BDD naming school (testing-principles.md § Test Naming). The school requires the{Subject}Should{Outcome}. Every new method uses an implementation-oriented prefix instead: hasSpecialty*, html*, machineReadable*, showVetListHtml. Touching a test obligates renaming (VetControllerTests.java:94 showVetListHtml was touched when hasSize(2) was added). Examples of compliant names: theVetShouldMatchAHeldSpecialtyByWholeName, theHtmlDirectoryShouldListOnlyMatchingVetsWhenFilteredBySpecialty, theMachineReadableSurfaceShouldReturnOnlyMatchingVets.
     - fix: Rename every new and touched @Test method to the{Subject}Should{Outcome} form. Pre-existing unmodified tests (showResourcesVetList) are exempt.
   - [autofix] `VetControllerTests.java` The JSON surface has no test for trimming a non-empty value with surrounding whitespace. The HTML surface covers this at line 136 (htmlNonEmptySpecialtyFilterIsTrimmedBeforeMatching, param ' radiology '). The design-block for REQ-VET-003 (handoff line 6) mandates 'normalize (strip, blank -> no filter) exactly as the HTML surface', so trim behaviour is a first-class contract of the JSON surface too. A future regression on the JSON strip() call would go undetected.
     - fix: Add a test equivalent to htmlNonEmptySpecialtyFilterIsTrimmedBeforeMatching for the JSON surface: perform GET /vets with param 'specialty' = ' radiology ', accept APPLICATION_JSON, assert status 200 and vetList size 1. Name it following the BDD school, e.g. theMachineReadableSurfaceShouldTrimSurroundingSpacesOnANonEmptyFilter.

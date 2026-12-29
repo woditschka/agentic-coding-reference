@@ -172,7 +172,8 @@ index dd379a5..eccbb26 100644
 
 ### REQ-OWN-002
 
-2 review rounds · 2 build-passes · no grade yet
+2 review rounds · 2 build-passes · no grade yet  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

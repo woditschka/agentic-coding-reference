@@ -161,7 +161,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -171,20 +172,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit · (prd-expert) · ***◷ 49s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
-- ◆ **implement** (implementer)
+- ◆ **implement** (implementer) · ***◷ 13m***
   - ↳ consult → **design** · Please extend the target map to cover a separate H2-backed MockMvc visit edit integration test and a framework-free Visit test (existing suites if available), name usable H2 owner/pet/visit fixtures and any needed model read paths, and identify an existing localized save or update label or the minimal bundle paths for an edit submit label.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Extend the target map under src/test/java/org/springframework/samples/petclinic/owner/ with new VisitTests.java for the plain Visit predicate and VisitEditIntegrationTests.java for @SpringBootTest with @AutoConfigureMockMvc and the real H2 OwnerRepository. Use transactional rollback and flush and clear the EntityManager before reload to verify persisted identity, count and sibling values. The H2 seed src/main/resources/db/h2/data.sql gives owner 6 pet 7 visits 1 (2013-01-01, rabies shot) and 4 (spayed), pet 8 visits 2 and 3. Read src/main/java/org/springframework/samples/petclinic/owner/{Owner,Pet,OwnerRepository}.java and model/BaseEntity.java under the same petclinic root. Follow System Design Contracts for the owner cascade and Visit predicate. There is no generic save label. Add updateVisit alongside addVisit to src/main/resources/messages/messages.properties and messages_{de,en,es,fa,hi,ja,ko,pt,ru,tr}.properties in that directory per REQ-LANG-002 and src/test/java/org/springframework/samples/petclinic/system/I18nPropertiesSyncTest.java. Select the edit label on both GET and invalid POST via server-known edit state, preserving addVisit for creation.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 11m***
+  - ↲ consult ← **design** · Extend the target map under src/test/java/org/springframework/samples/petclinic/owner/ with new VisitTests.java for the plain Visit predicate and VisitEditIntegrationTests.java for @SpringBootTest with @AutoConfigureMockMvc and the real H2 OwnerRepository. Use transactional rollback and flush and clear the EntityManager before reload to verify persisted identity, count and sibling values. The H2 seed src/main/resources/db/h2/data.sql gives owner 6 pet 7 visits 1 (2013-01-01, rabies shot) and 4 (spayed), pet 8 visits 2 and 3. Read src/main/java/org/springframework/samples/petclinic/owner/{Owner,Pet,OwnerRepository}.java and model/BaseEntity.java under the same petclinic root. Follow System Design Contracts for the owner cascade and Visit predicate. There is no generic save label. Add updateVisit alongside addVisit to src/main/resources/messages/messages.properties and messages_{de,en,es,fa,hi,ja,ko,pt,ru,tr}.properties in that directory per REQ-LANG-002 and src/test/java/org/springframework/samples/petclinic/system/I18nPropertiesSyncTest.java. Select the edit label on both GET and invalid POST via server-known edit state, preserving addVisit for creation.
   - ▲ **build ✓ clean** · conventions-map · build · test · format · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (2 findings) · ***◷ 51s***
   - **[blocked]** `VisitController.java:68` The shared loader changes how the existing visit creation routes report a missing owner or unrelated pet. The baseline loader threw IllegalArgumentException for both, and the new loader returns HTTP 404. The correction acceptance criteria at docs/prd.md:116–118 cover the edit route.
     - fix: Keep the existing missing-owner and missing-pet behavior for the creation routes while retaining HTTP 404 for an invalid edit URL.
@@ -200,29 +194,21 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - **[blocked]** `VisitController.java:104-105` The new correction POST extends the booking path's unchecked description length to updates. A future date and 256 nonblank ASCII characters pass Visit.java:42 `@NotBlank`. VisitController.java:104 `bookedVisit.setDescription(visit.getDescription());` and :105 `this.owners.save(owner);` send that value to db/h2/schema.sql:62 `description VARCHAR(255)` and db/mysql/schema.sql:54 `description VARCHAR(255),`. The default H2 database rejects the write during persistence, taking the request out of the form error flow. Reject descriptions that exceed the storage limit on the edit path before mutation and cover the boundary and unchanged visit on rejection. Keep the fix scoped to edits. The existing booking save at VisitController.java:128 `this.owners.save(owner);` is outside this request.
 - ✔ **review test** · **approved** · ***◷ 1m***
   - ▹ rec: The prefill test can target the rendered date and description input elements by name, so it would also catch values appearing in the wrong field.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (2 findings)
 - ◇ **prd-entry** Staff can correct a booked visit · (prd-expert) · ***◷ 32s***
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (2 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 46s***
-- • route-decision (route-engine)
-- ↻ **implement** (implementer) ← code-quality, security · (3 findings)
+- ↻ **implement** (implementer) ← code-quality, security · (3 findings) · ***◷ 6m***
   - ↳ consult → **prd-expert** · May the line 23 fix restore the original creation lookup errors unchanged while retaining HTTP 404 only for edit lookup failures, without adding any new booking behavior?
-- • route-decision (route-engine)
-- ↲ consult **prd-expert** → **implementer** · Yes. Restore the original IllegalArgumentException behavior for missing owners and unrelated pets on both creation routes. Keep HTTP 404 for failed edit lookups as specified in line 32. The owner asked to “Add editing for a booked visit” at intake line 1. Restoring the baseline removes a regression and preserves the booking refusal in the first Visits edge case of docs/prd.md. REQ-VIS-003 requires no change to booking behavior.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 5m***
+  - ↲ consult ← **prd-expert** · Yes. Restore the original IllegalArgumentException behavior for missing owners and unrelated pets on both creation routes. Keep HTTP 404 for failed edit lookups as specified in line 32. The owner asked to “Add editing for a booked visit” at intake line 1. Restoring the baseline removes a regression and preserves the booking refusal in the first Visits edge case of docs/prd.md. REQ-VIS-003 requires no change to booking behavior.
   - ▲ **build ✓ clean** · conventions-map · build · test · format · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 24s***
 - ✔ **review doc** · **approved** · ***◷ 34s***
   - ▹ rec: For future PRD wording, describe the input at docs/prd.md:119 as a short, nonblank description, consistent with the visit definition at docs/prd.md:107 (“a short description”) and the correction length constraint at Visit.java:45 (“@Size(max = 255, groups = Correction.class)”).
 - ✔ **review security** · **approved** · ***◷ 45s***
 - ✔ **review test** · **approved** · ***◷ 58s***
   - ▹ rec: For consistency with the brief's the{Subject}Should{Outcome} naming, the booking regression at VisitEditIntegrationTests.java:72 could start with theBooking and name both request methods. Its MethodSource at lines 80–81 already exercises GET and POST for each lookup failure.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · Correct a booked visit in place
   - blast_radius — **skim** — Changes stay within the visit workflow. Ten message bundles each add one button label.
   - semantic_surprise — **scrutinize** — Only edits require an explicit date and enforce a 255-character description limit. Booking retains its default date and existing validation.
@@ -230,7 +216,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved. The documentation reviewer suggested clarifying the description limit in the PRD, and the test reviewer suggested a naming cleanup.
   - scope_deviation — **skim** — The ADR narrows NG-5 to cancellation, the owner page stays unchanged, and the consultation at line 38 covers restoring booking errors.
   - why — Read the visit binder and correction validation group together before merging. Confirm that the edit-only storage limit and required date match the intended meaning of validation like booking, especially for omitted dates and long descriptions.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

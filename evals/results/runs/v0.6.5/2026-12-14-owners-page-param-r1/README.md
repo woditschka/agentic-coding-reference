@@ -249,7 +249,8 @@ index cc34bb8..1e2d4af 100644
 
 ### REQ-OWN-005 — Owner list shows the first page for a page number below 1
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -259,29 +260,22 @@ index cc34bb8..1e2d4af 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner list shows the first page for a page number below 1 · (prd-expert) · ***◷ 35s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 45s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 4m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 7s***
 - ✔ **review doc** · **approved** · ***◷ 7s***
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 20s***
   - [autofix] `OwnerControllerTests.java:169-194` theOwnerListShouldShowTheFirstPageWhenPageZeroIsRequested and theOwnerListShouldShowTheFirstPageWhenANegativePageIsRequested are two tests through one equivalence class (page below 1, no last name): identical setup, identical three assertions, only the page literal differs (PAGE_ZERO vs NEGATIVE_PAGE). Both hit the single Math.max(requestedPage, 1) branch, so no plausible change fails one and not the other. coverage-map: criteria 1 and 2 are the same behavior.
     - fix: Collapse into one @ParameterizedTest over the page values (0 and a negative), named to state every row, with the one assertion body; keep the lastName test (criterion 4) as its own test since its setup and outcome differ. Update the build-pass trace to the new name.
 - ✔ **review security** · **approved** · ***◷ 15s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 14s***
 - ✔ **review test** · **approved** · ***◷ 28s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp owner list page below 1 to the first page
   - blast_radius — **skim** — One production file, one module, no sensitive paths: the processFindForm signature plus one added Math.max line, 44 test lines in the existing controller test, and two one-line doc edits (PRD anchor and bullet, the OwnerController Contracts row).
   - semantic_surprise — **skim** — Read the whole method: the clamped page is the one value passed to both findPaginatedForOwnersLastName (PageRequest.of(page - 1, 5)) and addPaginationModel (currentPage), so the query index and the displayed current page agree. @RequestParam(name = "page") keeps the public parameter name after the rename. Page 1 and above, the single-match redirect, and the not-found path are unchanged.
@@ -289,7 +283,7 @@ index cc34bb8..1e2d4af 100644
   - reviewer_hedging — **skim** — All four reviewers approved by the end. The one test-reviewer finding (two tests covering the same input class) was an autofix, resolved by a parameterized test that round 2 re-checked. Round-1 test review cited conventions-map rows, and the code-quality approval names the placement catalog row. Security's 'not exercised' remark is about the untouched upper bound, a recorded non-goal.
   - scope_deviation — **skim** — No build retries, consultations or design revisions. The diff stays on the prd-entry file targets and the GET /owners route. The fix round only merged tests and changed no behavior. The sibling VetController paging defect is left alone, as the non-goals record.
   - why — A contained one-line clamp in OwnerController that feeds both the repository query and the currentPage attribute, with tests that fail on the old code. Read the Math.max line and the parameterized test. Note the open owner points: VetController likely fails the same way on page 0, and non-numeric or past-the-end pages are still unaddressed.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

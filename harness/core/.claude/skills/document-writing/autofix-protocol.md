@@ -16,7 +16,7 @@ A finding may carry `tag: "autofix"` on a design-doc path only when **every** co
 
 Findings that fail any of these conditions on a design-doc path must use `tag: "blocked"` or `tag: "clarify"` with `clarify_target: "system-design-expert"`. Coherence, PRD-boundary, and project-specific coherence findings on design-doc paths are **never** autofix-eligible — regardless of how mechanical the fix appears, they exercise architectural judgement and route to system-design-expert.
 
-The conditions are also re-checked mechanically at gate time by `python3 scripts/agent-team/handoff.py audit-autofix` (the `code-quality-gate` skill's autofix audit) — if doc-reviewer mis-tags a finding, the gate fails closed.
+`python3 scripts/agent-team/handoff.py audit-autofix` (the `code-quality-gate` skill's autofix audit) re-checks part of the conditions mechanically at gate time. It checks the path, the category, the size, and that the applied text is the finding's `fix`. It fails a change that touches a `## ` heading line or a code-fence line, or that changes an anchor id, a REQ-ID or a link target. It reads the whole lines the fix sits in. Where the file does not hold the fix text exactly once, it reads the recorded text alone. Beside an open PRD fix, a Non-Goals row that differs from the last commit fails unless a `prd-entry` carries its scope override. A mis-tagged finding that breaks one of these checks fails the gate. A provenance mark and the content inside a code block are not checked there: the owning expert's audit judges them.
 
 ## Autofix on a README and a Member's Design Docs
 

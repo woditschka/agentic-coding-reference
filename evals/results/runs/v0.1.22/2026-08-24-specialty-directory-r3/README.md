@@ -485,7 +485,8 @@ index 0000000..d3504fd
 
 ### REQ-SPECDIR-001 — Specialty directory page
 
-3 review rounds · 2 build-passes · grade **SKIM**
+3 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |

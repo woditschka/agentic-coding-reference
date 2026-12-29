@@ -19,13 +19,13 @@ The harness reads the project's `docs/` folder as its brief. The doctor is the b
 
 ## Layout
 
-The doctor's engine, manifest, and tests live in the project-side `scripts/agent-team/` directory, beside `handoff.py` and `grading.py`; this skill holds the instructions and the brief templates. Keeping the engine there means it resolves at a project-relative path under every channel. That includes marketplace, where the skill itself ships in the plugin cache.
+The doctor's engine and manifest live in the project-side `scripts/agent-team/` directory, beside `handoff.py` and `grading.py`; this skill holds the instructions and the brief templates. Keeping the engine there means it resolves at a project-relative path under every channel. That includes marketplace, where the skill itself ships in the plugin cache. The doctor's suite sits beside the engine on the copy and manifest channels; a plugin carries no suites.
 
 | File | Role |
 |------|------|
 | `scripts/agent-team/doctor.py` | The engine. Stdlib only, Python 3.11+. Project-side, like every harness engine. |
 | `scripts/agent-team/doctor-expectations.toml` | The manifest: roster, required sections, slots, patterns. Harness-owned; consumers never edit it. |
-| `scripts/agent-team/tests/test_doctor.py` | The suite: one class per check subject, and an anchor test proving a freshly materialized project passes. |
+| `scripts/agent-team/tests/test_doctor.py` | The suite, on the copy and manifest channels: one class per check subject, and an anchor test proving a freshly materialized project passes. |
 | `templates/` | One template per roster file (in this skill). Defaults are complete house-style documents; stubs are structure-only. A stack's `<brief>.realization.md` beside them is the body init writes into that brief's `## Language Realization` section; a stack without one leaves the section to the owner. |
 
 ## Running

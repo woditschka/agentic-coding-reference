@@ -143,7 +143,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -153,15 +154,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 15s***
 - ✔ **review doc** · **approved** · ***◷ 21s***
 - ✔ **review security** · **approved** · ***◷ 25s***
@@ -170,15 +167,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Drop the order-sensitive whole-model equality here, or reduce it to one representative listing, for example one specialty with Helen Leary. Keep the view name and the rendered-content assertions. The alphabetical and inversion cases stay in SpecialtyDirectoryTests.
   - ▹ rec: aSpecialty() is defined twice with the same body, in SpecialtyDirectoryTests.java and VetControllerTests.java; a shared named default would follow testing-principles.md § Named Defaults and Testing Vocabulary. Not required to merge.
   - ▹ rec: Alphabetical ordering is tested only with lowercase names; the PRD does not state case handling, so no finding is raised. Not verified in this review: how mixed-case names should sort.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 12s***
 - ✔ **review test** · **approved** · ***◷ 11s***
   - ▹ rec: aSpecialty() is still defined twice with the same body (SpecialtyDirectoryTests.java and VetControllerTests.java); a shared named default would follow testing-principles.md Named Defaults. Not required to merge.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — Contained to the vet package: two new package-private types, one new parameterless GET handler plus a constructor parameter in VetController, one template, and doc rows; no sensitive paths, no build or dependency change, and the new route exposes only names /vets.html already shows to the same audience.
   - semantic_surprise — **skim** — Read SpecialtyDirectory in full: specialties sorted by name, vets sorted last-then-first before filtering, display name first-space-last, holders matched by id, empty holder lists kept; the controller only composes two reads and the template escapes every value with th:text. Nothing behaves differently than the PRD bullets say; sorting is case-sensitive, which the lowercase seed data does not exercise.
@@ -186,7 +180,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved and aspects cite file:line and greps, but the test-reviewer needed a fix round and its round-2 approval still carries a recommendation (aSpecialty() duplicated across two test classes); round 1 also flagged mixed-case sort order as not verified. Both are polish, yet they are residuals the approval parked rather than resolved.
   - scope_deviation — **skim** — No design revisions, consultations, or build retries; the diff delivers the GET /specialties.html read-only, unpaged, unlinked page the intake asked for, reuses existing message keys, and the fix round only slimmed one controller test. The one incidental edit is a Threat Model wording tweak ('second' to 'its own' veterinarian route) with no behavioral effect.
   - why — The production change is small, contained and reads correct, but the one subtle rule it depends on, matching a vet's specialties by id across cached and fresh instances, has no test that would fail if it regressed. Read SpecialtyDirectory.holds and the integration test, and consider asking for a holder assertion against seeded data (e.g. Helen Leary under radiology).
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

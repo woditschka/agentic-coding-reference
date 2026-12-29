@@ -85,7 +85,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-SPC-001 — Reader can see every specialty and the veterinarians holding it on one page
 
-1 review round · 2 build-passes · no grade yet
+1 review round · 2 build-passes · no grade yet  
+*ladder round 2 of 4*
 
 | reviewer | R1 |
 | --- | --- |

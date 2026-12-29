@@ -142,7 +142,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -152,15 +153,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 10m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 20s***
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 23s***
   - [autofix] `system-design.md:191` The row was edited from 'Spring Data JPA derived queries and one static JPQL query' to '... and static JPQL queries'. The slice adds no JPQL: SpecialtyRepository declares only the derived method findAllByOrderByNameAsc, and the sole @Query in production code is owner/PetTypeRepository.java:36 (grep -F -e '@Query' over src/main/java). The edit makes a verified security claim drift from the code.
@@ -169,17 +166,14 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review test** · **approved** · ***◷ 57s***
   - ▹ rec: Minor, not blocking: SpecialtyDirectoryTests.java:44 builds `new Specialty()` inline for the separately loaded instance instead of through the aSpecialty() default; and aSpecialty() is defined twice (SpecialtyDirectoryTests.java:139 and VetControllerTests.java:183). Sharing one default would follow the brief's 'reuse the suite's helpers' rule.
   - ▹ rec: Criterion 8 ('any page') is proven on /vets.html only; since the navigation is the shared layout and system-design records that it holds no entry, this is adequate, but a future layout edit adding a link would be caught only if it renders on that page.
-- • route-decision (route-engine)
-- • route-decision (root)
+- • route escalate `autofix-only-round` · (route-engine)
+- • route dispatch `override` · (root)
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **minor** · (design) · ***◷ 19s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 32s***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 6s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — Additive change in the vet package only: two new types, one new GET route and template, three message keys in each of the ten bundles, and doc rows. The only edit to existing code is VetController's constructor gaining SpecialtyRepository; the layout fragment and existing routes are untouched.
   - semantic_surprise — **skim** — I read SpecialtyDirectory.from. It sorts vets by last name then first name before grouping, groupingBy/toList keeps that order, specialties are matched by persisted id with getOrDefault(List.of()) for unheld ones, and specialty order comes from the derived findAllByOrderByNameAsc query. The template uses th:text only. The one quirk I found is harmless on seed data: specialty order follows the database collation while vet order uses case-sensitive Java String comparison.
@@ -187,7 +181,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four approved and the citations I checked hold (VetController.java:63 page size, layout.html has no specialty menu entry), but the approvals carry caveats. The test-reviewer approved with recommendations, one of which admits criterion 8 (no page links to the directory) is proven only on /vets.html. The round-1 doc-reviewer listed 'veterinarian cache covers VetRepository.findAll' as not verified, and its finding was resolved by a reworded threat-model row rather than the requested revert.
   - scope_deviation — **skim** — No design revisions, consultations or build retries. The diff stays within the intake's decisions: read-only, one unpaged page, no navigation entry. The only extra edit is the system-design threat-table SQL-injection row, reworded to 'derived queries and static JPQL', which stays accurate (one @Query in PetTypeRepository).
   - why — The code is small, additive and well tested, and the grouping logic reads correct. The flag comes from reviewer caveats, not from the code: the no-link criterion is tested on one page only, and the reworded security threat-model row was not the fix the reviewer asked for. Read those two spots, then merge.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

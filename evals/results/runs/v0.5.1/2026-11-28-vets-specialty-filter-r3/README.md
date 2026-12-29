@@ -161,20 +161,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | **✔** | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Reader can narrow the veterinarian directory page to one specialty through the address · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 10m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (3 findings) · ***◷ 25s***
   - **[blocked]** `VetController.java:showResourcesVetLis` The machine-readable route `/vets` ignores the specialty parameter: its body is still `vets.getVetList().addAll(this.vetRepository.findAll())` and it declares no `specialty` parameter. docs/prd.md REQ-VET-003 acceptance bullets (`when the machine-readable list is requested, then only the veterinarians holding that specialty are returned`; case-insensitive match; no-match yields an empty list; blank equals no specialty) are unmet for that form, and docs/system-design.md's VetController row lists REQ-VET-003 on this controller. Verified: `grep -n '/vets"' src/test` finds only VetControllerTests.java:94, which does not send a specialty, so no test exposes the gap.
   - [autofix] `vetList.html:30-52` The conditional `${specialty} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}` is repeated across five sibling links. A conditional repeated across sibling sites is duplication (checklist, Control Flow).
     - fix: Thymeleaf link expressions drop a parameter whose value is null, and the controller only sets the `specialty` model attribute when non-blank, so a single `@{/vets.html(page=${i},specialty=${specialty})}` per link should serve. If the unfiltered href must stay byte-identical, compute the base once with `th:with` and reference it.
-  - [autofix] `review process` `./gradlew checkJavaFormat` does not exist in this project (the task fails with `BUILD FAILED`). The project's task is `checkFormat`, which I ran and which passes. Not a code defect; noted so the gate name is not read as a format failure.
+  - [autofix] `build.gradle / review process` `./gradlew checkJavaFormat` does not exist in this project (the task fails with `BUILD FAILED`). The project's task is `checkFormat`, which I ran and which passes. Not a code defect; noted so the gate name is not read as a format failure.
     - fix: No code change; the reviewer definition should name `checkFormat`.
 - ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 30s***
   - [clarify] `prd.md:177` The Superseded entry for REQ-VET-002 still reads "No successor", yet the same entry now says the list was reinstated under REQ-VET-004. The Superseded list maps each retired ID to its successor or withdrawal reason, so a reader following the ID gets two contradictory answers. Name REQ-VET-004 as the successor or drop the "No successor" clause. Not autofix: the Superseded list is lifecycle status, never autofix-eligible on the PRD (autofix-protocol.md § Autofix on the PRD Path, item 2).
@@ -184,16 +180,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `VetControllerIntegrationTests.java:the` Blank-specialty bullet 6 ('either form') is asserted only against the HTML body; add the machine-readable counterpart as its own named test (different response kind) once the route honors the filter.
     - fix: Add a named test for the machine-readable blank-specialty case.
 - ✔ **review security** · **approved** · ***◷ 35s***
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← code-quality, doc, test · (7 findings)
 - ◇ **prd-entry** Reader can narrow the veterinarian directory page to one specialty through the address · (prd-expert) · ***◷ 59s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 54s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 10s***
   - ▹ rec: The docs/system-design.md VetController row states 'the machine-readable REQ-VET-003 bullets are unmet'. It is an accurate interim status tied to slice 2 of 2, but a design-row status claim goes stale once the machine-readable filter lands; remove the clause in that slice's doc-sync.
 - ✔ **review code-quality** · **approved** · ***◷ 21s***
@@ -202,7 +194,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Slice 2 must add the machine-readable tests: filter match, unfiltered return with specialties (REQ-VET-004), and a named machine-readable blank-specialty test, since the /vets route currently takes no specialty.
   - ▹ rec: The literals "page" and "totalItems" in theVetDirectoryShouldPageTheFilteredList are bare request/model keys; naming them as constants like SPECIALTY_PARAMETER would be consistent but is polish.
 - ✔ **review security** · **approved** · ***◷ 42s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter the HTML vet directory by specialty
   - blast_radius — **skim** — Code stays inside the vet package (controller, repository, one template) with no sensitive paths; the wider reach is product docs, where the PRD narrows NG-9, reinstates the /vets route as REQ-VET-004, adds a new ADR and drops a known-defect row, all within the owner's recorded intake decisions.
   - semantic_surprise — **skim** — The hunks do what they say: a blank specialty becomes absent before the model, the filtered read is a parameter-bound derived distinct query left uncached on purpose, and the page links append one escaped specialtyQuery. One small edge: Thymeleaf reads the strings false, off and no as false in the th:with conditional, so a specialty with one of those names would filter page 1 but drop off the page links. No seeded specialty is named that way.
@@ -210,15 +201,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved, and the citations I checked resolve (VetController.java:48-49, vetList.html:27). But every final-round approval carries recommendations that slice 2 must not be dropped. The doc-reviewer also flags an interim status clause that will go stale. Round 1 had two critical blocked findings on /vets, and they were closed by a scope argument, not by code.
   - scope_deviation — **scrutinize** — The owner asked for both surfaces. The slice delivers only /vets.html and defers /vets to slice 2 of 2, which is recorded in the prd-entry non-goals. Yet the merged PRD states the either-form and machine-readable bullets as current requirements, and declares REQ-VET-004 supported, while /vets still ignores the specialty parameter and returns every vet with HTTP 200.
   - why — The HTML filter code is small, well tested and reads correctly. The merge risk is the documented contract: docs/prd.md promises a filter on /vets that the code does not implement, closed only by a slice 2 that has not run. Confirm that slice 2 is queued, or accept the interim PRD/code gap, before merging.
-- • route-decision (route-engine)
 - ◇ **prd-entry** Client can narrow the machine-readable veterinarian list to one specialty through the address · (prd-expert) · ***◷ 42s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 58s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 12s***
 - ✔ **review code-quality** · **approved** · ***◷ 22s***
   - ▹ rec: VetController: the local variable requestedSpecialty in showVetList shares its name with the private method requestedSpecialty(String). It reads correctly but a reader scanning the method sees one identifier doing two jobs; a rename of either would remove the doubt. Polish only.
@@ -227,7 +214,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Optional polish, not defect: the model keys "page", "totalItems", "totalPages" are inline literals while "listVets" has a named constant (VetControllerIntegrationTests.java lines 159, 162, 163); naming them would match the file's own idiom.
   - ▹ rec: The JSON and HTML suites repeat the same four match cases (whole-name, case, prefix, several-specialties-once). This is justified because the routes call two distinct repository overloads, so each query is its own seam; revisit if the two reads are ever unified into one.
 - ✔ **review security** · **approved** · ***◷ 29s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · filter both veterinarian list routes by specialty
   - blast_radius — **skim** — Code stays in the vet package: two handler signatures in VetController, two uncached derived reads in VetRepository, and the pagination links in vetList.html, with no sensitive paths. The docs part is wider: it narrows NG-9 with a new ADR, reinstates /vets as REQ-VET-004, and drops the known-defect row. All of it follows the owner's recorded intake decisions.
   - semantic_surprise — **skim** — Slice 2 sends a non-blank specialty on /vets to the new whole-list findDistinctBySpecialtiesNameIgnoreCase and leaves the cached findAll() path unchanged when the value is absent or blank. The parameter is bound, not built into SQL. One edge carried over from slice 1 remains: Thymeleaf reads the strings false, off and no as false in the th:with ternary. A specialty with one of those names would filter page 1 but drop off the page links. No seeded specialty has such a name.
@@ -235,7 +221,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four planned reviewers approved this slice's round 1 with no findings. The only recommendations are polish: a local variable sharing a method's name, Javadoc tags, inline model-key literals. The NVD gap is the standing one already recorded. The citations I checked resolve: CacheConfiguration.java:36, VetRepository.java:45/55, VetControllerIntegrationTests.java:159-163.
   - scope_deviation — **skim** — Slice 2 delivers exactly its prd-entry: /vets filtering plus the REQ-VET-004 unfiltered bullet. It closes the PRD/code gap the slice-1 grade flagged and adds no page control, no paging of the JSON list and no free-text search. There were no consultations, no design revisions and no build retries.
   - why — The combined change is small, contained in the vet package, and well covered by integration tests on the real query, and slice 2 closes the PRD gap slice 1 left open. A glance suffices. Optional follow-up: change the vetList.html ternary to test specialty != null, so specialties named no, off or false keep their page links.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

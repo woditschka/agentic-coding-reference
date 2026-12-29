@@ -170,7 +170,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Narrow the veterinarian directory by an exact, case-insensitive specialty across both surfaces
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -187,7 +188,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✖ **review doc** · **blocked** · (2 findings) · ***◷ 5m***
   - [autofix] `prd.md:139` The **ADR:** link text reads "ADR: Filtering the Veterinarian Directory by Specialty Is In Scope" but the ADR's actual H1 title is "Free-Text Veterinarian Search Stays Out of Scope; Filtering the Directory by a Displayed Specialty Is In Scope". The project pattern for **ADR:** links (see line 99) uses the full ADR title. A reader searching for the linked title will not find it.
     - fix: Replace link text with: \[ADR: Free-Text Veterinarian Search Stays Out of Scope; Filtering the Directory by a Displayed Specialty Is In Scope\]
-  - [truncation] `system-design.md` Reviewer reached planned checkpoint after reviewing docs/prd.md and docs/adr/2026-08-26-non-goal-veterinarian-search.md (2 of 4 changed files). docs/adr/README.md and docs/system-design.md not yet reviewed. Findings above cover the first two files only.
+  - [truncation] `README.md, docs/system-design.md` Reviewer reached planned checkpoint after reviewing docs/prd.md and docs/adr/2026-08-26-non-goal-veterinarian-search.md (2 of 4 changed files). docs/adr/README.md and docs/system-design.md not yet reviewed. Findings above cover the first two files only.
 - ✔ **review security** · **approved** · (1 finding) · ***◷ 4m***
   - [autofix] `vetList.html:27-52` Defense-in-depth (not currently exploitable): the pagination hrefs interpolate the user-derived specialty into the @{...} link via Thymeleaf preprocessing (__${specialtyQuery}__). Preprocessing re-parses the substituted text as a Thymeleaf/SpEL expression, which is the canonical Thymeleaf SSTI antipattern, and the concatenated value is neither URL-encoded nor passed as a link parameter. It is not concretely exploitable here: the specialty only reaches this sink when totalPages>1, which requires it to exactly (case-insensitively) equal a stored specialty name (the repository finder is an equality match, not Containing/StartingWith), so the reflected value is constrained to the trusted set of seeded specialty names and cannot carry an injection payload; Thymeleaf also HTML-escapes the attribute on output. The pattern becomes exploitable if the match is ever loosened to a prefix/substring or if specialty names become user-writable.
     - fix: Pass specialty as a proper link-expression parameter so Thymeleaf URL-encodes it and never re-parses it as an expression, e.g. th:href="@{/vets.html(page=${i},specialty=${specialty})}" (omit the param when specialty is null), replacing the string-preprocessing __${specialtyQuery}__ form.

@@ -147,7 +147,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -157,15 +158,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 9m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 16s***
   - ▹ rec: The layout fragment is passed the menu key 'specialties' but the project has no navigation entry for the page; already recorded as an open question in docs/prd.md, so nothing to fix on this slice.
 - ✔ **review doc** · **approved** · ***◷ 22s***
@@ -176,15 +173,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Assert the stored name stands alone as the cell text, for example containsString("\<td>radiology\</td>") with the markup the template emits, or add not(containsString("??")). Keep the one assertion over the language table.
   - [autofix] `SpecialtyControllerTests.java:theSpeci` Acceptance criterion 2 (all specialties on one page, no pagination) is traced to this test, but the fixture holds a single specialty and a single veterinarian. Adding a page size of 1 or more would leave it green, so it proves one page only for a one-row world. The in-memory repository stub in InMemoryRepositories returns List.of(radiology()). The seeded data holds three specialties (SpecialtyRepositoryTests), so a plausible pagination change goes unseen.
     - fix: Stub more specialties than any plausible page size (the three seeded ones suffice) and assert the model attribute and the rendered page carry all of them.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (2 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 20s***
   - ▹ rec: SpecialtyDirectory.java nested record `SpecialtyHolders` uses "holders", a term docs/ubiquitous-language.md does not define (it defines Veterinarian and Specialty; line 55 lists Specialty list/roster as Avoid). Package-private and internal, so not a defect; a name such as SpecialtyEntry would stay inside the vocabulary. Not verified beyond this one name.
 - ✔ **review test** · **approved** · ***◷ 30s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — Additive only: three new classes and one template in the vet package, two new keys in each of the ten message bundles, and doc rows. No existing production line is modified, no sensitive path is touched, and the one new route is a read-only GET over data /vets already exposes.
   - semantic_surprise — **scrutinize** — specialtyDirectory.html copies the vetList.html idiom of adjacent spans with a trailing space. That works for one-word specialty names but runs two-word veterinarian names together, so seeded radiology renders as 'Helen Leary Henry Stevens' with no visible boundary between people. The domain logic itself reads clean: matching by id against cached copies, name-ordered specialties, and a last-then-first sort. The design-block's id tiebreak was dropped, which is harmless because equal full names render the same.
@@ -192,7 +186,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved and every finding came back resolved, with evidence cited by grep and file:line. Still, the approvals carry recommendations: the late-round code-quality approval flags the out-of-vocabulary 'SpecialtyHolders' name, doc-reviewer flags 'specialty list' against the glossary's Avoid list, and the first round notes the unmatched menu key. The first code-quality pass also counted six acceptance bullets where the prd-entry has seven. All are mild, but the rule treats them as hedges.
   - scope_deviation — **skim** — No design revisions, no consultations, and no build retries. The diff stays within the prd-entry file targets and adds no navigation entry, write route, or pagination. The one fix round changed only SpecialtyControllerTests.
   - why — The domain logic is correct and the change is contained, so the residual risk is presentational. Load /specialties.html on seeded data and look at the veterinarian cell: multiple holders render as one run-on string with no separator. Decide whether that meets criterion 3 before merging, and glance at the parked vocabulary recommendations.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

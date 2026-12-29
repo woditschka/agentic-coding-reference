@@ -163,7 +163,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Correct a booked visit
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -173,15 +174,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Correct a booked visit · (prd-expert) · ***◷ 38s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 27s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 6m***
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 24s***
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 32s***
   - **[blocked]** `VisitController.java:114` The new correction flow applies the future-date business rule in VisitController via validateVisitDate. The Form validator and Web controller rows in docs/architecture-principles.md assign field-level rules of this kind to validation and explicitly identify the existing booking date check as controller debt.
@@ -193,22 +190,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `VisitControllerTests.java:197` The coverage map assigns persistence in criterion 3 to theCorrectionShouldUpdateTheSameVisitInPlace. The class-level @Transactional at line 125 keeps the controller's loaded visit managed, and assertOnlyVisit calls flush, so the test can pass if the handler drops its repository save and JPA dirty-checks the visit in the test transaction.
     - fix: Exercise the successful persistence check without an enclosing test transaction. Commit the fixture in a separate transaction, submit through MockMvc outside that transaction, then reload the persisted visit and arrange automatic fixture cleanup.
 - ✔ **review doc** · **approved** · ***◷ 33s***
-- • route-decision (route-engine)
-- ↻ **implement** (implementer) ← code-quality, test · (3 findings)
+- ↻ **implement** (implementer) ← code-quality, test · (3 findings) · ***◷ 3m***
   - ↳ consult → **design** · Can we add owner/VisitValidator.java and owner/VisitValidatorTests.java and register the validator with the visit binder for both forms, preserving the existing error code and keeping edit-only date presence in binding? Please update the contracts and threat model to match the placement.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Yes. Add package-private owner/VisitValidator.java and owner/VisitValidatorTests.java in the corresponding main and test trees. Follow the Form validator and Explicit dependencies rules. Constructor-inject the stateless Spring validator into VisitController and add it to the visit binder alongside bean validation for both routes. Import the real validator in the MVC test slice as needed. Preserve typeMismatch.visitDate for dates on or before today, creation defaults and edit-only date presence in binding. Use real Visit and validation errors in the unit test.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 1m***
+  - ↲ consult ← **design** · Yes. Add package-private owner/VisitValidator.java and owner/VisitValidatorTests.java in the corresponding main and test trees. Follow the Form validator and Explicit dependencies rules. Constructor-inject the stateless Spring validator into VisitController and add it to the visit binder alongside bean validation for both routes. Import the real validator in the MVC test slice as needed. Preserve typeMismatch.visitDate for dates on or before today, creation defaults and edit-only date presence in binding. Use real Visit and validation errors in the unit test.
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 19s***
 - ✔ **review code-quality** · **approved** · ***◷ 26s***
   - ▹ rec: The copy at VisitController.java:86, visit.setId(booked.getId()), preserves edit mode for the binder at line 62 and the shared form's submit label at createOrUpdateVisitForm.html:39. A brief purpose comment could help readers distinguish this form object from the record that is saved.
 - ✔ **review security** · **approved** · ***◷ 21s***
 - ✔ **review test** · **approved** · ***◷ 31s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · Allow corrections to booked visits
   - blast_radius — **skim** — Production changes stay within the visit controller, shared validator and form.
   - semantic_surprise — **skim** — The edit path skips adding a visit and copies only validated fields to the selected record. Booking keeps its future-date rule.
@@ -216,7 +207,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved. Code quality suggested explaining the ID copy at VisitController.java:86. The architecture brief still lists the extracted date check as controller debt.
   - scope_deviation — **skim** — The design consultation covered shared validation. Cancellation and an owner-page edit link remain out of scope.
   - why — Read the form setup and save handler together. The copied ID marks the form as an edit for date binding and the button label, while the handler saves the separately loaded visit. That distinction prompted the remaining readability suggestion.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

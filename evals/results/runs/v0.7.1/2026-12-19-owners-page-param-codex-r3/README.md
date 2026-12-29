@@ -251,7 +251,8 @@ index 0000000..588557e
 
 ### REQ-OWN-005 — Owner list opens on the first page for page numbers less than one
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -261,32 +262,24 @@ index 0000000..588557e
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner list opens on the first page for page numbers less than one · (prd-expert) · ***◷ 22s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 17s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 3m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 17s***
 - ✔ **review code-quality** · **approved** · ***◷ 25s***
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 29s***
   - [autofix] `OwnerControllerTests.java:165` The new regression test configures a Mockito repository stub at `given(owners.findByLastNameStartingWith(eq(emptyLastName),` without a named exception in the design-block at ledger line 7. Testing Principles § Mocking Policy and test-review § Mocking Policy require real implementations or hand-written doubles first for new tests.
     - fix: Keep MockMvc and exercise the real owner repository with the default H2 fixtures. Compare the rendered model with the same search on page one to verify the owners and current page without adding Mockito stubs.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 19s***
 - ✔ **review doc** · **approved** · ***◷ 17s***
 - ✔ **review test** · **approved** · ***◷ 24s***
 - ✔ **review security** · **approved** · ***◷ 18s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · Treat owner page numbers below one as page one
   - blast_radius — **skim** — Only the owner listing controller changes at runtime.
   - semantic_surprise — **skim** — Clamping before subtraction prevents overflow and preserves every positive page number.
@@ -294,7 +287,7 @@ index 0000000..588557e
   - reviewer_hedging — **skim** — All four reviewers approved without outstanding findings after the integration test replaced the repository stub.
   - scope_deviation — **skim** — The documentation and test cover the requested owner listing behavior. The review fix touched only tests.
   - why — A quick read of OwnerController confirms that the query and the view share the same normalized page. The regression test compares each boundary case with a real page-one request.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

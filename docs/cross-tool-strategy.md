@@ -27,7 +27,7 @@ All five tools read `AGENTS.md` at the project root natively. OpenCode reads it 
 
 A second rules file breaks this. Claude Code reads `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` in place of `AGENTS.md` and gives no error: the session starts without the project rules. Copilot CLI merges `CLAUDE.md` and `.github/copilot-instructions.md` with `AGENTS.md` additively, which duplicates or conflicts. OpenCode reads a `CLAUDE.md` only in a directory that has no `AGENTS.md`. Mistral Vibe never reads one, and Codex CLI reads one only when a config names it. One file. Five tools. Zero duplication.
 
-Codex CLI has a displacing file of its own: `AGENTS.override.md` is read in place of `AGENTS.md` in the same directory. The battery fails one in a sample, and the doctor fails one in a project that carries Codex. The three sample rules files hold 22,478 to 23,868 bytes; the doctor warns above 32,768.
+Codex CLI has a displacing file of its own: `AGENTS.override.md` is read in place of `AGENTS.md` in the same directory. The battery fails one at the root, in a sample, or in a workspace member, and the doctor fails one in a project that carries Codex. The three sample rules files hold 22,478 to 23,868 bytes; the doctor warns above 32,768.
 
 Claude Code behavior, measured on 2.1.331 with headless runs and the debug log's list of loaded files (2026-11-24):
 

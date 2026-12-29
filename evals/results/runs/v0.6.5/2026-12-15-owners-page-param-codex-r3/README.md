@@ -252,7 +252,8 @@ index cc34bb8..a930fff 100644
 
 ### REQ-OWN-005 — Owner list opens on the first page for page numbers below one
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -262,31 +263,23 @@ index cc34bb8..a930fff 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner list opens on the first page for page numbers below one · (prd-expert) · ***◷ 19s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 24s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 4m***
   - ▲ **build ✓ clean** · conventions-map · build · test · format · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 28s***
 - ✔ **review doc** · **approved** · ***◷ 37s***
   - ▹ rec: In a future wording pass, qualify the current-page marker in docs/prd.md:70 with 'when pagination is shown'. src/main/resources/templates/owners/ownersList.html:31 reads \<div th:if="${totalPages > 1}">, so a one-page list has no marker.
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 1m***
   - [autofix] `OwnerControllerTests.java:159` The existing success case requests /owners?page=1, and the new table at line 163 contains ZERO_PAGE, NEGATIVE_PAGE, and Integer.MIN_VALUE. Every listing request shown by the fixed-string search rg -n -F 'get("/owners' src/test either passes page one, uses the default, or exercises the fallback table, so replacing Math.max(1, page) with a constant 1 would still pass and silently break navigation to later pages.
     - fix: Adapt the existing unfiltered listing success test to request page two and make the stub return second-page owners only for zero-based index one. Assert the listing owners and current page to cover the unchanged path alongside the fallback regression.
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 2m***
   - ▲ **build ✓ clean** · conventions-map · build · test · format · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 21s***
 - ✔ **review test** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · Treat owner page numbers below one as page one
   - blast_radius — **skim** — Only OwnerController changes at runtime. The other edits cover its tests and two documentation files.
   - semantic_surprise — **skim** — The controller clamps the page before subtracting one and uses the same value for the query and view. Positive pages retain their numbers.
@@ -294,7 +287,7 @@ index cc34bb8..a930fff 100644
   - reviewer_hedging — **scrutinize** — All reviewers approved. The documentation reviewer noted that ownersList.html line 31 hides the page marker when results fit on one page.
   - scope_deviation — **skim** — The follow-up strengthened page-two coverage without changing behavior or expanding the scope beyond owner pagination.
   - why — Compare docs/prd.md line 70 with ownersList.html lines 31–36 before merging. The model identifies page one correctly, but the requirement could imply a visible marker even when the template hides pagination for a single page.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

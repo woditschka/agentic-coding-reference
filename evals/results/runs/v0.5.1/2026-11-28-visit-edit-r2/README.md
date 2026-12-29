@@ -166,7 +166,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -176,15 +177,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (3) | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 5m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review doc** · **changes_requested** · (3 findings) · ***◷ 25s***
   - [clarify] `system-design.md:163` Security Context Inputs line reads "Path variables carrying owner and pet identifiers." The slice adds a visit identifier path variable (VisitController route `/visits/{visitId}/edit`, read via `@PathVariable(name = "visitId"...)`), so the line has drifted from the surface it describes. Checked: `grep -n` of line 163 only names owner and pet.
   - [clarify] `system-design.md:97` The VisitController row says both flows "apply the one non-future-date check the recorded controller deviation names" with no link. `grep -rn -F deviation docs` finds the deviation only in docs/architecture-principles.md:91 and :142 (the Web controller row); the cross-reference does not name its target. Add a full-path link with anchor to that section.
@@ -198,21 +195,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `VisitControllerTests.java` The design record's integration point says never bind the Owner from request parameters on the correction handler, and the controller encodes it with binding = false plus the visit-binder allow-list. No test submits an owner-bound parameter (e.g. firstName) with a correction and asserts the owner is unchanged, so removing binding = false (a plausible simplification) fails nothing. Same for the allow-list: no test shows a non-allowed parameter is ignored.
     - fix: Add one named test posting a valid correction plus an extra owner parameter (named constant, e.g. OWNER_FIRST_NAME_PARAMETER) and assert the fixture owner's field is unchanged after the redirect.
 - ✔ **review security** · **approved** · ***◷ 46s***
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (3 findings)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 45s***
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (3 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 30s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 2m***
   - ▲ **build ✓ clean** · conventions-map · build · test · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 15s***
 - ✔ **review doc** · **approved** · ***◷ 15s***
 - ✔ **review test** · **approved** · ***◷ 18s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add in-place correction of a booked visit
   - blast_radius — **skim** — Two production Java files in the owner package (Pet gains a lookup, VisitController gains a GET/POST correction pair), one template button, one new key in each of ten message bundles, and doc and ADR edits. No sensitive paths, no build or schema change, one module.
   - semantic_surprise — **skim** — Read every hunk. The extracted rejectDateNotInFuture is the same condition booking used before, so booking validation is unchanged. A null visitId still attaches a new visit, so booking behaves as before. A visitId resolves only through the owner's pet and refuses persisted-id misses. The new visit allow-list (date, description) also covers booking, but Visit has no other bindable field besides the already-disallowed id, so booking binding is effectively unchanged. Owner binding is off on the correction POST. One consequence the human should know about is intended and recorded as an open question: a past visit can only be corrected by moving its date into the future.
@@ -220,7 +212,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — The round-1 test-reviewer finding (tested-as-spec: no Pet-level unit test, binding=false not pinned) was fixed by adding tests, not by weakening code. Round-1 code-quality recommendations were cosmetic only (a Javadoc tag, an inline th:with). Every final approval in the dispatched fix-delta roster (code-quality, test, doc) is clean and gives evidence. Security approved the full diff in round 1 and was rightly left out of the fix-delta roster, which changed only tests and docs. Spot-checked citations VisitController.java:58, :135 and Pet.java:94; each resolves to the quoted code.
   - scope_deviation — **skim** — The diff matches the intake request: correction routes at the stated address, the reused template and visit attribute, NG-5 narrowed by a non-goal ADR, and no edit link on the owner page. The fix round only added tests and docs, with zero build retries, no consultations, and the design re-approved unchanged. The only booking-path changes are the behavior-neutral helper extraction and the allow-list.
   - why — Contained, coherent change: a new correction route that reuses the booking validation, resolves the visit only through the owner's pet, and binds only the date and description. Booking behavior is unchanged. Tests check real outcomes. A quick look confirms it. Note the recorded open question that past visits cannot be corrected without moving their date forward.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -158,7 +158,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Correcting a booked visit's date and description
 
-3 review rounds · 3 build-passes · grade **SKIM**
+3 review rounds · 3 build-passes · grade **SKIM**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -168,16 +169,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (root)
-- • route-decision (route-engine)
+- • route dispatch `override` · (root)
 - ◇ **prd-entry** Correcting a booked visit's date and description · (prd-expert) · ***◷ 4m***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 13m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 4m***
 - ✔ **review code-quality** · **approved** · ***◷ 4m***
   - ▹ rec: The future-date conditional is now repeated across the booking and correction handlers (VisitController.java:110-112 and 136-138), the same duplication PetController carries across its create/edit pair (PetController.java:112-160); when the recorded open question 'business rules sit in controllers' (system-design.md § Open Questions from the Survey #2) is settled, move both pairs together rather than per route.
@@ -188,14 +185,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - **[blocked]** `Pet.java:91` Pet.getVisit(Integer) (Pet.java:91-100) is the only new below-boundary rule in this diff: docs/system-design.md § Package Structure and § Contracts place the entities in the owner package below the web boundary, and docs/testing-principles.md § Test Pyramid asks of each such new rule whether it could be tested without booting the framework — a pure id lookup, yes. It is covered only through the framework-booted @WebMvcTest slice (VisitControllerTests), and its skip-new branch at Pet.java:93 (`!visit.isNew()`) is exercised nowhere: the web tests load only persisted visits, so dropping that guard would stay green. The suite's own precedent for an entity seam is a framework-free unit suite (OwnerTests.java:23-50 tests Owner.addPet with plain JUnit).
     - fix: Add a framework-free PetTests unit suite mirroring OwnerTests that drives pet.getVisit(id): returns the persisted visit with the matching id, returns null for an unknown id, and skips an unpersisted (new) visit. No production change.
   - ▹ rec: docs/system-design.md Contracts row for Pet (line 90) still lists only REQ-PET-001, REQ-OWN-003, REQ-VIS-002 although Pet.getVisit now serves REQ-VIS-003; grading.py contracts-sync passes, so this is doc surface — noted for the doc-reviewer, non-blocking.
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 2m***
   - ▹ rec: The future-date conditional is still repeated across the booking and correction handlers (VisitController.java:111 and :137, both `result.rejectValue("date", "typeMismatch.visitDate")` — grep -F -e 'rejectValue' over the file returns exactly those two sites); PetController carries the same duplication across its create/edit pair. When the recorded open question 'business rules sit in controllers' (docs/system-design.md:217, Open Questions from the Survey #2) is settled, move both pairs together rather than per route.
 - ✔ **review security** · **approved** · ***◷ 3m***
@@ -206,11 +200,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `PetTests.java:20-21,41,51,60` The new framework-free PetTests suite asserts with JUnit's assertSame/assertNull (imports at PetTests.java:20-21, calls at lines 41, 51, 60) where docs/testing-principles.md § Assertions → Fluent Assertions binds the preferred style — chained, self-documenting assertions with rich failure messages — which in this project is AssertJ: 12 of the 19 files under src/test/java import org.assertj vs 7 importing org.junit.jupiter.api.Assertions (grep -rl 'org.assertj' src/test/java; grep -rl 'org.junit.jupiter.api.Assertions' src/test/java). The brief's recorded-gap rule makes pre-brief host debt 'never copied', and new tests follow host-file conventions only where the brief is silent; the brief speaks here, so OwnerTests.java:23-50's JUnit assertions are debt PetTests must not copy. The defect prevented: bare failure messages on the lookup contract this suite exists to pin down.
     - fix: Swap the assertions to AssertJ: add 'import static org.assertj.core.api.Assertions.assertThat;', drop the assertNull/assertSame imports (lines 20-21), and use assertThat(pet.getVisit(SECOND_VISIT_ID)).isSameAs(secondVisit) at line 41, assertThat(pet.getVisit(UNKNOWN_VISIT_ID)).isNull() at line 51, assertThat(pet.getVisit(newVisit.getId())).isNull() at line 60. No behavior change.
   - ▹ rec: VisitController.java:73-76 (pet not found for the named owner) still has no test in the tree — JaCoCo build/reports/jacoco/test/jacocoTestReport.xml shows line 74 fully missed and one branch missed at line 73, and grep of src/test/java finds no booking-refusal test. The build-pass trace's edge-case-1 reason declares this honestly as REQ-VIS-001 behavior outside this slice; when the booking slice is next touched, that refusal earns its own named test.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: The future-date conditional is duplicated across the booking and correction handlers (VisitController.java:111 and :137 — grep -F 'rejectValue' over the file returns exactly those two sites), the same duplication PetController carries across its create/edit pair; when the recorded open question on controller-placed business rules (docs/system-design.md Open Questions from the Survey #2) is settled, move both pairs together rather than per route.
 - ✔ **review security** · **approved** · ***◷ 2m***
@@ -220,7 +212,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review doc** · **approved** · ***◷ 2m***
   - ▹ rec: docs/adr/README.md's Index table still has no row for docs/adr/2026-12-15-non-goal-visit-cancellation.md (grep -n '2026-12-15' docs/adr/README.md returns nothing); per the README's fold rule the index is edited when the draft ADR folds at feature close (prepare-ship), so no action is owed this round — carried from round 2.
   - ▹ rec: docs/system-design.md:164 still reads 'Path variables carrying owner and pet identifiers' while the edit routes also bind a visitId (VisitController.java:126,133); recorded as an open point in the design-block at line 24 — name the visit identifier when that section next changes.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add in-place correction of a booked visit via GET/POST /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit
   - blast_radius — **skim** — Contained to one module: two prod files (VisitController.java +39/-4, Pet.java getVisit seam +18) and two test files in the owner package, plus four docs rows; the row's 255-file count is a base-ref artifact (extractor diffed from 783043a, before the harness-install commit 102cc69) and git status shows the slice itself touches only eight files. No layout-sensitive paths; VisitController.java is the declared security surface but the new routes add no reach beyond the recorded no-auth baseline.
   - semantic_surprise — **skim** — Read the hunks: the @ModelAttribute loader branches on an optional visitId — booking path unchanged (new Visit + addVisit at :82), edit path resolves owner->pet->visit and refuses a foreign visitId with IllegalArgumentException at :87-89; the correction POST reuses booking's exact boundary (!date.isAfter(now) rejects today, same operator at :137 as :111) and persists in place via owners.save(owner) cascade without addVisit, so the pet gains no visit; mass assignment stays barred ("id", "*.id" at :53). No inverted operator, weakened guard, or silent behavior change.
@@ -228,7 +219,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — Round-3 records (lines 47-50): all four roster reviewers approved with empty findings lists; each recommendations entry is recorded context rather than a hedge — the mass-assignment note restates the pre-existing booking-POST shape and no-auth baseline, the untested :69/:74 branches are declared out-of-slice in the build-pass trace, the ADR-index fold is owed at prepare-ship per the README rule, and the duplicated date check is parked on a recorded open question; spot-checked citations (VisitController :53/:87/:111/:126/:133/:137/:144, Pet.java:91, PetTests AssertJ-only at :18/:40/:50/:59) all resolve in the working tree.
   - scope_deviation — **skim** — design_revisions=0, consultations=0, build_retries=0, and the diff delivers exactly the prd-entry's five Done-when bullets and edge case 3 — no edit link on the owner detail page (only the pre-existing booking link remains), the NG-5 narrowing recorded as the required ADR plus prd/system-design/ubiquitous-language rows, and no business rule beyond the triaged surface.
   - why — A contained, well-tested mirror of the existing booking flow: the only new behavior — in-place correction with foreign-visitId refusal — is pinned by seven real tests and approved unanimously with evidence-backed aspects. A glance at the VisitController edit hunks confirms it; nothing here warrants a line-by-line read before merge.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

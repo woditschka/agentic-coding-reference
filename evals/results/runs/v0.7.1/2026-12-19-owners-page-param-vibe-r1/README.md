@@ -265,7 +265,8 @@ index cc34bb8..8ea3c0c 100644
 
 ### REQ-OWN-005 — Owner list treats a page value below 1 as the first page
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -275,36 +276,26 @@ index cc34bb8..8ea3c0c 100644
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner list treats a page value below 1 as the first page · (prd-expert) · ***◷ 4m***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 24s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 1m***
   - [clarify] `prd.md:55` The new REQ-OWN-005 sentence ends '\[REQ-OWN-005\] (confirmed 2026-12-19)' (docs/prd.md:55), but no confirmation is on record: the intake-decision (handoff.jsonl line 1) has owner_present: false and decisions: \[\], and the prd-entry (line 4) calls its non_goals 'open points for the owner, not a decided non-goal'; the PRD provenance block (docs/prd.md:8) states every individual requirement remains provisional, every other 'confirmed' marker in the doc ties to a recorded human decision (2026-07-31 framing, 2026-08-08 NG-4/NG-5), and a grep -F sweep for '2026-12-19' over docs/ and src/ finds this the only instance. The edit writes an owner confirmation into durable memory that the ledger contradicts, silently closing the open points the prd-entry recorded; whether the task-prompt bug report counts as confirmation, and what marker (if any) REQ-OWN-005 should carry, is the requirements expert's call.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 1m***
   - **[blocked]** `prd.md:55` The REQ-OWN-005 sentence ends "(confirmed 2026-12-19)", but no 2026-12-19 record confirms it: the intake (ledger line 1) records "owner_present": false with "decisions": \[\], and the prd-entry (ledger line 4) records the scope points as "an open point for the owner, not a decided non-goal". The marker contradicts the doc's own header (docs/prd.md:10: "Every individual requirement remains provisional") and would lead every downstream reader to treat the steward's recorded open points (non-numeric page value, beyond-last-page, other paged listings) as owner-decided; a provenance mark is never autofix-eligible (autofix-protocol.md § Autofix on the PRD Path), so the product-requirements-expert must remove it or replace it with accurate provenance.
 - ✔ **review test** · **approved** · ***◷ 3m***
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← code-quality, doc · (2 findings)
 - ◇ **prd-entry** Owner list treats a page value below 1 as the first page · (prd-expert) · ***◷ 26s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 36s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 33s***
 - ✔ **review doc** · **approved** · ***◷ 3m***
   - ▹ rec: Non-blocking polish for the steward, recorded here rather than as a finding because it prevents no wrong downstream action: the third sentence of docs/prd.md:191 runs 32 words against the 30-word maximum (documentation-standards.md § Sentence Structure; counted as whitespace tokens minus the two standalone em-dashes), and its provenance clause is sentence-form rather than mark-form (§ Describe the Current State) — the claim itself is accurate, verified against ledger line 1.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · clamp below-1 owner-list page values to the first page
   - blast_radius — **skim** — Contained edit: 6 prod lines in one OwnerController method, one module, no sensitive paths; the two docs files are kind unknown under the layout (no docs rule) but are prose-only PRD and contract-table updates.
   - semantic_surprise — **skim** — Read the hunks and the full method: Math.max(page, 1) is the correct direction, applied once at the top of processFindForm and fed to both call sites (findPaginatedForOwnersLastName and addPaginationModel); no raw page remains, page>=1 behavior is unchanged, and the clamp matches the requirement sentence exactly — no inverted operator or flipped boundary.
@@ -312,7 +303,7 @@ index cc34bb8..8ea3c0c 100644
   - reviewer_hedging — **scrutinize** — Round 1 was not clean — code-quality clarify and doc-reviewer blocked, both bar_clause spec-grounded on an unbacked '(confirmed 2026-12-19)' marker, reworked in a fix round — and the round-2 doc-reviewer approval, though findings-empty, parks a non-blocking recommendation (32-word sentence over the 30-word max at docs/prd.md:191) in a recommendations list on a late-round approval, which is where residual polish reaches the human; citations checked and resolve (prd.md:55, :191, ledger line 1, word count verified), and security-reviewer null is expected since no plan roster dispatched it.
   - scope_deviation — **skim** — design_revisions 0, consultations 0, build_retries 0; the diff stays inside the requirement's surface (page normalization in OwnerController, its tests, and the PRD/design rows naming REQ-OWN-005), the round-1-to-2 fix delta touched only docs/prd.md and is recorded (prd-entry line 24, design-block line 27), and non-numeric, beyond-last-page, and other-listing handling is recorded as undecided open points rather than implemented.
   - why — The Java and test hunks read clean — the clamp is correct, applied once upstream of both call sites, and pinned by boundary tests — but round 1 needed a spec-grounded provenance rework and the final doc-reviewer approval carries a parked recommendation on the new PRD Open Questions bullet. Read docs/prd.md:191 and the provenance fix before merging; the code needs only a glance.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

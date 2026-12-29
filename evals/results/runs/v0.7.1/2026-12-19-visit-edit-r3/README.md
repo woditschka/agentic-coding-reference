@@ -160,7 +160,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -170,37 +171,29 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 13s***
 - ✎ **review test** · **changes_requested** · (3 findings) · ***◷ 30s***
   - [autofix] `VisitControllerTests.java:theCorrectio` No test fails if `this.owners.save(owner)` is deleted from VisitController.processCorrectionForm (line `this.owners.save(owner);`). The update test asserts the redirect and the in-memory mutation of the stored visit, which the binder performs without the save. With a real repository the visit is detached, so the correction would be lost. The only save assertion is `then(this.owners).should(never()).save(any())` in aRefusedCorrectionShouldStoreNothing, which also passes when save is never reachable. Criterion 2 (updates the visit) is therefore not proven.
     - fix: In theCorrectionShouldUpdateTheVisitAndShowTheOwnersRecord assert the save as the persistence-boundary contract, e.g. `then(this.owners).should().save(owner)` with the owner held from init().
   - [autofix] `VisitControllerTests.java:aVisitWhoseD` Second test through the same equivalence class as theCorrectionShouldBeRefusedNamingTheDateWhenItIsToday: both submit a date \<= today and assert the same typeMismatch.visitDate field error. The stored visit's prior date (setDate(PASSED_DATE)) is overwritten by binding, so the setup does not change the path. The boundary and the class are already covered by VisitTests (today / day after) and the today controller test. A change to the code that fails this test also fails the other. Edge case 5 may share the today test in the coverage trace.
     - fix: Delete this test and name theCorrectionShouldBeRefusedNamingTheDateWhenItIsToday for edge case 5 in the build-pass trace.
-  - [autofix] `Done-when bullet 5` Criterion 6 is carried by a reason, not a test. The reason (a rendering test would sit in OwnerControllerTests, outside the triaged file set) is a placement preference, not a case where no test can prove it. A test can assert the rendered owner-details view carries no `/edit` visit link, and would catch someone adding the link. coverage-map shows 'no test' for criterion 6.
+  - [autofix] `build-pass coverage criterion 6 / Done` Criterion 6 is carried by a reason, not a test. The reason (a rendering test would sit in OwnerControllerTests, outside the triaged file set) is a placement preference, not a case where no test can prove it. A test can assert the rendered owner-details view carries no `/edit` visit link, and would catch someone adding the link. coverage-map shows 'no test' for criterion 6.
     - fix: Add a test that renders the owner record (a full-context or rendering test of owners/ownerDetails) and asserts no link to /visits/{id}/edit; name it in criterion 6. If no existing test seam renders the template, record that in the reason instead of the current argument.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 31s***
   - [clarify] `prd.md:103-125` REQ-VIS-003 introduces the domain term 'correction' (correcting a booked visit's date and description, distinct from cancelling) in the requirement text, the Done-when bullets, edge cases, NG-5 row and the ADR title. docs/ubiquitous-language.md is untouched by the change (git status lists no change to it) and carries no entry for it. The Visit entry's Avoid list names Booking, Appointment, Consultation and Treatment, with no entry fixing the word or its boundary against 'amend' and 'cancel', which the earlier non-goal ADR title and NG-5 still use. Checklist: domain terms used in prd.md and system-design.md are defined in ubiquitous-language.md, or added in the same change (prd-authoring § Ubiquitous Language Discipline).
 - ✔ **review security** · **approved** · ***◷ 46s***
   - ▹ rec: A controller test that posts a smuggled field on the correction route (for example `pet.name` or an owner property alongside date and description) and asserts it is not persisted would lock the new setAllowedFields control against a future binder edit; no test in VisitControllerTests.java references the allow-list (grep -F for 'allowed' returned nothing).
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (1 finding)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 48s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 32s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (3 findings) · ***◷ 4m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 16s***
 - ✔ **review test** · **approved** · ***◷ 17s***
   - ▹ rec: Security-reviewer's suggestion stands as optional: a correction POST carrying a smuggled field (for example pet.name) asserting it is not persisted would lock the setAllowedFields control; not a defect in this slice.
@@ -208,7 +201,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: prd.md Visits section links the ADR as 'ADR: Cancelling a Booked Visit Stays Out of Scope', while the ADR's title is 'Cancelling a Booked Visit Stays Out of Scope; Correcting One Is In'; align the label to the title.
   - ▹ rec: prd.md NG-5 row carries two links both labelled 'ADR'; label each by its date or title so a reader can tell the original decision from the narrowing.
   - ▹ rec: The new ADR Status and README row use 'Amends'/'amended', a word on the Correction entry's Avoid list; 'narrowed' (as prd.md uses) would match the vocabulary.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add correction of a booked visit's date and description
   - blast_radius — **skim** — Three production files in the one owner package (Pet, Visit, VisitController), no sensitive paths, docs edits are the PRD/ADR/design records for the narrowed NG-5; the only security-surface file is VisitController, which gains an unauthenticated write route consistent with the recorded no-auth baseline.
   - semantic_surprise — **scrutinize** — Two behaviours the request's wording would not lead a reader to expect: the null-tolerant date rule carried over from booking means a correction POST with an empty date field binds null, passes isDatedNoLaterThan and @NotBlank, and saves the stored visit with its date erased (untested); and the class-wide setAllowedFields("date","description") also silently tightens the existing booking route's binder. Edge case 5 (a past-dated visit can be corrected only to a future date, so fixing a typo in a past visit forces moving its date) is recorded as an open PRD question, not hidden.
@@ -216,7 +208,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — Final round is approved by the dispatched fix-delta roster, but test-reviewer and doc-reviewer approvals carry recommendations (unlocked allow-list test, ADR link labels, 'amended' on the Avoid list), and round 1 had changes_requested from test-reviewer (save not asserted) and doc-reviewer; the residual allow-list recommendation is a real gap, not standing project context.
   - scope_deviation — **skim** — No design revisions, consultations or build retries; the diff delivers the intake's GET/POST edit routes, in-place update, no owner-page link, and the recorded NG-5 narrowing, with no cancel path; the booking binder tightening is placed by the design-block and system-design threat-model row.
   - why — Correct and contained, but read VisitController.processCorrectionForm with the shared date rule: an empty date on correction erases a booked visit's date, untested. Also confirm the class-wide binder allow-list on booking is intended, and that the mocked-repository tests suffice for the in-place update.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

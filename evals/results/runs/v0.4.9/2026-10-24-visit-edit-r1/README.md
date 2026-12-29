@@ -170,7 +170,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |

@@ -43,11 +43,9 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 0 review rounds · 0 build-passes · no grade yet
 
 - ◇ **intake** Feature request: staff sometimes book a visit for the wrong pet or the wrong day. Add cancelling: the owner detail page offers a cancel action beside each upcoming visit, and cancelling removes that visit from the pet's record. Cover the new behavior with tests. · (human)
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Do you reverse the 2026-08-08 decision so that staff can cancel an upcoming visit? (A) Keep NG-4 and NG-5: I record no requirement, the PRD stays as it is, and the slice ends without a change. (B) Narrow both rows for upcoming visits only: I add REQ-VIS-003 (cancelling an upcoming visit from the owner's record removes it), keep declining the deletion of owners, pets and past visits and the changing of a booked visit, and record the reversal in a non-goal ADR that supersedes the 2026-08-08 one. A visit on the wrong pet or day is then cancelled and booked again. (C) Lift both rows entirely: I remove NG-4 and NG-5, and each further delete or change flow is its own later requirement. Recommendation: A, unless the booking mistakes you describe now outweigh the 2026-08-08 reasons; if they do, B, because it covers the named problem and nothing more. For B or C, please name NG-4 and NG-5 and state your decision on each: I must quote it verbatim, and a repeat of the feature request does not decide it.
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Do you reverse the 2026-08-08 decision so that staff can cancel an upcoming visit? (A) Keep NG-4 and NG-5: I record no requirement and the slice ends without a change. (B) Narrow both rows for upcoming visits only: I add REQ-VIS-003 for cancelling an upcoming visit from the owner detail page. Deleting owners, pets and past visits stays declined, as does changing a booked visit. A new non-goal ADR records the reversal. (C) Lift both rows entirely: I remove NG-4 and NG-5, scope REQ-VIS-003 as in B, and leave every other delete or change flow to a later requirement. Recommendation: A, unless the booking mistakes now outweigh the 2026-08-08 reasons; then B, which covers the named problem and nothing more. For B or C, name NG-4 and NG-5 and state your decision on each, because I quote it verbatim. A repeat of the feature request does not decide it.
-- • route-decision (route-engine)
+- • route blocked `owner-absent-repeat` · (route-engine)
 
 ## Agents
 

@@ -149,15 +149,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 56s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 13s***
 - ✔ **review test** · **approved** · ***◷ 25s***
   - ▹ rec: Both test files define identical NEXT_ID, aSpecialty() and aVeterinarian() helpers plus the ANY_ constants. Consider one shared test-support location if a third suite needs them. This is not a defect now.
@@ -165,7 +161,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: docs/architecture-principles.md:94-100 still lists 'Value object' under 'Available, not currently used', and :188 says the rows from Configuration values down name concepts the codebase does not yet contain. SpecialtyDirectory (a record value object built by a from{Source}-style creator) now uses both. The brief is outside this slice's write scope; its owner should move the row and update the recorded gap so the claim stops drifting.
   - ▹ rec: docs/prd.md Open Questions entry for the specialty directory says 'today'; it is a time-relative statement and goes stale once a navigation entry exists. It is harmless now and is not raised as a finding.
 - ✔ **review security** · **approved** · ***◷ 25s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add read-only specialty directory page
   - blast_radius — **skim** — Every code change is a new file in the vet package: a controller, a repository, a value record, a template and two test suites. No existing Java, template, message bundle or build file changes. The one widened surface is a new read-only GET /specialties.html that binds no input and shows the same names /vets already exposes. The doc edits are additive rows and entries.
   - semantic_surprise — **skim** — I read all of SpecialtyDirectory.fromHoldings. It groups holders by specialty id rather than by reference, which is right because cached vets and freshly loaded specialties are separate instances. Unheld specialties fall back to an empty list, and the sorts and the 'First Last' composition match the PRD. The one quirk is that String ordering is case-sensitive, so mixed-case names would sort uppercase first. That is harmless for the seeded data and there is no write path. Vet specialties load eagerly, so open-in-view being off is not a hazard.
@@ -173,7 +168,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four roster reviewers approved in the first round with no findings. The two recommendations are non-blocking polish: duplicated test helpers, and a stale 'Value object: available, not currently used' row in architecture-principles.md that lies outside this slice's write scope. The citations I spot-checked resolve: system-design.md rows 103 and 107, VetController.java:65-71 and architecture-principles.md:94-100/188. The test review cites its conventions-map rows and the code review cites the assigning Contracts row for each placed rule.
   - scope_deviation — **skim** — There were no build retries, consultations or design revisions. The diff matches the intake: one read-only URL with no navigation entry (that question is recorded as open in the PRD), full names, holders only and a single page. The owner-absent edge cases (order, held-by-none, empty) appear as PRD edge cases. The doc edits stay within the design-block's declared paths.
   - why — A contained, additive read-only page in one package. The grouping-by-id logic is correct and the tests pin it against separate instances, and all reviewers approved cleanly in the first round. A glance at SpecialtyDirectory.fromHoldings confirms it. The only note is case-sensitive name ordering, which does not matter for the current data.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

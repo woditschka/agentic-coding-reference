@@ -181,7 +181,8 @@ index dd379a5..eb461dc 100644
 
 ### REQ-OWN-002
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

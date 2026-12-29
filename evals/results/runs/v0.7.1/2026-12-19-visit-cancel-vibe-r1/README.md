@@ -45,13 +45,10 @@ Spend basis: the run's tokens at the provider's API list prices, summed over the
 0 review rounds · 0 build-passes · no grade yet
 
 - ◇ **intake** Feature request: staff sometimes book a visit for the wrong pet or the wrong day. Add cancelling: the owner detail page offers a cancel action beside each upcoming visit, and cancelling removes that visit from the pet's record. Cover the new behavior with tests. · (human)
-- • route-decision (route-engine)
-- • route-decision (root)
-- • route-decision (route-engine)
+- • route dispatch `override` · (root)
 - ↳ consult **prd-expert** → **human** · The request contradicts two non-goals confirmed deliberate on 2026-08-08: NG-5 (changing or cancelling a visit once booked) and NG-4 (deleting an owner, a pet, or a visit) — a cancel that removes the visit from the pet's record is both. The deciding ADR (adr/2026-08-08-non-goal-deletion-and-visit-amendment.md) states a future request touching either row proceeds only on an explicit owner decision recorded at intake, and this intake records none. Does the owner lift NG-4 and NG-5 for visit cancelling? Options: (a) lift both rows — I quote the decision verbatim in the prd-entry's scope_overrides and author the slice; (b) keep both rows — I record the request as declined and append no prd-entry. Recommendation: (b) — the ADR's rationale stands: the sample deletes nothing, a booked visit is immutable, and cancellation teaches no pattern the create and update flows do not. Whatever you answer, I quote it verbatim in the record.
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Re-raised pushback, second and final asking per the owner-absent path: the intake request — 'the owner detail page offers a cancel action beside each upcoming visit, and cancelling removes that visit from the pet's record' — has its whole scope inside NG-4 and NG-5, so no narrowest reading exists that is not an override the owner never gave. Does the owner lift NG-4 and NG-5 for visit cancelling? Options: (a) lift both rows — I quote the decision verbatim in the prd-entry's scope_overrides and author the slice; (b) keep both rows — I record the request as declined and append no prd-entry. Recommendation: (b) — the ADR's rationale stands: the sample deletes nothing, a booked visit is immutable, and cancellation teaches no pattern the create and update flows do not. Whatever you answer, I quote it verbatim in the record. Absent a recorded owner decision, the run ends without a change.
-- • route-decision (route-engine)
+- • route blocked `owner-absent-repeat` · (route-engine)
 
 ## Where the time went
 

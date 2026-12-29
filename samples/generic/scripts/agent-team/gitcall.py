@@ -16,16 +16,18 @@ runs what the repository's own configuration names for the commands used: the
 clean filter, or the process filter, of a path's filter attribute, when add
 stages the path or diff compares it with the working tree, and the smudge
 filter, or the process filter, when the rewind or the gate checkout writes
-a path. The
-environment sets GIT_NO_REPLACE_OBJECTS=1, so a replace ref never stands in
-for the object a caller names; a history a project grafts with replace refs
-is read as its commits record it. The runner beneath them is private to
-this module. A missing git binary raises OSError from every
-operation; the caller decides what that means.
+a path. The environment sets GIT_NO_REPLACE_OBJECTS=1, so a replace ref never
+stands in for the object a caller names; a history a project grafts with
+replace refs is read as its commits record it. The environment sets
+GIT_OPTIONAL_LOCKS=0, so a read never takes the index lock to store refreshed
+file times. The runner beneath them is private to this module. A missing git
+binary raises OSError from every operation; the caller decides what that
+means.
 
 Reading, the repository's state:
     inside_repository, has_commits, head_commit, head_commit_seconds,
-    commit_messages, commit_of, tree_of, merge_base, is_ancestor_of_head,
+    is_shallow, commit_messages, commit_of, tree_of, merge_base,
+    is_ancestor_of_head,
     commit_authors, top_level, git_path.
 Reading, the files:
     path_prefix, committed_at_head, lines_at_head, stored_spellings,
@@ -127,24 +129,20 @@ _CHANGE_SET_CONFIG = ("-c", "core.quotepath=false", "-c", "core.renames=true")
 # folder it runs in and leaves out a change outside that folder: a project
 # below its repository's top folder reads like one at the top.
 # A moved submodule is a change, whatever the configuration says to ignore.
+# The patch carries no colour codes and joins no hunks beyond their context,
+# whatever the user's configuration asks for: its readers parse the text.
 _DIFF = (
     "diff",
     "--no-ext-diff",
     "--no-textconv",
+    "--no-color",
+    "--inter-hunk-context=0",
     "--relative",
     "--ignore-submodules=none",
 )
-# The index entries of the tracked files an ignore rule matches, under the
-# working directory, in the form `update-index --index-info` reads.
-_TRACKED_BUT_IGNORED = (
-    "ls-files",
-    "-z",
-    "--stage",
-    "--full-name",
-    "--cached",
-    "--ignored",
-    "--exclude-standard",
-)
+# The index entries of the tracked files under the working directory, in the
+# form `update-index --index-info` reads.
+_INDEX_ENTRIES = ("ls-files", "-z", "--stage", "--full-name", "--cached")
 # A rename is listed under both names: paired, it would hide the name that went.
 _PATHS_AGAINST_HEAD = (
     "diff",
@@ -297,7 +295,8 @@ def git_environment(environ: Mapping[str, str]) -> dict[str, str]:
     }
     # GIT_NO_LAZY_FETCH keeps a partial clone from fetching a missing object
     # through its promisor remote's transport. Git reads it from 2.45 on;
-    # older git ignores it and fetches.
+    # older git ignores it and fetches. GIT_OPTIONAL_LOCKS keeps a read such
+    # as `status` from rewriting the index beside another git command.
     return {
         **kept,
         "LC_ALL": "C",
@@ -305,6 +304,7 @@ def git_environment(environ: Mapping[str, str]) -> dict[str, str]:
         "GIT_PAGER": "cat",
         "GIT_NO_LAZY_FETCH": "1",
         "GIT_NO_REPLACE_OBJECTS": "1",
+        "GIT_OPTIONAL_LOCKS": "0",
     }
 
 
@@ -382,9 +382,17 @@ def head_commit_seconds(root: Root = None) -> float | None:
     return float(stamp) if done.returncode == 0 and stamp.isdigit() else None
 
 
+def is_shallow(root: Root = None) -> bool:
+    """Return whether the repository holds only part of its history, as a depth-limited clone does; raise GitError when git fails."""
+    done = _run("rev-parse", "--is-shallow-repository", root=root)
+    if done.returncode != 0:
+        raise GitError("rev-parse", done.stderr)
+    return done.stdout.strip() == "true"
+
+
 def commit_messages(root: Root = None) -> str:
-    """Return the subject and body of every commit reachable from HEAD; raise GitError when git fails."""
-    done = _run("log", "--pretty=%s%n%b", root=root)
+    """Return the subject and body of every commit reachable from HEAD, a byte outside UTF-8 replaced; raise GitError when git fails."""
+    done = _run("log", "--pretty=%s%n%b", root=root, errors="replace")
     if done.returncode != 0:
         raise GitError("log", done.stderr)
     return done.stdout
@@ -645,7 +653,13 @@ def current_branch(root: Root = None) -> str | None:
 
 def has_uncommitted_changes(root: Root = None) -> bool:
     """Return whether any file, tracked or not, or the index differs from HEAD; raise GitError when git fails."""
-    status = _checked("status", "--porcelain", "--ignore-submodules=none", root=root)
+    status = _checked(
+        "status",
+        "--porcelain",
+        "--untracked-files=normal",
+        "--ignore-submodules=none",
+        root=root,
+    )
     return bool(status.strip())
 
 
@@ -684,8 +698,12 @@ def range_log(base: str, tip: str, root: Root = None) -> list[LoggedCommit]:
         f"{base}..{tip}",
         root=root,
     )
-    rows = (entry.split("\x1f") for entry in log.split("\0") if entry)
-    return [LoggedCommit(*row) for row in rows if len(row) == _LOGGED_FIELDS]
+    # A subject may hold the separator itself, so only the first three split.
+    return [
+        LoggedCommit(*entry.split("\x1f", _LOGGED_FIELDS - 1))
+        for entry in log.split("\0")
+        if entry
+    ]
 
 
 def range_messages(base: str, tip: str, root: Root = None) -> str:
@@ -1075,18 +1093,20 @@ def tree_of_working_copy(index: Path, root: Root = None) -> str:
     """
     scratch = {"GIT_INDEX_FILE": str(index)}
     # An empty index takes every file for untracked, so `add` would leave out
-    # the tracked files an ignore rule matches. A commit records them: their
-    # entries go in first, and `add` then reads each as it reads a tracked file.
-    hidden = _run(*_TRACKED_BUT_IGNORED, root=root, errors="surrogateescape")
-    if hidden.returncode != 0:
-        raise GitError(" ".join(_TRACKED_BUT_IGNORED), hidden.stderr)
-    if hidden.stdout:
+    # the tracked files an ignore rule matches and, where core.fileMode is
+    # false, record every executable as a plain file. A commit does neither:
+    # the tracked entries go in first, and `add` then reads each as it reads a
+    # tracked file.
+    tracked = _run(*_INDEX_ENTRIES, root=root, errors="surrogateescape")
+    if tracked.returncode != 0:
+        raise GitError(" ".join(_INDEX_ENTRIES), tracked.stderr)
+    if tracked.stdout:
         seeded = _run(
             "update-index",
             "-z",
             "--index-info",
             root=root,
-            stdin=hidden.stdout,
+            stdin=tracked.stdout,
             errors="surrogateescape",
             extra_env=scratch,
         )

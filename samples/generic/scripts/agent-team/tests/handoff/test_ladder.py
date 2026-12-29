@@ -184,6 +184,33 @@ class Ladder(unittest.TestCase):
         self.assertEqual(ladder.feedback, {})
         self.assertEqual(ladder.retry_once, (FIRST,))
 
+    def test_a_start_that_ended_in_a_consultation_request_is_not_silent(self):
+        ladder = reviewer_ladder(
+            a_pass(
+                a_build_pass(),
+                a_start(FIRST),
+                a_record("consultation-request", author=FIRST),
+                a_start(FIRST),
+                reviewers=(FIRST,),
+            )
+        )
+
+        self.assertEqual(ladder.retry_once, (FIRST,))
+
+    def test_a_verdict_from_before_a_new_start_does_not_stand_for_it(self):
+        ladder = reviewer_ladder(
+            a_pass(
+                a_build_pass(),
+                an_approval(FIRST),
+                a_start(FIRST),
+                a_record("consultation-request", author=FIRST),
+                reviewers=(FIRST,),
+            )
+        )
+
+        self.assertEqual(ladder.feedback, {})
+        self.assertEqual(ladder.retry_once, (FIRST,))
+
     def test_two_silent_starts_stall(self):
         ladder = reviewer_ladder(
             a_pass(a_build_pass(), a_start(FIRST), a_start(FIRST), reviewers=(FIRST,))
@@ -345,6 +372,15 @@ class ChurnedReviewers(unittest.TestCase):
     def test_dissents_short_of_the_churn_count_do_not_churn(self):
         review = a_pass(
             a_build_pass(), *(a_dissent(FIRST) for _ in range(DISSENTS_TO_CHURN - 1))
+        )
+
+        self.assertEqual(churned_reviewers(review), [])
+
+    def test_an_approval_after_the_churn_ends_it(self):
+        review = a_pass(
+            a_build_pass(),
+            *(a_dissent(FIRST) for _ in range(DISSENTS_TO_CHURN)),
+            an_approval(FIRST),
         )
 
         self.assertEqual(churned_reviewers(review), [])

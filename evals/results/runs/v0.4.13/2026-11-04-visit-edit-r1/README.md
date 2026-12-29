@@ -176,7 +176,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 3 build-passes · grade **SCRUTINIZE**
+2 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -199,9 +200,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Rewrite as: "Rows marked *(derived, unconfirmed)* are derived from code and have not been put to a human — they are listed because the contradiction is demonstrable in the source, not because intent was established."
   - ▹ rec: docs/ubiquitous-language.md defines Visit but not the correction of one; the PRD uses 'correction' as a noun for the new capability. Consider one line under Visit if the term is to be canonical. Not verified whether the doctor requires it; the ordinary-English reading is acceptable to ship.
 - ✎ **review test** · **changes_requested** · (2 findings) · ***◷ 36s***
-  - [autofix] Pet.getVisit holds its own decision path (`!visit.isNew() && Objects.equals(visit.getId(), id)`: a not-yet-saved visit is never matched, an absent id returns null). docs/system-design.md row 90 assigns Pet the role 'resolves one of its persisted visits by identifier', so the rule sits below the controller boundary, yet it is exercised only through the @WebMvcTest in VisitControllerTests (ls of the owner test dir shows no PetTests; `grep getVisit src/test` found no unit caller). Dropping the `!visit.isNew()` guard fails no test, because every controller case uses a persisted id. Per the pyramid this belongs in a plain unit test at the Pet seam.
+  - [autofix] `Pet.java:86 getVisit(Integer) / src/te` Pet.getVisit holds its own decision path (`!visit.isNew() && Objects.equals(visit.getId(), id)`: a not-yet-saved visit is never matched, an absent id returns null). docs/system-design.md row 90 assigns Pet the role 'resolves one of its persisted visits by identifier', so the rule sits below the controller boundary, yet it is exercised only through the @WebMvcTest in VisitControllerTests (ls of the owner test dir shows no PetTests; `grep getVisit src/test` found no unit caller). Dropping the `!visit.isNew()` guard fails no test, because every controller case uses a persisted id. Per the pyramid this belongs in a plain unit test at the Pet seam.
     - fix: Add a PetTests unit test (no framework) named in the the{Subject}Should{Outcome} school: the pet should return the persisted visit with the given id, return null for an unknown id, and never match a visit that has no id. The controller tests keep one representative path.
-  - [autofix] `VisitControllerTests.java:121-140` The allow-list `setAllowedFields("date", "description")` is the design's mass-assignment guard for the persisted Visit (the design-block names it as the security-principles mass-assignment mitigation). No test posts an extra field. Deleting the @InitBinder("visit") method leaves all 7 new tests green (the correction test sends only date and description), though it would let a request overwrite the persisted visit's other bound fields. A plausible change would break this guard and no test would notice.
+  - [autofix] `VisitController.java:64 initVisitBinde` The allow-list `setAllowedFields("date", "description")` is the design's mass-assignment guard for the persisted Visit (the design-block names it as the security-principles mass-assignment mitigation). No test posts an extra field. Deleting the @InitBinder("visit") method leaves all 7 new tests green (the correction test sends only date and description), though it would let a request overwrite the persisted visit's other bound fields. A plausible change would break this guard and no test would notice.
     - fix: Add one test: a correction POST that also carries a disallowed field (e.g. a pet or id parameter named by role) leaves that field on bookedVisit unchanged while date and description update.
   - ▹ rec: The correction success test does not assert the flash `message` ('visitCorrected' key resolved through MessageSource with the request Locale); a change that dropped the confirmation would pass. Optional: add flash().attribute assertion.
 - ✔ **review security** · **approved** · ***◷ 1m***

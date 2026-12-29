@@ -197,7 +197,8 @@ index dd379a5..1fb0407 100644
 
 ### REQ-BUG-001
 
-3 review rounds · 3 build-passes · grade **SKIM**
+3 review rounds · 3 build-passes · grade **SKIM**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |

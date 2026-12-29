@@ -1,13 +1,13 @@
 # Go Reference Implementation
 
-Agentic coding patterns applied to Go. 11 specialist agents, 26 skills (24 shared across stacks, two for the GoLand oracle), and a Makefile-based toolchain, configured for Claude Code, GitHub Copilot CLI, OpenCode, and Mistral Vibe. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery; one slice has run end to end on Vibe.
+Agentic coding patterns applied to Go. 11 specialist agents, 26 skills (24 shared across stacks, two for the GoLand oracle), and a Makefile-based toolchain, configured for Claude Code, Codex CLI, GitHub Copilot CLI, Mistral Vibe, and OpenCode. The Mistral Vibe target is built from Vibe's source and documentation and passes the battery; one slice has run end to end on Vibe.
 
 ## Build and Test
 
 ```bash
 make test        # Run all tests
 make lint        # Run golangci-lint
-make ci          # Full pipeline: tidy, fmt, vet, lint, test, build
+make ci          # Full pipeline: tidy-check, fmt-check, vet, lint, deps-check, test, build
 ```
 
 ## Toolchain
@@ -28,6 +28,7 @@ claude          # Claude Code
 copilot         # Copilot CLI
 opencode        # OpenCode
 vibe            # Mistral Vibe; trust the folder on first start
+codex           # Codex CLI
 ```
 
 Start a feature: *"Add a health check HTTP endpoint."* The pipeline coordinator reads `.scratch/` state and routes to the correct specialist.
@@ -72,7 +73,7 @@ This implementation doubles as a project template. Materializing runs from the m
 
 ```
 .
-├── AGENTS.md                       # Project rules (all four tools read this)
+├── AGENTS.md                       # Project rules (all five tools read this)
 ├── Makefile                        # Build, test, lint, ci targets
 ├── main.go                         # Entry point
 ├── internal/                       # Application packages
@@ -86,6 +87,7 @@ This implementation doubles as a project template. Materializing runs from the m
 ├── .github/agents/                 # 11 Copilot agents
 ├── .opencode/agents/               # 11 OpenCode agents
 ├── .vibe/                          # 11 Mistral Vibe agents, and the project config
+├── .codex/                         # 11 Codex CLI agents, hooks, and the project config
 ├── docs/                           # Project-owned briefs: PRD, system design, ADRs, vocabulary, testing + architecture principles
 ├── deploy/                         # Dockerfile
 └── .scratch/                       # Agent workspace (git-ignored)

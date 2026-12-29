@@ -160,7 +160,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -170,15 +171,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 11m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 22s***
   - ▹ rec: templates/pets/createOrUpdateVisitForm.html still labels the submit button with #{addVisit} ('Add Visit') on the correction form; a correction-specific label would read truer, but no acceptance bullet names the label.
   - ▹ rec: initVisitBinder is bound to the 'visit' attribute for both booking and correction, so booking now also admits only date and description; this is a tightening and matches the Known Defects entry, but it is a behavior change on the booking path the PRD bullets for REQ-VIS-003 do not name.
@@ -191,16 +188,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `VisitControllerTests.java:theVisitCorr` The controller case for a nonexistent visit and theVisitCorrectionShouldRefuseAVisitBelongingToAnotherPet go through the same decision path: pet.getVisit(visitId) returns empty, so the controller throws IllegalArgumentException. A second test through the same equivalence class is a finding. PetTests.thePetShouldResolveNoVisitForAnIdentityItDoesNotHold already proves the lookup returns empty at the seam that owns it. The controller refusal is proven once by the another-pet test. The foreign-pet case (OTHER_PET_ID) is a different path (owner.getPet is null) and stays.
     - fix: Drop theVisitCorrectionShouldRefuseAVisitThatDoesNotExist and its NONEXISTENT_VISIT_ID constant. Keep the PetTests empty-lookup test as edge case 4's proof, together with the controller refusal test, and update the build-pass trace for edge case 4 to name those tests.
 - ✔ **review security** · **approved** · ***◷ 41s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (2 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 16s***
   - ▹ rec: VisitController.loadPetWithVisit now also returns an existing visit for a correction, so its name and the 'attachNewVisit' branch read slightly apart; a rename is optional and outside the bar.
   - ▹ rec: The Javadoc on loadPetWithVisit (VisitController.java:64-66, 'Called before each and every @RequestMapping annotated method. Loads fresh data on') is flagged by conventions-map; it explains why (no session scope) and stays.
 - ✔ **review test** · **approved** · ***◷ 18s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add visit correction for booked visits
   - blast_radius — **skim** — Two production files in one package (Pet gains a lookup, VisitController gains a GET and POST correction route), plus doc edits that narrow NG-5 under a new ADR; the new route is an unauthenticated write on the existing owner/pet path, matching the baseline every route already has.
   - semantic_surprise — **scrutinize** — The new @InitBinder("visit") allow-list of date and description applies to booking as well as correction, so the existing booking POST quietly changes how it binds; it is a tightening and nothing in the booking form binds other visit fields, but no bullet names it and no test pins it. The shared loadPetWithVisit now returns either a new attached visit or an existing one depending on an optional path variable; the branching reads correctly.
@@ -208,7 +202,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved, but with recommendations: code-quality's round 1 flagged the booking binder change as behavior outside the bullets and the 'Add Visit' button label on the correction form, and doc-reviewer did not verify whether the new Scale and Load section is owed. The test-reviewer stated booking was untouched apart from the date-check extraction, which the diff contradicts because of the binder change.
   - scope_deviation — **scrutinize** — The NG-5 narrowing is backed by a quoted owner decision and its own ADR, with zero design revisions, retries or consultations. Two things go beyond the bullets with no consultation behind them: the booking route's binding changed, and system-design.md gains a derived, unconfirmed Known Defect row (booking binds request fields onto the owner) and a new Scale and Load section.
   - why — The correction is narrow and well tested. The one thing to read is VisitController's new @InitBinder("visit"): it also restricts binding on the booking route. That behavior is outside the slice, has no test, and one reviewer's approval missed it. Also confirm the new Known Defect row and the NG-5 narrowing read as the owner intended.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

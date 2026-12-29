@@ -154,7 +154,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-SPECIALTYDIRECTORY-001 — Staff can see which veterinarians hold each specialty
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -178,7 +179,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Resource-consumption note, not a finding: /specialties.html reads every specialty (uncached) and every veterinarian per request and does an O(V x S) in-memory grouping, with no paging by requirement. Neither table is attacker-writable through this application and both are admin-scale, so the reachable harm is negligible; the uncached specialty read is a recorded design decision in docs/system-design.md. Worth revisiting only if the directory ever grows beyond clinic scale.
   - ▹ rec: In SpecialtyHolders.groupBySpecialtyId, a Specialty with a null id would become a HashMap null key and could group unrelated transient rows together. Unreachable in production (every persisted specialty has an id) and so not a security finding, but an explicit skip or requireNonNull on the identifier would make the invariant local rather than assumed.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 1m***
-  - **[blocked]** `system-design.md:82` The noun "holder" (a veterinarian holding a specialty) is introduced as domain vocabulary in both docs/prd.md ("each holder is listed under it", "marked as holderless") and docs/system-design.md ("each holder's last name") but has no entry in docs/ubiquitous-language.md. The existing Veterinarian entry only records the verb relationship ("A Veterinarian holds zero or more Specialties"); it does not establish "holder" as a noun. Per document-writing's Cross-Document Coherence checklist, a domain term used in prd.md or system-design.md must be defined in ubiquitous-language.md in the same change. This is a coherence finding on design-doc/PRD paths, so it is never autofix-eligible per review-checks.md § Autofix on Design-Doc Paths / § Autofix on the PRD Path — it routes to product-requirements-expert, owner of ubiquitous-language.md term resolution, to either add a "Holder" entry or reword both docs to the already-established "veterinarians who hold it" phrasing.
+  - **[blocked]** `prd.md:141,200 and docs/system-design.` The noun "holder" (a veterinarian holding a specialty) is introduced as domain vocabulary in both docs/prd.md ("each holder is listed under it", "marked as holderless") and docs/system-design.md ("each holder's last name") but has no entry in docs/ubiquitous-language.md. The existing Veterinarian entry only records the verb relationship ("A Veterinarian holds zero or more Specialties"); it does not establish "holder" as a noun. Per document-writing's Cross-Document Coherence checklist, a domain term used in prd.md or system-design.md must be defined in ubiquitous-language.md in the same change. This is a coherence finding on design-doc/PRD paths, so it is never autofix-eligible per review-checks.md § Autofix on Design-Doc Paths / § Autofix on the PRD Path — it routes to product-requirements-expert, owner of ubiquitous-language.md term resolution, to either add a "Holder" entry or reword both docs to the already-established "veterinarians who hold it" phrasing.
 - ↻ **implement** (implementer) ← test · (1 finding)
 - ↻ **fix prd-expert** ← doc · (1 finding)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 21s***

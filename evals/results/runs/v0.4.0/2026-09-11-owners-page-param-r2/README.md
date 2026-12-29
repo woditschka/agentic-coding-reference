@@ -436,7 +436,8 @@ index dd379a5..a776da6 100644
 
 ### REQ-OWN-005 — Owner list answers a page below 1 with the first page
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

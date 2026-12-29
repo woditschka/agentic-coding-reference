@@ -143,7 +143,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**
+2 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -160,7 +161,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▲ **build ✓ clean** · build · test · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
 - ✖ **review security** · **blocked** · (1 finding) · ***◷ 58s***
-  - [truncation] `specialtyList.html, build dependencies` Reviewer reached its planned checkpoint (first half of the security checklist: threat-model walk over input handling, output escaping, request binding, path/resource resolution, deserialization, resource bounds) with the second half not yet reviewed: supply-chain verification (./gradlew dependencies; dependencyCheckAnalyze if configured), hardcoded-secret sweep of the diff, logging safety, pattern consistency against neighbouring vet templates, and the Java-specific concurrency/error-handling/type-safety checks. Findings above cover the first half only; no defect was found in it.
+  - [truncation] `, src/main/resources/templates/vets/sp` Reviewer reached its planned checkpoint (first half of the security checklist: threat-model walk over input handling, output escaping, request binding, path/resource resolution, deserialization, resource bounds) with the second half not yet reviewed: supply-chain verification (./gradlew dependencies; dependencyCheckAnalyze if configured), hardcoded-secret sweep of the diff, logging safety, pattern consistency against neighbouring vet templates, and the Java-specific concurrency/error-handling/type-safety checks. Findings above cover the first half only; no defect was found in it.
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 1m***
   - [autofix] `system-design.md:105` The `SpecialtyDirectory` contract row packs two unrelated facts into one ambiguous clause: "Specialties sort by name and holders by last name then first name, with identity matching holders and breaking ties." The trailing clause reads as if identity-matching and tie-breaking are the same mechanism, but they are two separate facts (holders are matched to a specialty by id in `SpecialtyDirectory.holds`; the specialty sort breaks name ties by id in `SPECIALTY_ORDER`). As written the sentence is ambiguous to a reader who has not read the source.

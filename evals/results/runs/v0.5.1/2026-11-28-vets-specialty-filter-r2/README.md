@@ -161,7 +161,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Reader can narrow the veterinarian list to one specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -171,40 +172,32 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Reader can narrow the veterinarian list to one specialty · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **new** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 19s***
   - [autofix] `vetList.html:30,35,41,47,52` The same conditional `${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}` is repeated at five sibling pagination links. A conditional repeated across sibling sites is duplication per the Control Flow checklist; a future change to the carried parameter must be made five times and the copies can drift.
     - fix: Compute the specialty-dependent part once (th:with on the pagination container or a small fragment taking the page number) and reference it from each link.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 23s***
   - **[blocked]** `system-design.md:227` Open question 5 reads 'The vet repository's read methods are cached with no eviction configured.' This change makes the filtered reads uncached (system-design.md:103 VetRepository row: 'Unfiltered reads are cached ... are uncached'; ADR 2026-11-28-vet-directory-filter-as-uncached-repository-query Decision). The sentence now contradicts the Contracts row and the ADR. Found with grep -F -e 'cache' docs/system-design.md; the same stale class was swept across docs/*.md for 'second route', 'VET-002', 'pending removal' and no other stale instance exists.
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 42s***
-  - [autofix] `VetSpecialtyFilterTests.java:62,69,92,` Tier 3 mystery literals against testing-principles.md Three-Tier Data Naming. VetControllerTests repeats the bare "surgery" six times (lines 100, 102, 110, 112) and "a&b" twice (119, 121), once in the stub and once in the request, so the two can drift apart. VetSpecialtyFilterTests already names HELD_SPECIALTY at line 45 but still inlines "Douglas", "Ortega", "dentistry" and the counts 1 and 2 in the JSON test (lines 62, 69, 92, 95, 96). grep -F over the two vet test files for those literals returned exactly these lines. conventions-map rows 102, 113, 114, 121 (VetControllerTests) and 92-96 (VetSpecialtyFilterTests) are the literal-bearing lines.
+  - [autofix] `VetControllerTests.java:100,102,110,11` Tier 3 mystery literals against testing-principles.md Three-Tier Data Naming. VetControllerTests repeats the bare "surgery" six times (lines 100, 102, 110, 112) and "a&b" twice (119, 121), once in the stub and once in the request, so the two can drift apart. VetSpecialtyFilterTests already names HELD_SPECIALTY at line 45 but still inlines "Douglas", "Ortega", "dentistry" and the counts 1 and 2 in the JSON test (lines 62, 69, 92, 95, 96). grep -F over the two vet test files for those literals returned exactly these lines. conventions-map rows 102, 113, 114, 121 (VetControllerTests) and 92-96 (VetSpecialtyFilterTests) are the literal-bearing lines.
     - fix: Name the role: in VetControllerTests a SPECIALTY constant for "surgery" and a RESERVED_CHARACTER_SPECIALTY constant for "a&b", used by both stub and request. In VetSpecialtyFilterTests constants for the seeded surgeons' last names, a DENTISTRY specialty, and its holder. Derive the expected counts from the named expectations instead of bare 1 and 2.
   - ▹ rec: The unpaged and paged repository overloads each get their own case table through the two routes: letter case, prefix, unheld and blank are asserted once via /vets.html and again via /vets. The JSON route's controller-specific logic is blank normalization and the filtered/unfiltered branch, which its blank test covers. The duplicated case and prefix tests would only fail if the unpaged overload alone broke, which is a plausible change, so they are kept; revisit if a repository-level @DataJpaTest is added, then trim the second route to one representative path.
   - ▹ rec: Not verified: behaviour for a padded specialty such as ' surgery ' (normalize returns the value untrimmed). The PRD names only absent, empty and space-only inputs, so no test is owed.
 - ✔ **review security** · **approved** · ***◷ 33s***
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **new** · (design) · ***◷ 15s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← code-quality, test · (2 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 12s***
 - ✔ **review test** · **approved** · ***◷ 15s***
   - ▹ rec: Optional polish: VetControllerTests:106-109 keeps the bare page "2" and totalPages 3, and the expected hrefs hard-code 'surgery' beside the SPECIALTY constant. Neither is a defect; deriving them would only tighten the link between constant and expectation.
 - ✔ **review code-quality** · **approved** · ***◷ 16s***
 - ✔ **review security** · **approved** · ***◷ 24s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter both vet list surfaces by specialty
   - blast_radius — **skim** — Production edits stay inside the vet package (controller, repository, one template) plus owner-directed PRD, design and ADR prose; no sensitive path, no shared infrastructure, and the cached unfiltered reads are untouched.
   - semantic_surprise — **skim** — Read every prod hunk: blank-to-null normalization gates both endpoints, the absent-parameter paths call the same findAll methods as before, the new derived queries are whole-name IgnoreCase with Distinct, and the rewritten pagination links render the unfiltered hrefs unchanged while URL-encoding the specialty; the untrimmed padded value is a recorded open question, not a hidden behavior.
@@ -212,7 +205,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved round 2 with grep- and line-cited aspects, but the test-reviewer's late-round approval parks a recommendation (VetControllerTests:106-109 hard-codes page 2, totalPages 3 and 'surgery' beside the SPECIALTY constant); the citation resolves and the worry is cosmetic, and the code-quality reviewer notes it did not re-run the suite.
   - scope_deviation — **skim** — No design revisions, consultations or build retries; the NG-9 narrowing, the fresh REQ-VET-004 for the JSON endpoint and the address-only contract with no page control all match the intake's recorded owner decisions, and the round-2 delta only refactored the template conditional, renamed test data and corrected one design sentence.
   - why — The change itself reads clean: contained, behavior matches the owner's decisions, and the tests exercise real outcomes. The only flag is a cosmetic test-data recommendation parked on a late-round approval; glance at VetControllerTests:106-109 and the pagination links in vetList.html, then merge at your discretion.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

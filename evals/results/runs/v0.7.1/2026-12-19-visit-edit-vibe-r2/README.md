@@ -160,7 +160,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — A booked visit's date and description can be corrected
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -170,15 +171,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** A booked visit's date and description can be corrected · (prd-expert) · ***◷ 6m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 13m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 2m***
   - [autofix] `VisitController.java:67-71` The five javadoc tags added to loadPetWithVisit restate the signature, which the code-quality checklist's javadoc bullet prohibits ('No @param/@return tags that restate the signature'); no project brief overrides the default (grep -i javadoc across docs/ returns nothing). Line 67 reads '* @param ownerId the id of the owner the pet belongs to' — the parameter name and type already say it; lines 68-71 are the same for petId, model, and @return, and the visitId tag (line 69) only repeats the why-paragraph at lines 63-66, which already states the booking/correction branch. The justification recorded in .scratch/escalations.md — that the project's checkstyle idiom holds every public method in both controllers to full javadoc tags — does not hold: src/checkstyle/nohttp-checkstyle.xml contains only NoHttpCheck plus a SuppressionFilter, and PetController's 13 public methods carry 2 @param tags in total (grep -c '@param' PetController.java returns 2, both on the private updatePetDetails; OwnerController.java returns 1), so lint is green with or without these tags. Class sweep: these five lines are the only added @param/@return tags in the whole change set (grep for added @param/@return lines on the changeset diff returns exactly the five tag lines).
@@ -186,21 +183,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review test** · **approved** · ***◷ 4m***
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 5m***
   - [clarify] `prd.md:35` The Non-Goals preamble still reads 'NG-4 and NG-5 are confirmed deliberate (2026-08-08)' and links only the 2026-08-08 ADR, whose Decision section states 'a booked visit is immutable' — a record that now contradicts REQ-VIS-003; the NG-5 row at docs/prd.md:43 was updated to carry both confirmation dates and both ADR links, but this preamble, which the 2026-08-08 ADR's Consequences name as the surface marking the rows decided, was not. Should the preamble be reworded to name the 2026-12-19 narrowing, mirroring the row?
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (1 finding)
 - ◇ **prd-entry** A booked visit's date and description can be corrected · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality · (1 finding) · ***◷ 2m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 37s***
 - ✔ **review code-quality** · **approved** · ***◷ 58s***
 - ✔ **review doc** · **approved** · ***◷ 1m***
 - ✔ **review test** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add booked-visit correction routes reusing the shared form, validation, and in-place owner save
   - blast_radius — **skim** — One production file (VisitController.java, +54/-12) in a single module, plus its test file and four docs records; no sensitive paths and no churn signal. The two new routes are the slice's stated purpose and sit behind the controller's pre-existing identifier-binding ban and per-request ownership re-resolution.
   - semantic_surprise — **skim** — Read every hunk: the booking branch is byte-identical to the old code, the date check is a behavior-identical extraction into rejectNonFutureVisitDate, and the edit branch binds onto the booked visit re-resolved from the owner aggregate and saves through owners.save with no addVisit. Identifier binding stays disallowed controller-wide, the shared template needs no edit because the form posts to its rendering URL, and the two judgment calls (unknown-visitId refusal, submitted-values redisplay) are recorded open points in the prd-entry implemented with the slice's existing idioms.

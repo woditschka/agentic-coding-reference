@@ -219,22 +219,17 @@ index cc34bb8..51796cb 100644
 | **doc** | **✔** (1) |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner list treats a page number below one as the first page · (prd-expert) · ***◷ 47s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 42s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 8s***
 - ✔ **review doc** · **approved** · (1 finding) · ***◷ 12s***
   - [clarify] `system-design.md:93` The OwnerRepository Contracts row gained REQ-OWN-005, but the diff does not touch OwnerRepository.java. The clamp to page one sits in OwnerController.processFindForm and the repository only receives a Pageable. The slice touched only the OwnerController row, so row fidelity may call for dropping REQ-OWN-005 from the repository row. If the design expert reads paging support as serving the requirement, the row can stay.
 - ✔ **review test** · **approved** · ***◷ 25s***
   - ▹ rec: Optional, not a defect: the stub accepts any Pageable, so the test asserts the page through the currentPage model attribute rather than the requested page index. This is adequate because an unclamped page throws before the stub is reached.
 - ✔ **review security** · **approved** · ***◷ 23s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · clamp owner-list page below one to the first page
   - blast_radius — **skim** — One production line added in OwnerController.processFindForm, one parameterized MockMvc test, and requirement-tag edits in two doc rows; a single module with no sensitive paths, and VetController is untouched.
   - semantic_surprise — **skim** — Read at OwnerController.java:95-137. Math.max(requestedPage, 1) clamps in the right direction at the right boundary. The bound name stays page through an explicit @RequestParam name, so binding does not change. The clamped local feeds every later use: the paging request at line 108, the empty and single-match branches, and currentPage at line 122. Pages of one and above behave exactly as before.
@@ -242,7 +237,7 @@ index cc34bb8..51796cb 100644
   - reviewer_hedging — **scrutinize** — All four dispatched reviewers approved. The doc-reviewer's approval still carries an unresolved clarify finding aimed at system-design-expert: the OwnerRepository row at docs/system-design.md:93 gained REQ-OWN-005 although OwnerRepository.java is unchanged, and no consultation answered it. The other notes are minor. The code-quality reviewer could not run the format check, but the build-pass gate ran it. The test-reviewer's optional recommendation says the test is adequate. Cited lines OwnerController.java:61, :97, :136 and architecture-principles.md:85 resolve.
   - scope_deviation — **skim** — The diff matches the prd-entry and the design-block exactly: one clamp, one declared test, and PRD narrative, bullet and edge case 4. Recorded non-goals are honoured (high pages, non-numeric pages, page size, vet paging), with no design revisions, consultations or build retries.
   - why — The code is a correct, well-tested one-line clamp, and a glance confirms it. The only flag is documentation: an unresolved doc-reviewer clarify asks whether REQ-OWN-005 belongs on the unchanged OwnerRepository Contracts row. Before merging, decide whether to keep or drop that tag at docs/system-design.md:93.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

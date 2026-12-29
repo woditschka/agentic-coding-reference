@@ -160,7 +160,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · **1 build-failure** · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · **1 build-failure** · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -182,7 +183,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Extract a private helper, e.g. `private void rejectPastDate(Visit visit, BindingResult result)`, and call it from both processing methods.
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 2m***
-  - [autofix] `Pet.java:91` testing-principles.md § Test Pyramid: 'A slice that lifts a rule into a unit exercisable without framework context adds a unit test.' This slice lifted the non-future-date rule into Visit.isDatedAfter and added Pet.getVisit — both pure logic, no I/O, no Spring context needed. Neither has a direct unit test; both are exercised only indirectly by booting the full MockMvc web layer in VisitControllerTests (no PetTests.java or VisitTests.java exists in src/test/java/.../owner/). Line coverage is satisfied incidentally, but the pyramid ratio the brief targets (~80% unit, ~15% integration) moves the wrong direction: a new pure-logic rule added a web-layer test instead of retiring one.
+  - [autofix] `Visit.java:77 and src/main/java/org/sp` testing-principles.md § Test Pyramid: 'A slice that lifts a rule into a unit exercisable without framework context adds a unit test.' This slice lifted the non-future-date rule into Visit.isDatedAfter and added Pet.getVisit — both pure logic, no I/O, no Spring context needed. Neither has a direct unit test; both are exercised only indirectly by booting the full MockMvc web layer in VisitControllerTests (no PetTests.java or VisitTests.java exists in src/test/java/.../owner/). Line coverage is satisfied incidentally, but the pyramid ratio the brief targets (~80% unit, ~15% integration) moves the wrong direction: a new pure-logic rule added a web-layer test instead of retiring one.
     - fix: Add a small VisitTests.java covering isDatedAfter (date after reference -> true; date equal to reference -> false; date before reference -> false) and extend/add a PetTests.java covering getVisit (existing visit id -> returns it; unknown id -> null; id belonging to a still-new/unsaved visit -> null per the isNew() guard). These are pure unit tests, no @WebMvcTest needed.
 - ✔ **review doc** · **approved** · ***◷ 2m***
 - ↻ **implement** (implementer) ← code-quality, test · (2 findings) · ***◷ 3m***

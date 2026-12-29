@@ -180,7 +180,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Correct a booked visit's date and description
 
-3 review rounds · 3 build-passes · grade **SKIM**
+3 review rounds · 3 build-passes · grade **SKIM**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |

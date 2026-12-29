@@ -163,7 +163,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Reader can filter the HTML veterinarian directory by specialty through the URL
 
-2 review rounds · 3 build-passes · **1 build-failure** · grade **SCRUTINIZE**
+2 review rounds · 3 build-passes · **1 build-failure** · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -194,7 +195,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Vendor proof not run here: build/test-results/test/TEST-org.springframework.samples.petclinic.PostgresIntegrationTests.xml shows skipped="3" (no Docker), so the PostgreSQL case-fold and %00 guard assertions and the MySQL space-padded assertion were not executed in this review. H2 cannot fail the NUL guard (it accepts the value), so the CI run on ubuntu-latest is the only evidence; name these skips in the build-pass notes as the design-block asks.
   - ▹ rec: PostgresIntegrationTests.theSpecialtyFilterShouldMatchIgnoringLetterCaseUnderEverySupportedDatabase also asserts the NUL request returns 200, a second behavior its name does not state. The test name is fixed by prd-entry line 10 and design-block line 12, so this is a spec-side naming nit, not a defect; if the NUL guard gains its own prd-entry name later, split it into its own test.
 - ✎ **review security** · **changes_requested** · (1 finding) · ***◷ 2m***
-  - [autofix] `2026-10-31-specialty-filter-as-uncache` Three new sentences state a security property the code does not have. system-design.md:134 reads 'so a request-derived value never keys it', system-design.md:199 reads 'a request-derived value never keys the `vets` cache', and the ADR line 25 reads 'No read keyed by a request-derived value is cached.' The `page` request parameter does key that cache: VetController.java:71 'Pageable pageable = PageRequest.of(page - 1, pageSize);' reaches VetRepository.java:57-58 '@Cacheable("vets")' / 'Page\<Vet> findAll(Pageable pageable)', and CacheConfiguration sets no size limit. Attacker path: any caller requesting /vets.html?page=N with distinct N adds one entry per value. That growth is pre-existing and this change does not widen it, so the behavior is not the finding. The defect is the threat model now recording that path as closed: a reader, or a later reviewer trusting the Threat Model row, will not look for it, and docs/security-principles.md § What this application is holds a change to not teaching a reader something false. The `specialty` claim itself holds.
+  - [autofix] `system-design.md:134, docs/system-desi` Three new sentences state a security property the code does not have. system-design.md:134 reads 'so a request-derived value never keys it', system-design.md:199 reads 'a request-derived value never keys the `vets` cache', and the ADR line 25 reads 'No read keyed by a request-derived value is cached.' The `page` request parameter does key that cache: VetController.java:71 'Pageable pageable = PageRequest.of(page - 1, pageSize);' reaches VetRepository.java:57-58 '@Cacheable("vets")' / 'Page\<Vet> findAll(Pageable pageable)', and CacheConfiguration sets no size limit. Attacker path: any caller requesting /vets.html?page=N with distinct N adds one entry per value. That growth is pre-existing and this change does not widen it, so the behavior is not the finding. The defect is the threat model now recording that path as closed: a reader, or a later reviewer trusting the Threat Model row, will not look for it, and docs/security-principles.md § What this application is holds a change to not teaching a reader something false. The `specialty` claim itself holds.
     - fix: Narrow all three sentences to the `specialty` value, e.g. system-design.md:134 'so the `specialty` value never keys it; the `page` value on the unfiltered read does', system-design.md:199 'so a `specialty` value never keys the `vets` cache', and ADR line 25 'No read keyed by the `specialty` value is cached.' Do not change code.
 - ↻ **implement** (implementer) ← code-quality, doc, security · (5 findings)
 - ↻ **fix design** ← code-quality, doc, security · (5 findings)
@@ -226,7 +227,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-004 — Reader can read the veterinarian list as JSON, whole or filtered by specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -247,7 +249,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review doc** · **approved** · ***◷ 37s***
   - ▹ rec: PRD edge case 5 (prd.md line 150) carries a vendor-specific known-defect note (a MySQL database set up with the project's own user script). The same fact is in the system-design.md Known Defects row. On a later pass, consider trimming the PRD sentence to a link, so the mechanism lives in one place.
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 49s***
-  - [autofix] `MySqlIntegrationTests.java:theSpecialt` Each vendor test is named for one behavior (letter-case matching) but also asserts a second, differently-kinded one: Postgres asserts a NUL value answers 200 (`nulResponse.getStatusCode()`), MySQL asserts a space-padded name matches nothing (`spacePaddedMatches ... isEmpty()`). When either extra assertion fails, the report says case folding broke, which is false. Two behaviors under one name violates the one-behavior-per-test and name-states-behavior rules.
+  - [autofix] `PostgresIntegrationTests.java:theSpeci` Each vendor test is named for one behavior (letter-case matching) but also asserts a second, differently-kinded one: Postgres asserts a NUL value answers 200 (`nulResponse.getStatusCode()`), MySQL asserts a space-padded name matches nothing (`spacePaddedMatches ... isEmpty()`). When either extra assertion fails, the report says case folding broke, which is false. Two behaviors under one name violates the one-behavior-per-test and name-states-behavior rules.
     - fix: Split each into its own named test (e.g. theSpecialtyFilterShouldCompareAPaddedNameAsGivenUnderMySql, theVetDirectoryShouldAnswerANulValueWithAnEmptyListUnderPostgres), each keeping a single Act and its assertion.
   - ▹ rec: VetDirectoryIntegrationTests.java lines 93, 113, 115, 137: HOLDERS_SPANNING_TWO_PAGES=6, HOLDERS_SPANNING_THREE_PAGES=11, LINKS_ON_A_MIDDLE_PAGE=6 and HOLDERS_BEYOND_ONE_PAGE=6 silently copy the controller's local `pageSize = 5`. If the page size changes, the paging tests fail or pass for the wrong reason. Not a merge defect now; consider deriving the counts from one named page-size constant.
   - ▹ rec: VetDirectoryIntegrationTests.java lines 198 and 326 run the same four-row unmatched table (prefix, padded, unknown, NUL) through both handlers, and the MySQL test repeats the padded row a third time. The match semantics live in the repository and are shared, so the brief's one-test-per-equivalence-class rule says the JSON surface needs only one representative unmatched row plus the NUL row, which is the guard the controller owns. Kept as a recommendation because the slice's Done-when bullets 4 and 5 name the JSON surface explicitly.

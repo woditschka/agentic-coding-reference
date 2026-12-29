@@ -131,7 +131,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can find veterinarians by specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -141,15 +142,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can find veterinarians by specialty · (prd-expert) · ***◷ 30s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 42s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · conventions-map · build · test · format · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 36s***
 - ✔ **review security** · **approved** · ***◷ 30s***
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 46s***
@@ -159,18 +156,14 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Compare holder names without regard to order, while keeping exact membership and cardinality for each specialty.
   - [autofix] `SpecialtyControllerTests.java:58` The page test checks specialty names anywhere in the response with assertThat(html).contains(seededSpecialties). Only radiology is required to be in a row at lines 61–64. A template that puts the other names outside directory rows could pass this test while breaking the directory's single-page listing. This is the only changed HTTP test that verifies directory rendering.
     - fix: Assert that the directory's row headings contain exactly the expected specialty names, independent of order. Keep the representative radiology holder assertion and verify the escaped specialty text in its row.
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **minor** · (design) · ***◷ 15s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 2m***
   - ▲ **build ✓ clean** · conventions-map · build · test · format · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 22s***
 - ✔ **review code-quality** · **approved** · ***◷ 46s***
 - ✔ **review test** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add a read-only specialty directory
   - blast_radius — **skim** — Production changes are confined to the vet package and one new template. Existing routes, navigation and database schema stay unchanged.
   - semantic_surprise — **skim** — Every stored specialty gets a row. Matching by ID preserves groups across cached name differences and leaves vets without specialties out.
@@ -178,7 +171,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers approved. The follow-up reviews verified the stronger assertions and the documented memory assumption, with no remaining findings.
   - scope_deviation — **skim** — The fix round changed only tests and design prose. The page remains URL-only, read-only and unpaginated.
   - why — A quick read of the grouping logic and template should suffice. The page reuses the existing vet roster and reads every specialty separately from that roster. The documented assumption is that the full directory fits in memory.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

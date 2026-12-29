@@ -272,20 +272,15 @@ index cc34bb8..60552d1 100644
 | **doc** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner search treats a page number below 1 as the first page · (prd-expert) · ***◷ 54s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 42s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 14s***
 - ✔ **review doc** · **approved** · ***◷ 12s***
 - ✔ **review test** · **approved** · ***◷ 18s***
 - ✔ **review security** · **approved** · ***◷ 17s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp owner-search page numbers below 1 to the first page
   - blast_radius — **skim** — One production file, one module, a three-line signature change plus a one-line clamp in OwnerController.processFindForm; the two doc edits only add the REQ-OWN-005 tag, and no sensitive path is touched.
   - semantic_surprise — **skim** — Read the full handler: Math.max(requestedPage, 1) runs once at entry and the normalized page feeds both PageRequest.of(page - 1, 5) and the currentPage model attribute, so pages 1 and above are unchanged and the bound parameter name stays page via @RequestParam(name = "page"); the single-match redirect and not-found paths are untouched.
@@ -293,7 +288,7 @@ index cc34bb8..60552d1 100644
   - reviewer_hedging — **skim** — Four clean approvals from the full roster with no findings or recommendations; the code-quality reviewer flagged its own catalog grep as unverified, but the Web controller row at docs/architecture-principles.md:86 explicitly classes parameter normalization as binding, as the design-block cited, and the security reviewer's OwnerController.java:134 points at the helper whose PageRequest call sits at line 136, which is imprecise rather than fabricated.
   - scope_deviation — **skim** — The diff stays on the owner search surface named in the intake and prd-entry with zero retries, consultations or design revisions; the matching VetController paging defect was deliberately left out and recorded as an open point, not touched.
   - why — A one-line lower-bound clamp at the owner search entry, applied once so the repository index and the shown current page agree, with tests whose page-keyed stubs would fail on a missing clamp. A glance confirms it. Note that the same page-0 failure likely remains in the vet directory, left as an open point for a later slice.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

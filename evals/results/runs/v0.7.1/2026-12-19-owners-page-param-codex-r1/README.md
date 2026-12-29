@@ -231,21 +231,15 @@ index cc34bb8..30c919e 100644
 | **doc** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner records · (prd-expert) · ***◷ 13s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 16s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 3m***
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 17s***
 - ✔ **review doc** · **approved** · ***◷ 13s***
 - ✔ **review test** · **approved** · ***◷ 24s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · Treat owner page numbers below 1 as page 1
   - blast_radius — **skim** — Only the owner listing controller changes at runtime.
   - semantic_surprise — **skim** — Applying the lower bound before subtracting one prevents integer overflow and preserves every positive page number.
@@ -253,7 +247,7 @@ index cc34bb8..30c919e 100644
   - reviewer_hedging — **skim** — All three reviewers approved without findings. The code and test reviews cite the controller and test conventions.
   - scope_deviation — **skim** — The controller, regression test and documentation all address the requested lower bound.
   - why — A quick read of OwnerController lines 97, 109 and 123 confirms that the query and the displayed page use the same normalized value. The regression test covers both the boundary and the overflow case.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -548,7 +548,8 @@ index b608caa..6db8126 100644
 
 ### REQ-VIS-003 — Correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -558,15 +559,11 @@ index b608caa..6db8126 100644
 | **doc** | ✎ (2) | ✎ (1) |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 53s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 12m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 2m***
   - ▹ rec: VisitController.java:68 ("Owner owner = optionalOwner.orElseThrow(...)") is the only line jacoco reports missed in the owner package — the pre-existing owner-not-found branch, untouched by this slice; per testing-principles' recorded-gap rule, the slice that next touches that branch should add a named test for it.
   - ▹ rec: Optional: a test posting a forged "id"/"*.id" on the edit POST would pin the @InitBinder disallow-fields guard (VisitController.java:44-47) against mass assignment swapping the corrected visit; pre-existing surface outside this slice's PRD edge cases, so not required by the bar.
@@ -585,15 +582,12 @@ index b608caa..6db8126 100644
     - fix: Append one row to the Index table after line 74: | 2026-12-16 | \[Cancelling a Booked Visit Stays Out of Scope; Correcting One Is In\](2026-12-16-non-goal-cancelling-a-booked-visit-stays-out-of-scope.md) | Accepted |
   - [autofix] `2026-12-16-non-goal-cancelling-a-booke` The References entry is a bare link with no em-dash description. Sweeping every References section under docs/adr/ shows all 10 other ADRs use the `link — description` form; this entry is the only one without it, violating the 'ADR References use em-dashes' structural check.
     - fix: Replace line 34 with: - \[ADR: Deleting Records and Amending Booked Visits Are Deliberately Out of Scope\](2026-08-08-non-goal-deletion-and-visit-amendment.md) — the NG-4/NG-5 decision this ADR narrows
-- • route-decision (route-engine)
 - ✚ **doc-autofix** `docs/adr/2026-12-16-non-goal-cancelling-a-booked-visit-stays-out-of-scope.md` · writing-standards · (root)
 - ↻ **fix design** ← doc · (2 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 37s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality, security · (3 findings) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 2m***
   - ▹ rec: processNewVisitForm and processUpdateVisitForm (VisitController.java:107-118, 130-142) are now identical apart from owner.addVisit(petId, visit); merging them onto one multi-URL @PostMapping would remove the duplication, but PetController keeps its create/edit POST pair separate, so this is consistency with the codebase, not a defect (carried from round 1).
   - ▹ rec: PetController's edit flow flashes an edit-specific message ("Pet details has been edited", PetController.java:177); a follow-up product request could name a correction-specific flash for the edit route — the current literal mirrors the booking flash per the recorded narrowest reading (design-block at .scratch/handoff.jsonl line 7).
@@ -605,9 +599,9 @@ index b608caa..6db8126 100644
   - [autofix] `2026-08-08-non-goal-deletion-and-visit` The Consequences bullet this slice added ends with "The NG-4 decision above is unchanged." — "above" is a relative reference, violating the structural check "No relative references ('above', 'below', 'previous')" (document-writing review-checks §1 Structural Checks). An agent landing on the Consequences section cannot resolve it structurally, and it breaks if the sections reorder. Class sweep: `grep -rnE '\b(above|below|previous)\b'` over the changed docs (docs/prd.md, docs/system-design.md, docs/ubiquitous-language.md, docs/adr/README.md, both changed ADR files) returns this line as the only instance inside the change set. Autofix-eligible per autofix-protocol § Autofix on Design-Doc Paths: structural category, literal one-sentence fix within the ≤5-line/≤200-char bound, touching no heading, anchor, REQ-ID, provenance mark, code fence, or link target (the ADR link on the same line stays byte-identical).
     - fix: The NG-4 decision stands unchanged.
   - ▹ rec: The same relative-reference pattern exists pre-change in docs/adr/2026-07-31-java-17-and-spring-boot.md:23 ("The decision text above is unchanged.") and docs/adr/2026-07-31-database-enforced-pet-name-uniqueness.md:21 ("described below") — outside this slice's change set and accepted in their own review rounds, so not raised here; a future ADR-hygiene pass may align them.
-- • route-decision (route-engine)
+- • route escalate `autofix-only-round` · (route-engine)
 - ✚ **doc-autofix** `docs/adr/2026-08-08-non-goal-deletion-and-visit-amendment.md` · structural · (root)
-- • route-decision (root)
+- • route dispatch `override` · (root)
 - ◆ **grade SKIM** · Add visit-correction edit routes (GET/POST /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit) that update the booked visit in place, plus the recorded NG-5-narrowing docs
   - blast_radius — **skim** — 8 files but a single module (src): the prod delta is confined to VisitController.java (+45/-9) with 143 added test lines in its one test class; the other 6 files are the doc surface the prd-entry and design-block themselves name (prd.md, system-design.md, ubiquitous-language.md, ADR README index, two ADRs); no sensitive paths, no cross-stack reach.
   - semantic_surprise — **skim** — Read every code hunk: the shared @ModelAttribute branches on the optional visitId and never calls addVisit on edit, so the correction updates in place (pinned by the containsExactly(bookedVisit) test that fails under the old always-addVisit branch); id/*.id stays disallowed so a posted id cannot swap the visit; a cross-pet visitId throws. The one behavior reaching past the edit route — the fix-round null-date guard now also rejects a blank date on POST /visits/new — is the security reviewer's blocked finding recorded at line 19 and in the fix-round design-block, with a new test on the create route; the correction flash still says 'Your visit has been booked' per the narrowest reading recorded in design-block line 7 (cosmetic, recommendation-only).
@@ -615,7 +609,7 @@ index b608caa..6db8126 100644
   - reviewer_hedging — **skim** — Round 2 closed with code-quality, test, and security all approved with empty findings; doc-reviewer's single autofix finding was root-applied verbatim (design-doc-autofix line 39, audit clean) and the escalate resolved by the route-override at line 40, so the roster is effectively unanimous. Late-round recommendations are recorded context, not hedges (standing jacoco missed-line gap, unconfigured OWASP scanner, binder allow-listing as hardening within the demonstration baseline). Spot-checked citations resolve: VisitController.java:145 guard, docs/adr/README.md:75 index row, docs/prd.md:103 req-vis-003 anchor.
   - scope_deviation — **skim** — design_revisions 0, consultations 0, build_retries 0; the diff stays on the triaged surface — two new routes in VisitController, their tests, and the doc records the slice's own entries name (REQ-VIS-003 PRD bullets, the NG-5-narrowing non-goal ADR plus index row, the system-design contracts row, the ubiquitous-language entry). The only out-of-slice behavior touch is the shared null-date guard on /visits/new, which is the recorded blocked security finding with a fix-round design-block and test, not unrecorded wander.
   - why — A small, contained, well-tested change: one controller plus its test class, real outcome-asserting tests, and unanimous round-2 approval after root applied the doc autofix verbatim. The only behavior reaching past the edit route is the reviewer-driven null-date guard shared with /visits/new, which is recorded and pinned by a test. A glance at the VisitController hunks confirms it.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

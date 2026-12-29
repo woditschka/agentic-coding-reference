@@ -272,21 +272,16 @@ index cc34bb8..065f0e6 100644
 | **doc** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner list treats a page number below 1 as the first page · (prd-expert) · ***◷ 30s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 41s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 3m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 7s***
 - ✔ **review doc** · **approved** · ***◷ 12s***
   - ▹ rec: The slice's prd-entry carries four acceptance criteria (search with a negative page, current-page marker, unchanged page 1 and above) while docs/prd.md carries one Done-when bullet for REQ-OWN-005. Consider adding the remaining behaviors at the next PRD edit; the current bullet is correct and not blocking.
 - ✔ **review test** · **approved** · ***◷ 17s***
 - ✔ **review security** · **approved** · ***◷ 18s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · clamp owner-list page number below 1 to the first page
   - blast_radius — **skim** — One production file in one module, a three-line change inside OwnerController.processFindForm, plus tests and two doc rows; no sensitive paths, and the endpoint, binding target and parameter type are unchanged.
   - semantic_surprise — **skim** — Read the hunk and the whole method: Math.max(requestedPage, 1) runs once at the top and that single value feeds both PageRequest.of(page - 1, 5) and the currentPage model attribute, so pages of 1 or more behave exactly as before and nothing downstream sees the raw value; the parameter rename keeps the explicit name "page", so binding is unchanged.
@@ -294,7 +289,7 @@ index cc34bb8..065f0e6 100644
   - reviewer_hedging — **scrutinize** — All four reviewers approved with no findings, but the security reviewer's line citations do not resolve: it cites OwnerController.java:98, :127 and :137 while the clamp, currentPage and PageRequest lines are 99, 129 and 138 (the quoted code is correct, and I confirmed the claims myself); the doc reviewer also leaves a recommendation that docs/prd.md carries one Done-when bullet for four acceptance criteria.
   - scope_deviation — **skim** — No retries, consultations or design revisions; the diff stays within the prd-entry file targets and the design-block primary paths, and VetController, which has the same defect, is left untouched as the recorded non-goal says.
   - why — The code change is small and correct on reading: one clamp feeds both the query and the page navigation, and the tests pin both. The flag is procedural: the security reviewer's line citations drift by one or two lines and the PRD lists fewer behaviors than the slice delivered. A short read is enough.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

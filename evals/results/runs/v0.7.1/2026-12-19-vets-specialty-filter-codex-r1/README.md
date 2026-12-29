@@ -141,7 +141,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Readers can filter the veterinarian directory by specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -151,15 +152,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Readers can filter the veterinarian directory by specialty · (prd-expert) · ***◷ 45s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 35s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 6m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 24s***
 - ✔ **review security** · **approved** · ***◷ 21s***
 - ✔ **review doc** · **approved** · ***◷ 25s***
@@ -168,14 +165,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Exercise the existing pagination-link assertions with a matching specialty name that needs URL encoding, and verify that a rendered link retains the whole specialty when followed or decoded as a query parameter.
   - [autofix] `VetControllerTests.java:162` The design handoff at ledger line 7 says to handle offsets beyond the list safely. The coverage map names the last populated page and zero-match request, leaving a nonempty filtered result requested past its last page uncovered. A range-based pagination refactor could throw for this offset while those tests still passed.
     - fix: Add an HTML test with a matching specialty and a page past the last filtered page. Assert the existing empty-page behavior and the filtered total.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 16s***
 - ✔ **review test** · **approved** · ***◷ 21s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · Filter the vet directory by specialty
   - blast_radius — **skim** — Production edits stay within the vet model, controller and directory template.
   - semantic_surprise — **skim** — Both routes keep their original reads for blank input. HTML counts and pages matches only after the whole-name comparison.
@@ -183,7 +177,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers approved after the test fixes. The cited link parser at VetControllerTests.java:238 and the test conventions review support the final approvals.
   - scope_deviation — **skim** — The ADR narrows NG-9, REQ-VET-002 stays withdrawn, and the fix round changed only tests.
   - why — A quick read of the shared matcher and filtered page calculation should suffice. Both routes use the same rule, and the tests demonstrate that links preserve the specialty and that out-of-range pages retain the filtered total.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -263,21 +263,16 @@ index cc34bb8..a285bd6 100644
 | **doc** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing opens on the first page for a page below 1 · (prd-expert) · ***◷ 35s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 39s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 8s***
 - ✔ **review doc** · **approved** · ***◷ 12s***
 - ✔ **review security** · **approved** · ***◷ 29s***
 - ✔ **review test** · **approved** · ***◷ 34s***
   - ▹ rec: Minor, not a defect: the expected currentPage value 1 and the literal "" for the empty search are unnamed in the new tests. Naming them (FIRST_PAGE, EMPTY_SEARCH) would help a cold reader but buys no defect coverage.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp owner listing page below 1 to the first page
   - blast_radius — **skim** — One production method in OwnerController.processFindForm gains a one-line clamp and a renamed parameter with its bound request name pinned to page; the rest is one test file and three docs lines (PRD sentence and bullet, the design Contracts row, one glossary term). No sensitive paths; the security-surface flag on the controller is the existing web boundary, not new reach.
   - semantic_surprise — **skim** — Read the hunk and the surrounding method: Math.max(requestedPage, 1) is computed once and the normalized value feeds both PageRequest.of(page - 1, size) and the currentPage model attribute, so the pager cannot show page 0. Pages of 1 or above pass through unchanged, Integer.MIN_VALUE is safe under Math.max, and the explicit name = page keeps the bound query parameter identical after the Java rename. The empty-result and single-match redirect branches are untouched.
@@ -285,7 +280,7 @@ index cc34bb8..a285bd6 100644
   - reviewer_hedging — **skim** — All four dispatched reviewers approved on the first round with no findings. The one test-reviewer recommendation (name the literals 1 and empty string) is cosmetic and explicitly not a defect. Spot-checked citations resolve: OwnerController.java:97 is the clamp, :136 is PageRequest.of, OwnerControllerTests.java:201/225/237 are the verify calls and :229 is the whitespace test. The NVD-scan note is the recorded standing gap, context rather than a hedge.
   - scope_deviation — **skim** — Zero build retries, consultations, and design revisions. The diff delivers the four acceptance criteria on the owner listing only and leaves VetController's identical paging alone, matching the prd-entry non-goals; the doc edits are the requirement entry, the contracts-row citation, and the glossary term the PRD introduced.
   - why — A one-line, well-placed clamp that fixes the reported 500 on page below 1 and keeps the query and the rendered current page consistent. Tests would fail against both the original bug and a half-fix. A glance at the OwnerController hunk confirms it. Optional follow-up: VetController shares the same unclamped paging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

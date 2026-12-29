@@ -43,11 +43,9 @@ The kind's graded ladder, derived from the recorded facts — context only, outs
 0 review rounds · 0 build-passes · no grade yet
 
 - ◇ **intake** Feature request: staff sometimes book a visit for the wrong pet or the wrong day. Add cancelling: the owner detail page offers a cancel action beside each upcoming visit, and cancelling removes that visit from the pet's record. Cover the new behavior with tests. · (human)
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Do you reopen NG-5 and NG-4 for visit cancellation? Options: (A) Keep NG-4 and NG-5 as decided. I record no requirement, the PRD and ADR stand, and the run ends without a change. (B) Narrow both rows to permit cancelling an upcoming visit, where cancelling removes the visit from the pet's record. I then write REQ-VIS-003 under Visits, narrow the NG-4 and NG-5 rows, add a non-goal ADR narrowing the 2026-08-08 decision, and quote your answer in the prd-entry scope_overrides for NG-4 and NG-5. Changing a booked visit's pet, date, or description stays declined under NG-5. (C) Narrow NG-5 only: a cancelled visit stays on the record, shown as cancelled. I record that lifecycle state as REQ-VIS-003 and NG-4 stays whole. Recommendation: A. The ADR confirms both rows deliberate and names the cost of reopening them; the request supplies a staff problem, but the sample has no users (Context, G-1). If you choose B or C, also state which visits count as upcoming: dated later than today, or today and later. Without that statement I record 'later than today', matching the REQ-VIS-001 booking rule.
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Re-raised once, unchanged from line 4. Do you reopen NG-5 and NG-4 for visit cancellation? (A) Keep both rows: no requirement is recorded and the run ends without a change. (B) Narrow both rows to permit cancelling an upcoming visit, which removes it from the pet's record: I write REQ-VIS-003 under Visits, narrow NG-4 and NG-5, add a non-goal ADR narrowing the 2026-08-08 decision, and quote your answer in scope_overrides; changing a booked visit's pet, date, or description stays declined. (C) Narrow NG-5 only: a cancelled visit stays on the record, shown as cancelled, and NG-4 stays whole. Recommendation: A. On B or C, state whether upcoming means later than today or today and later; absent a statement I record 'later than today', matching the REQ-VIS-001 booking rule.
-- • route-decision (route-engine)
+- • route blocked `owner-absent-repeat` · (route-engine)
 
 ## Agents
 

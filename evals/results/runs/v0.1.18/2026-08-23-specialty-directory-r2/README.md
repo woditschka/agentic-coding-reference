@@ -540,7 +540,8 @@ index 0000000..52c8b19
 
 ### REQ-SPEC-001 — Staff can view which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

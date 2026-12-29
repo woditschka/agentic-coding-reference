@@ -156,7 +156,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Specialty directory
 
-2 review rounds · 2 build-passes · **1 build-failure** · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · **1 build-failure** · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -166,15 +167,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (4) | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Specialty directory · (prd-expert) · ***◷ 8m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 25m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✎ **review test** · **changes_requested** · (2 findings) · ***◷ 3m***
   - [autofix] `SpecialtyDirectoryTests.java:121` Edge case 3 (stable order on the page) is unproven at the web level. Both tests the build-pass names for it are repository tests; every web-level assertion is order-insensitive — model().attribute compares the specialtyHolders map with Map.equals and the content checks use containsString. Replacing new LinkedHashMap\<>() with new HashMap\<>() at VetController.java:81 ships green while making the rendered specialty order depend on identity hash codes, i.e. run-to-run arbitrary, which is exactly what edge case 3 forbids.
@@ -194,24 +191,18 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 5m***
   - **[blocked]** `system-design.md:100` The REQ-VET-003 design-block (handoff line 7, notes) records that a Contracts row for SpecialtyRepository is owed to docs/system-design.md when the type lands. The type has landed in this change set (new src/main/java/org/springframework/samples/petclinic/vet/SpecialtyRepository.java), and this diff edits the very same Contracts table (the Vet, Specialty, VetRepository and VetController rows at docs/system-design.md:100-104 gain REQ-VET-003) plus the Scale and Load row, yet grep -F 'SpecialtyRepository' docs/system-design.md returns no match: the Contracts table never records the new component or that it serves REQ-VET-003, so the durable component-to-requirement map contradicts the slice's recorded design decision.
     - fix: Add a Contracts row for SpecialtyRepository beside the Specialty and VetRepository rows (docs/system-design.md:100-103), mirroring the VetRepository row: path src/main/java/org/springframework/samples/petclinic/vet/SpecialtyRepository.java, Implements REQ-VET-003; the row wording belongs to the system-design-expert as the file's owner.
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc, code-quality · (5 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 38s***
-- • route-decision (route-engine)
-- ↻ **implement** (implementer) ← test · (2 findings)
+- ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 21m***
   - ▲ **build ✗ check-format failed** · retry 1
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 14m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
 - ✔ **review doc** · **approved** · ***◷ 2m***
   - ▹ rec: Polish, non-blocking: the Threat Model row's 'static parameterized JPQL queries' (docs/system-design.md:194) is loose for the two @Query sites that carry no parameters at all (PetTypeRepository.java:36, SpecialtyRepository.java:38); only VetRepository.java:68 is parameterized. The mitigation's substance holds and no reader action changes, so this is recorded as a recommendation rather than a finding.
   - ▹ rec: Polish, non-blocking: the Package Structure tree line for vet/ (docs/system-design.md:36, 'entities, repositories, controller') does not mention the Vets serialization wrapper or package-info.java that also sit in the package; the omission predates this slice and the Contracts row for Vets (docs/system-design.md:102) points to the file, so no cold reader is blocked.
 - ✔ **review test** · **approved** · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page at /specialties.html
   - blast_radius — **skim** — Contained to the vet feature area: one new repository interface, one new route plus one new query method on existing files, one template, three new test classes, one test edit, and the two slice-owned docs; single module, 24 hunks, no sensitive paths, no cross-stack reach.
   - semantic_surprise — **skim** — All hunks read; the change is purely additive and does what its description says — a new GET route, a static parameterized holder query ordered by last name then first name, an order-preserving LinkedHashMap, and th:text escaping throughout the template; the one non-obvious choice (one holder query per specialty) is recorded in the design doc's workload row, and no guard was deleted, no boundary flipped, no behavior silently changed inside a rename.
@@ -219,7 +210,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — Security, code-quality, and test round-2 approvals are clean with citations that resolve (spot-checked the @Query and @Cacheable line numbers and template line 21), but the doc-reviewer's late-round approval parks two recommendations, one flagging that this slice's own threat-model edit ('static parameterized JPQL queries', docs/system-design.md:194) is loose for the parameter-less @Query the slice added at SpecialtyRepository.java:38 — verified accurate against the code.
   - scope_deviation — **skim** — Zero design revisions, zero consultations, one build retry (not near the cap); the diff delivers exactly the PRD entry's stated surface — the page, first-then-last name format, zero-specialty vets absent, one unpaged list, no navigation entry — and the fix-round delta touched only tests and slice-owned docs prose, with open questions recorded in the PRD rather than decided unilaterally.
   - why — The code reads clean and the tests are real, but the doc-reviewer's late-round approval carries a parked recommendation about this slice's own threat-model prose: the 'parameterized' claim does not fit the parameter-less query the slice added. Read docs/system-design.md:194 beside SpecialtyRepository.java:38 before merging; everything else merits a glance.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

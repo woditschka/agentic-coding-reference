@@ -156,7 +156,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VISITEDIT-001 — Staff can correct a booked visit's date and description
 
-1 review round · 3 build-passes · **1 build-failure** · no grade yet
+1 review round · 3 build-passes · **1 build-failure** · no grade yet  
+*ladder round 2 of 4*
 
 | reviewer | R1 |
 | --- | --- |

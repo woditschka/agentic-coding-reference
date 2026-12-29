@@ -161,7 +161,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Specialty filter on the veterinarian directory surfaces
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -171,16 +172,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (root)
-- • route-decision (route-engine)
+- • route dispatch `override` · (root)
 - ◇ **prd-entry** Specialty filter on the veterinarian directory surfaces · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 16m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 3m***
   - ▹ rec: Non-blocking: the new Javadoc's empty @param pageable / @throws DataAccessException tags (VetRepository.java:63-65 and :75-76) mirror the adjacent findAll(Pageable) Javadoc exactly (VetRepository.java:50-52); drop them in both new and existing blocks together whenever the file is next touched.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 4m***
@@ -198,12 +195,10 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Criterion 4 is proven on the HTML surface only by composition (pass-through at the web layer plus the case-insensitive repository query in theSpecialtyFilteredQueryShouldMatchTheWholeNameDisregardingLetterCase); an end-to-end test such as /vets.html?specialty=RADIOLOGY would make the case-insensitive match explicit on the page surface too.
 - ✔ **review security** · **approved** · ***◷ 11m***
   - ▹ rec: The pagination-link test theVetListPageShouldCarryTheSpecialtyParameterOnItsPaginationLinks (src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java) asserts only that a benign value ('radiology') is carried; no test pins that a hostile specialty value (spaces, '&', quotes) is URL-encoded in the href by Thymeleaf's @{...} parameter handling at src/main/resources/templates/vets/vetList.html:31,37,43,49,55 — one test would pin the XSS mitigation instead of assuming it from the framework.
-- • route-decision (route-engine)
 - ✚ **prd-autofix** `docs/prd.md` · structural · (root)
 - ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 10s***
   - ▹ rec: Non-blocking, carried from round 1 (line 18): the empty @param pageable / @throws DataAccessException Javadoc tags (VetRepository.java:63-65 and :75-76) still mirror the adjacent findAll(Pageable) block (VetRepository.java:50-52); the fix round did not touch this file, so the drop-them-together note stands for whenever it is next edited.
 - ✔ **review doc** · **approved** · ***◷ 2m***
@@ -214,11 +209,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review security** · **approved** · ***◷ 4m***
   - ▹ rec: Carried from round 1 (line 21): no test pins that a hostile specialty value (spaces, '&', quotes) is URL-encoded in the pagination hrefs by Thymeleaf's @{/vets.html(...)} parameter handling at src/main/resources/templates/vets/vetList.html:31,37,43,49,55 — one MockMvc test asserting the rendered href encodes it would pin the XSS mitigation instead of assuming it from the framework.
   - ▹ rec: Pattern-consistency sweep note (severity low, no new reach): the 'vets' cache is created unbounded (src/main/java/org/springframework/samples/petclinic/system/CacheConfiguration.java:44-46 sets only setStatisticsEnabled(true)) and is keyed by request input — pre-existing via @Cacheable findAll(Pageable) with ?page=N on /vets.html, extended by this slice to the raw specialty string as a cache key (VetRepository.java:68-69 and :79-80). The new key adds no harm class beyond the page-keyed reach already present on the same cache since the baseline, and docs/system-design.md § Open Questions from the Survey item 5 already records the no-eviction gap; bounding the cache belongs to the cache's owner, not to this slice's routes.
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 4m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 2m***
   - ▹ rec: Carried from round 2 (line 32, originally round 1 line 18): the two Javadoc blocks added for the new repository methods (VetRepository.java:58-66 and :71-77 — the two comment rows `python3 scripts/agent-team/grading.py conventions-map` lists) repeat the empty `@param pageable` (line 63), bare `@return` (line 64) and empty `@throws DataAccessException` (line 65) tags of the adjacent findAll(Pageable) block (VetRepository.java:50-52). Consistent with the neighboring block, so non-blocking polish: drop them together whenever the file is next edited.
 - ✔ **review doc** · **approved** · ***◷ 16s***
@@ -227,7 +220,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Carried from round 2 (line 35): the 'vets' cache is created unbounded (src/main/java/org/springframework/samples/petclinic/system/CacheConfiguration.java:50-52 sets only setStatisticsEnabled(true)) and this slice keys it by the raw request-derived specialty string (VetRepository.java:68-69 and :79-80) in addition to the pre-existing page-keyed reach on the same cache; the new key adds no harm class beyond the baseline, and docs/system-design.md:225 (Open Questions item 5) already records the no-eviction gap — bounding the cache belongs to the cache's owner, not to this slice's routes.
 - ✔ **review test** · **approved** · ***◷ 3m***
   - ▹ rec: Criterion 4 on the HTML surface is proven by composition (parameter pass-through at the web layer plus the case-insensitive repository query in theSpecialtyFilteredQueryShouldMatchTheWholeNameDisregardingLetterCase); an end-to-end test such as /vets.html?specialty=RADIOLOGY would make the case-insensitive match explicit on the page surface too. Non-blocking.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add optional specialty filter to both vet list surfaces (/vets.html and /vets)
   - blast_radius — **scrutinize** — The feature delta is contained (3 prod + 3 test files in one src module, plus docs), but both changed prod files sit on the stack's security surface (VetController.java and vetList.html, the view that renders the new request param into hrefs); the raw row's 258 files / 317 hunks are mostly kind-unknown harness-install paths because the no-slice-start base (783043a) predates the 'install harness runtime' commit — the diff wins, so read the vet hunks, not the scaffolding.
   - semantic_surprise — **skim** — Read every src hunk: blank/whitespace specialty normalizes to absent, matching is whole-name case-insensitive inside the derived query (DB-collation independent), pagination links carry the param, and the /vets JSON surface filters identically — no flipped boundary, weakened guard, or silent behavior change; the new @Cacheable('vets') annotations mirror the adjacent findAll(Pageable) pattern (the request-keyed cache concern is carried under reviewer hedging, not hidden).
@@ -235,7 +227,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — Round-3 critical-only approvals are unanimous but three of four carry late-round recommendations that are lingering worries, not standing gaps: the security reviewer's two carried items (no test pins URL-encoding of a hostile specialty value in the pagination hrefs, and the unbounded 'vets' cache is now keyed by the raw request-derived specialty string), the test reviewer's criterion 4 proven on the HTML surface only by composition, and the code-quality Javadoc tag polish.
   - scope_deviation — **skim** — design_revisions=0, consultations=0, build_retries=0; the diff stays on the REQ-VET-003 surface (both vet list surfaces, the PRD entry, the owner-decided NG-9 narrowing ADR, contracts/scale/language docs) and changes no behavior on routes the slice's bullets do not name; the 252 unknown-kind files are the harness-install commit picked up by the no-slice-start base, not slice work (git confirms the working-tree delta is 11 files).
   - why — The change is small and every hunk I read does what the PRD contract says, but it lands on both security-surface files — the controller and the template that render the new request parameter into pagination hrefs — and the round-3 approvals park real residual worries there (unpinned hostile-value URL-encoding, request-keyed unbounded vets cache). Read the VetController and vetList.html hunks plus the security reviewer's two carried recommendations before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

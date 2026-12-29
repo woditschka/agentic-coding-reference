@@ -159,7 +159,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Reader can narrow the veterinarian list to one specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -169,15 +170,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Reader can narrow the veterinarian list to one specialty · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 4m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (2 findings) · ***◷ 17s***
   - [autofix] `VetRepository.java: Javadoc of findDis` Javadoc carries an empty `@param pageable` tag, and `@return the matching Vets, each once` names the wrong type (the method returns a Page of Vets). Checklist: no empty tags, no @return naming the wrong type.
     - fix: Drop the empty `@param pageable` or give it a purpose; reword `@return` to a Page of the matching Vets, each once.
@@ -190,15 +187,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `ClinicServiceTests.java:256-260` Mystery literals 'surgery', 'dentistry', 'Douglas', 'Ortega' inline while the same file's new tests name RADIOLOGY and UNHELD_SPECIALTY by role (Tier 1). The new constants are also declared mid-class after existing test methods.
     - fix: Declare SURGERY and DENTISTRY constants beside RADIOLOGY and use them in aVetHoldingSeveralSpecialtiesShouldAppearOnceUnderEachOfThem.
 - ✔ **review security** · **approved** · ***◷ 31s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← code-quality, test · (4 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 15s***
 - ✔ **review security** · **approved** · ***◷ 11s***
 - ✔ **review test** · **approved** · ***◷ 23s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · filter the vet lists by specialty
   - blast_radius — **skim** — Production edits stay inside the vet package (VetController, VetRepository, vetList.html) with no sensitive paths; the five doc files are the owner-ordered NG-9 narrowing, the new REQ-VET-004, and matching design rows, not code reach.
   - semantic_surprise — **skim** — Read every prod hunk: the no-filter and blank-filter paths still call the cached findAll methods unchanged, the new derived queries are whole-name IgnoreCase equality with Distinct (no LIKE, no prefix), and the pagination-link rewrite from __${i}__ preprocessing to link-expression parameters renders the same unfiltered URLs, which a test pins.
@@ -206,7 +200,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four dispatched reviewers approved with no recommendations; round-one findings were Javadoc and test-precision polish, fixed in a comment-and-test-only delta, and the spot-checked citations (VetController.java:46, :72, :84; vetList.html lines 30-50) resolve.
   - scope_deviation — **skim** — No design revisions, consultations or build retries; reinstating /vets as REQ-VET-004, removing its Known Defects row and narrowing NG-9 are all quoted owner decisions in the intake record, and the fix round changed no behavior.
   - why — A contained, owner-authorized filter: unfiltered paths are untouched and still cached, the new queries are exact-match and parameter-bound, and real-database tests pin the matching and paging rules. A glance at VetController and the template's link rewrite confirms it before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

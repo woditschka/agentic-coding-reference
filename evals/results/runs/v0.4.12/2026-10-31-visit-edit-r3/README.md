@@ -156,7 +156,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-3 review rounds · 3 build-passes · no grade yet
+3 review rounds · 3 build-passes · no grade yet  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -177,7 +178,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review doc** · **changes_requested** · (3 findings) · ***◷ 30s***
   - **[blocked]** `architecture-principles.md:91` The paragraph reads "Duplicate-name, future-birth-date, and non-future-visit-date checks live in controller methods". This slice moves the visit-date rule into VisitValidator (docs/system-design.md Contracts row `VisitValidator`; `grep -F -e "addValidators(new VisitValidator" VisitController.java` matches in initVisitBinder), so the claim is stale. The design-block (line 5 notes) flagged it for doc-sync.
   - **[blocked]** `prd.md` "Correction" is a new domain term used throughout the PRD, ADR, and system-design Contracts, but docs/ubiquitous-language.md does not define it (`grep -n -i -F -e correction` on that file returns no match; only line 60 matched the broader pattern, for "Visit date"). The coherence check requires terms used in prd.md and system-design.md to be defined there or added in the same change.
-  - [clarify] `system-design.md VisitValidator row` system-design states VisitValidator refuses a missing visit date on booking and correction alike, a behavior change on the booking route (a blank date was stored before). The design-block says this was recorded as an open question for the owner, but the PRD Open Questions section carries only the past-visit and wording questions, and no Done-when bullet covers a blank date. The design doc and the PRD now disagree on the booking rule, and the owner question is not recorded in the PRD.
+  - [clarify] `prd.md Visits Done-when and Open Quest` system-design states VisitValidator refuses a missing visit date on booking and correction alike, a behavior change on the booking route (a blank date was stored before). The design-block says this was recorded as an open question for the owner, but the PRD Open Questions section carries only the past-visit and wording questions, and no Done-when bullet covers a blank date. The design doc and the PRD now disagree on the booking rule, and the owner question is not recorded in the PRD.
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 57s***
   - [autofix] `VisitControllerTests.java:102-109` init() was modified by this slice and builds domain types inline: `new Owner()` (line 102), `new Pet()` (103), and a newly added `new Pet()` (109) for otherPet. testing-principles.md § Test Data Construction: a slice touching a test moves its construction behind the suite's named defaults (anOwner(), aPet()), and a slice adding a test writes it that way from the start. The new test helper aVisit() (line 119) already follows this; the owner and pet do not. conventions-map listed rows 119 and the Visit rows; grep -F -e 'new Owner(' -e 'new Pet(' returned lines 102, 103, 109.
     - fix: Add parameterless private named defaults anOwner() and aPet() in VisitControllerTests and use them in init(); set only the id on the pet where it matters.

@@ -64,6 +64,8 @@ ProbeFailure = Literal["source-failed", "no-function"]
 # id cannot become shell syntax. Each probe failure exits with its own status
 # and prints a sentinel; the engine requires both, so a verb whose own status
 # happens to match is reported as the verb's failure, never as unbound.
+# pipefail carries a tracker command's failure through the pipe that shapes
+# its rows: without it the verb would succeed with an empty board.
 SOURCE_FAILED_STATUS = 3
 NO_FUNCTION_STATUS = 4
 _SOURCE_FAILED = "__backlog_source_failed__"
@@ -72,7 +74,7 @@ _NO_FUNCTION = "__backlog_no_function__"
 
 def _verb_program(verb: str, call: str) -> str:
     return (
-        f'set -u; . "$1" >/dev/null || {{ echo {_SOURCE_FAILED} >&2; exit {SOURCE_FAILED_STATUS}; }}; '
+        f'set -uo pipefail; . "$1" >/dev/null || {{ echo {_SOURCE_FAILED} >&2; exit {SOURCE_FAILED_STATUS}; }}; '
         f"declare -F {verb} >/dev/null 2>&1 "
         f"|| {{ echo {_NO_FUNCTION} >&2; exit {NO_FUNCTION_STATUS}; }}; {call}"
     )
@@ -214,9 +216,18 @@ def delivered_ids(root: Path) -> set[str]:
             )
         return set()
     try:
+        shallow = gitcall.is_shallow(root)
         log = gitcall.commit_messages(root)
     except gitcall.GitError as failed:
         raise BacklogError(f"git log failed: {failed.stderr}") from failed
+    if shallow:
+        # The work goes on: a clone cut for speed is common where nobody can
+        # fetch the rest, and the candidates of its own commits are right.
+        warn(
+            f"backlog.py: {root} holds only part of its git history, so a "
+            "requirement delivered before the cut is listed as open — fetch "
+            "the rest with git fetch --unshallow"
+        )
     return {m.upper() for m in re.findall(REQ_RE.pattern, log, re.IGNORECASE)}
 
 
@@ -224,11 +235,13 @@ def _run_connector(
     program: str, connector: Path, root: Path, *args: str
 ) -> subprocess.CompletedProcess[str]:
     # The project root is the working directory, so a binding that reads a
-    # project-relative file behaves the same under --root as in place.
+    # project-relative file behaves the same under --root as in place. A
+    # tracker's byte outside UTF-8 is replaced, never a reason to stop.
     return subprocess.run(
         ["bash", "-c", program, "_", str(connector), *args],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         cwd=str(root),
     )

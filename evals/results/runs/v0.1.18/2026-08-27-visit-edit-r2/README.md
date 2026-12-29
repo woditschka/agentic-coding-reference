@@ -541,7 +541,8 @@ index b608caa..aeac33b 100644
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 3 build-passes · **1 build-failure** · grade **SKIM**
+2 review rounds · 3 build-passes · **1 build-failure** · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

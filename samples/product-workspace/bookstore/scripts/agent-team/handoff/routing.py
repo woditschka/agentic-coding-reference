@@ -48,6 +48,7 @@ from .ledger import (
     refactor_owner,
     refactor_siblings,
     superseded_design_block,
+    targets_human,
     truncation_run,
     typed_log,
     unanswered_halt,
@@ -994,30 +995,46 @@ def _expert_stall(ctx: RouteContext, author: str, followed: int) -> Decision:
 
 def _pending_request_row(ctx: RouteContext) -> Decision | None:
     """Dispatch the latest consultation-request that no response answers and its author has not moved past."""
+    latest = _latest_substantive(ctx)
+    answered_through = _line_of_entry(latest)
+    returning = latest is not None and isinstance(latest.record, ConsultationResponse)
+    for entry in reversed(ctx.records):
+        request = entry.record
+        if not isinstance(request, ConsultationRequest):
+            continue
+        if (request.target == HUMAN or returning) and entry.no < answered_through:
+            # The human pause and its owner-absent release are the rows above;
+            # a later response returns to its own requester first.
+            continue
+        if _request_open(ctx, entry):
+            return _consultation_dispatch(ctx, entry, request)
+    return None
+
+
+def _request_open(ctx: RouteContext, request: Entry) -> bool:
+    """Return whether a consultation-request still waits for its target."""
     # Another agent's record landing after the request does not answer it:
     # agents dispatched together write in any order.
-    latest_request = ctx.latest(ConsultationRequest)
-    if latest_request is None:
-        return None
-    entry, request = latest_request
-    if request.target == HUMAN and entry.no < _line_of_entry(_latest_substantive(ctx)):
-        # The human pause and its owner-absent release are the rows above.
-        return None
     for later in ctx.records:
-        if later.no <= entry.no:
+        if later.no <= request.no:
             continue
         record = later.record
-        if (
-            isinstance(record, ConsultationResponse)
-            and record.in_response_to == entry.no
+        if later.author == request.author and isinstance(record, SUBSTANTIVE_CLASSES):
+            return False
+        if not isinstance(record, ConsultationResponse):
+            continue
+        if record.in_response_to == request.no:
+            return False
+        named = ctx.entry_at(record.in_response_to)
+        if not (
+            named is not None
+            and isinstance(named.record, ConsultationRequest)
+            and named.author != request.author
         ):
-            return None
-        if later.author == entry.author and isinstance(record, SUBSTANTIVE_CLASSES):
-            return None
-    if entry.no < _line_of_entry(_entry_of(ctx.latest(ConsultationResponse))):
-        # An older request under a later response belongs to a closed exchange.
-        return None
-    return _consultation_dispatch(ctx, entry, request)
+            # An older request under a later response belongs to a closed
+            # exchange, unless that response answers another author's question.
+            return False
+    return True
 
 
 def _substantive_row(ctx: RouteContext) -> Decision:
@@ -1035,7 +1052,7 @@ def _substantive_row(ctx: RouteContext) -> Decision:
         case BuildFailure():
             decision = _build_failure_state(ctx)
         case DesignBlock() as block:
-            decision = _design_block_row(ctx, entry, block)
+            decision = _product_entry_gate(ctx) or _design_block_row(ctx, entry, block)
         case PrdEntry() as prd_entry:
             decision = _prd_entry_row(ctx, entry, prd_entry)
         case ConsultationResponse() as response:
@@ -1151,8 +1168,6 @@ def _stale_inputs(ctx: RouteContext, build_pass_line: int) -> Decision | None:
     # triage of its own to wait for.
     if prd is not None and prd[0].no > design_line and prd[1].author != DESIGNER:
         return _prd_entry_row(ctx, prd[0], prd[1])
-    # Gate 1 holds wherever the entry sits: a design, a build, or a
-    # consultation recorded after it never carries it past its gate.
     stood = _product_entry_gate(ctx)
     if stood is not None:
         return stood
@@ -1169,7 +1184,11 @@ def _stale_inputs(ctx: RouteContext, build_pass_line: int) -> Decision | None:
 
 
 def _product_entry_gate(ctx: RouteContext) -> Decision | None:
-    """Return the Gate 1 bounce of the latest product-authored prd-entry, or None when it passes or none exists."""
+    """Return the Gate 1 bounce of the latest product-authored prd-entry, or None when it passes or none exists.
+
+    The gate holds wherever the entry sits: a design, a build, or a
+    consultation recorded after it never carries it past its gate.
+    """
     latest = next(
         (
             entry
@@ -1254,7 +1273,7 @@ def _review_pass(
     ctx: RouteContext, build_pass_line: int, roster: PassRoster
 ) -> ReviewPass:
     """Assemble the current pass from the slice's cycle and the resolved roster."""
-    start = cycle_start(ctx.records)
+    start = _cycle_start(ctx)
     return ReviewPass(
         ctx.records,
         build_pass_line,
@@ -1264,6 +1283,12 @@ def _review_pass(
         roster.gap,
         ctx.roster,
     )
+
+
+def _cycle_start(ctx: RouteContext) -> int:
+    """Return the line the slice's review cycle counts from, with only the entries Gate 1 accepted opening a slice."""
+    accepted = _accepted_entries(ctx, ctx.records[-1].no + 1)
+    return cycle_start(ctx.records, {entry.no for entry, _ in accepted})
 
 
 def _planner_decision(ctx: RouteContext, step: PlannerStep) -> Decision:
@@ -1559,7 +1584,7 @@ def _escalate_row(ctx: RouteContext) -> Decision | None:
     # so no later record of an agent, no arrival order and no stalled
     # reviewer moves the router past the finding.
     build = ctx.latest(BuildPass)
-    if build is None or build[0].no < cycle_start(ctx.records):
+    if build is None or build[0].no < _cycle_start(ctx):
         # A later slice or a re-triage opened a cycle of its own: an earlier
         # cycle's finding is not this build's.
         return None
@@ -1687,7 +1712,7 @@ def _consultation_dispatch(
             f"consultation-request at line {entry.no} failed its gate",
         )
     assert isinstance(target, str)
-    if target.strip().casefold() == HUMAN:
+    if targets_human(target):
         return _human_consultation(ctx, entry, request, target)
     if not AGENT_NAME.fullmatch(target):
         message = f"consultation-request at line {entry.no} targets no agent name"
@@ -1769,10 +1794,15 @@ def _owner_absent(
         tuple(record for record in ctx.records if record.no < entry.no), IntakeDecision
     )
     assert intake is not None
+    # The resume runs once per slice: a specialist request between two human
+    # questions earns no second one.
     earlier = [
         pending
-        for pending in pending_human_requests(ctx.records)
+        for pending in pending_human_requests(ctx.records, superseding=False)
         if pending.no < entry.no
+        # A question put while the owner was present was answered by a halt,
+        # never by a resume.
+        and not owner_present_for(ctx.log, ctx.req_id, pending.no)
     ]
     if earlier:
         return ctx.blocked(
@@ -1803,14 +1833,24 @@ def _consultation_return(
     ctx: RouteContext, entry: Entry, response: ConsultationResponse
 ) -> Decision:
     """Route control back to the specialist whose request the response answers."""
-    errors = ctx.gate_errors(entry, "consultation-response")
     request_entry = ctx.entry_at(response.in_response_to)
     request = request_entry.record if request_entry is not None else None
+    stood = _product_entry_gate(ctx)
+    if stood is not None:
+        if isinstance(request, ConsultationRequest) and request.author == PRODUCT:
+            # The bounce returns to the expert that asked, so it names the
+            # answer: the entry it owes may wait for that decision.
+            answer = {"answered_request": response.in_response_to, "answer": entry.no}
+            return dataclasses.replace(stood, context={**stood.context, **answer})
+        return stood
+    errors = ctx.gate_errors(entry, "consultation-response")
     if not isinstance(request, ConsultationRequest):
         errors.append(
             f"in_response_to ({response.in_response_to}) does not point at a consultation-request line"
         )
-    elif response.author != request.target:
+    elif response.author != (
+        HUMAN if targets_human(request.target) else request.target
+    ):
         errors.append(
             "consultation-response author does not match the request's target"
         )
@@ -1845,7 +1885,7 @@ def _response_invalid(
     # request at all, a review record say, still names its author, and a
     # bounce lets that agent append the record its contract wanted.
     responder = request_entry.raw.get("target") if request_entry is not None else None
-    if responder == HUMAN:
+    if targets_human(responder):
         # No agent answers for the human: root re-records the reply.
         return ctx.blocked(
             "consultation-invalid",
@@ -2144,7 +2184,7 @@ def _open_findings_context(ctx: RouteContext, owner: str) -> dict[str, object]:
     # Only the current review cycle counts: a later slice never inherits an
     # earlier slice's dissent.
     build_pass = ctx.latest(BuildPass)
-    if build_pass is None or build_pass[0].no < cycle_start(ctx.records):
+    if build_pass is None or build_pass[0].no < _cycle_start(ctx):
         return {}
     latest: dict[str, Entry] = {}
     for entry in ctx.records:

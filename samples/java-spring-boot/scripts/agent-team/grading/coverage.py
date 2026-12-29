@@ -321,7 +321,7 @@ def test_files(sources: Sources) -> dict[str, Path]:
     """Return the files matching a test glob, keyed by the path spelled from the project.
 
     A member's files carry its declared path in front, the spelling a layout glob
-    reaching it uses. VCS, build, and dependency trees are never entered, and a
+    reaching it uses. A walk enters no VCS, build, or dependency tree, and a
     symlink is never followed.
     """
     matchers = [re.compile(translate(glob)) for glob in sources.test_globs]
@@ -339,15 +339,15 @@ def test_files(sources: Sources) -> dict[str, Path]:
 
 
 def _files_under(sources: Sources, directory: Path) -> Iterator[str]:
-    """Yield the relative path of every file under the directory that sits in no skipped tree.
+    """Yield the relative path of every file of the project under the directory.
 
     The sources' listing names the files where it can, so an ignored tree of
-    any size is never entered; where it cannot, the directory is walked.
+    any size is never entered, and a listed file counts whatever its folder
+    is called. Where there is no listing, the directory is walked past the
+    skipped trees.
     """
     listed = sources.listing(directory)
-    for relative in _walked(directory) if listed is None else listed:
-        if _SKIP_DIRS.isdisjoint(relative.split("/")[:-1]):
-            yield relative
+    yield from _walked(directory) if listed is None else listed
 
 
 def _walked(directory: Path) -> Iterator[str]:

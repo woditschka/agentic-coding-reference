@@ -236,7 +236,8 @@ index cc34bb8..d557bfa 100644
 
 ### REQ-OWN-005 — Owner lists open on the first page for page numbers below one
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -246,30 +247,22 @@ index cc34bb8..d557bfa 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner lists open on the first page for page numbers below one · (prd-expert) · ***◷ 26s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 25s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 3m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 27s***
 - ✔ **review code-quality** · **approved** · ***◷ 35s***
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 59s***
   - [autofix] `OwnerControllerTests.java:159` The changed normalization rule has an uncovered path for a requested page above one. The new cases at line 159 are zero and Integer.MIN_VALUE, and the existing owner list success test requests page one. Replacing the clamp with a constant one would still pass these checks and make subsequent pages inaccessible.
     - fix: Add one MockMvc case for page two with the repository stub returning owners only for index one. Assert HTTP 200, those owners, and currentPage equal to two. Keep zero and Integer.MIN_VALUE as the first-page boundary cases.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 33s***
 - ✔ **review test** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · Treat owner page numbers below one as page one
   - blast_radius — **skim** — Only the owner list controller changes at runtime. The other edits cover tests and documentation.
   - semantic_surprise — **skim** — Clamping before subtraction prevents negative indexes and integer overflow while preserving all positive page numbers.
@@ -277,7 +270,7 @@ index cc34bb8..d557bfa 100644
   - reviewer_hedging — **skim** — All reviewers approved without reservations after the page-two test closed the sole coverage gap. The cited assertions match OwnerControllerTests.java lines 185–193.
   - scope_deviation — **skim** — The fix stays within owner pagination. The second round added only a test for valid navigation.
   - why — A quick read of OwnerController lines 97, 109 and 123 confirms that the lookup and the view share the same page number. The regression tests cover both the lower bound and valid navigation.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

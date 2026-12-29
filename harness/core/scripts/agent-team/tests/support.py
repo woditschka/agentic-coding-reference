@@ -336,6 +336,8 @@ class FakeRepository:
     baseline: Baseline = A_READABLE_BASELINE
     prd_lines: list[str] | None = dataclasses.field(default_factory=list)
     prd_text: str | None = ""
+    texts: dict[str, str] = dataclasses.field(default_factory=dict)
+    committed: frozenset[str] = frozenset()
     staged_text: str | None | object = AS_COMMITTED
     members: frozenset[str] | None = frozenset()
 
@@ -347,6 +349,12 @@ class FakeRepository:
 
     def worktree_prd_text(self):
         return self.prd_text
+
+    def worktree_text(self, file):
+        return self.texts.get(file)
+
+    def committed_at_head(self, file):
+        return file in self.committed
 
     def staged_prd_text(self):
         if self.staged_text is not AS_COMMITTED:

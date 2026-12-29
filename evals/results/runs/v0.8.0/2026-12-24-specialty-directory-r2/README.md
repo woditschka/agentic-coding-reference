@@ -135,7 +135,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Specialty directory lists each specialty with the veterinarians who hold it
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -145,15 +146,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Specialty directory lists each specialty with the veterinarians who hold it · (prd-expert) · ***◷ 51s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 10m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 21s***
 - ✔ **review code-quality** · **approved** · ***◷ 43s***
   - ▹ rec: specialtyDirectory.html:3 passes 'specialties' as the layout's active-menu key, but the menuItem keys read at fragments/layout.html:41,46,51,57 are home, owners, vets and error, so it highlights nothing. A cold reader may infer a menu entry that the requirement excludes. Passing 'vets', or a comment-free neutral value chosen deliberately, would read more plainly; this is polish.
@@ -167,14 +164,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Declare role-named constants at the top of the file (HELD_SPECIALTY = "radiology", UNHELD_SPECIALTY = "dentistry", HOLDER_FIRST_NAME = "Helen", HOLDER_LAST_NAME = "Leary") and use them in the doubles and in the assertion (holder expected as HOLDER_FIRST_NAME + " " + HOLDER_LAST_NAME).
   - ▹ rec: Advisory: VetTestData.aSpecialtyNamed(name, id) and aVetNamed(firstName, lastName, held...) take values their names do not announce (testing-principles.md § Named Defaults). The call sites stay readable today; reshape only if another attribute is added.
   - ▹ rec: Advisory: the @RegisterReflectionForBinding hint on SpecialtyController is not proven by a test; the design-block records this as an accepted risk.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (2 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 13s***
 - ✔ **review test** · **approved** · ***◷ 24s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add a read-only specialty directory page
   - blast_radius — **skim** — The production code is four new files in or for the vet package, and no existing source file is edited. The one new exposure is an open GET route that takes no input and shows veterinarian names already public on /vets.html, plus specialty names. The other edits are to three documents.
   - semantic_surprise — **skim** — The code does what the request says. Matching is by specialty id, which is needed because Specialty has no equals; Vet loads its specialties eagerly, so the disabled open-in-view setting does not break the read; both message keys exist. One limit: name columns are nullable in the schemas and the sort does not handle null, so a nameless row added directly in the database would fail the page. The application has no way to write such a row.
@@ -182,7 +176,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers ended at approved, but with open remarks. The doc reviewer noted that docs/architecture-principles.md (lines 94, 100 and 188) still says value objects and named creators are not in use, which this change makes untrue. The code reviewer suggested clearer names for SpecialtyHolders and the layout menu key. The test reviewer asked for two test fixes, both made, and noted the untested native hint.
   - scope_deviation — **scrutinize** — The code stays inside the request, with no link, pagination or write path. The documents go further: the new Specialty directory entry in docs/ubiquitous-language.md is marked confirmed 2026-12-24, while the requirements author's own record (handoff line 4) says its definition and Avoid list are for the owner to check. The provenance paragraphs of three documents were also reworded to rely on such marks.
   - why — The code reads clean and needs only a glance; the documents need the closer read. Check the glossary entry marked as confirmed before you confirmed its wording, and the reworded provenance paragraphs. Then decide whether to correct docs/architecture-principles.md, which this change leaves out of date, now or as a follow-up.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

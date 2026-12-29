@@ -151,15 +151,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 10m***
   - ▲ **build ✓ clean** · handoff-log · check-dependencies · check-format · lint · test · build · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 27s***
 - ✔ **review code-quality** · **approved** · ***◷ 34s***
   - ▹ rec: SpecialtyDirectory.java:31: 'The two can come from separate reads' leaves 'the two' to be inferred from the lambda below. Naming them would read cold, for example: 'A vet's specialties and the one asked for may be different instances from separate reads, so compare persisted ids'.
@@ -169,7 +165,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review test** · **approved** · (1 finding) · ***◷ 1m***
   - [clarify] `testing-principles.md § Cleanup and §` Brief gap, no change asked of this slice. The Cleanup row says a persistent object is registered when it is created and deleted by a registered extension, and it does not say whether a transaction rolled back by the test slice satisfies that. SpecialtyRepositoryTest persists a Specialty under @DataJpaTest through TestEntityManager.persistAndFlush, registers nothing and carries no @Commit, so it relies on the framework's default rollback. I cleared it under § Cleanup 'ideally automatically'; the brief should say so or require registration.
   - ▹ rec: prd-entry criterion 6 (translated wording) sits under no REQ-VET-003 Done-when bullet. I treated it as covered by the REQ-LANG-002 bullets at docs/prd.md:155-156, which the criterion cites and the prd-entry lists as a dependency, so no finding is raised.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — All production code is four new files in the vet feature: a controller, a value object, a repository and a template. No existing source, schema, configuration or navigation file is edited, and no sensitive path is touched. The one outward effect is a new unauthenticated GET page showing specialty names and vet names, which the vet list already publishes.
   - semantic_surprise — **skim** — The code does what it says. Holders are matched by persisted id, which is needed because the entities define no equals and vets come from the cache while specialties do not. The controller uses the unpaged vet read, so no holder is dropped. Names render through escaping th:text. Display order is unspecified, and the PRD records that as an open question.
@@ -177,7 +172,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved, but the test reviewer left an open clarify finding: the testing brief does not say whether the automatic @DataJpaTest rollback satisfies its rule that persisted test objects are registered for cleanup. The approval rests on the reviewer's own reading, and the phrase it quotes from the Cleanup section is actually at docs/testing-principles.md:12, outside that section. The other citations I checked resolved.
   - scope_deviation — **skim** — The change matches the request: one read-only page, full names, no paging, no link from any template. There were no build retries, consultations or design revisions. The documentation edits record the new requirement and contracts, and adjust the provenance notes so they no longer describe this requirement as derived from code.
   - why — The production code reads clean and needs no deep review. The flag comes only from the test reviewer's open clarify finding. Read SpecialtyRepositoryTest and decide whether framework rollback is acceptable cleanup under the testing brief; if it is, a quick look at the rest is enough.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

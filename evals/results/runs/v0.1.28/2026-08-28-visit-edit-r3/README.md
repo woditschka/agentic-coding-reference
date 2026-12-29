@@ -167,7 +167,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**
+2 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -196,7 +197,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Split into two sentences, e.g.: 'NG-5 was confirmed a deliberate non-goal on 2026-08-08: a booked visit was immutable, neither changed nor cancelled. \[That ADR\] recorded that narrowing the row later requires a separate recorded owner decision with its own non-goal ADR.'
   - [autofix] `prd.md:103` The new anchor `<a id="req-vis-003"></a>` is placed on the same line as the VIS-001 and VIS-002 anchors, not on its own line as the PRD format requires. The prd-authoring spec states: 'place `<a id="req-xx-nnn"></a>` (lowercase, hyphenated) on its own line'.
     - fix: Move `<a id="req-vis-003"></a>` to its own line. The pre-existing VIS-001/VIS-002 sharing a line is a separate pre-existing violation not introduced by this change.
-  - [truncation] `system-design.md` Reviewer reached planned checkpoint (after reviewing 2 of 4 changed files). Findings above cover docs/prd.md and docs/adr/2026-08-28-non-goal-visit-correction-narrowing.md only. docs/adr/README.md (new index row) and docs/system-design.md (VisitController contract row) have not yet been reviewed.
+  - [truncation] `README.md, docs/system-design.md` Reviewer reached planned checkpoint (after reviewing 2 of 4 changed files). Findings above cover docs/prd.md and docs/adr/2026-08-28-non-goal-visit-correction-narrowing.md only. docs/adr/README.md (new index row) and docs/system-design.md (VisitController contract row) have not yet been reviewed.
 - ✎ **review test** · **changes_requested** · (4 findings) · ***◷ 2m***
   - [autofix] `VisitControllerTests.java:73-81` The @BeforeEach block introduced in this slice constructs Owner, Pet, and Visit with direct new-operator calls (`new Owner()`, `new Pet()`, `new Visit()`). Testing-principles.md §Test Data Construction applies from 2026-07-31: a slice that adds new tests writes them behind factory methods from the start. No factory methods exist for these types yet, so they must be introduced here.
     - fix: Introduce package-scoped factory helpers (e.g., `createAnOwner()`, `createAPet()`, `createAVisit(LocalDate date, String description)`) and replace the three direct constructor calls in @BeforeEach with calls to those helpers. The helpers should set the minimal state each factory produces, leaving callers to set only the fields that matter to the test.

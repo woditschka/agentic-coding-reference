@@ -59,7 +59,7 @@ def load_members(scripts_dir: Path) -> tuple[Member, ...]:
     try:
         with path.open("rb") as handle:
             raw = tomllib.load(handle)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         raise WorkspaceError(f"{path.name}: {exc}") from exc
     workspace = raw.get("workspace", {})
     if not isinstance(workspace, dict):
@@ -90,7 +90,7 @@ def _member_segment(glob: str) -> str:
 
 
 def _member(key: str, entry: object, umbrella: Path) -> Member:
-    if not MEMBER_KEY.match(key):
+    if not MEMBER_KEY.fullmatch(key):
         raise WorkspaceError(
             f"layout.toml: [workspace.members] key {key!r} must match {MEMBER_KEY.pattern}"
         )
@@ -135,7 +135,7 @@ def _stack(key: str, value: object) -> str | None:
     """Return the declared stack name, or None when the member declares none; nothing reads it yet."""
     if value is None:
         return None
-    if not isinstance(value, str) or not STACK_NAME.match(value):
+    if not isinstance(value, str) or not STACK_NAME.fullmatch(value):
         raise WorkspaceError(
             f"layout.toml: [workspace.members] {key} stack must be a name (got {value!r})"
         )
@@ -153,7 +153,7 @@ def _globs(key: str, value: object) -> tuple[str, ...]:
 
 def _keys(key: str, value: object) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(
-        isinstance(k, str) and MEMBER_KEY.match(k) for k in value
+        isinstance(k, str) and MEMBER_KEY.fullmatch(k) for k in value
     ):
         raise WorkspaceError(
             f"layout.toml: [workspace.members] {key} depends_on must be a list of "

@@ -152,7 +152,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Reader narrows the veterinarian directory to one specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -162,21 +163,17 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (3) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Reader narrows the veterinarian directory to one specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 5m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 16s***
   - ▹ rec: vetList.html repeats the specialty=${specialtyParameter} link argument across five pagination links. It is one argument per link and not a repeated conditional, so it is acceptable. A later slice could collect the page links into one fragment if more parameters join.
 - ✎ **review doc** · **changes_requested** · (3 findings) · ***◷ 21s***
   - [autofix] `prd.md:35` The preamble says "Two rows have since been decided: NG-4 and NG-5" and the change then appends a sentence deciding NG-9. The prose count now contradicts the three rows it names; the list beside it is the count (documentation-standards § Describe the Current State). Verified by reading line 35 in the working tree.
     - fix: Drop the number: "Rows have since been decided: NG-4 and NG-5 are confirmed deliberate (2026-08-08) ... NG-9 is narrowed by owner decision (2026-12-19) ...".
-  - [autofix] `README.md index row for 2026-12-19` The title "Veterinarian Search Narrowed to Exclude Directory Filtering" states the opposite of the decision. The ADR's Decision section puts directory filtering in scope and keeps only free-text search out. A reader scanning the index acts on the wrong scope. The title appears in the ADR heading, the README index and the PRD REQ-VET-003 **ADR:** link text.
+  - [autofix] `2026-12-19-non-goal-veterinarian-searc` The title "Veterinarian Search Narrowed to Exclude Directory Filtering" states the opposite of the decision. The ADR's Decision section puts directory filtering in scope and keeps only free-text search out. A reader scanning the index acts on the wrong scope. The title appears in the ADR heading, the README index and the PRD REQ-VET-003 **ADR:** link text.
     - fix: Retitle to match the decision, e.g. "Veterinarian Search Narrowed to Free-Text Search", and update the README index row and the PRD **ADR:** link text to the same title.
   - [autofix] `prd.md:187` The entry reads "No successor: the machine-readable directory is a supported surface under the fresh requirement REQ-VET-004". It names a requirement that covers the same capability while denying a successor, so a reader cannot tell whether REQ-VET-002 maps to REQ-VET-004. The Superseded list header says each ID maps to its successor or to the withdrawal reason. The Open Questions line at docs/prd.md:196 ("implementation artifact") is also stale beside it.
     - fix: State one relation, e.g. "Successor: REQ-VET-004, a fresh requirement that does not revive this ID." Keep the withdrawal reason as history.
@@ -188,24 +185,19 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Split into thePagedSpecialtyFilterShouldMatchTheWholeNameIgnoringLetterCase and thePagedSpecialtyFilterShouldNotMatchAPartOfASpecialtyName. Update the criterion 5 trace entry to name the new test.
   - [autofix] `ClinicServiceTests.java:256-262 and Ve` Unnamed Tier 3 literals remain next to the constants the slice added. Examples: the inline "surgery" at ClinicServiceTests.java:258 (the SURGERY_IN_MIXED_CASE and START_OF_SURGERY constants already exist), PageRequest.of(0, 1) and hasSize(1) at 256 and 262, "Leary" at VetControllerTests.java:128, the id 2 and the count 1 at 137-138, and the counts 0 and 2 at 150, 159, 167 and 175. The conventions-map lists 3 literal-bearing lines in ClinicServiceTests and 27 in VetControllerTests. No raw construction rows were listed for either file. Line 128 also picks the field with hasProperty instead of comparing the whole expected Vet.
     - fix: Name the literals by role (for example ONE_VET_PER_PAGE, UNFILTERED_VET_COUNT, EMPTY), reuse the existing SURGERY constant, and derive the expected id and last name from helen().
-- • route-decision (route-engine)
-- • route-decision (root)
+- • route dispatch `override` · (root)
 - ↻ **fix prd-expert** ← doc · (3 findings)
 - ◇ **prd-entry** Reader narrows the veterinarian directory to one specialty · (prd-expert) · ***◷ 34s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 22s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 3m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 14s***
 - ✔ **review code-quality** · **approved** · ***◷ 18s***
   - ▹ rec: VetController.java line 56 comment ends 'this is binding, not a business rule', which answers a review question rather than telling a reader why; consider trimming it to 'A blank filter means no filter.'
 - ✔ **review security** · **approved** · ***◷ 15s***
 - ✔ **review test** · **approved** · ***◷ 27s***
   - ▹ rec: thePagedSpecialtyFilterShouldCountAVetOnceWhenSeveralOfItsSpecialtiesMatch compares getTotalPages() to SURGEONS; it holds only because the page size is 1. Naming the expectation (TWO_PAGES) would state the intent. Polish only.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter the veterinarian directory by specialty
   - blast_radius — **skim** — Three production files in the vet package (controller, repository, list template) plus PRD, design, glossary and a new non-goal ADR; no sensitive paths, and the request parameter reaches only parameter-bound Spring Data derived queries.
   - semantic_surprise — **skim** — Read every prod hunk: unfiltered paths still call the cached findAll overloads, a blank filter collapses to none, filtered reads use uncached DISTINCT derived queries, and the rewritten pager links omit the parameter when absent (asserted by test); the totalPages > 1 guard keeps an empty filtered result from rendering a pager. Nothing behaves differently from what the diff states.
@@ -213,7 +205,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved in round 2 with resolving citations (VetController line 56, system-design line 103 checked), but the code-quality and test reviewers each parked a late-round recommendation: trim a comment that reads as a review answer, and name the TWO_PAGES expectation in a test that coincides with SURGEONS only because page size is 1. Both are cosmetic.
   - scope_deviation — **skim** — Zero retries, consultations and design revisions. The NG-9 narrowing, the reinstated /vets JSON route as fresh REQ-VET-004, and the URL-only contract all quote the intake decisions; the fix round touched only docs and tests, and the leftover choices (padded filters, repeated parameters) are recorded as open questions.
   - why — The production change is small, contained and matches the diff's stated intent, with real repository tests behind the matching rules. Only flag: two late-round polish recommendations from reviewers. Read those two notes, glance at VetController and the template links, and note that /vets becomes a supported public endpoint by owner decision.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

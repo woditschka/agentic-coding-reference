@@ -213,6 +213,17 @@ class Solo(unittest.TestCase):
             self.assertEqual(code, COMMAND_FAILED_EXIT)
             self.assertIn(backlog.PRD_PATH, err)
 
+    def test_a_depth_limited_clone_warns_and_names_the_fetch(self):
+        with tempfile.TemporaryDirectory() as td:
+            origin, clone = Path(td) / "origin", Path(td) / "clone"
+            origin.mkdir()
+            make_project(origin, commits=("first", "feat: list REQ-WX-001"))
+            _git(origin, "clone", "-q", "--depth", "1", origin.as_uri(), str(clone))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                backlog.delivered_ids(clone)
+            self.assertIn("git fetch --unshallow", err.getvalue())
+
     def test_a_root_outside_a_repository_fails(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -296,6 +307,23 @@ class Bound(unittest.TestCase):
             self.assertEqual(out, "")
             self.assertIn("jira: 401", err)
             self.assertIn("--no-connector", err)
+
+    def test_a_tracker_command_that_fails_ahead_of_a_pipe_fails_the_command(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            make_project(root, connector="backlog_items() { false | cat; }\n")
+            code, out, _ = run(root, "candidates")
+            self.assertEqual(code, COMMAND_FAILED_EXIT)
+            self.assertEqual(out, "")
+
+    def test_a_board_row_outside_utf8_is_read_with_the_byte_replaced(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            make_project(
+                root,
+                connector="backlog_items() { printf 'REQ-WX-003\\t\\tcaf\\351\\n'; }\n",
+            )
+            self.assertEqual(report(root)["open"][0]["board_title"], "caf\ufffd")
 
     def test_the_no_connector_flag_skips_a_failing_connector(self):
         with tempfile.TemporaryDirectory() as td:

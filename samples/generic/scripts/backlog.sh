@@ -32,6 +32,10 @@
 #     any further tabs; two rows naming one REQ-ID count once, the higher
 #     ranked one. Control characters are stripped before the rows are read.
 #   - Both functions exit 0 on success; the engine relays stderr either way.
+#   - The engine runs both functions under `pipefail`: a command that fails
+#     ahead of a pipe fails the function. A filter that may match nothing,
+#     such as grep, ends in `|| true`. A reader that stops early, such as
+#     head, fails the command ahead of it: `awk 'NR<=50'` reads to the end.
 #
 # Example bindings (illustrative — replace with the team's real commands):
 #   backlog_items() {

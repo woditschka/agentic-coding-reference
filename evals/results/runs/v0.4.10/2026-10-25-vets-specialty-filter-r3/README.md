@@ -156,7 +156,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can narrow the veterinarian list to one specialty through the address
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -180,7 +181,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Persist a vet holding two rows that both match the filter (for example specialties 'surgery' and 'Surgery', or the same Specialty twice) in the DataJpaTest and assert the vet appears once in the list and in the paged content, and that getTotalElements counts it once.
   - [autofix] `VetControllerTests.java: PAGE_SIZE; th` Test data naming. PAGE_SIZE = 5 copies the production page size (a local 'int pageSize = 5' in VetController.findPaginated), which is hidden coupling. The bare literal 3 in model().attribute("totalPages", 3) is a mystery value; it is a function of SOME_TOTAL_BEYOND_ONE_PAGE + 1 and PAGE_SIZE and should be derived. The literal "unheld" (used three times) is a mystery literal where RADIOLOGY shows the named-constant idiom.
     - fix: Derive the page size from the behavior instead of copying the constant (for example assert on the page the repository stub received, or build the total from the rendered page count), derive totalPages from the total and page size, and name the unmatched specialty (e.g. NO_VET_SPECIALTY).
-  - [autofix] `ClinicServiceTests.java: theSpecialtyF` Structure. The controller test performs two acts on two surfaces (HTML then JSON) in one body, and the repository parameterized test builds its expected list with a ternary (lastNames.isEmpty() ? List.of() : ...), which is branching in a test body. The brief requires straight-line tests with one concern per test.
+  - [autofix] `VetControllerTests.java: theSpecialtyF` Structure. The controller test performs two acts on two surfaces (HTML then JSON) in one body, and the repository parameterized test builds its expected list with a ternary (lastNames.isEmpty() ? List.of() : ...), which is branching in a test body. The brief requires straight-line tests with one concern per test.
     - fix: Split the empty-result test into one named test per surface; replace the ternary with an expected-names column that needs no branch (for example separate rows or a split that yields an empty array) or move the empty rows to their own test.
 - ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 37s***
   - [autofix] `prd.md:35` Prose restates a count of items the sentence then lists: "Three rows have since been decided." followed by NG-4/NG-5 and NG-9. The change turned "Two rows" into "Three rows", so this count goes stale on the next decided row (commit 021afc1 dropped the same kind of provenance count). Violates the Current-State Prose check (the list is the count).

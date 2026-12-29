@@ -142,7 +142,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -152,15 +153,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 6m***
   - ▲ **build ✓ clean** · conventions-map · build · test · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 15s***
   - ▹ rec: specialtyList.html renders each holder in a self-closing span with a trailing space appended in the th:text expression; a th:each with a separator or a list element would avoid the trailing-space idiom. The vet list template uses the same idiom, so this is consistent and not a defect.
 - ✔ **review doc** · **approved** · ***◷ 18s***
@@ -170,13 +167,10 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `SpecialtyHoldersTests.java:96-127` docs/system-design.md § Scale and Load records the grouping pass (a map keyed by specialty id) for REQ-VET-003, and the brief's coverage rule asks a test per case for such a structure: empty, one, many, duplicates. The four tests cover one holder per specialty, one vet under several specialties, a vet with none, and a specialty with none. No test has two veterinarians holding the same specialty, and none passes empty specialties or empty vets. A change from groupingBy/toList to a toMap that overwrites on key collision would drop holders and every current test would stay green. Edge cases 1 and 2 in prd.md are covered; this accumulation case is not.
     - fix: Add a named test with two veterinarians holding the same specialty, asserting both full names under it in the order the vets are given. Add a named test for empty specialties and empty vets returning an empty directory. Neither adds production logic.
   - ▹ rec: radiology() is defined identically in SpecialtyHoldersTests and VetControllerTests. This is a minor drift risk and not a defect now, so it is not raised as a finding. A shared named default for Specialty would remove it the next time either file is touched.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 54s***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 11s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add read-only specialty directory page
   - blast_radius — **skim** — Contained to the vet package: one new GET handler and an added constructor dependency in VetController, a new read-only repository, a pure mapper record, one template, plus PRD and design-doc additions; no sensitive paths, the shared layout is untouched, and nothing constructs VetController by hand.
   - semantic_surprise — **skim** — Read every hunk: the mapper groups held specialties by Integer id (value-equal map keys, not entity identity) and emits one entry per listed specialty with getOrDefault to an empty list, so unheld specialties appear and specialty-less vets vanish as specified; the JPQL is a static literal, Vet specialties are fetched EAGER so the cached findAll() is safe with open-in-view off, and the template escapes via th:text only.

@@ -31,6 +31,7 @@ RETIRED_REVIEWER = "retired-extra-reviewer"
 SOME_TREE = "tree1"
 SOME_BASE = "base0"
 SOME_PREV_TREE = "t0"
+THE_CHECKPOINT_TAG = "truncation"
 ANOTHER_PREV_TREE = "t1"
 SOME_LINE = 1
 SIZE_THRESHOLD = 80
@@ -836,6 +837,35 @@ class FixCycle(unittest.TestCase):
             ("low", "fix-delta", (CODE_REVIEWER, TEST_REVIEWER)),
         )
 
+    def test_a_review_that_stopped_at_its_checkpoint_reads_the_whole_change_next(
+        self,
+    ):
+        stopped = replace(
+            a_fix_context(),
+            open_findings=(replace(a_finding(), tag=THE_CHECKPOINT_TAG),),
+        )
+        for label, context, delta, risk in (
+            ("a contained fix", stopped, a_delta([], []), "low"),
+            (
+                "an oversize delta",
+                stopped,
+                a_delta([A_CONFIG_FILE], ["config"], lines=MANY_LINES),
+                "high",
+            ),
+            (
+                "a dissenter outside the roster",
+                replace(stopped, dissenters=(RETIRED_REVIEWER,)),
+                a_delta([], []),
+                "high",
+            ),
+        ):
+            with self.subTest(label):
+                plan = derive(
+                    features_of([A_CONFIG_FILE]), context=context, delta=delta
+                )
+
+                self.assertEqual((plan.risk, plan.scope), (risk, "full-diff"))
+
     def test_an_oversize_delta_takes_the_full_roster_over_the_delta(self):
         context = replace(
             a_fix_context(),
@@ -1448,6 +1478,11 @@ class CycleStart(unittest.TestCase):
 
     def test_the_first_slice_of_a_split_starts_at_zero(self):
         self.assertEqual(cycle_start([a_prd_entry(1, index=1), a_build_pass(2)]), 0)
+
+    def test_an_entry_whose_index_skips_a_slice_starts_nothing(self):
+        records = [a_prd_entry(1, index=1), a_prd_entry(4, index=3), a_build_pass(5)]
+
+        self.assertEqual(cycle_start(records), 0)
 
     def test_the_entry_that_opens_a_later_slice_starts_the_cycle_at_its_line(self):
         records = [a_prd_entry(1, index=1), a_prd_entry(4, index=2), a_build_pass(5)]

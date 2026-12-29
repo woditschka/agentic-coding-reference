@@ -152,7 +152,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — A booked visit's date and description can be corrected
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -162,15 +163,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** A booked visit's date and description can be corrected · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 15m***
   - ▲ **build ✓ clean** · handoff-log · check-dependencies · check-format · lint · test · build · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 40s***
   - ▹ rec: LOW, existing on booking and reached by the correction route too: Visit.java:42 `@NotBlank` is the only constraint on the description, while db/h2/schema.sql:62 `description VARCHAR(255)` and db/mysql/schema.sql:54 `description VARCHAR(255),` cap the column (PostgreSQL uses TEXT). By reading, an overlong description would fail at the database and give an error page instead of a field error; this was not run in this review. No attacker gain was identified, and the PRD's visit criteria state no length limit, so any limit is a separate requirement covering both routes.
 - ✎ **review code-quality** · **changes_requested** · (2 findings) · ***◷ 46s***
@@ -189,17 +186,14 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: WhenYouCorrectAVisitTest.java:58-60 and VisitCorrectionTest.java:113 always correct the first visit added, so `...ChangeOnlyTheNamedVisit` would also pass for a lookup that edits by position. Correcting `otherVisit` in one of them makes the name fully true; the refusal test currently catches the plain first-element mutation.
   - ▹ rec: `stored(...)` in WhenYouCorrectAVisitTest.java only assigns an id and persists nothing; a name such as `withId` states its role.
   - ▹ rec: Oversized description: Visit.java:42-43 carries only `@NotBlank`, while db/h2/schema.sql:62 declares `description VARCHAR(255)`, so a longer value is not refused at the boundary on correction or booking (not exercised in this review). A length rule is a product decision beyond the owner's 'validates like visit creation' and would cover both routes, so it is recorded here as an open point, not requested of this slice.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← code-quality, test · (3 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · handoff-log · check-dependencies · check-format · lint · test · build · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 15s***
 - ✔ **review security** · **approved** · ***◷ 18s***
 - ✔ **review test** · **approved** · ***◷ 27s***
   - ▹ rec: Carried from round 1, not blocking: WhenYouCorrectAVisitTest.java:57 `void theCorrectionShouldChangeOnlyTheNamedVisit() {` corrects the first visit added, so it would also pass for a lookup that edits by position; correcting `otherVisit` would make the name fully true. The `stored(...)` helper in that file only assigns an id, so a name such as `withId` states its role.
   - ▹ rec: Carried open point: a description longer than the database column is not covered by any test in the three new test files as read in this review. A length limit is a product decision covering both booking and correction, not a change for this slice.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add in-place correction of a booked visit
   - blast_radius — **skim** — Production edits are 95 lines in four classes of the owner package, with no schema, template, build or sensitive-path change. They add two routes, open to any caller like the existing edit routes, which is the recorded demonstration baseline.
   - semantic_surprise — **scrutinize** — By reading, a correction submitted with an emptied date field passes Visit.isDateAcceptedOn and Owner.correctVisit then writes null over the recorded date. The rule is inherited from booking, but there it only leaves a new visit undated; here it erases existing data. The booking date check itself moved with its logic unchanged, and the form binds to a detached copy, so refused input does not reach the stored visit.
@@ -207,7 +201,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers ended approved after one small fix round, but the test reviewer's final approval carries open recommendations: the first-visit-only test, and a description over 255 characters that is not refused at the form on either route. No reviewer record points out that a blank date erases a recorded one.
   - scope_deviation — **skim** — The change matches the owner's request: the two edit routes, the narrowed NG-5 with its ADR, and no link on the owner page. There were no build retries, consultations or design revisions, the design-block placed the date-rule move, and the fix round changed only a Javadoc and tests.
   - why — The in-place update is sound by reading, but a blank date on a correction silently erases the recorded date, and no web test covers it. The PRD leaves blank dates as an open question without naming this data loss. Read Visit.isDateAcceptedOn and VisitController.processCorrectionForm, and decide whether that is acceptable before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

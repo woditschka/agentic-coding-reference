@@ -164,7 +164,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Reader can narrow the veterinarian directory to one specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -174,15 +175,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Reader can narrow the veterinarian directory to one specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 5m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 21s***
   - ▹ rec: VetController.showResourcesVetList folds the filtered/unfiltered choice into a ternary inside addAll, while showVetList branches in findPaginated; extracting a small private `findAll(String specialtyFilter)` beside findPaginated would read the same on both routes. Polish only, nothing ships wrong.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 38s***
@@ -192,21 +189,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 46s***
   - [autofix] `VetControllerTests.java:everyPaginatio` Acceptance criterion 7 (every pagination link of a filtered page carries the specialty) is only partly proven. The test requests page 1 of 2, so the first and previous links are not rendered (th:if currentPage > 1). Only the page-number, next and last links are checked, and the last/next/page-2 links all share one href. If the specialty were dropped from the first or previous link in vetList.html, no test would fail, although the test name says 'every'. coverage-map lists this as the only test for criterion 7.
     - fix: Add a request for a later page (for example page=2 of a 3-page PageImpl, with the same multi-word specialty). Assert that the first, previous, next, last and page-number hrefs each carry specialty=oral%20surgery. Or rename the test to what it covers.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (1 finding)
 - ◇ **prd-entry** Reader can narrow the veterinarian directory to one specialty · (prd-expert) · ***◷ 30s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 26s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 11s***
 - ✔ **review code-quality** · **approved** · ***◷ 14s***
   - ▹ rec: VetController.showResourcesVetList still folds the filtered/unfiltered choice into a ternary inside addAll while showVetList branches in findPaginated; a private helper beside findPaginated would read the same on both routes. Polish only.
 - ✔ **review test** · **approved** · ***◷ 25s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · filter the veterinarian directory by specialty
   - blast_radius — **skim** — Three production files in the one vet package (controller, repository, template) plus test and doc edits; no sensitive paths, and the two security-surface files gain only one optional read-only query parameter on routes that already existed. Most of the 47 hunks are documentation.
   - semantic_surprise — **skim** — Read every production hunk: blank-or-whitespace normalizes to null before either route branches, filtered reads go through two uncached Spring Data derived queries with bound parameters, and the five pager links move from __${}__ preprocessing to link expressions that render byte-identical hrefs when unfiltered (an empty-list trick omits the parameter, and a test pins that). One residual worth knowing, not a regression: the filtered paged query carries no sort, so on PostgreSQL or MySQL page membership is not guaranteed stable, exactly as the existing unfiltered findAll(Pageable) already behaves.
@@ -214,7 +206,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers approve: three dispatched in the fix round, and security approved in round 1 and was out of the fix-delta roster as expected, since production code did not change after round 1. The only recommendation is the code-quality reviewer's style note (ternary versus branch), carried unchanged from round 1 and marked polish only. It is not a worry parked under critical-only pressure. Spot-checked citations resolve: VetRepository.java:60/65/71, VetController.java:54, OwnerController.java:103.
   - scope_deviation — **skim** — No design revisions, no consultations, no build retries. The diff delivers the eight acceptance criteria and adds no form control, prefix match or multi-specialty filter. The NG-9 narrowing, the reinstated JSON surface as REQ-VET-004, and the removal of its Known Defects row all trace to quoted owner decisions in intake line 1. ClinicServiceTests sits outside file_targets but is test-only.
   - why — A small, contained URL-parameter filter. Normalization, uncached derived queries, and pager links read as intended, with real-database tests behind the matching rules and approvals that cite evidence. Skim it, but note that the docs record owner-absent product decisions (NG-9 narrowed, JSON endpoint reinstated), which the merger may want to confirm.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -149,7 +149,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Filter the veterinarian directory by specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -159,20 +160,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Filter the veterinarian directory by specialty · (prd-expert) · ***◷ 46s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 47s***
-- • route-decision (route-engine)
-- ◆ **implement** (implementer)
+- ◆ **implement** (implementer) · ***◷ 9m***
   - ↳ consult → **design** · Please extend the implementation map with the framework-free Vet test path for the specialty predicate and VetRepository.java as a read reference for the handwritten double, or specify an equivalent design within the map.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Extend the implementation map with src/test/java/org/springframework/samples/petclinic/vet/VetTests.java as a primary test path for framework-free specialty membership tests and src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java as a read-only supporting path. The Vet row in docs/system-design.md Contracts already assigns the predicate to Vet. In VetControllerTests use a hand-written double implementing both findAll() and findAll(Pageable) over the same fixture for MockMvc. Resume at the first failing domain test.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 8m***
+  - ↲ consult ← **design** · Extend the implementation map with src/test/java/org/springframework/samples/petclinic/vet/VetTests.java as a primary test path for framework-free specialty membership tests and src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java as a read-only supporting path. The Vet row in docs/system-design.md Contracts already assigns the predicate to Vet. In VetControllerTests use a hand-written double implementing both findAll() and findAll(Pageable) over the same fixture for MockMvc. Resume at the first failing domain test.
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 23s***
 - ✔ **review code-quality** · **approved** · ***◷ 49s***
 - ✔ **review security** · **approved** · ***◷ 40s***
@@ -183,16 +177,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Assert each rendered navigation control’s destination by role and compare its decoded page and specialty parameters independently of query key order. Derive the last page from the filtered fixture size and observed page capacity so the test stays sensitive to the filter contract.
   - [autofix] `VetControllerTests.java:104` The conventions-map flags fixture names at lines 104–105 and 120–121, and the domain test has bare specialty literals at VetTests.java lines 35 and 37. The controller names have no bearing on the assertions and the domain specialty names are meaningful comparison inputs, but both sets are bare literals.
     - fix: Use a shared named Vet default with SOME_ values for irrelevant names, or leave names unset when valid for the fixture. Name the domain test’s comparison values by role.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (3 findings) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 26s***
 - ✔ **review doc** · **approved** · ***◷ 21s***
 - ✔ **review security** · **approved** · ***◷ 29s***
 - ✔ **review test** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · filter the vet directory by specialty
   - blast_radius — **skim** — Production edits stay within Vet, its controller and the directory template. Storage and cache configuration are unchanged.
   - semantic_surprise — **skim** — Both routes share a case-insensitive whole-name check. Blank values follow the existing paths, and HTML pagination runs after filtering.
@@ -200,7 +191,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers approved without outstanding findings. The test reviewer verified the revised fixtures and link assertions against the original concerns.
   - scope_deviation — **skim** — The ADR narrows NG-9, REQ-VET-002 remains withdrawn, and the new requirement covers both URLs without adding controls. The fix round changed only tests.
   - why — Skim the shared specialty check and the filtered page calculation in VetController. Each filtered request scans the cached directory in memory, consistent with the documented assumption that the sample directory stays small.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

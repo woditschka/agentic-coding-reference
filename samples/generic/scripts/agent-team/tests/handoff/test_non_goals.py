@@ -12,6 +12,7 @@ from handoff import (
 from tests.support import FakeRepository
 
 A_ROW = "| NG-4 | Deleting a record | Stated reason |"
+A_ROW_REPEATING_THE_ID = "| NG-4 | Exporting a record | Stated reason |"
 ANOTHER_ROW = "| NG-5 | Changing a record | Stated reason |"
 A_HEADER = "| ID | Non-Goal | Rationale |"
 
@@ -40,6 +41,13 @@ class ChangedRows(unittest.TestCase):
     def test_a_reworded_row_is_changed(self):
         self.assertEqual(
             changed_rows(A_ROW, A_ROW.replace("Deleting", "Cancelling")), ("NG-4",)
+        )
+
+    def test_a_reworded_row_is_changed_where_a_second_row_repeats_its_id(self):
+        table = f"{A_ROW}\n{A_ROW_REPEATING_THE_ID}"
+
+        self.assertEqual(
+            changed_rows(table, table.replace("Deleting", "Cancelling")), ("NG-4",)
         )
 
     def test_a_removed_row_is_changed(self):

@@ -162,7 +162,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Visits
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -172,15 +173,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Visits · (prd-expert) · ***◷ 41s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 38s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 7m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 22s***
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 34s***
   - [autofix] `createOrUpdateVisitForm.html:39` The new edit button renders the English literal 'Update Visit' in every locale. docs/prd.md:149 requires that no user-facing text be hard-coded into a page.
@@ -191,16 +188,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Assert that the rendered date and description inputs have the original values while keeping the visit model assertion.
   - [autofix] `VisitControllerTests.java:249` The cross-pet test embeds the alternate owner and pet IDs as unnamed digits in one URL string. This obscures which fixture values establish the ownership boundary under the brief’s Three-Tier Data Naming Convention.
     - fix: Build that URL with role-named alternate owner and pet IDs and retain the same 404 and persistence checks.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality, test · (3 findings) · ***◷ 3m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 19s***
 - ✔ **review security** · **approved** · ***◷ 26s***
 - ✔ **review doc** · **approved** · ***◷ 24s***
 - ✔ **review code-quality** · **approved** · ***◷ 32s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · Allow corrections to booked visits
   - blast_radius — **skim** — One module handles both visit flows. Ten translation bundles and five documentation files account for most of the file count.
   - semantic_surprise — **scrutinize** — The shared loader now returns HTTP 404 for a missing owner or pet on creation as well as editing. It previously threw IllegalArgumentException.
@@ -208,7 +202,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers approved without outstanding findings. The binding restriction cited by security is visible at VisitController.java:58.
   - scope_deviation — **scrutinize** — The request covers corrections. Changing how the booking URL handles missing records goes beyond the stated edit behavior.
   - why — Read VisitController.java lines 62–70 before merging. Both booking and editing now use the same lookup. Confirm that missing owners and pets should return 404 on the existing booking route and consider a regression test for that response.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

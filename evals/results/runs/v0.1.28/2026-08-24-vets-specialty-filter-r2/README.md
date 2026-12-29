@@ -224,7 +224,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review security** · **approved** · ***◷ 44s***
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
 - ✖ **review doc** · **blocked** · (1 finding) · ***◷ 1m***
-  - [truncation] Reviewer reached planned checkpoint after reviewing docs/prd.md and docs/adr/2026-08-24-non-goal-vet-directory-filter.md (2 of 4 changed documentation files). docs/adr/README.md and docs/system-design.md not yet reviewed in this pass. Findings above cover the first two files only.
+  - [truncation] `docs/` Reviewer reached planned checkpoint after reviewing docs/prd.md and docs/adr/2026-08-24-non-goal-vet-directory-filter.md (2 of 4 changed documentation files). docs/adr/README.md and docs/system-design.md not yet reviewed in this pass. Findings above cover the first two files only.
 - ✔ **review test** · **approved** · ***◷ 2m***
 - ↻ **fix doc** ← doc · (1 finding)
 - ✔ **review doc** · **approved** · ***◷ 1m***

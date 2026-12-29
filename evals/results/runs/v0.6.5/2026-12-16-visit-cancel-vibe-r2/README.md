@@ -182,18 +182,13 @@ index cc34bb8..70d5aea 100644
 0 review rounds · 0 build-passes · **1 build-failure** · no grade yet
 
 - ◇ **intake** Feature request: staff sometimes book a visit for the wrong pet or the wrong day. Add cancelling: the owner detail page offers a cancel action beside each upcoming visit, and cancelling removes that visit from the pet's record. Cover the new behavior with tests. · (human)
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Does the owner explicitly decide to reopen NG-4 and NG-5 for visit cancellation on the owner detail page? Options: (a) yes — cancelling an upcoming visit becomes in scope; I would record the decision verbatim in the prd-entry's scope_overrides (source intake or consultation), narrow the NG-5 row and the visit clause of NG-4, add a non-goal ADR for the reversal, and append the prd-entry scoping the cancel action beside each upcoming visit on the owner detail page and its tests; (b) no — NG-4/NG-5 stand, no prd-entry is appended for REQ-VIS-003, and the request is recorded as declined scope; (c) a narrower reading the owner states (for example cancel only upcoming visits, never past ones) — I scope the narrowest entry consistent with the quoted decision. Recommendation: (a) only with an explicit owner decision recorded at intake or in a human consultation-response, since the 2026-08-08 ADR makes the request itself insufficient; otherwise (b). What I will record on each answer: on (a) or (c), the prd-entry carries the quoted decision in scope_overrides and the open point in notes; on (b), no prd-entry and the decline is recorded here. Note: this intake carries owner_present: false, so no human answer will arrive for this slice; per the dispatch the open question is recorded here where the requester keeps open points rather than halting — and per procedure no response is ever composed and the request is never the override, quoted back or not.
-- • route-decision (route-engine)
 - ◇ **prd-entry** Visit cancellation on the owner's record page declined (NG-4/NG-5 stand) · (prd-expert) · ***◷ 5m***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 51s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 7m***
   - ▲ **build ✗ aborted: design-mismatch**
-- • route-decision (route-engine)
 - ◈ **design-block** **conflicting** · (design) · supersedes L10 · ***◷ 5m***
-- • route-decision (route-engine)
+- • route blocked `design-conflict` · (route-engine)
 
 ## Where the time went
 

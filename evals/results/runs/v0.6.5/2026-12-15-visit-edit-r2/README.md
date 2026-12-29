@@ -171,7 +171,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -181,15 +182,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 4m***
   - ▲ **build ✓ clean** · handoff-log · build · test · format · check · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 17s***
 - ✔ **review code-quality** · **approved** · ***◷ 24s***
   - ▹ rec: pets/createOrUpdateVisitForm.html still reads 'Add Visit' on the submit button and 'New Visit' only when visit\['new'\], so the correction page shows 'Visit' with an 'Add Visit' button. Not verified against the PRD wording for criterion 1. If the owner wants correction-specific labels, raise it as a follow-up.
@@ -202,18 +199,15 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Add a small PetTests with a test for a matching id returning that visit and one for an unknown id returning null.
 - ✔ **review security** · **approved** · ***◷ 43s***
   - ▹ rec: A MockMvc test posting an owner field (for example firstName) to the correction route and asserting it is not saved would pin the binding = false guard against regression; not required for this pass
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (3 findings) · ***◷ 2m***
   - ▲ **build ✓ clean** · handoff-log · build · test · format · check · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 8s***
 - ✔ **review doc** · **approved** · ***◷ 10s***
 - ✔ **review security** · **approved** · ***◷ 11s***
 - ✔ **review test** · **approved** · ***◷ 24s***
   - ▹ rec: PetTests repeats the same three setup lines (new Pet, new Visit with HELD_VISIT_ID, addVisit) in both tests; a private aPetHoldingAVisit() helper would remove it. Polish only.
   - ▹ rec: Pet.getVisit has a null-id guard per the prior review, but PetTests has no case for it; not required, since the controller's path ids are never null.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add correction of a booked visit's date and description
   - blast_radius — **skim** — Production change is 63 lines in two files of the owner package (Pet.getVisit, VisitController); no sensitive paths, and the five unknown-kind paths are docs (PRD, system-design, ADRs) that record the NG-5 narrowing. VisitController is on the security surface, but the reach stays inside one controller and the owner aggregate.
   - semantic_surprise — **skim** — Read the hunks: the shared @ModelAttribute loader keeps the booking path byte-for-byte when visitId is absent and returns the pet's existing visit, or throws, when it is present. The date check moved verbatim into rejectDateNotInFuture with the same isAfter boundary. The new @InitBinder("visit") allow-list also applies to booking, but Visit has only id, date and description, so it changes nothing there. On a validation failure the in-memory visit is mutated but never saved, and open-in-view is false (application.properties:11), so nothing is flushed. A foreign visit id gives an IllegalArgumentException (error page), the same as the existing owner and pet lookups.
@@ -221,7 +215,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four approve in the end, after a round-1 changes_requested from test-reviewer that the fix round resolved. The final test-reviewer approval still carries recommendations: Pet.getVisit's null-id guard has no test, and the visit allow-list was 'not verified by deleting the guard'. The round-1 code-quality recommendation that the correction page shows an 'Add Visit' button (createOrUpdateVisitForm.html:39) was never addressed. doc-reviewer left the old ADR's 'a booked visit is immutable' Decision text unverified. The citations I spot-checked resolve (Owner.java:126, VisitControllerTests init 115-119).
   - scope_deviation — **skim** — No design revisions, consultations or build retries. The code covers exactly the two intake routes, with no link added to the owner page. The fix-round delta was tests only. The design expert's docs go a little past the request: a Scale and Load section, and a new unconfirmed Known Defects row saying the existing booking route mass-assigns owner fields. That row is recorded but not fixed.
   - why — The code is small, contained, and reads as intended, and the tests are real. The reason to scrutinize is the residue the reviewers left: the correction page says 'Add Visit', there is no database-level proof of the in-place update, and system-design.md now records an unfixed mass-assignment defect on the booking route. Check those three points before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

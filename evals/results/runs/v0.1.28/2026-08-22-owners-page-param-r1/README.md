@@ -184,7 +184,8 @@ index dd379a5..5082e4a 100644
 
 ### REQ-OWN-002 — Owner search: page before the first returns the first page
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

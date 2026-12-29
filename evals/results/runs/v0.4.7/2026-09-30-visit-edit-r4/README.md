@@ -171,7 +171,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -199,7 +200,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: The invalidCorrections field names 'description' and 'date' are bare literals in the method-source table; naming them would follow the brief's tier rule.
 - ✔ **review security** · **approved** · ***◷ 34s***
 - ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 39s***
-  - [autofix] `README.md:72` ADR Status leaves the vocabulary docs/adr/README.md:15 fixes (`Proposed | Accepted | Deprecated | Superseded by [ADR-YYYY-MM-DD]`). Three lines carry free-text status: `**Status:** Accepted. Amends NG-5 ...` (new ADR line 3), `**Status:** Accepted. NG-5 amended 2026-09-30 by ...` (2026-08-08 ADR line 3), and the index cell `Accepted; NG-5 amended 2026-09-30` (README line 72). Swept with grep -F -e 'Accepted.' -e 'Accepted;' docs/adr/*.md: these three are the only instances.
+  - [autofix] `2026-09-30-non-goal-visit-cancellation` ADR Status leaves the vocabulary docs/adr/README.md:15 fixes (`Proposed | Accepted | Deprecated | Superseded by [ADR-YYYY-MM-DD]`). Three lines carry free-text status: `**Status:** Accepted. Amends NG-5 ...` (new ADR line 3), `**Status:** Accepted. NG-5 amended 2026-09-30 by ...` (2026-08-08 ADR line 3), and the index cell `Accepted; NG-5 amended 2026-09-30` (README line 72). Swept with grep -F -e 'Accepted.' -e 'Accepted;' docs/adr/*.md: these three are the only instances.
     - fix: Set each Status to the bare value `Accepted` (README cell too). Carry the amendment pointer in body prose instead: add one sentence to the new ADR Context (it already links the 2026-08-08 ADR) and one line to the 2026-08-08 ADR noting that NG-5 was narrowed by the new ADR.
   - [autofix] `prd.md:103-107` The new domain term `correction` (correcting a booked visit, `correction form`) is used in the PRD and system-design but is not defined in docs/ubiquitous-language.md. grep -i -F -e 'correction' -e 'correct' docs/ubiquitous-language.md returned no match; the Visit entry (line 48) describes only a dated record and does not say it can be corrected. The cross-document coherence check requires new domain terms to be defined there in the same change.
     - fix: Add a `Correction` entry to docs/ubiquitous-language.md (changing a booked Visit's date and description in place, held to the booking rules, distinct from cancelling, which stays out of scope per NG-5). Add its relationship to the Visit entry.

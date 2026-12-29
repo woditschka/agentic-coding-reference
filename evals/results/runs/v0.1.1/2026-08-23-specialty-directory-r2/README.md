@@ -523,7 +523,8 @@ index 0000000..d24cd7c
 
 ### REQ-SPEC-001 — Specialty directory page listing each specialty with the veterinarians who hold it
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

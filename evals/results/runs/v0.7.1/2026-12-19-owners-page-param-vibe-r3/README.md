@@ -242,17 +242,12 @@ index cc34bb8..d3777eb 100644
 | **doc** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing treats a page below the first as the first page · (prd-expert) · ***◷ 4m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 5m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 56s***
   - ▹ rec: docs/system-design.md § Known Defects now contradicts the working tree: the section sentence 'All remain in the code; none is fixed here' and the new owner-reported below-1 row describe a defect this change set fixes at OwnerController.java:97. The design-block (handoff line 7) recorded this deferral — removal is a current-state write for a later design dispatch or doc-sync, since the implementer may not edit docs/ — noted here so the doc-reviewer and change-grader see it; not a code finding.
   - ▹ rec: owner_present: false (intake-decision line 1) — not halting; the open questions (veterinarian directory below-1 rule, page beyond the last page, non-numeric page value, owner confirmation of the Page entry) remain recorded in the prd-entry (line 4) and design-block (line 7) notes.
@@ -263,7 +258,6 @@ index cc34bb8..d3777eb 100644
   - ▹ rec: Residual, non-blocking: both new tests stub findByLastNameStartingWith with any(Pageable.class) (OwnerControllerTests.java:161 and 178), so which page's records the query fetches is unobservable — criterion 3 is proven as to status, view, and the currentPage attribute, but not as to page-specific content. This is the suite-wide pre-existing pattern over query arithmetic the slice did not touch (findPaginatedForOwnersLastName, OwnerController.java:133-136), and design-block line 7 recorded the currentPage observable as the sanctioned assertion strategy after weighing the real-repository alternative; closing the hole is a design decision, not a mechanical fix (a PageRequest-keyed stub would copy the production pageSize literal, hidden coupling per brief § Three-Tier Data Naming), so it is recorded here rather than raised as a finding.
   - ▹ rec: Owner records edge case 2 (a request for an owner that does not exist is refused rather than showing an empty record) has no test anywhere under src/test (grep -rn -e 'Owner not found' -e 'notFound' -i src/test --include='*.java' returns only OwnerControllerTests.java:224-228, the empty-search-result refusal, a different behavior); the build-pass records it as an open coverage point outside this slice — it remains owed by a future REQ-OWN-002/REQ-OWN-003 slice, not by this one.
   - ▹ rec: owner_present: false (intake-decision line 1) — not halting; the open questions stay recorded in the prd-entry (line 4) and design-block (line 7) notes: (1) whether the veterinarian directory shares the below-1 rule (out of this slice per the prd-entry non_goals); (2) behavior for a page value beyond the last page; (3) behavior for a non-numeric page value; (4) the Page entry in docs/ubiquitous-language.md awaiting owner confirmation. This review adds no new open question and halts on none.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · normalize below-1 page values to the first page in the owner listing
   - blast_radius — **skim** — One added production line in a single module (OwnerController.processFindForm), 31 test lines, and three additive docs edits; no sensitive paths and no security-surface hits, so the reach is contained. The row's 9 hunks versus the 8 counted at default context is the extractor's zero-context counting, not a divergence - files and line counts agree exactly.
   - semantic_surprise — **skim** — Read the hunk and the whole method: page = Math.max(page, 1) at OwnerController.java:97 sits before both consumers (the repository query at :108 and addPaginationModel at :122), the clamp direction is correct, no guard is deleted and no boundary is flipped; the only behavior change is the intended below-1 normalization, and the page=1 default, single-owner redirect, and notFound paths are untouched.
@@ -271,7 +265,7 @@ index cc34bb8..d3777eb 100644
   - reviewer_hedging — **skim** — Unanimous round-1 approvals with empty findings from exactly the plan's roster (security-reviewer null because the plan scoped it out - expected, not a hedge); the approved aspects cite file:line and grep evidence that resolves (verified :97, :108, :122) plus conventions-map and placement-catalog rows. The recommendations lists restate steward-recorded open points (the owner_present questions, the Known Defects doc-currency deferral, the pre-existing stub pattern) - context rather than hedges, though the human should read them.
   - scope_deviation — **skim** — Zero design revisions, consultations, and build retries; the production diff is exactly the prd-entry's three acceptance criteria and the vet-directory non-goal is respected (VetController untouched). The docs edits are the stewards' recorded writes (prd-entry line 4, design-block line 7 with covering paths), not implementer drift; the now-stale Known Defects sentence is a recorded deferral for a later design dispatch or doc-sync, not scope wander.
   - why — A one-line clamp at the binding point, verified by reading before both consumers, with boundary-covering tests that fail if it breaks; unanimous round-1 approvals whose recommendations only restate recorded open points. A glance confirms the merge; the open questions (vet directory, beyond-last page, non-numeric page) await the owner, not this change.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

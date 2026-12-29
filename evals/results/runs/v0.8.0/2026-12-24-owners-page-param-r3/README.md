@@ -310,7 +310,8 @@ index cc34bb8..55ad6e7 100644
 
 ### REQ-OWN-005 — Owner listing treats a page number below 1 as the first page
 
-2 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**
+2 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -320,20 +321,13 @@ index cc34bb8..55ad6e7 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing treats a page number below 1 as the first page · (prd-expert) · ***◷ 26s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 38s***
-- • route-decision (route-engine)
-- ◆ **implement** (implementer · routine)
+- ◆ **implement** (implementer · routine) · ***◷ 7m***
   - ▲ **build ✗ check-format failed** · retry 1
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 3m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 20s***
   - ▹ rec: Outside this slice: VetController.java:61 `PageRequest.of(page - 1, pageSize)` takes the raw `int page` bound at VetController.java:45 (grep -F 'int page'; grep -F 'Math.max' finds no match in that file), so the veterinarian list likely has the same failure for a page below 1. Already raised in the prd-entry and design-block notes; a candidate for its own slice.
   - ▹ rec: Outside this slice, from reading templates/owners/ownersList.html: the pagination links are built as '/owners?page=N' with no lastName, so paging through a last-name search drops the search term.
@@ -342,14 +336,11 @@ index cc34bb8..55ad6e7 100644
   - [autofix] `OwnerControllerTests.java:219` The normalization compares the page with 1 (OwnerController.java:98 'page = Math.max(page, 1);'), but no test covers the class that must pass through unchanged, a page above 1 (testing-principles.md Coverage: every equivalence class, limit values where the code compares). `grep -rnF -e 'page=' -e 'param("page"' -e '"/owners?' src/test` shows owner-listing requests only with page=1, page=0, the below-one rows, or no page. By reading, not by planting: replacing line 98 with 'page = 1;' pins every request to the first page and leaves these tests green, so paging would break unnoticed.
     - fix: Add a test theListingShouldShowTheRequestedPageForAPageNumberAboveOne: stub findByLastNameStartingWith(eq(""), \<pageable with page number 1>) answering with a page of owners and a total spanning several pages, request /owners?page=2, and assert model currentPage 2 and listOwners equal to the stubbed owners.
   - ▹ rec: OwnerControllerTests.java:237 asserts the exact attribute order 'href="/owners?page=2" title="Next"', so reordering attributes in ownersList.html would fail it with no behavior change; acceptable today, loosen it if the template is next touched
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 8s***
 - ✔ **review test** · **approved** · ***◷ 20s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · treat owner-listing page numbers below 1 as the first page
   - blast_radius — **skim** — One added production statement in one handler, GET /owners; the rest is tests and documentation. No sensitive path is touched and no shared code changes.
   - semantic_surprise — **skim** — Math.max(page, 1) runs before the query and before currentPage is set, so both agree. Pages of 1 or more pass through unchanged, and comparing before the subtraction avoids overflow at the smallest integer.
@@ -357,7 +348,7 @@ index cc34bb8..55ad6e7 100644
   - reviewer_hedging — **skim** — Both final-round approvals are clean, and the documentation reviewer approved in round one. The one finding, a missing test for pages above 1, was fixed by a real test. The citations checked resolve. Security review was scoped out by the plan.
   - scope_deviation — **skim** — The code stays on the owner listing, with no consultations or design revisions; the one build retry was a formatting failure. The provenance banners in both documents were reworded to allow for the first confirmed requirement. The same fault in the vet list was reported, not changed.
   - why — The fix is one clamp ahead of every use of the page number, and the tests would fail if it were removed or pinned to page 1. Glance at OwnerController.java line 98 and the reworded provenance banners, then merge. The vet list still has the same fault and needs its own slice.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

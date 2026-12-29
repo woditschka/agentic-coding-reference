@@ -151,7 +151,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Visitor can narrow the veterinarian directory to one specialty by address
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -161,15 +162,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Visitor can narrow the veterinarian directory to one specialty by address · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 10m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 27s***
   - [autofix] `vetList.html:30,35,40,45,50` The same conditional `${specialty != null} ? @{/vets.html(page=...,specialty=${specialty})} : @{/vets.html(page=...)}` is repeated at five sibling link sites (grep -F 'specialty != null' returns lines 30, 35, 40, 45, 50). Each site restates the keep-the-specialty rule, so a change to it must be made five times. Checklist: Control Flow, a conditional repeated across sibling sites is duplication.
     - fix: Compute the rule once. For example, declare the page-link target once with th:with on the pagination container, or use a Thymeleaf fragment taking the page number, and reference it from each link. Keep the Thymeleaf link-expression parameters so the specialty value stays URL-encoded.
@@ -182,16 +179,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `VetControllerTests.java:134-191` The paged-form tests stub the filtered and unfiltered repository calls with any(Pageable.class), so none asserts which page the controller requests. The controller's page-1 conversion and PAGE_SIZE feed only the stub, and the returned PageImpl carries its own pageable. A change that dropped page - 1 or ignored the page parameter on the filtered branch would still pass: the model's currentPage comes from the request parameter, not from the Pageable sent. The page-2 tests (blank specialty, filtered links) exist for exactly this.
     - fix: In the page-2 filtered and blank-specialty tests, stub with eq(SECOND_OF_TWO_PAGES) in place of any(Pageable.class), after making SECOND_OF_TWO_PAGES match the controller's page size. Or assert the requested pageable's page number through the outcome the test can observe. Keep the PAGE_SIZE copy out of the test, per the brief's hidden-coupling rule.
   - ▹ rec: Link encoding for a specialty containing a reserved character (for example `&` or a space) is untested. The template uses @{...(specialty=${specialty})}, which encodes it, so this is polish and not a defect that must block.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← code-quality, test · (3 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 17s***
 - ✔ **review test** · **approved** · ***◷ 20s***
   - ▹ rec: Link encoding for a specialty containing a reserved character is still untested; the template now builds the query with #uris.escapeQueryParam. Polish, not a defect that must block.
 - ✔ **review security** · **approved** · ***◷ 40s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter both vet directory routes by whole specialty name
   - blast_radius — **skim** — Production change is confined to the vet package (VetController, two new derived queries on VetRepository) and vetList.html, plus the PRD, system-design and two ADRs. Nothing touches a sensitive path, and the existing unfiltered and cached findAll paths are unchanged. The controller and template are a declared security surface because a request value now reaches a query and a link.
   - semantic_surprise — **skim** — The hunks do what the PRD says. Blank or space-only input is stripped to absent, so both routes fall back to the unchanged findAll. The match is a derived IgnoreCase equality on a Distinct query, so a prefix cannot match. The narrowed reads are uncached on purpose, per the cache ADR. Renaming the loop variable to vetSpecialty fixes the shadowing. The one surprise in the fix round: links stop using the link builder's own parameter encoding and instead append a hand-built '&specialty=' + #uris.escapeQueryParam(...) string (vetList.html:27). It is correct as read, but it is a control the fix round rebuilt by hand.
@@ -199,7 +193,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All three re-dispatched reviewers approved the fix delta, and doc-reviewer's round-1 approval stands because the focused plan left it out. The citations I checked resolve (VetControllerTests.java:78, VetController.java:55 and 71-72). But in this late round, test-reviewer left a recommendation that link encoding for a reserved-character specialty is untested. Security-reviewer says outright that escaping a hostile value 'rests on Thymeleaf's escapeQueryParam contract, not on a test'. Both caveats point at the same hand-built encoding.
   - scope_deviation — **skim** — The diff matches the intake decisions and PRD bullets: an optional specialty parameter on both routes, no page control, filtered pagination links, the NG-9 narrowing ADR, and REQ-VET-004 minted without reusing REQ-VET-002. The fix delta changed only the template and tests, with no new route or behaviour. Design revisions, consultations and build retries are all zero.
   - why — Correct and in scope, but the fix round replaced the link builder's automatic encoding with a hand-concatenated escapeQueryParam suffix on a security-surface template. No test sends a hostile value, and two reviewers flagged that gap. Read vetList.html:26-27 and confirm the encoding before merging. The rest can be skimmed.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

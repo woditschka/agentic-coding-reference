@@ -219,7 +219,8 @@ index cc34bb8..72f9772 100644
 
 ### REQ-OWN-005 — Owner list shows the first page for a page number below one
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -229,31 +230,24 @@ index cc34bb8..72f9772 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner list shows the first page for a page number below one · (prd-expert) · ***◷ 46s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 43s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 9s***
 - ✔ **review doc** · **approved** · ***◷ 8s***
 - ✎ **review test** · **changes_requested** · (2 findings) · ***◷ 21s***
-  - [autofix] `processFindFormWithPageBelowOneListsM` Three tests drive one equivalence class (page \< 1 clamps to page 1) through the same Math.max branch; the first two differ only in the param value (0 vs -3), and the third repeats page 0. A second test through the same class is a finding (tested-as-spec). Coverage map: criterion 1 names the first two, criteria 2 and 3 name the third.
+  - [autofix] `OwnerControllerTests.java:processFindF` Three tests drive one equivalence class (page \< 1 clamps to page 1) through the same Math.max branch; the first two differ only in the param value (0 vs -3), and the third repeats page 0. A second test through the same class is a finding (tested-as-spec). Coverage map: criterion 1 names the first two, criteria 2 and 3 name the third.
     - fix: Fold the zero and negative cases into one @ParameterizedTest (@ValueSource ints 0, -3, name stating both rows) asserting the first-page request; keep the third test for the model/view outcome but with page 0 only, no repeat of the repository-verify path.
   - [autofix] `OwnerControllerTests.java:processFindF` The literal 5 copies the production pageSize local (OwnerController.java:135 `int pageSize = 5;`), a hidden coupling: changing the page size breaks the tests without any behavior regression in the clamp. Both tests also stub with anyString()/any(Pageable.class), then verify the call, so the stub is checked twice.
     - fix: Capture the Pageable and assert getPageNumber() equals 0, or assert through the response (currentPage model attribute equals 1), instead of hard-coding page size 5.
 - ✔ **review security** · **approved** · ***◷ 15s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (2 findings) · ***◷ 54s***
   - ▲ **build ✓ clean** · build · test · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 11s***
 - ✔ **review test** · **approved** · ***◷ 21s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · clamp owner-list page numbers below one to the first page
   - blast_radius — **skim** — One production method in OwnerController (3 added, 2 removed lines), one test file, and two declared doc rows; a single module with no sensitive paths. GET /owners keeps its mapping and its explicit page parameter name.
   - semantic_surprise — **skim** — Reading the hunk confirms that Math.max(requestedPage, 1) feeds a single page local, which drives both the repository lookup (PageRequest.of(page - 1, 5)) and the currentPage model attribute. Valid pages, the default, and the single-match redirect behave as before, and the renamed parameter stays bound by an explicit name = "page". Integer.MIN_VALUE also clamps safely.
@@ -261,7 +255,7 @@ index cc34bb8..72f9772 100644
   - reviewer_hedging — **scrutinize** — All four reviewers approved, but with small caveats. Code-quality round 1 did not run checkstyleMain. The final test-reviewer round re-ran neither conventions-map nor coverage-map. Doc-reviewer left open whether the OwnerRepository row should list REQ-OWN-005. Security cites PageRequest.of at OwnerController.java:137 and the query at :138, but they are at :136 and :137 (off by one, not fabricated).
   - scope_deviation — **skim** — No design revisions, consultations, or build retries. The diff matches the three acceptance criteria and the declared file targets. The fix round changed only tests (folding duplicates, dropping the hard-coded page size) and changed no behavior. The vet directory's matching paging defect was correctly left as an owner open point.
   - why — The code change is a small, correct clamp, and its tests would fail against the unfixed code. Only reviewer hedging is flagged: checks the reviewers named as not run, and two off-by-one security citations. Confirm that ./gradlew check (checkstyle) is green and read the 3-line controller hunk; the rest can be skimmed.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

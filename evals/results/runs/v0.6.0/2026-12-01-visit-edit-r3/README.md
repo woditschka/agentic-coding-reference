@@ -162,7 +162,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -172,20 +173,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | **✔** | · |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 4m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 26s***
   - **[blocked]** `system-design.md:State Machine paragra` The claim is false for the submit label. src/main/resources/templates/pets/createOrUpdateVisitForm.html line 39 reads `<button class="btn btn-primary" type="submit" th:text="#{addVisit}">Add Visit</button>` with no isNew branch. Only the heading branches (line 8: `th:if="${visit['new']}"`). The template is not in the change set. Config/source drift in a design doc, found by reading the template.
   - [clarify] `prd.md:Visits` The slice introduces the requirement term 'correction' of a booked visit. grep -F -i 'correct' docs/ubiquitous-language.md returned no entry. The Visit entry's Avoid list names 'Booking', yet the new REQ-VIS-003 text and NG-5 build on 'booked'/'booking' as the concept's vocabulary. Whether 'correction' meets the term test and needs an entry is for the PRD steward to decide. This is not verified against the term test in this review.
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 37s***
-  - **[blocked]** `createOrUpdateVisitForm.html:39` The design text states the visit form branches on BaseEntity.isNew for 'its heading and submit label'. The template (unchanged by this slice) branches only the heading (line 9, `visit['new']`). The submit button always renders `#{addVisit}` ('Add Visit', line 39), so the correction form offers 'Add Visit' while a correction adds none. The recorded design and the shipped form disagree, and the label misdescribes the action to the user.
+  - **[blocked]** `system-design.md:207 / src/main/resour` The design text states the visit form branches on BaseEntity.isNew for 'its heading and submit label'. The template (unchanged by this slice) branches only the heading (line 9, `visit['new']`). The submit button always renders `#{addVisit}` ('Add Visit', line 39), so the correction form offers 'Add Visit' while a correction adds none. The recorded design and the shipped form disagree, and the label misdescribes the action to the user.
   - ▹ rec: Pet.getVisit's Javadoc `@param id to test` is copied from Owner.getPet and says nothing; a one-line purpose sentence would do. Polish only.
 - ✎ **review security** · **changes_requested** · (1 finding) · ***◷ 56s***
   - **[blocked]** `VisitController.java:51` Removed mass-assignment control. The pre-change binder was unnamed (`git show HEAD:...VisitController.java` line 51: `@InitBinder` / line 53: `dataBinder.setDisallowedFields("id", "*.id");`), so it guarded every model attribute this controller binds, including `owner`. The change narrows it to `@InitBinder("visit")` (line 51), and no other binder for `owner` exists in VisitController (grep -n InitBinder src/main: only line 51 here; the `@InitBinder("owner")` at PetController.java:89 is controller-local). Both `processNewVisitForm(@ModelAttribute Owner owner, ...)` (line 111) and the new `processUpdateVisitForm(@ModelAttribute Owner owner, @Valid Visit visit, ...)` (line 129) now bind request parameters onto the Owner with no identifier disallow, then call `this.owners.save(owner)`. Attacker path: an unauthenticated POST to /owners/1/pets/1/visits/new or /owners/1/pets/1/visits/{visitId}/edit carrying `id=2`, `pets[0].id=<n>` or `pets[0].visits[0].id=<n>` rebinds those identifiers. With `spring.jpa.open-in-view=false` (application.properties:11) the Owner is detached, so `save` merges it: owner 1's name, address and pet list are written onto owner 2's row, and pets/visits are re-parented or overwritten by id through the cascades at Owner.java:65 `@JoinColumn(name = "owner_id")` and Pet.java:57 `@JoinColumn(name = "pet_id")`. This fails the Mass-assignment row of docs/security-principles.md ("Every request-bound type explicitly disallows identifier binding") and leaves the app weaker than its no-auth baseline: the baseline lets anyone edit an owner through its own form, not overwrite a different record by forged id. The weakness also reaches the new edit route this slice adds. Restore the identifier disallow for the `owner` binder (e.g. an `@InitBinder("owner")` with `setDisallowedFields("id", "*.id")`, the shape PetController.java:89-91 already uses) so both visit routes keep the pre-change protection; this restores an existing control in place and adds no business rule. A test posting `id`/`pets[0].id` to the edit route and asserting the stored owner is unchanged would pin it.
@@ -196,16 +193,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Name it once by role (for example REFUSED_DATE_CODE) in each test class. The alternative is to assert through the observable outcome only: the field error on date, plus the view and no save.
   - ▹ rec: aPastVisitShouldBeRefusedWhenResubmittedWithItsPastDate goes through the same equivalence class (date not after today) as aCorrectionToTodayShouldBeRefusedAndNotStored. It earns its place only as the proof of PRD edge case 5, whose setup differs (a stored past visit). It is kept as polish; no change requested.
   - ▹ rec: Pet.getVisit has a !visit.isNew() branch that no test reaches, because the edit flow never leaves an unsaved visit on the pet. Consider a PetTests case if getVisit gains other callers.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc, code-quality, security, test · (6 findings)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 43s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 6m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (2 findings) · ***◷ 25s***
   - [autofix] `Pet.java:81-93` Javadoc on Pet.getVisit carries @param id and @return tags that restate the signature (conventions-map comments hit 81-87); the checklist allows one sentence of purpose only.
     - fix: Keep the one-sentence purpose; drop the @param and @return tags, moving the 'unsaved visit never matches' note into the sentence.
@@ -218,11 +211,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Criteria 5 and 6 and edge case 4 prove 'stored visit unchanged' only through verify(owners, never()).save(...). The controller binds the form onto the live pet.getVisit(visitId) object before validation, so a refused correction leaves that in-memory visit mutated. This is harmless today because nothing flushes it, but an assertion that bookedVisit still equals aBookedVisit() after a refusal would catch a future change that persists it (for example a transactional boundary). Polish, not a defect that must not merge.
 - ✔ **review security** · **approved** · ***◷ 56s***
   - ▹ rec: The new edit route, like the existing /visits/new route (VisitController.java:116) and PetController.java:108/145, binds request parameters onto the Owner (line 134) beyond identifiers and saves it without `@Valid`, so non-id Owner/Pet fields (e.g. `telephone`, `pets[0].name`) are writable through the visit form outside the owner form's validation. The new route adds no reach the existing /visits/new route does not already give the same unauthenticated caller, and whether JPA lifecycle validation rejects invalid values at flush is not verified in this review. A later hardening could take the Owner from the model without binding (`@ModelAttribute(binding = false)`) on the visit routes.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality · (2 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 15s***
   - ▹ rec: Pet.getVisit returns null for absence (orElse(null)); an Optional\<Visit> would follow the Optional-for-absence checklist item. Polish, carried from the prior round.
 - ✔ **review security** · **approved** · ***◷ 15s***
@@ -230,7 +221,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: VisitControllerTests.java: the import block is out of order (assertj, hamcrest, assertj, mockito); run ./gradlew format if checkFormat does not already pass. Not merge-blocking at critical-only round 3.
   - ▹ rec: VisitControllerTests.java: aCorrectionShouldNotRebindTheOwnersOrPetsIdentifiers is not in the build-pass trace, and its assertion reads state on objects the test itself built. It would fail only if the owner binder's disallowed-fields guard were removed, so it is worth keeping. Add it to the trace if the project wants every test mapped.
   - ▹ rec: VisitControllerTests.java: aCorrectionShouldReplaceTheVisitInPlaceAndAddNoVisit carries criteria 2 and 3 in one test; the two overlap on one outcome, so the sharing is acceptable.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add in-place correction of a booked visit
   - blast_radius — **scrutinize** — One Java package, but the change rewrites the VisitController binders on the security surface (one unnamed binder becomes an owner binder plus an allow-listed visit binder). Round 1 of that rewrite was the critical mass-assignment regression. It also touches the form template shared with booking, all ten message bundles, and five docs including the PRD non-goal table.
   - semantic_surprise — **scrutinize** — Three behaviors are bigger than the diff looks. First, the booking route changes too: the date rule moved from the handler into VisitValidator, and the visit binder now allow-lists only date and description. Second, the edit POST binds straight onto the loaded entity before validation, so a refused correction leaves the stored visit untouched only because entities are detached (open-in-view=false, VisitController.processUpdateVisitForm never saves on error). Third, booking's date rule means a past visit's description cannot change unless its date moves forward.
@@ -238,7 +228,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All three dispatched reviewers approve in round 3 (doc-reviewer approved in round 2 and was planned out of round 3, as expected). The late approvals still carry recommendations: Pet.getVisit returns null where the checklist wants Optional, and the test reviewer flagged VisitControllerTests imports as out of order without verifying it. That reviewer also noted the owner-binder pin test is missing from the coverage trace. In round 1 a critical security finding forced the binder to be redesigned.
   - scope_deviation — **scrutinize** — The work stays on the requested surface: no edit link and no cancellation. But the slice needed a second prd-entry and a second design-block after round 1, plus three review rounds. That redesign added the updateVisit label key in ten bundles and the restored owner binder, both recorded in the line-26 design-block. The extractor reports design_revisions 0, which disagrees with the log. The new Correction glossary entry also covers Owner and Pet, wider than this slice.
   - why — Correct and reviewed, but it rewrites the request-binding controls on the security surface and silently changes the booking route. Read the VisitController binder and loader hunks and confirm the refused-correction guarantee rests on detached entities. A real-persistence test for the in-place update is missing.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

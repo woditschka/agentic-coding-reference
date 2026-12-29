@@ -168,7 +168,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -193,7 +194,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review test** · **changes_requested** · (4 findings) · ***◷ 38s***
   - [autofix] `VisitControllerTests.java:theVisitCorr` No test asserts that a successful correction saves the owner. The success test compares the mutated fixture graph, which the binder changes whether or not the handler calls owners.save(owner); with OwnerRepository a @MockitoBean, deleting `this.owners.save(owner)` from processVisitCorrectionForm leaves every test green, while in production (open-in-view disabled) the correction would never persist. The refusal tests verify never().save, but nothing verifies the positive save. Here the interaction is the contract, since the repository save is the only persistence path (system-design Invariants: persisted only through Owner cascade). Change caught: removal of the save call.
     - fix: In the success test (or a sibling theVisitCorrectionShouldBeSaved test) add then(this.owners).should().save(owner) against the fixture owner, so the owner is held in a field or the captured argument is compared whole.
-  - [autofix] Pet.getVisit(Integer) is a new domain lookup that the design places on Pet (mirroring Owner.getPet), below the controller boundary. It has two decision paths (match by id, skip of new/unsaved visits, null when absent) and is tested only through the @WebMvcTest slice, one path (match, plus not-found via the other pet's visit id). The isNew skip and the null-for-absent result have no unit test at the Pet seam (grep -F -e 'getVisit(' src/test returns no hit). Change caught: dropping the `!visit.isNew()` guard would let a null id match a freshly attached booking visit.
+  - [autofix] `owner/` Pet.getVisit(Integer) is a new domain lookup that the design places on Pet (mirroring Owner.getPet), below the controller boundary. It has two decision paths (match by id, skip of new/unsaved visits, null when absent) and is tested only through the @WebMvcTest slice, one path (match, plus not-found via the other pet's visit id). The isNew skip and the null-for-absent result have no unit test at the Pet seam (grep -F -e 'getVisit(' src/test returns no hit). Change caught: dropping the `!visit.isNew()` guard would let a null id match a freshly attached booking visit.
     - fix: Add a plain unit test class PetTests (no Spring context) covering: returns the visit with the given id, returns null for an id the pet does not hold, and does not return an unsaved visit. Keep the controller test as the one representative path.
   - [autofix] `VisitController.java:setAllowedVisitFi` The two mass-assignment controls this slice adds (allow-list of date and description on the visit binder, binding=false on the Owner) have no test. A POST to the correction route carrying `id`, `pet.id`, or owner fields such as `owner.firstName` is never exercised; removing either control leaves all six new tests green. security-principles § Mass assignment is the stated rationale in the design-block. Change caught: removal or widening of the allow-list or binding=false.
     - fix: Add one test posting a valid date/description plus an extra `id` and an owner field param, then assert with the whole-object comparison that the visit id and the owner are unchanged.

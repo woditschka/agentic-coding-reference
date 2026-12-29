@@ -166,21 +166,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Reader can filter the veterinarian directory by specialty · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 10m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 12s***
 - ✔ **review doc** · **approved** · ***◷ 21s***
 - ✔ **review security** · **approved** · ***◷ 33s***
 - ✔ **review test** · **approved** · ***◷ 53s***
   - ▹ rec: Optional, not a merge blocker: no controller test would fail if the filtered page branch passed Pageable.unpaged() instead of the requested page, because the filtered stubs match any(Pageable) (VetControllerTests.java:125-131, 196-208). Criterion 7 is proven at the repository seam by theSpecialtyFilterShouldPageOnlyTheMatchingVeterinarians. A controller-level check that the requested page reaches the filtered query would close the composition gap, but it must avoid copying the production page size of 5 into a test constant, which the brief calls hidden coupling.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add specialty filter to the veterinarian directory
   - blast_radius — **skim** — Production change is 57 lines in three files of the vet feature package (controller, repository, list template); no sensitive paths, no build or config change. The docs edits (PRD group, NG-9 narrowing ADR, system-design contract rows, two glossary terms) are the intake's recorded product decisions.
   - semantic_surprise — **skim** — Read every prod hunk: blank and whitespace-only filters strip to absent, the derived query is whole-name equality with IgnoreCase and Distinct (no LIKE, so no prefix or wildcard semantics), the requested page reaches the filtered query via toPageable(page), and the filtered read is deliberately uncached. The unfiltered paths keep calling the same cached findAll methods; the template moved from __${}__ preprocessing to link-expression parameters, and an empty-list parameter is omitted, so unfiltered links still render as ?page=N, which a test pins. The one residual is that the filtered paged query has no ORDER BY, which matches the existing unfiltered findAll(pageable).
@@ -188,7 +183,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four dispatched reviewers approved with no findings and with cited evidence; the test-reviewer citations at VetControllerTests.java:125-131 and 196-208 resolve. But the test-reviewer's approval carries a recommendation naming a real composition gap: no controller test would fail if the filtered page branch passed Pageable.unpaged(). That is a residual worry carried on an approval, not context.
   - scope_deviation — **skim** — No design revisions, consultations, or build retries. The diff stays inside the intake's surface: an optional specialty URL parameter on both /vets.html and /vets, no page control, pagination links carry the filter, NG-9 narrowed by ADR, and the JSON route reinstated under the fresh REQ-VET-004 with REQ-VET-002 kept retired. Each of these was an explicit owner decision.
   - why — A small, contained change whose prod hunks read correct and match the intake's decisions exactly. The one flag is the test-reviewer's recorded gap: the controller's page-to-filtered-query wiring is untested. Before merging, read VetController.showVetList to confirm toPageable(page) reaches findDistinctBySpecialtiesNameIgnoreCase, or ask for a test that pins it.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

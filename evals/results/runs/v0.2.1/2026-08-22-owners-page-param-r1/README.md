@@ -203,7 +203,8 @@ index dd379a5..484937d 100644
 
 ### REQ-OWNERS-001
 
-2 review rounds · 2 build-passes · no grade yet
+2 review rounds · 2 build-passes · no grade yet  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

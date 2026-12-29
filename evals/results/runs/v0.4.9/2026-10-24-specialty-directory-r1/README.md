@@ -167,7 +167,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - • review-plan (review-plan-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 16s***
 - ✔ **review doc** · **approved** · (1 finding) · ***◷ 20s***
-  - [clarify] `system-design.md:82` The new term 'specialty directory' is used in the PRD and system-design but is not defined in docs/ubiquitous-language.md (grep -F -i 'directory' there returns no match). The vocabulary check asks that new domain terms be defined or added in the same change. The existing 'veterinarian directory' wording is also undefined there, so this follows precedent.
+  - [clarify] `prd.md:133-145 and docs/system-design.` The new term 'specialty directory' is used in the PRD and system-design but is not defined in docs/ubiquitous-language.md (grep -F -i 'directory' there returns no match). The vocabulary check asks that new domain terms be defined or added in the same change. The existing 'veterinarian directory' wording is also undefined there, so this follows precedent.
   - ▹ rec: REQ-VET-003 has no **Design:** link, unlike REQ-VET-001 (docs/prd.md:130 links system-design.md#contracts); adding the same link would keep the two vet requirements parallel.
 - ✔ **review test** · **approved** · ***◷ 48s***
   - ▹ rec: coverage-map lists the PRD prd-entry test_names (shouldListEveryStoredSpecialtyOnOnePage etc.) as absent only because the tests follow the brief's BDD naming school; the behaviors are present under the new names. No action needed beyond keeping the names stable.

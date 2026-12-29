@@ -154,7 +154,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can narrow the veterinarian lists to one specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -164,15 +165,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can narrow the veterinarian lists to one specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 12m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 22s***
   - ▹ rec: VetController.showVetList and showResourcesVetList each call `findDistinctBySpecialtiesNameIgnoreCase` in a separate lambda, one with `PageRequest` and one with `Pageable.unpaged()`. This reads fine at two sites; fold them only if a third appears.
   - ▹ rec: The `@param`/`@return` tags on the new `VetRepository` Javadoc mostly restate the signature. Trim them if the neighboring methods' style allows.
@@ -189,15 +186,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `VetControllerTests.java:pageLinksOnAnU` The assertion searches the whole rendered page for the bare word 'specialty'. It passes only because no other element on the page happens to contain that lowercase text; a page copy or CSS class change would fail it for a reason unrelated to the filter. The behavior under test is that no link carries the parameter.
     - fix: Assert on the link parameter instead, e.g. .doesNotContain("&amp;" + SPECIALTY + "=") and .doesNotContain("?" + SPECIALTY + "="), or reuse the unfilteredPageLink-only pattern with doesNotContainPattern on 'specialty='.
   - ▹ rec: Filtered results being uncached (system-design.md Scale and Load) has no test; no acceptance criterion names it, so it is recorded here, not raised.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (3 findings) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 20s***
   - ▹ rec: VetController.java addPaginationModel carries a two-line comment on why specialtyLinkParameter is a list; it explains a Thymeleaf null-versus-empty behavior and passes the why-not-what bar, so it stays. A named constant or fragment for the five repeated link expressions in vetList.html is optional polish only.
 - ✔ **review test** · **approved** · ***◷ 34s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add specialty filter to both veterinarian lists
   - blast_radius — **skim** — Production reach is three files in the vet package (controller, repository, vetList.html); the docs edits (NG-9 narrowing ADR, PRD block, Contracts and Threat Model rows, one glossary entry) carry the owner's recorded intake decisions and agree with the code; no sensitive paths, one module.
   - semantic_surprise — **skim** — Read every prod hunk: blank-to-absent normalization via Optional.filter(not(isBlank)), a derived findDistinctBySpecialtiesNameIgnoreCase query left uncached, unfiltered paths still call the cached findAll overloads; the one change beyond the filter is that all five page links on unfiltered pages moved from __${...}__ preprocessing to link-expression parameters, which is the intended hardening and is pinned by the unfiltered-link test; unsorted filtered paging mirrors the existing finder and is a recorded design risk.
@@ -205,7 +199,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers ended approved and the round-1 test findings are fixed, but residual recommendations reach the human: the doc-reviewer's stale wording is still in the tree at docs/system-design.md:165 ('a serialized veterinarian collection on a second veterinarian route') and 'machine-readable veterinarian list' has no glossary entry; the round-2 code-quality approval parks optional template polish; the round-2 test approval notes the conventions-map was not re-run on the delta.
   - scope_deviation — **skim** — No design revisions, consultations or build retries; the fix round was test-only; the diff stays on the two routes the intake named, with no on-page control and no free-text search, and the REQ-VET-004 split plus the trimming open question are recorded in the PRD as reversible owner-absent choices.
   - why — The code is small, contained and well tested, and no hunk does anything unexpected. The flag is about documentation left over from review. Before merging, glance at docs/system-design.md:165, which still calls the reinstated JSON route a 'second veterinarian route', and decide on the missing glossary term. Also confirm the owner-absent REQ-VET-004 split.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

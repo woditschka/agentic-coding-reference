@@ -4,6 +4,8 @@
 
 > Amendment 2026-11-28 ([review is reduced only on proof](2026-11-28-review-is-reduced-only-on-proof.md)): a contained fix no longer goes to the dissenters only. A fix round's roster follows what the fix touched, so production code brings the code and test reviewers beside the dissenters. An approved verdict also carries no `truncation` finding. A mid-slice commit no longer moves the baseline: the baseline is the slice's recorded start. The round cap and the scope lock stand.
 
+> Amendment 2026-12-28: a fix pass also escalates on `delta-runtime-tree`, a fix that touches a file of the harness runtime. Such a fix changes how every later pass runs, whether or not the slice touched the file before.
+
 ## Context
 
 Risk-proportional dispatch sized a fix round's risk over the accumulated diff against `HEAD`. A slice that tripped `oversize` or `multi-module` stayed there while its fix deltas shrank to a few lines. A three-round slice paid three full batteries where the intent was dissenters-only re-review. Re-dispatching a reviewer over surface it already read re-samples its judgment. Each round clears the prior findings and reports new ones of the same class on unchanged surface, and every late instance buys another round.

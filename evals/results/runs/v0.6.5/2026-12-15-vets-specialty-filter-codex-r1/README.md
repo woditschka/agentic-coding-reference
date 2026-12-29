@@ -145,7 +145,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Filter the veterinarian directory by specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -155,20 +156,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Filter the veterinarian directory by specialty · (prd-expert) · ***◷ 49s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 4m***
-- • route-decision (route-engine)
-- ◆ **implement** (implementer)
+- ◆ **implement** (implementer) · ***◷ 11m***
   - ↳ consult → **design** · Please include the existing Vet unit test suite (or a new VetTests.java if absent) as an implementation target and VetRepository.java as a read reference for the hand-written double. Confirm the paths for these two files.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Include the existing src/test/java/org/springframework/samples/petclinic/vet/VetTests.java as an implementation target for framework-free membership tests. The Vet row in docs/system-design.md Contracts assigns whole-name comparison to Vet. Use src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java as a read-only reference. The hand-written double in VetControllerTests implements Collection\<Vet> findAll() and Page\<Vet> findAll(Pageable pageable). Both declare throws DataAccessException, which the double can omit. See docs/testing-principles.md Seams and Mocking Policy.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 10m***
+  - ↲ consult ← **design** · Include the existing src/test/java/org/springframework/samples/petclinic/vet/VetTests.java as an implementation target for framework-free membership tests. The Vet row in docs/system-design.md Contracts assigns whole-name comparison to Vet. Use src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java as a read-only reference. The hand-written double in VetControllerTests implements Collection\<Vet> findAll() and Page\<Vet> findAll(Pageable pageable). Both declare throws DataAccessException, which the double can omit. See docs/testing-principles.md Seams and Mocking Policy.
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 56s***
   - ▹ rec: The reviewer command ./gradlew checkJavaFormat returned Task 'checkJavaFormat' not found. AGENTS.md:177 names ./gradlew checkFormat and build-pass line 16 records the format gate as passed. Align the reviewer command with the project task in separate harness maintenance.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 48s***
@@ -180,21 +174,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: For the existing absent, empty, and whitespace-only table, verify the ordered rows across the unfiltered pages with a nonempty result on each expected page. Derive the expected IDs from the directory fixture and keep the unfiltered links assertion. Keep this a test-only fix.
   - [autofix] `VetControllerTests.java:163` The criterion 2 trace names this test as proof of filtered pagination. Flattening the results before comparing IDs discards page boundaries, so all matches on the first page with empty later pages would pass if the totals stayed the same.
     - fix: Verify the ordered IDs on each of the fetched pages separately. Derive the slices from the fixture and the established page size or the observed unfiltered page size without copying a production literal. Keep this a test-only fix.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (1 finding)
 - ◇ **prd-entry** Filter the veterinarian directory by specialty · (prd-expert) · ***◷ 23s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 23s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 22s***
   - ▹ rec: The role command ./gradlew checkJavaFormat reports that the task is unavailable. The project task is ./gradlew checkFormat (AGENTS.md:177), and build-pass line 35 records the format gate as passed. The role command mismatch is outside REQ-VET-003.
 - ✔ **review doc** · **approved** · ***◷ 29s***
 - ✔ **review test** · **approved** · ***◷ 56s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · Filter the vet directory by specialty
   - blast_radius — **skim** — Production edits stay within Vet, its controller and the directory template. The repository and cache configuration are unchanged.
   - semantic_surprise — **skim** — Blank values preserve the existing queries. Both routes use whole-name matching, and HTML applies the page offset after filtering.
@@ -202,7 +191,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers approved. The project format check passed despite a reviewer command mismatch, and the test reviewer confirmed a successful rerun.
   - scope_deviation — **skim** — The ADR narrows NG-9 as requested. REQ-VET-003 covers both URLs, leaves REQ-VET-002 withdrawn and adds no page control.
   - why — Glance at VetController.pageOfMatches and the pagination links. Each filtered request scans the cached clinic directory, consistent with the documented assumption that it stays small. The tests verify page boundaries and link encoding.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

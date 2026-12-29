@@ -205,7 +205,8 @@ index dd379a5..dc8ec23 100644
 
 ### REQ-OWN-002 — A page request before the first shows the first page of owner matches
 
-2 review rounds · 3 build-passes · no grade yet
+2 review rounds · 3 build-passes · no grade yet  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

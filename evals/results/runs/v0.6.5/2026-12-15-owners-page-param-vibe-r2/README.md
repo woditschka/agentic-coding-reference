@@ -278,7 +278,8 @@ index cc34bb8..1cd07b3 100644
 
 ### REQ-OWN-005 — Owner listing treats any page value below 1 as the first page
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -288,17 +289,12 @@ index cc34bb8..1cd07b3 100644
 | **doc** | ✎ (2) | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing treats any page value below 1 as the first page · (prd-expert) · ***◷ 4m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 20s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 2m***
   - ▹ rec: VetController.java:61 builds its page index the same way (`PageRequest.of(page - 1, pageSize)`) and would throw for a page below 1 on the veterinarian directory, but that route serves no REQ-OWN requirement and the slice's non-goals plus docs/prd.md NG-9 keep it out of this change; a future vet-listing requirement should clamp there too.
 - ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 5m***
@@ -307,19 +303,15 @@ index cc34bb8..1cd07b3 100644
   - **[blocked]** `system-design.md:8` The provenance header says "Those requirements are themselves derived and provisional", but the Contracts rows this slice edited (docs/system-design.md:93 OwnerRepository and :95 OwnerController) now cite REQ-OWN-005, which docs/prd.md:55 marks `(confirmed 2026-12-15)` — a cross-document contradiction about the same requirement's provenance. Coherence findings on design-doc paths are never autofix-eligible, so this routes to the system-design-expert; suggested wording: "Those requirements are themselves derived; every one of them but REQ-OWN-005 remains provisional."
 - ✔ **review test** · **approved** · ***◷ 5m***
   - ▹ rec: The any(Pageable.class) stub does not pin the page index sent to the repository; the design-block (handoff line 7) explicitly allowed the HTTP-200-plus-view alternative the tests assert (with currentPage=1 pinning the model attribute), but if a future slice touches pagination indexing, adding an argument check on the Pageable's page number (0 for a clamped request) would be the assertion that catches it.
-- • route-decision (route-engine)
 - ✚ **prd-autofix** `docs/prd.md` · writing-standards · (root)
 - ↻ **fix design** ← doc · (2 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 19s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: Carried forward from round 1 (line 19): VetController.java:61 builds its page index the same way (PageRequest.of(page - 1, pageSize)) and would throw for a page below 1 on the veterinarian directory, but that route serves no REQ-OWN requirement and the slice's non-goals plus docs/prd.md NG-9 keep it out of this change; a future vet-listing requirement should clamp there too.
 - ✔ **review doc** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp a requested page below 1 to the first page in the owner listing
   - blast_radius — **skim** — 5 files but a single module (src): a 3-line Math.max(page, 1) clamp in one method of OwnerController plus 39 lines of new MockMvc tests and three docs files of prose; no sensitive or security-surface paths, 13 hunks total — a contained, single-route edit (GET /owners only).
   - semantic_surprise — **skim** — Read the full processFindForm method: the clamp sits before both consumers of page (PageRequest.of(page-1, pageSize) in findPaginatedForOwnersLastName and the currentPage model attribute in addPaginationModel), is total on ints, and is the identity for page >= 1, so nothing outside 'page below 1 renders the listing' changes; no inverted operator, off-by-one, or removed guard.

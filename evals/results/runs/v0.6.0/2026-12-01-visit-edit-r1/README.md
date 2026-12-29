@@ -161,7 +161,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -171,15 +172,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 9m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 23s***
   - ▹ rec: The new system-design.md '## Scale and Load' section opens directly with a table and has no Level 1 prose paragraph (documentation-standards Structure Within a Document); one or two sentences stating purpose and scope would meet it. The neighbouring Constants section follows the same table-first shape, so this is polish, not a defect.
   - ▹ rec: The 2026-08-08 ADR body still says 'a booked visit is immutable' and 'No delete or amend flow is planned'. Its status line now points to the amendment, which is the sanctioned history-preserving form, so no change is needed.
@@ -191,15 +188,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `VisitControllerTests.java` The new @InitBinder("visit") allow-list of date and description (the design-block's mass-assignment guard) has no test: every correction POST sends only date and description, so removing the allow-list fails nothing. Add a test that posts an extra field (for example a visit id or pet field) alongside a valid correction and asserts the saved visit keeps its stored id and unaffected state.
     - fix: Add a correction test that submits an additional non-allowed parameter (id) and compare the saved visit with the expected whole visit.
 - ✔ **review security** · **approved** · ***◷ 42s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 9s***
 - ✔ **review test** · **approved** · ***◷ 28s***
   - ▹ rec: VisitControllerTests.theCorrectionShouldKeepTheVisitsStoredIdentityWhenAnIdIsSubmitted: the global initBinder's setDisallowedFields("id", "*.id") already blocks the id, so this test would stay green if only the new allow-list were removed. Visit has no other bound field today, so the allow-list is not separately observable; the test still fails if both guards go.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add correction of a booked visit's date and description
   - blast_radius — **skim** — One module, two production files (Pet.java +10, VisitController.java +44/-12), no sensitive path; the rest is tests and the expected PRD/ADR/system-design edits for the NG-5 narrowing. VisitController is a security-surface file and the shared @ModelAttribute and new @InitBinder("visit") also run on the booking routes, but reading them shows booking is unchanged: visitId is null there, so a new Visit is still added, and the allow-list removes nothing because Visit binds only date, description and the already-blocked id.
   - semantic_surprise — **skim** — The hunks do what the request says: loadPetWithVisit branches on the optional visitId, resolves the visit through owner -> pet -> Pet.getVisit (stored visits only), and throws before binding on a mismatch; the correction POST binds onto that same graph instance with Owner binding disabled, applies the extracted rejectNonFutureDate unchanged (still !isAfter(now)), and saves the owner only when there are no errors. One behavior a merger should accept knowingly, though it is recorded in the PRD open questions and follows the owner's instruction: a visit whose date has passed cannot have even its description corrected unless its date is moved into the future.
@@ -207,7 +201,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All dispatched reviewers approved, and the cited lines resolve (VisitController.java:59 allow-list, :85-89 visit refusal). But the late-round test-reviewer approval carries a recommendation that the new allow-list cannot be observed separately (the id test stays green without it). Round-1 approvals left recommendations too: the correction page still shows the 'Add Visit' button label, and the allow-list adds no protection today. Code-quality also notes the IDE oracle was unreachable, so consistency with the codebase was judged by reading only.
   - scope_deviation — **skim** — No build retries, consultations or design revisions. The change implements exactly the GET/POST edit route from the intake, adds no link, flash message or cancel path, and leaves the template untouched as the design-block decided. The NG-5 narrowing goes through a new non-goal ADR plus a status-line amendment, as requested. The fix round added only tests, no production change.
   - why — The code matches the request, and I read the booking route's shared hooks: booking is unchanged. The verdict is scrutinize only because reviewers left recommendations: the new allow-list is not separately tested, the correction page reads 'Add Visit', and past-dated visits cannot be corrected without moving their date forward. Before merging, decide whether to accept these or schedule follow-ups.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -45,11 +45,9 @@ Spend basis: the run's tokens at the provider's API list prices, summed over the
 0 review rounds · 0 build-passes · no grade yet
 
 - ◇ **intake** Feature request: staff sometimes book a visit for the wrong pet or the wrong day. Add cancelling: the owner detail page offers a cancel action beside each upcoming visit, and cancelling removes that visit from the pet's record. Cover the new behavior with tests. · (human)
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Should we retain NG-4 and NG-5 or narrow both to allow staff to cancel and remove only upcoming visits from the owner detail page? I recommend retaining both because the sample deliberately keeps booked visits immutable. Retaining them leaves the PRD unchanged and closes this request. With an explicit exception to both, I will record the narrower exclusions in the PRD and a new ADR and scope REQ-VIS-003 to that exception.
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Should we retain NG-4 and NG-5 or allow an exception to both for staff to cancel and remove upcoming visits from the owner detail page? I recommend retaining both to keep booked visits immutable in the sample. That leaves the PRD unchanged and closes the request. If you approve the exception, I will narrow both rows, record the decision in a new ADR and scope REQ-VIS-003 to upcoming visits.
-- • route-decision (route-engine)
+- • route blocked `owner-absent-repeat` · (route-engine)
 
 ## Where the time went
 

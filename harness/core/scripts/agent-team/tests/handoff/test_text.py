@@ -69,6 +69,18 @@ class ShortLocation(unittest.TestCase):
     def test_a_directory_is_dropped(self):
         self.assertEqual(short_location("src/ingest/limiter.py:42"), "limiter.py:42")
 
+    def test_a_folder_keeps_its_own_name(self):
+        self.assertEqual(short_location("internal/report/"), "report/")
+
+    def test_only_the_first_path_loses_its_directory(self):
+        later_slashes = {
+            "api/handler.c:45, api/router.c:12": "handler.c:45, api/router.c:12",
+            "docs/design.md § Request/Response": "design.md § Request/Response",
+        }
+        for location, shown in later_slashes.items():
+            with self.subTest(location=location):
+                self.assertEqual(short_location(location), shown)
+
     def test_a_parenthetical_is_dropped(self):
         self.assertEqual(short_location("limiter.py:42 (allow)"), "limiter.py:42")
 

@@ -168,7 +168,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -178,15 +179,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 14m***
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (2 findings) · ***◷ 43s***
   - [autofix] `VisitController.java:105` `correction.setId(visitId);` reads as dead code: `processCorrectionForm` takes the visit id from the path and passes it to `owner.correctVisit` (line 155), never from the bound `Visit`. The reason it is there is in the template, `th:if="${visit['new']}"` (createOrUpdateVisitForm.html): without an id the refused correction form is headed as a new visit. The Javadoc at lines 98-102 explains the unbound target and the cleared date, not the id, so a reader tidying the method would remove it.
     - fix: Add one sentence to the `emptyCorrectionOf` Javadoc, e.g. "It carries the visit's id so that a redisplayed form is not headed as a new visit."
@@ -202,29 +199,20 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Add a test beside theVisitShouldStayUnchangedWhenTheDescriptionIsBlank, e.g. theVisitShouldStayUnchangedWhenTheDateIsNotADate: call correct(owner, pet, visit, "not-a-date", CORRECTED_DESCRIPTION); assert status OK, the visit form view, hasOnlyFieldErrors("date"), and that the stored date and description are unchanged.
   - [autofix] `VisitCorrectionTest.java:162 ʼ.doesNot` theRefusedFormShouldNotBeHeadedAsANewVisit asserts only an absence, tied to the heading markup of createOrUpdateVisitForm.html. A change to that markup (a class on the h2, a wrapper around the text) would let it pass while a refused correction is headed as a new visit, for example after correction.setId(visitId) is dropped.
     - fix: Assert the expected heading positively, e.g. `.containsPattern("<h2>\\s*Visit\\s*</h2>")`, in place of or before the doesNotContainPattern call, and run the test.
-  - [clarify] `edit, field ʼdescriptionʼ` Oversized input is neither refused at the boundary nor tested (testing-principles § Adversarial Input Testing). Visit.description carries only @NotBlank (Visit.java:42-43) and the H2 column is `description VARCHAR(255)` (db/h2/schema.sql:62), so a longer text should fail at save and show the error page instead of the form; this was read from the code, not executed. Booking has the same property, and the request names only 'description required, date in the future'. Question: is a length refusal in scope for correction (and booking), or is it recorded as an open question or known defect? Do not add the rule without that answer.
+  - [clarify] `POST /owners/{ownerId}/pets/{petId}/vi` Oversized input is neither refused at the boundary nor tested (testing-principles § Adversarial Input Testing). Visit.description carries only @NotBlank (Visit.java:42-43) and the H2 column is `description VARCHAR(255)` (db/h2/schema.sql:62), so a longer text should fail at save and show the error page instead of the form; this was read from the code, not executed. Booking has the same property, and the request names only 'description required, date in the future'. Question: is a length refusal in scope for correction (and booking), or is it recorded as an open question or known defect? Do not add the rule without that answer.
   - ▹ rec: WhenYouCorrectAVisitTest CSV rows `1, 12`, `1, 99`, `9, 11` repeat the PET_ID, VISIT_ID and OTHER_PETS_VISIT_ID constants as literals; if a constant changes, the 'other pet's visit' row silently becomes a 'no such visit' row. Building the rows from the constants would keep each case what its comment says.
-- • route-decision (route-engine)
-- ↻ **implement** (implementer) ← code-quality, test · (5 findings)
+- ↻ **implement** (implementer) ← code-quality, test · (5 findings) · ***◷ 7m***
   - ↳ consult → **prd-expert** · Is refusing an over-long visit description in scope for REQ-VIS-003, or is it recorded in docs/prd.md as an open question or known defect covering booking and correction alike? If in scope: what is the longest accepted description, and does the rule also apply to booking?
-- • route-decision (route-engine)
-- ↲ consult **prd-expert** → **implementer** · Out of scope for REQ-VIS-003. Do not add a length rule, a maximum, or a test for one, on correction or on booking. The owner's request (line 1) fixes the rule: "POST to the same URL validates like visit creation (description required, date in the future)." Booking has no length rule, so correction has none. The request also says: "Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting." It is recorded as an open question in docs/prd.md § Open Questions, "How long may a visit's description be?", covering booking and correction alike. It is not a known defect: no requirement states a maximum, so the behavior breaches none. The acceptance criteria of the prd-entry at line 4 stand unchanged. This closes the clarify finding at line 20 and the matching recommendation at line 19.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer)
+  - ↲ consult ← **prd-expert** · Out of scope for REQ-VIS-003. Do not add a length rule, a maximum, or a test for one, on correction or on booking. The owner's request (line 1) fixes the rule: "POST to the same URL validates like visit creation (description required, date in the future)." Booking has no length rule, so correction has none. The request also says: "Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting." It is recorded as an open question in docs/prd.md § Open Questions, "How long may a visit's description be?", covering booking and correction alike. It is not a known defect: no requirement states a maximum, so the behavior breaches none. The acceptance criteria of the prd-entry at line 4 stand unchanged. This closes the clarify finding at line 20 and the matching recommendation at line 19.
   - ↳ consult → **design** · Please carry the line 26 answer into docs/system-design.md: should the threat row at line 197 state which fields the length constraints cover and that a visit's description has no maximum? If no design change is owed, please record that.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Yes, a design-doc change was owed, and it is made. The row 'Unvalidated input reaching persistence' in docs/system-design.md § Threat Model claimed length coverage the code does not have. It now names what is length-checked: an owner's names by bean validation, and a pet's name by PetValidator. It states that no length check exists on an owner's address and city or on a visit's description, at booking or correction. It names the column width as their only bound on H2 and MySQL, with none on PostgreSQL. It links the visit-description maximum to docs/prd.md § Open Questions. Nothing changes for the code: add no length rule and no test for one, as line 26 decides. No Contracts, Invariants or Known Defects row is owed, because no requirement states a maximum. The design-block at line 7 stands. Resume at your stop_state.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 3m***
+  - ↲ consult ← **design** · Yes, a design-doc change was owed, and it is made. The row 'Unvalidated input reaching persistence' in docs/system-design.md § Threat Model claimed length coverage the code does not have. It now names what is length-checked: an owner's names by bean validation, and a pet's name by PetValidator. It states that no length check exists on an owner's address and city or on a visit's description, at booking or correction. It names the column width as their only bound on H2 and MySQL, with none on PostgreSQL. It links the visit-description maximum to docs/prd.md § Open Questions. Nothing changes for the code: add no length rule and no test for one, as line 26 decides. No Contracts, Invariants or Known Defects row is owed, because no requirement states a maximum. The design-block at line 7 stands. Resume at your stop_state.
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 18s***
 - ✔ **review doc** · **approved** · ***◷ 23s***
 - ✔ **review test** · **approved** · ***◷ 28s***
   - ▹ rec: Oversized `description` stays untested and unrefused on booking and correction (testing-principles § Adversarial Input Testing). This is not raised again: the consultation-response at handoff line 26 puts a length rule and its test out of scope, and docs/prd.md § Open Questions records 'How long may a visit's description be?' (read in the fix delta). It remains an open gap against the brief until the owner states a maximum.
 - ✔ **review security** · **approved** · ***◷ 36s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · correct a booked visit's date and description in place
   - blast_radius — **skim** — Four production files in the owner package, no sensitive paths, no schema, template or dependency change. The booking route shares the edited model loader, date check and new field allow-list, but its behavior reads as unchanged. The new write route is as unauthenticated as every existing one.
   - semantic_surprise — **scrutinize** — A correction submitted with an empty or missing date succeeds and erases the visit's stored date. The loader clears the default date and Visit.isDateAcceptableOn accepts null. Booking accepts a blank date too, but here existing data is lost, and an omitted parameter differs from booking, which falls back to tomorrow. The PRD asks whether a visit must carry a date but does not mention the erasure.
@@ -232,7 +220,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved the fix round with no findings, and the citations I checked resolve. The test reviewer still parks a gap: an over-long description is neither refused nor tested. By reading, not by a run, it would exceed VARCHAR(255) on H2 and MySQL and reach the error page. Booking shares this, and the PRD records it as an open question.
   - scope_deviation — **skim** — The code matches the request: two routes, reused form, in-place update, no link on the owner page, and NG-5 narrowed by ADR. There were no design revisions or build retries. Both consultations settled the description-length question by recording it and adding no rule. The threat-model correction goes slightly wider but is documentation only.
   - why — The in-place update is sound and well tested. Before merging, read emptyCorrectionOf in VisitController and Visit.isDateAcceptableOn, and decide whether a correction with an empty date should erase the stored date. Also accept or schedule the missing description length limit; the owner was absent for both choices.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -28,6 +28,7 @@ REQ-ID<TAB>owner<TAB>title
 - A line whose first character is `#` is a comment. A title keeps any further tabs. Two rows naming one id count once, the higher-ranked one. Control characters are stripped before the rows are read, so a title can never forge a row.
 - In the PRD, the first id on a Non-Goals row is the declined one, and the first id on a Superseded line is the retired one. A later id on the same line names a successor, which stays a candidate. The report lists every excluded id.
 - No output means an empty board. A non-zero exit means the board could not be read.
+- The engine runs both functions under `pipefail`, so a command that fails ahead of a pipe fails the function. A filter that may match nothing, such as `grep`, ends in `|| true`. A reader that stops early, such as `head`, fails the command ahead of it once the output outgrows the pipe. `awk 'NR<=50'` reads to the end.
 
 `backlog_claim REQ-ID` moves that requirement's item to in-progress for the current user. It runs once, after the human confirms the pick. A non-zero exit means the move failed.
 
@@ -66,7 +67,7 @@ Each section answers one question a team asks at pick time:
 
 The last two sections make the reconciliation between the two backlogs mechanical. The PRD as the harness sees it and the board as the team runs it drift, and the report shows the drift instead of hiding it.
 
-Git history is the authority for delivered work. A requirement id in a commit subject or body counts as done, whatever the PRD says beside it. A squash merge that drops the id from the message re-opens the requirement on every teammate's next run. The `/ship-it` skill puts the id in the subject; a squash policy keeps it in the squashed message.
+Git history is the authority for delivered work. A requirement id in a commit subject or body counts as done, whatever the PRD says beside it. A squash merge that drops the id from the message re-opens the requirement on every teammate's next run. The `/ship-it` skill puts the id in the subject; a squash policy keeps it in the squashed message. In a shallow clone the report warns on stderr and may list work delivered before the cut as open.
 
 ## Failure Is Asymmetric
 

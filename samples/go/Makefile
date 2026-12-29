@@ -1,4 +1,4 @@
-.PHONY: all fmt vet lint lint-tool lint-fix test test-race build clean tidy ci security deps-check help hooks init podman-build podman-push podman podman-clean
+.PHONY: all fmt vet lint lint-tool lint-fix test test-race build clean tidy ci security deps-check help hooks podman-build podman-push podman podman-clean
 
 BINARY := reference
 BIN_DIR := bin
@@ -23,7 +23,7 @@ fmt:
 	go fmt ./...
 
 fmt-check:
-	@unformatted=$$(gofmt -l .); test -z "$$unformatted" || { echo "unformatted: $$unformatted"; exit 1; }
+	@unformatted=$$(gofmt -l .) || exit 1; test -z "$$unformatted" || { echo "unformatted: $$unformatted"; exit 1; }
 
 vet:
 	go vet ./...
@@ -85,42 +85,31 @@ security:
 	go mod verify
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
-# Prohibited modules from docs/system-design.md#dependency-policy
+# Prohibited modules from docs/system-design.md#dependency-policy. A module
+# matches at any major version; a family matches every module under its prefix.
 PROHIBITED_MODULES := github.com/stretchr/testify github.com/onsi/gomega \
 	go.uber.org/zap github.com/sirupsen/logrus \
 	github.com/gin-gonic/gin github.com/go-chi/chi github.com/gorilla/mux \
 	github.com/google/wire go.uber.org/dig \
-	github.com/golang/mock github.com/vektra/mockery \
-	github.com/prometheus/client_golang github.com/prometheus/common \
-	k8s.io/client-go k8s.io/api k8s.io/apimachinery sigs.k8s.io/controller-runtime
+	github.com/golang/mock github.com/vektra/mockery
+PROHIBITED_FAMILIES := github.com/prometheus k8s.io sigs.k8s.io
 
 deps-check:
-	@VIOLATIONS=""; \
-	DEPS=$$(go list -m all 2>/dev/null | awk '{print $$1}'); \
-	for mod in $(PROHIBITED_MODULES); do \
-		if echo "$$DEPS" | grep -q "^$$mod$$"; then \
-			VIOLATIONS="$$VIOLATIONS  - $$mod\n"; \
-		fi; \
-	done; \
+	@DEPS=$$(go list -mod=readonly -m all) || exit 1; \
+	DEPS=$$(echo "$$DEPS" | awk '{print $$1}'); \
+	VIOLATIONS=$$(for mod in $(PROHIBITED_MODULES); do \
+			echo "$$DEPS" | grep -E "^$$mod(/v[0-9]+)?$$"; \
+		done; \
+		for family in $(PROHIBITED_FAMILIES); do \
+			echo "$$DEPS" | grep "^$$family/"; \
+		done); \
 	if [ -n "$$VIOLATIONS" ]; then \
 		echo "ERROR: prohibited dependencies found:"; \
-		printf "$$VIOLATIONS"; \
+		echo "$$VIOLATIONS" | sed 's/^/  - /'; \
 		echo "See docs/system-design.md#dependency-policy"; \
 		exit 1; \
 	fi; \
 	echo "deps-check: all dependencies comply with policy"
-
-# Project setup
-init:
-	@if [ -z "$(PROJECT)" ]; then read -p "Project name (binary): " PROJECT; fi; \
-	if [ -z "$(DESCRIPTION)" ]; then read -p "Description (one sentence): " DESCRIPTION; fi; \
-	if [ -z "$(MODULE)" ]; then read -p "Go module path: " MODULE; fi; \
-	find . -type f \( -name '*.md' -o -name '*.go' -o -name 'Makefile' -o -name 'go.mod' \) \
-		-not -path './.git/*' -not -path './.claude/templates/*' -exec sed -i "s|{{PROJECT_NAME}}|$$PROJECT|g" {} +; \
-	find . -type f -name '*.md' -not -path './.git/*' -not -path './.claude/templates/*' -exec sed -i "s|{{PROJECT_DESCRIPTION}}|$$DESCRIPTION|g" {} +; \
-	find . -type f \( -name '*.go' -o -name 'go.mod' \) -not -path './.git/*' -exec sed -i "s|{{MODULE_PATH}}|$$MODULE|g" {} +; \
-	go mod tidy
-	@echo "Done. Run 'make hooks' to install git hooks."
 
 hooks:
 	git config core.hooksPath .githooks
@@ -139,7 +128,7 @@ podman-clean:
 	podman rmi $(IMAGE):$(TAG) 2>/dev/null || true
 
 help:
-	@echo "Setup:   init hooks"
+	@echo "Setup:   hooks"
 	@echo "Build:   all fmt vet lint lint-tool lint-fix test test-race test-coverage build clean tidy ci security deps-check"
 	@echo "Podman:  podman-build podman-push podman podman-clean"
 	@echo ""

@@ -290,7 +290,8 @@ index cc34bb8..bb4bfb7 100644
 
 ### REQ-OWN-005 — Owner listing serves page values below 1 as the first page
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -300,16 +301,12 @@ index cc34bb8..bb4bfb7 100644
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (root)
-- • route-decision (route-engine)
+- • route dispatch `override` · (root)
 - ◇ **prd-entry** Owner listing serves page values below 1 as the first page · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 10m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: VetController.java:61 carries the identical below-1 failure (grep -F 'PageRequest.of(page - 1' src/main/java returns OwnerController.java:137 and VetController.java:61); it stays outside this slice per the prd-entry non_goal (handoff.jsonl line 5) and remains the owner's recorded open point — a candidate follow-up slice.
 - ✔ **review security** · **approved** · ***◷ 2m***
@@ -320,11 +317,9 @@ index cc34bb8..bb4bfb7 100644
     - fix: Rewrite line 264 with AssertJ, e.g. `assertThat(requestedPage.getAllValues()).extracting(Pageable::getPageNumber).containsOnly(0);`, and remove the hamcrest MatcherAssert (line 38) and everyItem (line 40) imports, keeping hamcrest imports only where MockMvc matcher arguments use them (hasProperty, is, hasSize, etc.).
   - ▹ rec: The ArgumentCaptor verification in theOwnerListingShouldMarkTheFirstPageAsCurrentForAnyPageBelowOne (line 263-264) is the direct evidence that the normalized page index 0 reaches the repository seam, not just the currentPage model attribute — keep it when restyling the assertion to AssertJ.
   - ▹ rec: The veterinarian directory's identical below-1 page failure (VetController) remains the owner's recorded open point from the prd-entry non_goals; no action in this slice.
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 2m***
   - ▲ **build ✓ clean** · handoff-log · build · test · format · check · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: Carried forward from round 1 (handoff.jsonl line 18): VetController.java:61 carries the identical below-1 failure (grep -F 'PageRequest.of(page - 1' src/main/java returns OwnerController.java:137 and VetController.java:61); it stays outside this slice per the prd-entry non_goal (handoff.jsonl line 5) and remains the owner's recorded open point — a candidate follow-up slice.
 - ✔ **review security** · **approved** · ***◷ 1m***
@@ -334,7 +329,6 @@ index cc34bb8..bb4bfb7 100644
 - ✔ **review test** · **approved** · ***◷ 3m***
   - ▹ rec: The veterinarian directory's identical below-1 page failure (VetController) remains the owner's recorded open point from the prd-entry non_goals (handoff line 5); no action in this slice.
   - ▹ rec: Pre-existing assertion-library debt outside this slice's surface, recorded for whichever slice first touches those files (docs/testing-principles.md recorded-gap rule): grep -rn -F -e 'assertEquals(' -e 'assertTrue(' src/test/java/org/springframework/samples/petclinic/owner/ hits OwnerTests.java:34-48 and PetValidatorTests.java:67-134 (JUnit assertions where the brief asks for AssertJ); not verified beyond the owner package in this review.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp below-1 page param to the first page in the owner listing
   - blast_radius — **skim** — Contained to one module: 2 prod lines in OwnerController.processFindForm plus 64 test lines in OwnerControllerTests, no sensitive or security-surface paths; the row's 250 unknown-kind files are harness scaffolding (.agents/, scripts/, schemas/, baseline docs/) surfaced only because the extractor fell back to the pre-scaffold base 783043a (no-slice-start), and the raw diff confirms no application file outside the owner package changed.
   - semantic_surprise — **skim** — Read the hunk and the full method: `page = Math.max(page, 1)` clamps below-1 to 1 so PageRequest.of(page - 1, pageSize) receives 0 and currentPage reports 1 — exactly the requested behavior, with the single-match redirect and notFound paths untouched; no inverted operator, flipped boundary, or hidden behavior change.
@@ -342,7 +336,7 @@ index cc34bb8..bb4bfb7 100644
   - reviewer_hedging — **skim** — Round 2 approvals from all four roster reviewers are clean — no findings, no escalate tags; their recommendations restate only standing recorded gaps (the VetController open point named in the prd-entry non_goals, pre-existing AssertJ debt), which is context rather than hedging, and round 1's single autofix finding was resolved in the fix round and re-approved.
   - scope_deviation — **skim** — design_revisions=0, consultations=0, build_retries=0; the delta matches the prd-entry and intake exactly (/owners with any page below 1 served as the first page with HTTP 200), and the round-2 fix delta was verified test-only, so nothing wandered past the triaged scope.
   - why — A two-line clamp in one controller method, with the boundary covered by five real tests plus a captor assertion at the repository seam; all four reviewers approved cleanly and nothing in the diff reaches beyond the owner listing. A glance at the OwnerController hunk is enough before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

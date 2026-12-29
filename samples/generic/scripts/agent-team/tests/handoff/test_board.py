@@ -13,6 +13,7 @@ from handoff import (
     BuildFailure,
     BuildPass,
     FixSources,
+    RouteDecision,
     Session,
     Step,
     Tail,
@@ -403,6 +404,13 @@ class SessionSpans(unittest.TestCase):
 
         self.assertEqual((span.siblings, span.closer), ((log[1],), log[2]))
 
+    def test_a_human_decision_is_hoisted_as_a_sibling(self):
+        log, span = self.span_of(
+            a_dispatch(), a_failure(), a_record("human-decision"), a_pass()
+        )
+
+        self.assertEqual((span.siblings, span.closer), ((log[2],), log[3]))
+
     def test_an_open_session_has_no_closer(self):
         _, span = self.span_of(a_dispatch(), a_failure())
 
@@ -584,6 +592,38 @@ class BuildingTheBoard(unittest.TestCase):
             session.tail, Tail(minutes_between(DISPATCH_MINUTE, RECORD_MINUTE), None)
         )
         self.assertIsInstance(session.children[0].record, BuildFailure)
+
+    def test_a_recorded_halt_or_override_stays_beside_the_session(self):
+        shown = {
+            "halt": a_record("route-decision", decision="blocked"),
+            "override": a_record(
+                "route-decision", decision="dispatch", rule="override"
+            ),
+        }
+        for name, decision in shown.items():
+            with self.subTest(decision=name):
+                board = self.board_of(a_dispatch(), a_failure(), decision, a_pass())
+
+                (session,) = board.timeline
+                self.assertEqual(
+                    [type(sibling.entry.record) for sibling in session.siblings],
+                    [RouteDecision],
+                )
+
+    def test_a_recorded_dispatch_neither_cuts_a_session_nor_has_a_row(self):
+        board = self.board_of(
+            a_dispatch(),
+            a_failure(),
+            a_record("route-decision", decision="dispatch"),
+            a_dispatch(responding_to=(2,)),
+            a_pass(),
+        )
+
+        (session,) = board.timeline
+        self.assertEqual(
+            [type(child.record) for child in session.children],
+            [BuildFailure, BuildPass],
+        )
 
     def test_a_routine_window_marks_the_session(self):
         board = self.board_of(

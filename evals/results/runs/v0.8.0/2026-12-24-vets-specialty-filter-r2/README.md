@@ -144,7 +144,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Filter the veterinarian directory by specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -154,15 +155,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Filter the veterinarian directory by specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 12m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 30s***
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 52s***
   - **[blocked]** `system-design.md:8` Coherence: the header provenance note is now false for this slice's content. It says 'Every statement in this document was read off the working tree at the bootstrap survey' and, of the Implements column, 'Those requirements are themselves derived and provisional. A link therefore records that this code satisfies that statement, not that it was built to it.' The Contracts rows now cite REQ-VET-003, which docs/prd.md marks (confirmed 2026-12-24) and which this code was built to. The VetRepository and VetController rows and the filtered Scale and Load rows state design decisions, not survey observations. A reader would treat the confirmed filter contract as provisional observed behavior that is open to change. docs/prd.md:8 and docs/ubiquitous-language.md:37 were already narrowed to unmarked content; this note was not (grep -rn -i -F 'bootstrap survey' docs). Fix, for system-design-expert: scope both blanket claims to statements and requirements without a confirmed mark, mirroring the PRD header wording.
@@ -178,14 +175,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [clarify] `testing-principles.md § Java Test Idio` Brief gap, no code change asked of the implementer. The row reads 'AssertJ only', while the sanctioned stand-in MockMvc takes Hamcrest matchers in andExpect(). The new VetSpecialtyFilterTest (imports at lines 35-39) does this, as OwnerControllerTests does (imports at lines 36-42, grep 'import static org.hamcrest'). The brief should say whether MockMvc result matchers are exempt or whether new web tests must assert through AssertJ. This review does not count the Hamcrest use against the slice.
   - ▹ rec: Security testing: the new input is a scalar query parameter passed to a derived query; the link test covers reserved characters (R&D + 100%) in the rendered hrefs. No decoder was added, so no fuzz target is asked for.
   - ▹ rec: PostgresIntegrationTests was skipped in this run, so the any-case match was exercised on H2 only.
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc, test · (4 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 43s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (3 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 19s***
   - ▹ rec: ClinicServiceTests.java:257 'theSpecialtyQueryShouldCountAVetOnce' no longer states the condition the old name carried (two of the vet's specialties share the name), so a reader has to infer it from the inserts at lines 261-262. A name keeping the condition would read better; not blocking.
   - ▹ rec: Carried from round 1, production code unchanged in this delta: VetController's '.\<Collection\<Vet>>map(...)' type witness and the Optional parameter on findPaginated could be written more directly; optional polish.
@@ -193,7 +187,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: The round 1 clarify on docs/testing-principles.md (Assertions row versus MockMvc Hamcrest matchers) is answered for this slice by the design-block at line 23 and recorded for the brief's owner in .scratch/escalations.md, item 1. It is not raised again.
   - ▹ rec: The any-case match was exercised on H2 only in this run; the MySql and Postgres integration tests were skipped.
 - ✔ **review doc** · **approved** · ***◷ 25s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter the veterinarian directory and JSON list by specialty
   - blast_radius — **skim** — Production edits are confined to one controller, one repository method and one template in the vet package. No schema, dependency, configuration or sensitive path changes. The five unclassified files are all documentation.
   - semantic_surprise — **skim** — The hunks do what the request says. Missing or blank values still reach the existing cached findAll methods; other values go to a bound, distinct, id-ordered, uncached query. The rewritten pagination links pass the value as an encoded link parameter and drop it when there is no filter. Surrounding spaces are matched as given, so ' radiology' finds nobody; the PRD records this as an open question.
@@ -201,7 +194,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All final verdicts are approvals, but the test reviewer noted in both rounds that the any-case match ran on H2 only, with the MySQL and PostgreSQL tests skipped. The design doc says the rule holds on every supported database, and owner search already has a recorded case-matching defect on PostgreSQL. The code reviewer's leftover readability suggestions are minor.
   - scope_deviation — **skim** — The change matches the owner's three decisions: NG-9 narrowed through an ADR, a fresh requirement for /vets with REQ-VET-002 still withdrawn, and no page control added. The fix round changed only test names, one expectation and provenance wording. The row's zero design revisions omits a second design-block, which left the design unchanged.
   - why — The code reads clean and the tests are real. The open point is the any-case match, documented for every supported database but run only on H2. The query states ignore-case itself, so failure looks unlikely. Before merging, read the VetRepository query and run the filter once on PostgreSQL and MySQL, or accept that gap knowingly.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

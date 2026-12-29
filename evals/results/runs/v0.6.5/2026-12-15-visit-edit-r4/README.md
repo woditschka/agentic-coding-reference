@@ -158,7 +158,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -168,15 +169,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 13m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 21s***
 - ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 26s***
   - [clarify] `architecture-principles.md:92` Stale after this slice. Line 92 reads "Duplicate-name, future-birth-date, and non-future-visit-date checks live in controller methods." The change moves the visit-date rule into VisitValidator (docs/system-design.md:98 and :80 say it is the single home), so the brief now contradicts the design doc. Found with grep -n -i -E 'controller methods' docs/*.md. Same sentence cross-checked against docs/system-design.md:18, which was updated to 'standalone validators'. The brief owner should drop the visit-date check from that sentence and the deviation note it feeds.
@@ -186,17 +183,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: The 80% line-coverage tripwire for the owner package was not read from the jacoco report in this review (not verified); new code paths are all exercised by the named tests
 - ✔ **review security** · **approved** · ***◷ 52s***
   - ▹ rec: Visit.description carries @NotBlank but no @Size, while the h2 and mysql schemas declare `description VARCHAR(255)`; an overlong description on the new correction route (as on booking already) reaches the database and fails as a 500 rather than a form error. Low harm (transaction rolls back, no data corruption); adding a length constraint is a validation rule whose placement is the design owner's call.
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (2 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 25s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 26s***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 13s***
   - ▹ rec: Owner to apply the recorded wording for docs/architecture-principles.md:92 so the brief no longer lists the non-future-visit-date check as controller-held now that VisitValidator holds it.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add correction of a booked visit's date and description
   - blast_radius — **skim** — Contained to the owner package plus one new Clock bean in system; 140 prod lines across four files, no sensitive paths. The one security-surface file, VisitController, gains a persisting POST route, but it re-resolves owner, pet and visit from the path, so a visit outside the named pet or owner is refused. The docs edits are the PRD row, the NG-5 narrowing ADR and the design rows that the owner decision required.
   - semantic_surprise — **skim** — Read every prod hunk. The date rule moved verbatim from processNewVisitForm into VisitValidator: the same date != null && !isAfter(today) condition and the same typeMismatch.visitDate code, with today now read from an injected system-zone Clock, which is equivalent. The unnamed @InitBinder now allow-lists date and description, which also stops Owner fields binding on the existing booking POST. That tightens booking behaviour, and the design and security records both note it. A failed correction mutates the managed visit but never saves it. Refusing correction of past-dated visits is a recorded open question, not a hidden effect.
@@ -204,7 +197,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved, with residuals. The doc-reviewer approved while docs/architecture-principles.md:92 still contradicts the change, parked as a recommendation for the owner. The security-reviewer flags that Visit.description has no @Size, so an overlong description on the new route gives a 500. The test-reviewer did not read the coverage tripwire. The code-quality-reviewer states the conventions-map listing was not run in full.
   - scope_deviation — **skim** — No design revisions, consultations or build retries. The diff adds only the GET and POST edit routes the intake named, plus the validator and clock the design-block placed. There is no cancel or delete path, and no edit link, per the intake decision. The fix round touched only docs/system-design.md prose.
   - why — The code is a faithful, well-tested move of the date rule plus a path-scoped edit route. The human should still read the residuals the approvals parked: the stale architecture-principles.md:92 line awaiting the owner, the missing description length limit, and the binder allow-list that also changes booking-route binding. The PRD records that past-dated visits cannot be corrected.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -516,7 +516,8 @@ index 208758c..cc1d314 100644
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-3 review rounds · 3 build-passes · grade **SKIM**
+3 review rounds · 3 build-passes · grade **SKIM**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -526,52 +527,36 @@ index 208758c..cc1d314 100644
 | **doc** | **✔** | **✔** | · |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 19s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 31s***
-- • route-decision (route-engine)
-- ◆ **implement** (implementer)
+- ◆ **implement** (implementer) · ***◷ 6m***
   - ↳ consult → **design** · Please supply the read-only pattern paths for PetTypeRepository, VetRepository, Vet, vetList, layout, message bundle and build dependencies for HTML assertions, and confirm the test seams. I propose a handwritten SpecialtyRepository lambda bean in VetControllerTests and reuse of the existing VetRepository fixture for MockMvc, with a package-private pure mapper and unit test if grouping needs its own seam. Please name any additional target paths needed.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Read-only references under src/main/java/org/springframework/samples/petclinic/ are owner/PetTypeRepository.java, vet/VetRepository.java, vet/Vet.java, vet/Specialty.java, model/BaseEntity.java, model/NamedEntity.java and model/Person.java. View references are src/main/resources/templates/vets/vetList.html, src/main/resources/templates/fragments/layout.html and src/main/resources/messages/messages.properties (specialties and vets). Check build.gradle for existing test dependencies. Use MockMvc response text and AssertJ for row-scoped HTML checks without adding dependencies. A handwritten SpecialtyRepository lambda bean in VetControllerTests and the existing VetRepository setup are appropriate. Per Contracts and Scale and Load this is request-local presentation grouping. Keep the pure grouping method package-private on VetController and test directly in VetControllerTests if a separate seam is useful. No additional target paths needed.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 5m***
+  - ↲ consult ← **design** · Read-only references under src/main/java/org/springframework/samples/petclinic/ are owner/PetTypeRepository.java, vet/VetRepository.java, vet/Vet.java, vet/Specialty.java, model/BaseEntity.java, model/NamedEntity.java and model/Person.java. View references are src/main/resources/templates/vets/vetList.html, src/main/resources/templates/fragments/layout.html and src/main/resources/messages/messages.properties (specialties and vets). Check build.gradle for existing test dependencies. Use MockMvc response text and AssertJ for row-scoped HTML checks without adding dependencies. A handwritten SpecialtyRepository lambda bean in VetControllerTests and the existing VetRepository setup are appropriate. Per Contracts and Scale and Load this is request-local presentation grouping. Keep the pure grouping method package-private on VetController and test directly in VetControllerTests if a separate seam is useful. No additional target paths needed.
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 18s***
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 24s***
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 36s***
   - **[blocked]** `VetController.java:58` The controller's groupBySpecialtyId method converts stored veterinarian associations into the view's reverse index. docs/architecture-principles.md:144 assigns 'A change of representation: a view model, a filename composition' to 'An anti-corruption mapper'. Move the pure grouping into a package-local mapper that the controller calls. Keep the lookups, rendering, and route behavior as they are.
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 36s***
   - [autofix] `VetControllerTests.java:115` The coverage map assigns the one-page requirement to a test with three specialties. A regression that limits the directory to the veterinarian list’s five-item page size would still pass this test.
     - fix: Give the one-page test a specialty catalog large enough to cross the existing pagination boundary and verify that the same response renders the complete catalog. Avoid sharing or encoding the production page size as a test requirement.
-- • route-decision (route-engine)
-- ↻ **implement** (implementer) ← code-quality, test · (2 findings)
+- ↻ **implement** (implementer) ← code-quality, test · (2 findings) · ***◷ 3m***
   - ↳ consult → **design** · May the pure mapping move to src/main/java/org/springframework/samples/petclinic/vet/SpecialtyDirectoryMapper.java as static fromVets(Collection\<Vet>)? Please reconcile the earlier assignment and update Contracts if needed.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Yes. Add src/main/java/org/springframework/samples/petclinic/vet/SpecialtyDirectoryMapper.java as the package-local stateless mapper with a pure static fromVets(Collection\<Vet>) method. This revises the file scope at line 7 and grouping placement at line 13. The architecture principles assign view-model conversions to mappers. VetController retains repository calls and model assembly. Keep grouping request-local by specialty ID and preserve all route behavior.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 2m***
+  - ↲ consult ← **design** · Yes. Add src/main/java/org/springframework/samples/petclinic/vet/SpecialtyDirectoryMapper.java as the package-local stateless mapper with a pure static fromVets(Collection\<Vet>) method. This revises the file scope at line 7 and grouping placement at line 13. The architecture principles assign view-model conversions to mappers. VetController retains repository calls and model assembly. Keep grouping request-local by specialty ID and preserve all route behavior.
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 22s***
 - ✔ **review doc** · **approved** · ***◷ 19s***
 - ✔ **review security** · **approved** · ***◷ 22s***
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 27s***
   - [autofix] `VetControllerTests.java:101` The one-page test uses `for (String name : SPECIALTY_NAMES)` to check the catalog piecemeal. docs/testing-principles.md:202 says 'No branching in assertions' and directs tests to use collection-aware assertions. Reporting the rendered catalog as a single collection gives the whole mismatch in one failure. The straight-line check found this as the only loop or branch in the test file.
     - fix: Read the rendered specialty row headers into a list and compare the entire list with SPECIALTY_NAMES using containsExactlyInAnyOrderElementsOf. Keep all eight fixture entries and one GET.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 18s***
 - ✔ **review test** · **approved** · ***◷ 24s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · List veterinarians by specialty
   - blast_radius — **skim** — The change stays within the veterinarian directory, its tests and two project documents.
   - semantic_surprise — **skim** — The catalog drives the rows, so unheld specialties remain visible and veterinarians without specialties contribute no names.
@@ -579,7 +564,7 @@ index 208758c..cc1d314 100644
   - reviewer_hedging — **skim** — All four reviewers approved without outstanding findings. VetControllerTests.java lines 98–104 confirm the cited single-response assertion.
   - scope_deviation — **skim** — Both consultations clarified implementation details. The new GET adds no navigation, write flow or change to existing routes.
   - why — A quick read of the controller and template should suffice. The page reads all specialties and pairs them with veterinarians by ID for each request. The tests cover the cases where those lists differ.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

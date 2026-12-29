@@ -168,7 +168,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -178,25 +179,15 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit · (prd-expert) · ***◷ 35s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 27s***
-- • route-decision (route-engine)
-- ◆ **implement** (implementer)
+- ◆ **implement** (implementer) · ***◷ 7m***
   - ↳ consult → **design** · Please include a dedicated VisitEditTests.java SpringBootTest with MockMvc and transaction rollback under the owner test package, plus supporting read paths for Visit, Pet, Owner, seed data, owner detail template and message keys. Confirm how to handle an empty date and which existing label to reuse if available.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Extend the target set with src/test/java/org/springframework/samples/petclinic/owner/VisitEditTests.java for @SpringBootTest with MockMvc and transaction rollback. Flush and clear before reload to verify the stored identity, count and values. Supporting reads include Visit.java, Pet.java, Owner.java and OwnerRepository.java beside VisitController, model/BaseEntity.java, src/main/resources/db/h2/data.sql and src/main/resources/templates/owners/ownerDetails.html. Include src/main/resources/messages/messages.properties for a new updateVisit=Update Visit key since no suitable existing key exists. Keep addVisit for creation. Per Contracts, VisitController already checks non-future dates for visits. Share that existing check across both routes. Require a date in the edit form binder to reject an empty or omitted field before the prefilled value can mask absence, preserving any binding error. Leave creation's empty-field behavior unchanged. No new business rule or durable memory is needed.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer)
+  - ↲ consult ← **design** · Extend the target set with src/test/java/org/springframework/samples/petclinic/owner/VisitEditTests.java for @SpringBootTest with MockMvc and transaction rollback. Flush and clear before reload to verify the stored identity, count and values. Supporting reads include Visit.java, Pet.java, Owner.java and OwnerRepository.java beside VisitController, model/BaseEntity.java, src/main/resources/db/h2/data.sql and src/main/resources/templates/owners/ownerDetails.html. Include src/main/resources/messages/messages.properties for a new updateVisit=Update Visit key since no suitable existing key exists. Keep addVisit for creation. Per Contracts, VisitController already checks non-future dates for visits. Share that existing check across both routes. Require a date in the edit form binder to reject an empty or omitted field before the prefilled value can mask absence, preserving any binding error. Leave creation's empty-field behavior unchanged. No new business rule or durable memory is needed.
   - ↳ consult → **design** · Please include all src/main/resources/messages/messages*.properties bundles for localized updateVisit and the I18nPropertiesSyncTest as a supporting read to check its template syntax constraints.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Include all eleven src/main/resources/messages/messages*.properties bundles for the localized updateVisit key and read I18nPropertiesSyncTest for template syntax and bundle checks. Follow REQ-LANG-002 in the design doc’s Contracts section. Keep addVisit for creation. The existing localization rule covers this change.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 5m***
+  - ↲ consult ← **design** · Include all eleven src/main/resources/messages/messages*.properties bundles for the localized updateVisit key and read I18nPropertiesSyncTest for template syntax and bundle checks. Follow REQ-LANG-002 in the design doc’s Contracts section. Keep addVisit for creation. The existing localization rule covers this change.
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 21s***
 - ✎ **review code-quality** · **changes_requested** · (2 findings) · ***◷ 33s***
   - **[blocked]** `VisitController.java:134` The new correction flow writes directly to a Visit child from the controller. The Aggregate row in docs/architecture-principles.md requires external callers to enter through the aggregate root, and docs/system-design.md identifies Owner as that entry point. The existing Owner.addVisit operation shows that precedent. Put the correction behind a named operation on Owner so the aggregate owns which visit changes and the controller can delegate.
@@ -212,23 +203,17 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Add an edit request for a pet outside the requested owner and assert the request is refused under the existing owner and pet lookup contract.
   - [autofix] `VisitEditTests.java:120` The invalid-correction table leaves its row names implicit and embeds the blank description, empty date and invalid date cases at lines 134–138 without scenario names. The test-review checklist requires the parameterized name to state each row.
     - fix: Give each row a scenario label and render it in the parameterized test name.
-- • route-decision (route-engine)
-- ↻ **implement** (implementer) ← code-quality, test · (6 findings)
+- ↻ **implement** (implementer) ← code-quality, test · (6 findings) · ***◷ 4m***
   - ↳ consult → **design** · May we edit Owner.java for scoped lookup and correction, Visit.java for a shared future-date predicate or add VisitValidator.java, and update VisitEditTests.java to use an isolated committed fixture with automatic cleanup for the redirect check? Please resolve the rule placement and sync the design references.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Supersede line 13 on rule placement and test transaction boundaries. In the owner package add Owner.java to write scope for pet-scoped visit lookup and a named correction operation using the trusted path identifiers. Keep HTTP errors in VisitController. Add VisitValidator.java following the Form validator row for both submissions, preserving Bean Validation, existing binding errors and creation behavior. Skip the date comparison on missing or malformed input, retaining required edit binding. Leave Visit.java unchanged so historical visits remain valid records. Include OwnerTests.java and VisitValidatorTests.java in test scope for framework-free aggregate and date rule tests. In VisitEditTests.java use an isolated committed fixture with automatic cleanup for the successful POST outside a test transaction, follow the redirect, and verify persisted identity, count and values independently. Rollback remains appropriate elsewhere. Address all findings at lines 30 and 32.
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 3m***
+  - ↲ consult ← **design** · Supersede line 13 on rule placement and test transaction boundaries. In the owner package add Owner.java to write scope for pet-scoped visit lookup and a named correction operation using the trusted path identifiers. Keep HTTP errors in VisitController. Add VisitValidator.java following the Form validator row for both submissions, preserving Bean Validation, existing binding errors and creation behavior. Skip the date comparison on missing or malformed input, retaining required edit binding. Leave Visit.java unchanged so historical visits remain valid records. Include OwnerTests.java and VisitValidatorTests.java in test scope for framework-free aggregate and date rule tests. In VisitEditTests.java use an isolated committed fixture with automatic cleanup for the successful POST outside a test transaction, follow the redirect, and verify persisted identity, count and values independently. Rollback remains appropriate elsewhere. Address all findings at lines 30 and 32.
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 22s***
 - ✔ **review doc** · **approved** · ***◷ 24s***
   - ▹ rec: Recorded open point: docs/architecture-principles.md:92 still lists "non-future-visit-date checks" among controller work.
 - ✔ **review code-quality** · **approved** · ***◷ 38s***
   - ▹ rec: Refresh the architecture catalog's stale deviation note in a separate documentation change. docs/architecture-principles.md:92 still says “non-future-visit-date checks live in controller methods,” while the updated contracts at docs/system-design.md:97 place the rule in VisitValidator.
 - ✔ **review test** · **approved** · ***◷ 40s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · Correct a booked visit in place
   - blast_radius — **skim** — The code stays in the owner package and shared visit form. Ten message bundles account for nearly half the files.
   - semantic_surprise — **scrutinize** — The existing booking POST also disables owner binding. This prevents extra form fields from changing the owner during booking.
@@ -236,7 +221,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four approved. Two reviewers flagged docs/architecture-principles.md:92, which still places the future-date check in the controller.
   - scope_deviation — **skim** — The recorded consultations cover the shared validator, aggregate operation, localized button and persistence test. Cancellation and an owner-page edit link remain out of scope.
   - why — Read the binding changes in VisitController for both booking and editing. Confirm the restriction on owner fields is intended for existing booking submissions, and track the stale architecture note now that VisitValidator handles both forms.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

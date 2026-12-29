@@ -265,15 +265,11 @@ index cc34bb8..412a71d 100644
 | **doc** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing treats a page below 1 as the first page · (prd-expert) · ***◷ 54s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 39s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 9s***
 - ✔ **review doc** · **approved** · ***◷ 14s***
   - ▹ rec: docs/ubiquitous-language.md:45 defines Owner listing as what a search returns when more than one owner matches, while docs/prd.md:71 speaks of requesting the Owner listing when a search matches exactly one or no owner. Aligning the definition with the PRD criterion (for example, the paged list of owners a search or empty search brings back) would remove the tension; the product expert owns the wording.
@@ -281,7 +277,6 @@ index cc34bb8..412a71d 100644
 - ✔ **review security** · **approved** · ***◷ 19s***
 - ✔ **review test** · **approved** · ***◷ 33s***
   - ▹ rec: Polish, not a defect: the bare literals "Franklin" and "Unknown Surname" in the two search tests could be named by role (a SOME_ or ANY_ value for the unmatched surname) under the three-tier convention. The host file already carries bare literals, so this does not block.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · clamp owner listing page below 1 to the first page
   - blast_radius — **skim** — One production file in one module, three added and two removed lines in OwnerController.processFindForm, plus additive doc edits; no sensitive paths, and the security-surface tag on the controller is the only structural flag.
   - semantic_surprise — **skim** — Reading the hunk: Math.max(requestedPage, 1) runs once before both the repository query (PageRequest.of(page - 1, ...)) and addPaginationModel, so the query index becomes 0 and currentPage becomes 1; the parameter rename keeps name = "page" so binding is unchanged, pages of 1 and above behave exactly as before, and non-integer pages still fail conversion as the PRD non-goals state.
@@ -289,7 +284,7 @@ index cc34bb8..412a71d 100644
   - reviewer_hedging — **scrutinize** — All four dispatched reviewers approved in the first round, but the doc-reviewer recommends fixing a real tension (the new Owner listing glossary entry covers only searches with more than one match, while the PRD criterion uses the term for one-match and no-match outcomes), and two citations do not resolve: the security-reviewer puts the clamp at OwnerController.java:94 and currentPage at :125 (actual lines 97 and 127), and the test-reviewer names the edge-case test processFindFormWhitespaceOnlyLastNameReturnsAllOwners (actual name processFindFormWithWhitespaceOnlyLastNameReturnsAllOwners).
   - scope_deviation — **skim** — The diff touches only the prd-entry file targets plus the design-block's docs/system-design.md row and a glossary entry; no build retries, consultations, or design revisions, and no behavior changed beyond pages below 1.
   - why — The code fix is a minimal, correct clamp with tests that prove it, so a glance at the controller hunk is enough. Before merging, read the docs: the new Owner listing glossary entry does not match how the PRD bullet uses the term, and the reviewer approvals contain several line-number and test-name citations that do not resolve.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

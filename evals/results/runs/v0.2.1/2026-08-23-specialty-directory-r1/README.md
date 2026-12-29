@@ -151,7 +151,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-SPC-001 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -174,7 +175,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Scope the assertion to the specialty section, e.g. assert the rendered HTML fragment under the radiology heading contains "Helen Leary" and the surgery section does not, using a targeted content().string(matchesPattern(...)) or an HtmlUnit/Jsoup-based structural assertion instead of a page-wide containsString.
 - ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 1m***
   - **[blocked]** `prd.md:139` The new Specialty directory prose states the literal route "/specialties.html" ("The page is reached at its own address, `/specialties.html`, and nothing links to it"). This is a PRD-boundary violation: a hardcoded HTTP route is mechanism, not behavior. It also breaks the established convention in this same PRD — the sibling Veterinarian directory section (REQ-VET-001) never states its literal path "/vets.html" in prose, and even docs/system-design.md avoids stating literal route strings for either page (it says "a second vet route", "a third route", never the literal path). The "Done when" bullet for this same requirement already gets it right ("opens the directory's address directly", no literal string). Rewrite the narrative sentence to match: state that the page is reachable at an address of its own with no inbound link, without the literal path. If the literal path needs to be on record, it belongs in system-design.md, matching how the Vet route is (not) recorded there.
-  - **[blocked]** `system-design.md:35,82` "Specialty directory" is introduced and used repeatedly as a named capability (prd.md heading, narrative, three Done-when bullets, an Open Question — 5+ uses; system-design.md package-structure line and the new state paragraph above the Contracts table) but has no entry in docs/ubiquitous-language.md. The sibling term "veterinarian directory" has the same gap, but this change compounds it by minting a second undefined "X directory" term rather than resolving it. Per the Cross-Document Coherence checklist, a domain term used in prd.md and system-design.md must be defined in ubiquitous-language.md in the same change. Add a "Specialty directory" (and ideally "Veterinarian directory") entry to docs/ubiquitous-language.md.
+  - **[blocked]** `prd.md:135-152; docs/system-design.md:` "Specialty directory" is introduced and used repeatedly as a named capability (prd.md heading, narrative, three Done-when bullets, an Open Question — 5+ uses; system-design.md package-structure line and the new state paragraph above the Contracts table) but has no entry in docs/ubiquitous-language.md. The sibling term "veterinarian directory" has the same gap, but this change compounds it by minting a second undefined "X directory" term rather than resolving it. Per the Cross-Document Coherence checklist, a domain term used in prd.md and system-design.md must be defined in ubiquitous-language.md in the same change. Add a "Specialty directory" (and ideally "Veterinarian directory") entry to docs/ubiquitous-language.md.
 - ↻ **implement** (implementer) ← test · (2 findings)
 - ↻ **fix prd-expert** ← doc · (2 findings)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 44s***

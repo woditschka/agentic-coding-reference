@@ -16,7 +16,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 samples="$(cd "$here/../../samples" && pwd)"
-T="$(mktemp -d)"
+T="$(mktemp -d "${TMPDIR:-/tmp}/sample-builds.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 # A developer's own hook or signing key decides no commit made here.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
@@ -69,7 +69,27 @@ go_sample() {
   local gate
   gate="$(declared_gate "$T/go")" || return 1
   check go "$T/go" "$T/go/main.go" "$gate" "$gate" || return 1
-  named_go_tests
+  named_go_tests || return 1
+  prohibited_family_fails
+}
+
+# A module of a prohibited family fails the dependency check by its name. The
+# module is a local folder, so the check reads no network.
+prohibited_family_fails() {
+  local module=sigs.k8s.io/yaml
+  mkdir -p "$T/yaml"
+  { printf 'module %s\n\n' "$module"; grep '^go ' "$T/go/go.mod"; } > "$T/yaml/go.mod"
+  (cd "$T/go" && go mod edit -require="$module@v0.0.0" -replace="$module=$T/yaml") || return 1
+  if (cd "$T/go" && make deps-check) > "$T/go.log" 2>&1; then
+    echo "FAIL go: deps-check passes with $module required"
+    return 1
+  fi
+  if ! grep -q -- "- $module\$" "$T/go.log"; then
+    echo "FAIL go: deps-check does not name $module"
+    tail -5 "$T/go.log"
+    return 1
+  fi
+  echo "ok   go: a module of a prohibited family fails the dependency check"
 }
 
 # One test by its name: a red one fails, whatever signs its name has, and so
@@ -113,7 +133,27 @@ java_sample() {
   source="$(find "$T/java-spring-boot/src/main/java" -name '*.java' | sort | head -1)"
   # Gradle's file watching can miss an edit in a temporary folder.
   GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.vfs.watch=false" \
-    check java-spring-boot "$T/java-spring-boot" "$source" "$gate" "$gate"
+    check java-spring-boot "$T/java-spring-boot" "$source" "$gate" "$gate" || return 1
+  named_java_tests
+}
+
+# One test by its bare method name runs, and a name no test has fails.
+named_java_tests() {
+  local name want got
+  while IFS='|' read -r want name; do
+    got=pass
+    (cd "$T/java-spring-boot" && scripts/agent-team/build-tool.sh test "$name") \
+      > "$T/java.log" 2>&1 || got=fail
+    if [ "$got" != "$want" ]; then
+      echo "FAIL java-spring-boot: test '$name' gave $got, not $want"
+      tail -5 "$T/java.log"
+      return 1
+    fi
+  done <<'NAMES'
+pass|verifyModularity
+fail|noSuchTestMethod
+NAMES
+  echo "ok   java-spring-boot: one test by its method name passes or is reported missing"
 }
 
 bookstore() {

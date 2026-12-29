@@ -16,9 +16,22 @@ project's own beside the harness's. Whether a named configuration exists is
 left to Vibe, which rejects an unknown one itself.
 """
 
+import sys
+
+# This check runs on an interpreter older than the code targets. Everything
+# down to the exit stays within what such an interpreter parses and imports.
+if sys.version_info < (3, 11):  # noqa: UP036  # pragma: no cover
+    sys.stderr.write(
+        "vibe_spawn_guard.py: needs Python 3.11 or later, found "
+        f"{sys.version.split()[0]} at {sys.executable}. "
+        "Install Python 3.11 or later and put it first on the PATH.\n"
+    )
+    # The deny code: the spawn guard fails closed. Vibe lets a failing
+    # `session_start` hook pass.
+    raise SystemExit(2)
+
 import json
 import re
-import sys
 from pathlib import Path
 
 # Relative to the session working directory, as the hook commands are.

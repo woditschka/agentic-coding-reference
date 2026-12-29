@@ -154,22 +154,17 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 9m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 18s***
   - ▹ rec: Optional: Vet.getFirstName() + " " + vet.getLastName() in SpecialtyDirectory.fullNamesOf is a name-composition rule beside the record; if a second page ever needs a full name, move it onto Vet. Not needed now.
 - ✔ **review doc** · **approved** · ***◷ 22s***
 - ✔ **review security** · **approved** · ***◷ 26s***
 - ✔ **review test** · **approved** · ***◷ 59s***
   - ▹ rec: aSpecialty()/aVet() and their ANY_* constants are duplicated verbatim in SpecialtyControllerTests and SpecialtyDirectoryTests; a shared test fixture would remove the copy the next time either is touched. Not a defect today.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add read-only specialty directory page
   - blast_radius — **skim** — Purely additive: three new classes, one new template and two new test files in the vet package, plus doc edits; no existing production file is modified and nothing sensitive is touched, so no existing behavior can change.
   - semantic_surprise — **skim** — Read every hunk: the GET handler binds no input, the template escapes everything through th:text, grouping matches by specialty id so an unheld specialty still renders, specialties sort by name then id and holders by last then first name, and the existing @Cacheable VetRepository.findAll and eager specialty fetch are reused as they were. Nothing inverted, removed or weakened.
@@ -177,7 +172,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four dispatched reviewers approved in the first round with no findings. The two recommendations (move full-name composition onto Vet later; share test fixtures) are optional polish, not unresolved worries. Aspects cite greps and file:line; spot-checked messages.properties:21-23, VetRepository @Cacheable at 45/55 and system-design.md:129, and all resolve.
   - scope_deviation — **skim** — Zero retries, consultations and design revisions. The change delivers the stated page: URL-only reach, full names, no pagination, read-only. It uses new classes instead of the PRD's VetController file targets, which the design-block planned for. No message keys were added because the existing keys already covered the page.
   - why — A contained, additive read-only page with no edits to existing production code. The diff matches the request, the tests check the grouping and ordering rules directly, and the reviewers approved in the first round with evidence. A quick look at SpecialtyDirectory.of and the template is enough before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

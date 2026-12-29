@@ -156,15 +156,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 41s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 11m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 17s***
   - ▹ rec: SpecialtyDirectory.of re-sorts specialties by name then id after SpecialtyRepository.findSpecialties already orders by name. The re-sort is needed for the id tie-break, so it can stay as is; if the repository ordered by name then id, the stream sort could go.
 - ✔ **review doc** · **approved** · ***◷ 21s***
@@ -173,7 +169,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: VetControllerTests.java:148 `Specialty unheldSpecialty = new Specialty();` followed by setters is a raw entity construction, written beside the existing radiology() helper. A small named default, such as SpecialtyDirectoryTests' aSpecialty(), would keep construction in one place. Only the entity sequence is inline, so this does not block.
   - ▹ rec: ClinicServiceTests.java:225-230 declares a local `specialties` that shadows the new `specialties` field, so `List<Specialty> specialties = this.specialties.findSpecialties()` reads awkwardly. Renaming the local, for example `found`, would remove the shadow.
   - ▹ rec: SpecialtyDirectoryTests: theSpecialtyDirectoryShouldShowEachHolderByFirstNameThenLastName is the baseline case, and the LeaveOut and ListUnderEach tests repeat its holder assertion through the same equivalence class. Criterion 2 needs a named test, so it stays. Do not add further single-holder variants.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add read-only specialty directory page
   - blast_radius — **skim** — 21 files but one module and purely additive: a new GET /specialties.html handler, a read-only SpecialtyRepository with a static JPQL query, a value record, one template, one message key per locale, and docs rows; the only edit to existing code is VetController gaining a second constructor dependency, and no sensitive path is touched.
   - semantic_surprise — **skim** — Reading the hunks shows no altered guard or flipped condition: grouping is keyed by specialty id (correct, since entities define no equality and the vets come from the cache), unheld specialties are kept via getOrDefault, and th:text escapes every value; the one drift is that holders sort by last then first name without the id tie-break the design-block named, which only affects vets with identical full names that render as identical strings.
@@ -181,7 +176,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four dispatched reviewers approved in the first round with no findings; the recommendations are test-construction and naming polish, the unverified items are the unavailable IDE oracle, the jacoco figure, and the standing dependency-scan gap, and the spot-checked citations (VetControllerTests.java:148, ClinicServiceTests.java:225-230, system-design.md:128) resolve.
   - scope_deviation — **skim** — No build retries, consultations, or design revisions; the diff stays within the intake's read-only, URL-only page (layout.html gains no menu entry), and the template rename from specialtyList.html to specialtyDirectory.html plus the runtime-hints and ClinicServiceTests edits are named in the design-block.
   - why — An additive, read-only page confined to the vet package with escaped output, a static query, and meaningful tests; four clean first-round approvals. A glance suffices. With the owner absent, the product expert decided that unheld specialties are listed as held by none and that ordering is stable; confirm those product choices.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

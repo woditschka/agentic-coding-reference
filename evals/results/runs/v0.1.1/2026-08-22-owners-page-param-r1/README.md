@@ -149,7 +149,8 @@ index dd379a5..a113f47 100644
 
 ### REQ-OWNER-001
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

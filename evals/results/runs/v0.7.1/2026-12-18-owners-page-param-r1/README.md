@@ -265,7 +265,8 @@ index cc34bb8..e917188 100644
 
 ### REQ-OWN-005 — Owner search treats a page number below 1 as the first page
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -275,15 +276,11 @@ index cc34bb8..e917188 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner search treats a page number below 1 as the first page · (prd-expert) · ***◷ 48s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 33s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 3m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 8s***
 - ✔ **review doc** · **approved** · ***◷ 7s***
 - ✔ **review security** · **approved** · ***◷ 20s***
@@ -291,15 +288,12 @@ index cc34bb8..e917188 100644
   - [autofix] `OwnerControllerTests.java:192 theOwner` Criterion 3 (coverage-map) runs the same page\<1 equivalence class as criterion 1 (test at line 168); lastName is passed straight to the repository and does not touch page normalization. The test also asserts only status and view name, so it never proves the first page is requested: it would stay green if the clamp returned page 2. A second test through the same class that proves less than the first is a tested-as-spec finding.
     - fix: Fold criterion 3 into the criterion-1 test (a second row or lastName param) and assert the requested Pageable page number is 0 for the lastName case as well; or, if kept separate, add the same captured-Pageable assertion so it proves the first page of the matches.
   - ▹ rec: Lines 179 and 212 pick getPageNumber() from a captured Pageable instead of comparing a whole object; the brief prefers whole-object comparison, but building PageRequest.of(0, size) would copy the production page size constant, so the picked field is the lesser coupling here. Left as polish.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 7s***
   - ▹ rec: The criterion-1 and criterion-3 tests differ only in the lastName parameter; both now assert the captured Pageable index, so the earlier gap is closed. Folding them into one table is optional polish.
 - ✔ **review code-quality** · **approved** · ***◷ 12s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · clamp owner search page below 1 to the first page
   - blast_radius — **skim** — One production file, one module, a single added line in OwnerController.processFindForm plus a parameter rename. The two doc edits only add REQ-OWN-005 to the PRD prose and bullets and to the existing OwnerController Contracts row. No sensitive paths are touched.
   - semantic_surprise — **skim** — Read at OwnerController.java:95-97. The clamp is `int page = Math.max(requestedPage, 1);`, which leaves every page >= 1 unchanged and maps 0, negatives and Integer.MIN_VALUE to 1. That one normalized value feeds both PageRequest.of(page - 1, 5) at line 136 and the currentPage attribute at line 127, so the query and the current-page marker agree. The rename keeps the bound request name explicit as `name = "page"`, so binding is unchanged. Nothing behaves differently from what the slice describes.
@@ -307,7 +301,7 @@ index cc34bb8..e917188 100644
   - reviewer_hedging — **scrutinize** — All four reviewers approved, and the citations I checked resolve (security: OwnerController.java:61, :97, :136). The test reviewer's first pass flagged a tested-as-spec bar_clause finding: the criterion-3 test repeated criterion 1's equivalence class and proved less. The fix kept the test separate and added the Pageable assertion. The round-2 approval still recommends folding the two tests together. That is mild residual polish, but it is a hedge carried on a fix-round approval. The security reviewer also noted the same unclamped PageRequest.of pattern in VetController.java:61, outside this slice.
   - scope_deviation — **skim** — Design revisions, consultations and build retries are all zero. The diff touches exactly the file_targets the PRD named, plus the PRD and Contracts-row doc edits. The fix round changed only a test, and no route or business rule outside the four REQ-OWN-005 bullets was added.
   - why — The production change is a correct one-line clamp, and the tests pin both the requested page index and the current-page marker. The scrutinize comes from one facet, a reviewer hedge: a reworked tested-as-spec finding on the criterion-1 and criterion-3 tests, with folding them left as a recommendation. Read those two tests briefly. Optionally, open a follow-up for the same unclamped pattern in VetController.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -616,6 +616,11 @@ class CycleStartAtALaterSlice(unittest.TestCase):
 
         self.assertEqual(cycle_start(log), 2)
 
+    def test_an_entry_whose_index_skips_a_slice_starts_nothing(self):
+        log = entries(self.planned(1), a_build_pass(), self.planned(3, of=3))
+
+        self.assertEqual(cycle_start(log), 0)
+
     def test_the_first_slice_and_a_malformed_index_start_nothing(self):
         log = entries(
             self.planned(1),

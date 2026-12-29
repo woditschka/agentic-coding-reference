@@ -8,6 +8,7 @@ from changeset.workspace import Member, WorkspaceError, load_members, unreached_
 
 SOME_STACK = "java-spring-boot"
 CONTRACT_GLOBS = ("src/main/proto/**",)
+A_LAYOUT_OUTSIDE_UTF8 = b"# caf\xe9\n"
 
 
 def a_member(**fields):
@@ -65,6 +66,11 @@ class MemberTable(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(WorkspaceError):
             load_members(Path(tmp))
 
+    def test_a_layout_outside_utf8_is_a_broken_install(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(WorkspaceError):
+            (Path(tmp) / "layout.toml").write_bytes(A_LAYOUT_OUTSIDE_UTF8)
+            load_members(Path(tmp))
+
     def test_an_unparsable_layout_is_a_broken_install(self):
         with self.assertRaises(WorkspaceError):
             members_from_text("[workspace.members\n")
@@ -81,6 +87,14 @@ class MemberValidation(unittest.TestCase):
 
     def test_a_key_with_an_uppercase_letter_is_rejected(self):
         self.assert_rejected(entry("Api", "../product-api"))
+
+    def test_a_name_that_ends_in_a_newline_is_rejected(self):
+        for name, body in (
+            ("key", '"api\\n" = { path = "../product-api" }\n'),
+            ("stack", entry("api", "../product-api", stack="java\\n")),
+        ):
+            with self.subTest(name=name):
+                self.assert_rejected(body)
 
     def test_an_entry_that_is_not_a_table_is_rejected(self):
         self.assert_rejected('api = "../product-api"\n')

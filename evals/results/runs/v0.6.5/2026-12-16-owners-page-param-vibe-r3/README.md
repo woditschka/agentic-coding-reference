@@ -259,7 +259,8 @@ index cc34bb8..0733d92 100644
 
 ### REQ-OWN-005 — Owner listing serves the first page for any page value below 1
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -269,17 +270,12 @@ index cc34bb8..0733d92 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing serves the first page for any page value below 1 · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 4m***
   - ▲ **build ✓ clean** · handoff-log · build · test · format · check · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: VetController.showVetList (src/main/java/org/springframework/samples/petclinic/vet/VetController.java:45, PageRequest.of at :61) still accepts an unclamped page parameter and would render the error page for page\<1; that route is REQ-VET-001 territory (NG-9 keeps only owners searchable), so it is outside REQ-OWN-005 and not a finding on this slice — record it for any future vet-listing requirement.
 - ✔ **review doc** · **approved** · ***◷ 3m***
@@ -292,16 +288,13 @@ index cc34bb8..0733d92 100644
   - [autofix] `OwnerControllerTests.java:158` All four new test names (lines 158, 173, 188, 198) mirror the production method 'processFindForm...' instead of the BDD naming school docs/testing-principles.md § Test Naming prescribes: 'a name that would survive renaming the production method is a behavior name; one that would not is an implementation name'. The recorded gap tolerates the existing method-mirroring names in this host file, but a slice's new tests follow the school, not the host's debt.
     - fix: Rename the new tests in the{Subject}Should{Outcome} form, e.g. theOwnerListingShouldServeTheFirstPageWhenPageIsZero (line 158), theOwnerSearchShouldOpenTheSingleMatchWhenPageIsZero (line 188), theOwnerSearchShouldReportNotFoundWhenPageIsZero (line 198), and likewise for the negative-page test if it is kept; update the coverage-trace names on the next build-pass.
   - ▹ rec: Class sweep over page bindings: grep -i page over src/main/java shows exactly two @RequestParam page bindings — OwnerController.processFindForm:95 (now clamped) and VetController.showVetList:45 with PageRequest.of(page - 1, pageSize) at :61 still unclamped. The vet route is outside REQ-OWN-005 (REQ-VET-001 territory), as code-quality-reviewer already recorded at line 19, so it is not a finding on this slice; any future vet-listing requirement should clamp there too.
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 2m***
   - ▲ **build ✓ clean** · handoff-log · build · test · format · check · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: Carried forward from round 1 (line 19): VetController.showVetList (src/main/java/org/springframework/samples/petclinic/vet/VetController.java:45, PageRequest.of at :61) still accepts an unclamped page parameter and would render the error page for page\<1; that route is REQ-VET-001 territory, outside REQ-OWN-005 and not a finding on this slice — record it for any future vet-listing requirement.
 - ✔ **review test** · **approved** · ***◷ 2m***
   - ▹ rec: Class sweep over page bindings, re-verified this round: grep -n -e '@RequestParam' -e 'PageRequest.of' over src/main/java shows the only other page binding is VetController.showVetList (src/main/java/org/springframework/samples/petclinic/vet/VetController.java:45, PageRequest.of(page - 1, pageSize) at :61), still unclamped; that route is outside REQ-OWN-005 (prd-entry non-goals, .scratch/handoff.jsonl line 4), so it is not a finding on this slice — any future vet-listing requirement should clamp there too.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp the /owners page parameter to >= 1 at the top of OwnerController.processFindForm
   - blast_radius — **skim** — Five files changed but only two are code, both in the single owner module under src; the three docs files (prd.md, system-design.md, ubiquitous-language.md) are the PRD/design/language entries the slice's prd-entry required, no sensitive or security-surface paths were touched, and the production delta is two lines in one handler.
   - semantic_surprise — **skim** — Read in full, the clamp 'page = Math.max(page, 1)' at the top of processFindForm does exactly what the diff says: both consumers (PageRequest.of(page - 1, pageSize) and the currentPage model attribute) see page >= 1, page >= 1 and non-numeric page values behave as before per the non-goals, and the test captor asserting the repository receives index 0 for page=0 is the clamp working (page 1 -> index 0), not a contradiction.

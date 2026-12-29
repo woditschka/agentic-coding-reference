@@ -157,7 +157,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -184,7 +185,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Add one real-stack test: either a `@SpringBootTest`/`@AutoConfigureMockMvc` case in the style of PetClinicIntegrationTests that GETs `/specialties.html` against the seed data (three specialties, six veterinarians) and asserts a seeded specialty with its veterinarian full name is rendered, or a `@DataJpaTest` on `SpecialtyRepository.findSpecialties()`. One test is enough; do not repeat the ordering table.
   - [autofix] `SpecialtyDirectoryTests.java:theSpecia` Same equivalence class as theSpecialtyDirectoryShouldListEverySpecialtyWithTheVeterinariansHoldingIt in the same file. It uses the same inputs (RADIOLOGY, HELEN_LEARY) and its assertion, Entry("radiology", List.of("Helen Leary")), is already contained in the first test's containsExactly. No change that fails this test would pass the first, so it costs reading time and catches nothing extra.
     - fix: Delete it and let the first test carry Done-when bullet 2, or give it the distinguishing input (a first name sorting after the last name) so it fails where the first does not.
-  - [autofix] `SpecialtyControllerTests.java:88-103` `createASpecialty` and `createAVet` are defined twice in the two new test files with the same bodies (the controller version takes one specialty, the directory version varargs). The brief's § Test Data Construction and Testing Vocabulary ask for one shared vocabulary reused before new helpers are added. Two copies mean a Vet or Specialty constructor change is fixed twice.
+  - [autofix] `SpecialtyDirectoryTests.java:102-121;` `createASpecialty` and `createAVet` are defined twice in the two new test files with the same bodies (the controller version takes one specialty, the directory version varargs). The brief's § Test Data Construction and Testing Vocabulary ask for one shared vocabulary reused before new helpers are added. Two copies mean a Vet or Specialty constructor change is fixed twice.
     - fix: Keep the varargs `createAVet` and `createASpecialty` in one package-private test helper in the vet test package (or reuse an existing one) and call it from both suites.
   - ▹ rec: SpecialtyControllerTests.theSpecialtyDirectoryShouldListEverySpecialtyWithTheVeterinariansHoldingIt builds its expected model attribute by calling production SpecialtyDirectory.of, which re-runs another unit's logic. The two content assertions already pin the boundary behavior. Consider dropping the model-attribute line so the controller suite stays at the boundary (non-blocking).
   - ▹ rec: The directory-level test theSpecialtyDirectoryShouldShowASpecialtyNameAsStored passes the name straight through and would fail only if someone added a transform. The rendered-page assertion in the controller suite is what guards edge case 4. It is acceptable as is.

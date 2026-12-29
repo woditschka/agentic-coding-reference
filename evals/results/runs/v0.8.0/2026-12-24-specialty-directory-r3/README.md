@@ -139,7 +139,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -149,15 +150,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 57s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 9m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 30s***
 - ✎ **review code-quality** · **changes_requested** · (2 findings) · ***◷ 38s***
   - [autofix] `SpecialtyDirectory.java:53` The nested record `record Entry(String specialtyName, List<String> veterinarianNames)` has a name that says nothing about its content, and docs/architecture-principles.md § Naming gives it as the counter-example ('the code says `FeedItem`, never `Entry` or `Record`'). The same file also uses `Map.entry(...)` at line 44 and `Map.Entry::getKey` / `Map.Entry::getValue` at lines 45-46, so a cold reader has to tell two unrelated `Entry` types apart within a few lines.
@@ -173,17 +170,14 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: In the same test, store a veterinarian holding the specialty with a markup last name (a second role-named value distinct from MARKUP_NAME, for example '\<img>'), and assert that its escaped form is present and its raw form absent.
   - [autofix] `WhenYouBrowseTheSpecialtyDirectoryTest` theVeterinarianShouldBeShownByFirstThenLastName picks one field apart through singleElement().extracting(...) with InstanceOfAssertFactories.LIST, while testing-principles.md § Assertions (Whole-object comparison) asks for a complete expected object. The sibling tests in this file already compare whole Entry records, and this form does not check which specialty the name sits under.
     - fix: assertThat(directory.entries()).containsExactly(new Entry(RADIOLOGY, List.of(HELEN + " " + LEARY))); and drop the unused 'as' and InstanceOfAssertFactories imports.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← code-quality, test · (5 findings) · ***◷ 2m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 19s***
 - ✔ **review doc** · **approved** · ***◷ 18s***
   - ▹ rec: Recorded open point, not re-blocked: docs/architecture-principles.md lists Value object in its Building Blocks table (line 100, `| **Value object** |`); the design-block at handoff line 7, `notes`, asks the brief's owner to move it to 'In force' now that SpecialtyDirectory is a record value object.
 - ✔ **review security** · **approved** · ***◷ 21s***
 - ✔ **review test** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — All production code is new and stays in the vet package plus one template: one GET route, one read-only repository, one view record. No existing source file, configuration, schema or dependency changes. The new public route takes no request input.
   - semantic_surprise — **skim** — The code does what the request says. Holders are matched by stored specialty id, which is right because vets come from the cache and specialties from a fresh query. Vet specialties load eagerly, the message keys exist, and the menu key matches no navigation item. Display order is unspecified and recorded as an open question, as is the possible mismatch after an out-of-band data change.
@@ -191,7 +185,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved, but only after a fix round on five quality-bar findings, including missing tests for two holders and for escaping vet names. I confirmed the fixes in the code. The doc reviewer's approval still carries an open point: docs/architecture-principles.md lists Value object as not currently used, although SpecialtyDirectory now is one.
   - scope_deviation — **skim** — The change matches the request: no navigation entry, link, pagination or management function. There were no consultations, design revisions or build retries, and the fix round only renamed identifiers and strengthened tests. The provenance notes in three docs were reworded to except the owner-stated requirement.
   - why — The code reads clean; the flag comes from the review trail, not a suspected defect. Read SpecialtyDirectory.java and the two tests changed in the fix round, then decide whether to correct the stale Value object entry in docs/architecture-principles.md now or as a follow-up.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

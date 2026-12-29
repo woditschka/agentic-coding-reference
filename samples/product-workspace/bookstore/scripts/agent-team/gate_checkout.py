@@ -50,6 +50,7 @@ from gitcall import (
     add_gate_checkout,
     remove_gate_checkout,
 )
+from project import printable
 
 NAME = "gate_checkout.py"
 
@@ -76,8 +77,10 @@ def main(argv: list[str] | None = None) -> int:
     except CheckoutRefusedError as refusal:
         print(f"{NAME}: {refusal}", file=sys.stderr)
         return 1
-    except (GitError, OSError):
-        print(f"{NAME}: a git command failed", file=sys.stderr)
+    except (GitError, OSError) as failure:
+        # Git's own words name the way on, such as a folder record to prune.
+        said = printable(" ".join(str(failure).split()))
+        print(f"{NAME}: a git command failed: {said}", file=sys.stderr)
         return 1
     return 0
 

@@ -168,7 +168,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-004 — Veterinarian directory can be narrowed to one specialty
 
-3 review rounds · 3 build-passes · **1 build-failure** · grade **SKIM**
+3 review rounds · 3 build-passes · **1 build-failure** · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |

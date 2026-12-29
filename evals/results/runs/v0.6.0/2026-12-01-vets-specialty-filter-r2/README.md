@@ -161,7 +161,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Reader can filter the veterinarian directory by specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -171,36 +172,29 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Reader can filter the veterinarian directory by specialty · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 10m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 23s***
   - ▹ rec: VetController.normalizedSpecialtyName carries a Javadoc block on a private method; the checklist default is Javadoc on public API only, but the text explains why null stands for 'no filter', so it ships.
 - ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 23s***
   - [autofix] `system-design.md:82` The closing sentence "`PetTypeFormatter` and `PetValidator` are Spring MVC binding and validation extension points, not domain services — `PetValidator` is instantiated directly per data binder rather than injected." now trails the specialty-filter paragraph. The diff removed it from the "Invariants the rows cannot carry" paragraph (line 80), where it belonged with the owner-feature invariants. In its new place it reads as part of the filter invariants and is unrelated to them. Checked against `git diff docs/system-design.md` and a read of lines 80-82.
     - fix: Restore the sentence to the end of the "Invariants the rows cannot carry" paragraph (line 80) and end the filter paragraph at "...no preprocessed template expression contains the filter."
-  - [autofix] `system-design.md:70` Both lines use "vet list" / "vet listing" for the veterinarian directory. This slice added Veterinarian Directory to docs/ubiquitous-language.md with "Vet list" on its Avoid list, so the Avoid word now names that entry's concept. Found with `grep -iF -e "vet list" docs/*.md`: the only hits outside the glossary entry are these two lines.
+  - [autofix] `system-design.md:80 and docs/system-de` Both lines use "vet list" / "vet listing" for the veterinarian directory. This slice added Veterinarian Directory to docs/ubiquitous-language.md with "Vet list" on its Avoid list, so the Avoid word now names that entry's concept. Found with `grep -iF -e "vet list" docs/*.md`: the only hits outside the glossary entry are these two lines.
     - fix: Line 80: replace "give the vet list a single root element" with "give the veterinarian directory a single root element". Line 70: replace "vet listing" with "veterinarian directory listing".
 - ✔ **review security** · **approved** · ***◷ 32s***
 - ✔ **review test** · **approved** · ***◷ 47s***
   - ▹ rec: Optional: the machine-readable form has no test for a filter with surrounding spaces (edge case 3 is proven on the page form only). Both forms share normalizedSpecialtyName, so a regression would break the page test too; not worth a round.
-- • route-decision (route-engine)
-- • route-decision (root)
+- • route escalate `autofix-only-round` · (route-engine)
+- • route dispatch `override` · (root)
 - ↻ **fix design** ← doc · (2 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 19s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 33s***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 8s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · filter the veterinarian directory by specialty
   - blast_radius — **skim** — Three production files in the vet package (controller, repository interface, one template) plus slice-owned docs; no sensitive paths, no build or config change, and the two touched GET routes only gain one optional read-only parameter while their unfiltered paths still call the same cached findAll methods.
   - semantic_surprise — **skim** — Read every prod hunk: blank-to-null normalization routes absent or blank filters to the untouched cached reads, the filtered reads are equality-only IgnoreCase derived queries with no Like keyword, and the template swaps __${i}__ preprocessing for link-expression parameters whose empty-list idiom drops the filter when unfiltered; the unfiltered page links render the same href as before, as a test asserts.
@@ -208,7 +202,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four first-round reviewers approved with cited evidence, and the doc-reviewer's two autofix findings were fixed and re-approved on the delta; the two recommendations are cosmetic or redundant, and the spot-checked citations (Vet.java EAGER fetch, architecture-principles Web controller row, no verify calls in the vet tests) resolve.
   - scope_deviation — **skim** — The diff stays on the intake's surface: the NG-9 narrowing and the reinstated machine-readable list are owner decisions recorded in a non-goal ADR and REQ-VET-004, the space-stripping rule is placed as PRD edge case 3 and a system-design invariant, and the slice ran with zero build retries, consultations, or design revisions.
   - why — Every facet reads clean on the hunks themselves: equality-only matching proven against the real database, filtered reads kept out of the unbounded cache, and pagination links moved off expression preprocessing with rendered-template tests. A glance at VetController and the vetList.html link block confirms it.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

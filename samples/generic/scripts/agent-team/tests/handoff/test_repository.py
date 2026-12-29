@@ -22,6 +22,7 @@ COMMIT_DATE = "2026-01-01T00:00:00Z"
 COMMIT_SECONDS = datetime.fromisoformat(COMMIT_DATE).timestamp()
 A_LATER_DATE = "2026-02-01T00:00:00Z"
 AN_ADR = "docs/adr/0001-x.md"
+AN_ABSENT_FILE = "docs/absent.md"
 PRD_TEXT = "prd\n"
 LATIN1_BYTES = b"caf\xe9\n"
 AN_ADR_WITH_A_NON_ASCII_NAME = "docs/adr/0002-überblick.md"
@@ -204,6 +205,12 @@ class WorktreePrd(unittest.TestCase):
 
         self.assertEqual(self.repository.worktree_prd_text(), "prd\n")
 
+    def test_another_working_file_is_read_and_an_absent_one_is_none(self):
+        write(A_DESIGN_DOC, "design\n")
+
+        self.assertEqual(self.repository.worktree_text(A_DESIGN_DOC), "design\n")
+        self.assertIsNone(self.repository.worktree_text(AN_ABSENT_FILE))
+
     def test_an_absent_prd_reads_as_empty(self):
         self.assertEqual(self.repository.worktree_prd_text(), "")
 
@@ -237,6 +244,14 @@ class StagedPrd(unittest.TestCase):
         write(PRD_PATH, PRD_TEXT)
 
         self.assertEqual(self.repository.staged_prd_text(), "")
+
+    def test_a_nested_checkout_asks_about_its_own_committed_file(self):
+        commit_a_file("docs/prd.md", "root prd\n")
+        commit_a_file("apps/svc/docs/adr/one.md", "nested\n")
+        os.chdir(self.root / "apps" / "svc")
+
+        self.assertTrue(self.repository.committed_at_head("docs/adr/one.md"))
+        self.assertFalse(self.repository.committed_at_head("docs/prd.md"))
 
     def test_a_nested_checkout_reads_its_own_staged_prd(self):
         seed_commit()

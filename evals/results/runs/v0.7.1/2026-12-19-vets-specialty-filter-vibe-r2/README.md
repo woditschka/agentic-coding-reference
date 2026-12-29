@@ -159,7 +159,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Filter the veterinarian directory by specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -169,15 +170,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Filter the veterinarian directory by specialty · (prd-expert) · ***◷ 11m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 21m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 1m***
   - ▹ rec: Non-blocking: a controller test sending a hostile specialty value (quotes, angle brackets) and asserting the pagination links render it percent-encoded would pin by test the Thymeleaf URL-parameter encoding this review verified by reading vetList.html:28-52; the control itself is framework default, in place, and unchanged by this diff.
 - ✔ **review code-quality** · **approved** · ***◷ 4m***
@@ -192,21 +189,17 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Strengthen the assertion to cover every rendered pagination link, e.g. assert the occurrence count of "specialty=radiology" equals the number of rendered links in the scenario (three at currentPage=1, totalPages=2), or assert each rendered href carries the parameter.
   - [autofix] `VetControllerTests.java:111` Criterion 2 (build-pass line 10 trace; docs/prd.md REQ-VET-003 Done-when bullet 2) requires the unfiltered machine-readable list to return every veterinarian "with its specialties". The traced test showResourcesVetList asserts only status, content type, and jsonPath("$.vetList\[0\].id").value(1) (line 111). Suite-wide sweep: grep -rn 'jsonPath' src/test/java | grep -i specialt returns nothing and only VetControllerTests hits "/vets", so no test anywhere asserts specialty data in the JSON output. Vet.getSpecialties() is a public getter with no Jackson ignore (Vet.java:60-64), so the field serializes today; a regression dropping it fails no test on the surface this slice made supported (the Vets contract row now carries REQ-VET-003). "Every veterinarian" is proven by composition (line 196 asserts $.vetList.length()==2); "with its specialties" is proven nowhere.
     - fix: Add an assertion that the JSON carries each vet's specialties, e.g. jsonPath("$.vetList\[1\].specialties\[0\].name").value("radiology") against the setup stub (helen() holds radiology, lines 76-85), in showResourcesVetList or a new BDD-named test. Touching showResourcesVetList obliges renaming it to the the{Subject}Should{Outcome} school per docs/testing-principles.md § Test Naming ("a slice that touches a test renames only that test").
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **minor** · (design) · ***◷ 50s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (3 findings) · ***◷ 8m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: vetList.html:28 with VetController.java:58 — the model attribute `specialty` still shares its name with the template's per-vet loop variable (vetList.html:20: `th:each="specialty : ${vet.specialties}"`); inside the pagination block ${specialty} resolves to the model attribute, but a cold reader can misread it as the loop variable. Consider naming the model attribute `specialtyFilter`; the URL parameter name `specialty` is fixed by the PRD and stays unchanged. Carried forward from round 1 (handoff.jsonl line 18); unchanged by the fix delta, and recommendations never gate.
   - ▹ rec: vetList.html:26-27 — the comment's claim that Thymeleaf 3.1 renders a null link parameter as an empty value rather than omitting it remains unverified in this review (no web tools used) and contradicts the design-block's integration-point note; the rendered behavior is pinned either way by theVetPageShouldLeaveTheSpecialtyOutOfItsPaginationLinksWhenAbsent (VetControllerTests.java:259-267). Carried forward from round 1; unchanged by the fix delta.
 - ✔ **review doc** · **approved** · ***◷ 2m***
   - ▹ rec: One clause on the recorded open points, stated and not re-blocked per review-workflow reference § Artifact Ownership: the withdrawn REQ-VET-002 label (docs/prd.md:183), the lowercase 'machine-readable list' and 'empty veterinarian list' projections in docs/prd.md:123-134, and the historical decision-log line (docs/adr/2026-07-31-server-side-rendering-with-thymeleaf.md:32) remain as the steward recorded them (prd-entry line 4 notes; design-block line 23 notes) — no action requested in this review.
 - ✔ **review test** · **approved** · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add a specialty filter to both vet directory surfaces
   - blast_radius — **skim** — Reach is contained: one module (src), the vet feature package only — VetController, VetRepository, vetList.html plus their tests — with no new routes and no sensitive paths; the five docs files are the recording obligations the intake decision and design-blocks assigned (NG-9 narrowing ADR, Contracts rows, language entries, stale known-defect removal).
   - semantic_surprise — **skim** — Every prod hunk read: unfiltered paths stay byte-identical (findAll preserved), blank/whitespace maps to absent, matching is whole-name IgnoreCase in the derived query. The two non-obvious choices — strip() on non-blank values and the list-valued pagination-link parameter — are deliberate, recorded (PRD open question, design-block), and pinned by rendering tests in both directions, so no behavioral surprise survives reading; the residues are prose-level and carried under reviewer hedging.

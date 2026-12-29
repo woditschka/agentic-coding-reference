@@ -19,6 +19,9 @@ LATIN1_BYTES = b"caf\xe9\n"
 A_MEMBER_PREFIX = "../product-api/"
 AN_UNKNOWN_COMMIT = "0" * 40
 AN_OPTION_VALUE = "--output="
+A_NON_ASCII_SUBJECT = "Pr\u00fcfung"
+A_SUBJECT_WITH_A_SEPARATOR = "one\x1ftwo"
+TWO_HUNKS = 2
 # Each names which repository, index, object store or configuration git
 # reads, rewrites a diff, or changes how git reads a pathspec.
 REDIRECTING = (
@@ -142,6 +145,11 @@ class GitEnvironment(unittest.TestCase):
 
         self.assertEqual(environment["GIT_NO_LAZY_FETCH"], "1")
 
+    def test_a_read_takes_no_optional_lock_whatever_the_caller_sets(self):
+        environment = git_environment({"GIT_OPTIONAL_LOCKS": "1"})
+
+        self.assertEqual(environment["GIT_OPTIONAL_LOCKS"], "0")
+
 
 class OutputLines(unittest.TestCase):
     def test_a_line_ends_at_the_newline_alone(self):
@@ -205,6 +213,24 @@ class Operations(unittest.TestCase):
 
         self.assertIn("not a git repository", raised.exception.stderr)
         self.assertTrue(str(raised.exception).startswith("git log failed: "))
+
+    def test_a_commit_message_outside_utf8_is_read_with_the_byte_replaced(self):
+        self.repo.git("config", "i18n.logOutputEncoding", "ISO-8859-1")
+        self.repo.commit(A_NON_ASCII_SUBJECT, "--allow-empty")
+
+        self.assertIn(
+            A_NON_ASCII_SUBJECT.replace("\u00fc", "\ufffd"),
+            gitcall.commit_messages(),
+        )
+
+    def test_only_a_depth_limited_clone_is_shallow(self):
+        clone = a_folder(self) / "clone"
+        self.repo.git(
+            "clone", "-q", "--depth", "1", self.repo.path.as_uri(), str(clone)
+        )
+
+        self.assertTrue(gitcall.is_shallow(clone))
+        self.assertFalse(gitcall.is_shallow())
 
     def test_the_prefix_is_the_folder_below_the_top(self):
         self.assertEqual(gitcall.path_prefix(), "")
@@ -530,6 +556,8 @@ class Operations(unittest.TestCase):
             ("diff.dstPrefix", "zz/"),
             ("diff.noprefix", "true"),
             ("diff.mnemonicPrefix", "true"),
+            ("color.ui", "always"),
+            ("color.diff", "always"),
         ):
             with self.subTest(key=key):
                 self.repo.git("config", key, value)
@@ -538,6 +566,47 @@ class Operations(unittest.TestCase):
                 self.assertEqual(
                     gitcall.patch(span, prefix="", zero_context=False), plain
                 )
+
+    def test_two_distant_changes_are_two_hunks_under_a_setting_that_joins_them(self):
+        self.repo.write("lines.txt", "".join(f"{n}\n" for n in range(8)))
+        self.repo.commit("eight lines")
+        self.repo.write(
+            "lines.txt", "".join(f"{n}\n" for n in ("0", "B", 2, 3, 4, 5, "G", 7))
+        )
+        self.repo.commit("change the second and the seventh")
+        self.repo.git("config", "diff.interHunkContext", "10")
+        span = Comparison("HEAD~1", "HEAD", ["lines.txt"])
+
+        hunks = gitcall.patch(span, prefix="", zero_context=True).count("\n@@ ")
+
+        self.assertEqual(hunks, TWO_HUNKS)
+
+    def test_an_untracked_file_is_an_uncommitted_change_under_a_setting_that_hides_it(
+        self,
+    ):
+        self.repo.git("config", "status.showUntrackedFiles", "no")
+        self.repo.write("notes.txt", "x\n")
+
+        self.assertTrue(gitcall.has_uncommitted_changes())
+
+    def test_a_subject_that_holds_the_field_separator_stays_one_logged_commit(self):
+        head = self.repo.commit(A_SUBJECT_WITH_A_SEPARATOR, "--allow-empty")
+
+        (logged,) = gitcall.range_log(self.head, head)
+
+        self.assertEqual(logged.subject, A_SUBJECT_WITH_A_SEPARATOR)
+
+    def test_tree_of_working_copy_keeps_an_executable_s_mode_where_git_ignores_modes(
+        self,
+    ):
+        self.repo.write("run.sh", "#!/bin/sh\n")
+        (self.repo.path / "run.sh").chmod(0o755)
+        self.repo.commit("an executable")
+        self.repo.git("config", "core.fileMode", "false")
+
+        tree = gitcall.tree_of_working_copy(a_folder(self) / "index")
+
+        self.assertEqual(gitcall.changed_paths("HEAD", tree), [])
 
     def test_tree_of_working_copy_leaves_the_real_index_alone(self):
         self.repo.write("new.txt", "x\n")

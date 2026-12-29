@@ -170,7 +170,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -190,7 +191,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review doc** · **approved** · (1 finding) · ***◷ 22s***
   - [clarify] `prd.md:103` The slice adds 'booked visit' and 'correction' wording (PRD Visits paragraph, ADR title, NG-5 row) while the Visit entry in ubiquitous-language.md lists 'Booking' under Avoid and defines no term for correcting a visit. 'Correction' is a new domain term not defined there, and 'booked' extends existing drift (docs/prd.md already used 'booking' before this slice). Decide whether to define 'correction' and reconcile 'booking' in the glossary, or leave the wording as an accepted exception.
 - ✎ **review test** · **changes_requested** · (3 findings) · ***◷ 39s***
-  - **[blocked]** docs/system-design.md:90 assigns 'looks one up by identity' to Pet, a seam below the web boundary. The lookup (match on id, skip unsaved visits, null when absent) is exercised only through the @WebMvcTest in VisitControllerTests. `grep -n 'getVisit(' -r src/test` returns no match, so no unit test exists at the Pet seam. A regression in the lookup (wrong id comparison, returning an unsaved visit) would surface only as a distant controller failure. Add a plain unit test of Pet.getVisit: found by id, absent id returns null, an unsaved visit is not returned.
+  - **[blocked]** `Pet.java:getVisit; src/test/java/org/s` docs/system-design.md:90 assigns 'looks one up by identity' to Pet, a seam below the web boundary. The lookup (match on id, skip unsaved visits, null when absent) is exercised only through the @WebMvcTest in VisitControllerTests. `grep -n 'getVisit(' -r src/test` returns no match, so no unit test exists at the Pet seam. A regression in the lookup (wrong id comparison, returning an unsaved visit) would surface only as a distant controller failure. Add a plain unit test of Pet.getVisit: found by id, absent id returns null, an unsaved visit is not returned.
   - [autofix] `VisitControllerTests.java:theVisitCorr` The correction POST sets `@ModelAttribute(name = "owner", binding = false)` and a visit-scoped allowed-fields binder, and docs/system-design.md:179 lists mass assignment via form binding as a threat. No test submits an extra owner field (e.g. lastName) or an id alongside date and description. Removing `binding = false` or `allowVisitFields` would leave every test green. The binding guard on the new route is untested.
     - fix: Add a test that posts the correction with an extra owner parameter (e.g. lastName) and id=UNKNOWN_ID. Assert the saved owner's last name and the visit's id are unchanged.
   - [autofix] `VisitControllerTests.java:theVisitCorr` The outcome is read through an ArgumentCaptor and a chain (getPet(...).getVisits()), where the brief's Assertions section calls for whole-object comparison of the saved state. Compare the whole expected Owner, or at least the whole pet, with a recursive comparison against an expected owner built with the existing factories.

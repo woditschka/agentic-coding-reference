@@ -57,6 +57,14 @@ class Repository(Protocol):
         """Return the working PRD's text, empty when absent, None when unreadable or oversized."""
         ...
 
+    def worktree_text(self, file: str) -> str | None:
+        """Return a working file's text, None when it is absent, unreadable or oversized."""
+        ...
+
+    def committed_at_head(self, file: str) -> bool | None:
+        """Return whether the last commit holds the file; None when git fails."""
+        ...
+
     def staged_prd_text(self) -> str | None:
         """Return the staged PRD's text, empty when the index holds no PRD, None when git fails."""
         ...
@@ -144,6 +152,26 @@ class GitRepository:
             return prd.read_text(encoding="utf-8")
         except FileNotFoundError:
             return ""
+        except (OSError, ValueError):
+            return None
+
+    def committed_at_head(self, file: str) -> bool | None:
+        """Return whether the last commit holds the file; None when git fails."""
+        # The prefix maps the project's path to the repository's, so a project
+        # below the top folder asks about its own file.
+        try:
+            prefix = gitcall.path_prefix()
+            return None if prefix is None else gitcall.committed_at_head(prefix + file)
+        except OSError:
+            return None
+
+    def worktree_text(self, file: str) -> str | None:
+        """Return a working file's text, None when it is absent, unreadable or oversized."""
+        path = Path(file)
+        try:
+            if path.stat().st_size > self.prd_size_cap:
+                return None
+            return path.read_text(encoding="utf-8")
         except (OSError, ValueError):
             return None
 

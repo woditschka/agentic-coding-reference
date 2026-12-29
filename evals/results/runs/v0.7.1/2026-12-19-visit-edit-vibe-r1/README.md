@@ -161,7 +161,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Owner can correct a booked visit's date and description
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -171,16 +172,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (root)
-- • route-decision (route-engine)
+- • route dispatch `override` · (root)
 - ◇ **prd-entry** Owner can correct a booked visit's date and description · (prd-expert) · ***◷ 5m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 5m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 18m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 4m***
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 4m***
   - **[blocked]** `VisitController.java:140` The correction flow's confirmation flash message reads "Your visit has been booked" (VisitController.java:140), rendered as the success alert on the owner's record page (owners/ownerDetails.html:9-10: `<div th:if="${message}" class="alert alert-success" id="success-message">` / `<span th:text="${message}">`), but the operation performed is a Visit correction — docs/ubiquitous-language.md:51 defines "Visit correction: A change to a booked Visit's date or description that updates that Visit in place rather than adding a new one", the Visit entry's Avoid list (docs/ubiquitous-language.md:49) includes "Booking", and docs/prd.md:113 requires that "that visit is updated in place; the pet gains no additional visit", so the message tells the user the opposite of what happened. The class sweep (grep -F -e 'addFlashAttribute' over src/main/java) found every other confirmation names the operation performed — PetController.java:177 "Pet details has been edited", OwnerController.java:160 "Owner Values Updated" — so this is the single instance; merging ships a user-facing confirmation that names the wrong operation.
@@ -192,14 +189,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 6m***
   - **[blocked]** `2026-07-31-feature-package-organizatio` Stale claim that no open point records: the Consequences bullet still reads "Duplicate-pet-name checking, future-birth-date rejection, and non-future-visit-date rejection are all implemented in controllers, so they cannot be unit-tested without MVC infrastructure" (docs/adr/2026-07-31-feature-package-organization.md:29), but this slice moved the non-future-visit-date rule into VisitValidator (src/main/java/org/springframework/samples/petclinic/owner/VisitValidator.java:29, wired at VisitController.java:61 via addValidators, with no inline date check left in either POST handler), docs/system-design.md:100 assigns the rule to VisitValidator, and src/test/java/org/springframework/samples/petclinic/owner/VisitValidatorTests.java unit-tests it with plain JUnit and no MVC infrastructure. The sibling instance at docs/architecture-principles.md:92 was recorded as an open point (design-block, handoff line 8, notes item 5; .scratch/escalations.md item 7); this instance is recorded nowhere, so a downstream agent reading the ADR before design work would act on a false claim about where the rule lives and whether it is unit-testable.
   - ▹ rec: Recorded open point, stated in one clause and not re-blocked (review-workflow reference § Artifact Ownership): docs/architecture-principles.md:92 and § Logic Placement still name the non-future-visit-date check as controller-resident; the steward recorded the rewording proposal for the brief's owner (design-block, handoff line 8, notes item 5; .scratch/escalations.md item 7).
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality, test · (2 findings) · ***◷ 9m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 2m***
   - ▹ rec: Pet.java:91 isNew-skip branch still unexercised (JaCoCo build/reports/jacoco/test/jacocoTestReport.xml: Pet.java zero missed lines, missed branch at line 91). It is unreachable through current flows — loadPetWithVisit adds a new Visit only on the visitId==null path and returns immediately (VisitController.java:87-90), and pet.getVisit runs only on the visitId!=null path over a freshly loaded graph (VisitController.java:92) — and it mirrors Owner.getPet's guard (Owner.java:128, 'if (!pet.isNew())'). No plausible change to it would fail a test, so it is noted rather than raised; whether the guard is needed at all is a system-design-expert call, same as the Owner.getPet pattern.
   - ▹ rec: VisitController.java:75 and :80 (the owner-not-found and pet-not-found throws) remain untested — pre-existing REQ-VIS-001/REQ-OWN debt, unchanged by this delta (the fix-round production diff, git diff d288f93 -- src, touches only VisitController.java:140); carried from round 1, stays with its owning slice.
@@ -211,12 +205,10 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review doc** · **approved** · ***◷ 9m***
   - ▹ rec: Recorded open point, stated in one clause and not re-blocked (review-workflow reference § Artifact Ownership): docs/architecture-principles.md:92 still enumerates the non-future-visit-date check among controller-resident rules; the steward recorded the rewording proposal as an open point (design-block, handoff line 8, notes item 5; .scratch/escalations.md item 7).
   - ▹ rec: Recorded open point, one clause: whether confirmation flash copy — now including 'Your visit has been corrected' (VisitController.java:140) — moves to the message bundles under REQ-LANG-002 (docs/prd.md:145, 150; docs/system-design.md:78) is recorded for the owner (.scratch/escalations.md item 2); both doc lines are unchanged by this slice and the hard-coded-flash deviation pre-dates it.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality · (1 finding) · ***◷ 19m***
   - ↳ consult → **prd-expert** · Is relabeling the correction form's submit button in this slice's scope — i.e. should the button read as a Visit correction (conditional label on visit\['new'\] plus a new message key across the bundles), or does the shared template stay unchanged with the wording question left to the owner as recorded in escalations.md item 3?
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 2m***
 - ✔ **review code-quality** · **approved** · ***◷ 3m***
   - ▹ rec: Pet.getVisit returns null for absence (Pet.java:98) where the general checklist prefers Optional for nullable returns; it mirrors Owner.getPet(Integer) (Owner.java:126-136) exactly, so the project's consistency principle argues to keep it — recorded as a known deviation, not a fix demand.
@@ -229,7 +221,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Pet.java:91 'if (!visit.isNew())' is still an unexercised branch (JaCoCo build/reports/jacoco/test/jacocoTestReport.xml: Pet.java zero missed lines, missed branch at line 91). It is unreachable through current flows — loadPetWithVisit returns immediately on the visitId==null path (VisitController.java:86-90) and pet.getVisit runs only on the visitId!=null path over a freshly loaded graph (VisitController.java:92) — and it mirrors Owner.getPet's guard. No plausible change to it would fail a test, so it is noted rather than raised; whether the guard is needed at all is a system-design-expert call, same as the Owner.getPet pattern.
   - ▹ rec: VisitController.java:75-76 (the owner-not-found throw) and :80-81 (the pet-not-found throw) remain untested (JaCoCo missed lines \['75','80'\], missed branch at :79) — pre-existing REQ-VIS-001/REQ-OWN debt, unchanged by this slice (no hunk of git diff c133cc0 -- src touches them); carried from round 1, stays with its owning slice. This untested state is also the substance behind edge case 1's out-of-slice reason in the build-pass at line 41.
   - ▹ rec: theVisitCorrectionOfTheSecondOfTwoVisitsShouldLeaveTheOtherUntouched (VisitControllerTests.java:174-193) still asserts only in-memory state with no status expectation on the perform; because binding mutates the loaded visit before validation, it would stay green if the correction POST were refused. Acceptance on this route is proven by its siblings (verify(this.owners).save(this.owner) at :170, the redirect assertion at :208), so no defect ships, but one .andExpect(status().is3xxRedirection()) would make the test prove its own premise.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add booked-visit correction endpoints and move the visit-date rule into a validator
   - blast_radius — **scrutinize** — File scatter is contained to the owner module — the row's 207 files are an extraction artifact (its base fell back to merge-base c133cc0, sweeping in the harness-install commit f7c00e3; the true delta is the worktree against f7c00e3) — but the delta reworks the visit loader and validation wiring the existing booking flow shares and adds new request-mapped endpoints whose changed lines hit the security-surface probe, so a defect lands in the working booking flow, not only the new edit route.
   - semantic_surprise — **skim** — Read every production hunk: the non-future-date rule moved from the controller into VisitValidator is predicate-identical and wired additively (addValidators at VisitController.java:61, no setValidator anywhere — grep-verified), so bean validation survives and the blank-description test pins it; fail-secure holds (no save on either error path, open-in-view=false at application.properties:11, never().save asserted); id tampering is blocked by setDisallowedFields at VisitController.java:56. No plausible behavioral surprise survived reading.

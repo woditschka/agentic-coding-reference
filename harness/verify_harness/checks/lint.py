@@ -235,17 +235,6 @@ def check_mypy(b: Battery) -> None:
 # The one-way import graph of the scripts composition root, keyed by path
 # relative to core/scripts/agent-team; the value is the set of local modules a file may
 # depend on. A file absent from the table fails loudly.
-IMPORT_LOCAL_ROOTS = {
-    "changeset",
-    "handoff",
-    "grading",
-    "accounting",
-    "doctor",
-    "backlog",
-    "bounded_check",
-    "gitcall",
-    "project",
-}
 IMPORT_ALLOWED: dict[str, set[str]] = {
     "project.py": set(),
     "gitcall.py": set(),
@@ -279,6 +268,7 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     },
     "handoff/gates.py": {
         "handoff.autofix",
+        "handoff.findings",
         "handoff.ledger",
         "handoff.records",
         "handoff.repository",
@@ -423,8 +413,11 @@ IMPORT_ALLOWED: dict[str, set[str]] = {
     # The range command reads a diff's added lines with the one reader of
     # unified diffs the engines hold, grading.conventions.
     "unpublished_range.py": {"gitcall", "grading.conventions"},
-    "gate_checkout.py": {"gitcall"},
+    "gate_checkout.py": {"gitcall", "project"},
 }
+# Every module and package of the table is local, so an import of one from
+# any file is an edge the table must declare.
+IMPORT_LOCAL_ROOTS = {Path(key).parts[0].removesuffix(".py") for key in IMPORT_ALLOWED}
 IMPORT_ENTRIES = ("handoff.py", "grading.py", "changeset.py")
 
 # The battery's own package, keyed by path relative to harness/verify_harness:

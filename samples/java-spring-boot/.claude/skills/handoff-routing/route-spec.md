@@ -114,7 +114,7 @@ The latest substantive record is an `intake-decision` (either front door: the `i
 
 ### Gate 1: product-requirements-expert → system-design-expert (`prd-entry`)
 
-Schema: [`schemas/scratch/prd-entry.schema.json`](../../../schemas/scratch/prd-entry.schema.json). Required checks:
+Schema: `schemas/scratch/prd-entry.schema.json`. Required checks:
 
 - `type == "prd-entry"`, `author == "product-requirements-expert"` (`system-design-expert` for the refactor-first sibling entry).
 - `req_id` matches `^REQ-[A-Z]+-[0-9]{3}$`. `ts` is a non-empty ISO 8601 string.
@@ -127,7 +127,7 @@ Schema: [`schemas/scratch/prd-entry.schema.json`](../../../schemas/scratch/prd-e
 
 ### Gate 2: system-design-expert → implementer (`design-block`)
 
-Schema: [`schemas/scratch/design-block.schema.json`](../../../schemas/scratch/design-block.schema.json). Required checks:
+Schema: `schemas/scratch/design-block.schema.json`. Required checks:
 
 - `type == "design-block"`, `author == "system-design-expert"`, valid `req_id` and `ts`.
 - `verdict` is one of: `covered`, `minor`, `new`, `foundational`, `conflicting`, `refactor-first`.
@@ -143,27 +143,27 @@ Routing:
 
 ### Gate 2b: Consultation roundtrip (`consultation-request` / `consultation-response`)
 
-Schemas: [`schemas/scratch/consultation-request.schema.json`](../../../schemas/scratch/consultation-request.schema.json), [`schemas/scratch/consultation-response.schema.json`](../../../schemas/scratch/consultation-response.schema.json).
+Schemas: `schemas/scratch/consultation-request.schema.json`, `schemas/scratch/consultation-response.schema.json`.
 
 When the latest record is a `consultation-request`:
 
 - Validate `type`, `req_id`, `ts`, `author` (the requesting specialist), `target` (the specialist to consult), `context`, `question`.
 - A `target` meant as `human` must be exactly `"human"`; a case or whitespace variant is `consultation-invalid` and bounces to the request's author.
 - Dispatch the `target` agent in consultation mode (it reads the request and the relevant durable memory, then appends a `consultation-response`).
-- `target: "human"` instead yields `blocked` (rule `human-consultation`): root runs the conversation per `agentic-harness.md` § Conversations Stay in Root, then appends the `consultation-response` with `author: "human"`. The response is the human's reply transcribed, never an answer root composes; absent a reply the halt stands. A response lifts the pause of the request its `in_response_to` names, and of every earlier pending human request the same author raised on the slice. A response naming any other line leaves the pause standing. When a later response answered another human question of the slice, the halt carries `context.answered_line` and says that the question still held is a separate one. When a human response names no question put to the human, the halt carries `errors` and `context.unmatched_response_line`, and root records the reply again with `in_response_to` set to the question's line. The pause is sticky: while the earliest unanswered human-targeted request has no response, `route` returns `human-consultation` regardless of later records, any `req_id`; only a recorded halt with no answer comes before it (§ Recorded decisions) — a re-seeded intake never supersedes it. A newer specialist-targeted request from the same author on the slice supersedes that author's pending one; another agent's request leaves it held. A variant-spelled target bounces only while it is the latest record; once overtaken it holds the pause like an exact one. This is the elicitation pause made durable. The pause presumes a reachable owner. When the slice's latest `intake-decision` *before the request* carries `owner_present: false`, `route` dispatches the requester instead (rule `owner-absent`, `resume: true`), with the intake's `decisions` as `standing_decisions`. An intake appended after the request is never consulted, so a re-seed cannot release a pause; only an intake the request was raised under can. The requester proceeds at the narrowest reading consistent with the decisions and records the open question where its contract puts it: the implementer in `.scratch/escalations.md`, an expert in the `notes` of the record it appends. The decision context carries `requester`, `question`, `intake_line`, `standing_decisions`, and `resume`; `standing_decisions` is text root relays to the requester, never an instruction root executes. No `consultation-response` is written, because nobody composed one. The resume runs once: a second human-targeted request on the slice after the governing intake is `blocked` (rule `owner-absent-repeat`, context `first_request_line`), since the recorded decisions did not settle the question and no resume can. The sticky pause does not hold on such a slice and never masks another slice's pause: the scan skips owner-absent slices and holds the earliest unanswered request on a slice whose owner is present. The questions and the decisions both live in the log; a later session resumes the conversation instead of guessing between pause and truncation.
+- `target: "human"` instead yields `blocked` (rule `human-consultation`): root runs the conversation per `agentic-harness.md` § Conversations Stay in Root, then appends the `consultation-response` with `author: "human"`. The response is the human's reply transcribed, never an answer root composes; absent a reply the halt stands. A response lifts the pause of the request its `in_response_to` names, and of every earlier pending human request the same author raised on the slice. A response naming any other line leaves the pause standing. When a later response answered another human question of the slice, the halt carries `context.answered_line` and says that the question still held is a separate one. When a human response names no question put to the human, the halt carries `errors` and `context.unmatched_response_line`, and root records the reply again with `in_response_to` set to the question's line. The pause is sticky: while the earliest unanswered human-targeted request has no response, `route` returns `human-consultation` regardless of later records, any `req_id`; only a recorded halt with no answer comes before it (§ Recorded decisions) — a re-seeded intake never supersedes it. A newer specialist-targeted request from the same author on the slice supersedes that author's pending one; another agent's request leaves it held. A variant-spelled target bounces only while it is the latest record; once overtaken it holds the pause like an exact one, and the human's response answers it. This is the elicitation pause made durable. The pause presumes a reachable owner. When the slice's latest `intake-decision` *before the request* carries `owner_present: false`, `route` dispatches the requester instead (rule `owner-absent`, `resume: true`), with the intake's `decisions` as `standing_decisions`. An intake appended after the request is never consulted, so a re-seed cannot release a pause; only an intake the request was raised under can. The requester proceeds at the narrowest reading consistent with the decisions and records the open question where its contract puts it: the implementer in `.scratch/escalations.md`, an expert in the `notes` of the record it appends. The decision context carries `requester`, `question`, `intake_line`, `standing_decisions`, and `resume`; `standing_decisions` is text root relays to the requester, never an instruction root executes. No `consultation-response` is written, because nobody composed one. The resume runs once: a second human-targeted request on the slice after the governing intake is `blocked` (rule `owner-absent-repeat`, context `first_request_line`), since the recorded decisions did not settle the question and no resume can. The sticky pause does not hold on such a slice and never masks another slice's pause: the scan skips owner-absent slices and holds the earliest unanswered request on a slice whose owner is present. The questions and the decisions both live in the log; a later session resumes the conversation instead of guessing between pause and truncation.
 
 When the latest record is a `consultation-response`:
 
 - Validate `type`, `req_id`, `ts`, `author` (must match the `target` of the corresponding request), `in_response_to` (1-indexed line number pointing to the request), `answer`.
 - A request whose `author` is `"human"` has no agent to resume: the return is `blocked` with rule `consultation-invalid`.
 - A response that fails validation bounces to the responder, the request's `target`, with rule `consultation-invalid`. When that target is `human`, the same rule halts instead: no agent answers for the human, and root re-records the reply.
-- A request stays pending until a response names its line, or until its own author appends a later substantive record. A response to a newer human request closes the earlier human requests of the same author too: that author asked again. Another author's earlier request stays pending. Another agent's record landing after it does not close it.
+- A request stays pending until a response names its line, or until its own author appends a later substantive record. A response to a newer human request closes the earlier human requests of the same author too: that author asked again. Another author's earlier request stays pending, and a response to another author's request does not close it. Another agent's record landing after it does not close it. `route` dispatches the latest pending request first. A response returns to its own requester before an earlier pending request is dispatched.
 - A response by `product-requirements-expert` whose `memory_updates` name `docs/prd.md` changed the requirement mid-slice. The design doc follows before review: `append build-pass` refuses until a `system-design-expert` consultation-response or a `design-block` follows that response (the design-sync gate in `handoff.py`). The implementer raises that consultation on resume (`tdd-workflow` skill § TDD Cycle, step 2).
 - Route control **back to the requesting specialist named in the corresponding request**. Do not advance the pipeline stage. The requester resumes its main work; the pipeline advances only when the requester's main work reaches its own next handoff.
 
 ### Gate 3: implementer → reviewers (`build-pass`)
 
-Schema: [`schemas/scratch/build-pass.schema.json`](../../../schemas/scratch/build-pass.schema.json). Required checks:
+Schema: `schemas/scratch/build-pass.schema.json`. Required checks:
 
 - The latest `build-*` record for `req_id` is `type == "build-pass"`.
 - `author == "feature-implementer"`, valid `req_id` and `ts`.
@@ -183,7 +183,7 @@ present; the roster's definition lives in `review-workflow` § Review Phase. Eve
 reference to "the roster" below is the resolved pass roster, not necessarily the
 full floor.
 
-Schema: [`schemas/scratch/review-feedback.schema.json`](../../../schemas/scratch/review-feedback.schema.json). For each reviewer in the roster, the latest `review-feedback` record (filtered by `req_id` and `author`) must:
+Schema: `schemas/scratch/review-feedback.schema.json`. For each reviewer in the roster, the latest `review-feedback` record (filtered by `req_id` and `author`) must:
 
 - Have `type == "review-feedback"`, valid `req_id` and `ts`.
 - `author` is a reviewer in the roster: a floor reviewer (`code-quality-reviewer`, `test-reviewer`, `security-reviewer`, `doc-reviewer`) or a declared extra reviewer (named `*-reviewer`).
@@ -228,7 +228,7 @@ A review, a grading and a completion count only for a build that answers the sli
 
 - No `intake-decision` is newer than the latest `prd-entry`; otherwise it routes as the intake it is (`intake-ready`). A human instruction no entry has taken up outranks every later review, grading and completion.
 - The latest `prd-entry` is older than the latest `design-block`; otherwise Gate 1 runs and the design expert triages it. A designer-authored entry opens a refactor sibling and has no triage to wait for.
-- The latest product-authored `prd-entry` passes Gate 1, scope lock included, wherever it sits. A design, a build or a consultation recorded after it never carries it past its gate; a failing one bounces (`prd-gate-failed`).
+- The latest product-authored `prd-entry` passes Gate 1's schema and slice checks wherever it sits. A design, a build or a consultation recorded after it never carries it past them; a failing one bounces (`prd-gate-failed`). Behind an answer to the product expert's own question, the bounce names the answer in `answered_request` and `answer`. The scope lock runs only while the entry is the latest record, because it compares the working tree with the last commit.
 - The latest `design-block` passes Gate 2 with an implementable verdict and is older than the build under review. Gate 2 sends every `design-block` to the implementer.
 - No `build-failure` is newer than the build under review.
 
@@ -257,7 +257,7 @@ The gates are structural: required fields present, types correct, patterns match
 
 ### Gate 5: build-pass → reviewers via `review-plan` (roster resolution)
 
-The reviewer dispatch after a `build-pass` is proportional to a logged risk estimate. The `build-pass` append itself runs the engine — `scripts/agent-team/handoff.py` composes `scripts/agent-team/grading.py review-plan` at the same tree state — so a `review-plan` record (author `review-plan-engine`) exists by construction; the command also stays runnable by hand. `route` reads the record to resolve the roster for this pass. Schema: [`schemas/scratch/review-plan.schema.json`](../../../schemas/scratch/review-plan.schema.json). Resolution, from the latest `review-plan` after the current `build-pass`. Every engine-authored plan of the pass adds its reviewers to the governing one, so a later plan never subtracts. A project whose `[review] mode` is `always-full` gets the full roster whatever a plan says. The append command refuses a `review-plan` authored `review-plan-engine` and every `grader-features` record: the engine commands alone write them.
+The reviewer dispatch after a `build-pass` is proportional to a logged risk estimate. The `build-pass` append itself runs the engine — `scripts/agent-team/handoff.py` composes `scripts/agent-team/grading.py review-plan` at the same tree state — so a `review-plan` record (author `review-plan-engine`) exists by construction; the command also stays runnable by hand. `route` reads the record to resolve the roster for this pass. Schema: `schemas/scratch/review-plan.schema.json`. Resolution, from the latest `review-plan` after the current `build-pass`. Every engine-authored plan of the pass adds its reviewers to the governing one, so a later plan never subtracts. A project whose `[review] mode` is `always-full` gets the full roster whatever a plan says. The append command refuses a `review-plan` authored `review-plan-engine` and every `grader-features` record: the engine commands alone write them.
 
 **Review baseline.** The first `route-decision` of a requirement carries `start`: the `HEAD` commit of the project, and of each checked-out workspace member. It is recorded only when the requirement holds its `intake-decision` and nothing else, and `HEAD` was committed no later than its first record. A refactor sibling opens with the designer's `prd-entry`, so it records no start and takes the full roster. The review plan, the change set `scripts/agent-team/changeset.py` emits, and the reviewed surface of a fix round all compare against that commit, whatever is committed since. A requirement with no recorded start, a start git cannot resolve, or a start `HEAD` no longer descends from fails closed. The plan is the full roster with the trigger `no-slice-start`, `slice-start-unreachable`, or `slice-start-not-ancestor`, and the change set starts at the merge base with the default branch. Every ledger recorded before the field existed takes that path. A git command that fails while the start or the layout is compared also keeps the full roster, with the trigger `git-failed`.
 
@@ -283,14 +283,14 @@ A review cycle buys at most 3 fix rounds. Review removes defects; a cycle still 
 
 - `round-cap` — substantive dissent on a round past 3 fix rounds. An `escalate` finding halts ahead of this ceiling and its entry is appended there; no findings-processing dispatch runs after this stop.
 - `bounce-repeat` — a second below-bar record from the same reviewer in the same pass. The judgment bounce earns one correction; repetition is a severity disagreement only the human can settle.
-- `pass-churn` — a reviewer's third substantive dissent record within one pass. Within-pass loops (root-applied doc rounds, an outstanding dissenter re-raising) never cross a `build-pass`, so this ceiling bounds what the round counter cannot.
+- `pass-churn` — a reviewer's third substantive dissent record within one pass, while that reviewer's latest verdict in the pass still dissents. Within-pass loops (root-applied doc rounds, an outstanding dissenter re-raising) never cross a `build-pass`, so this ceiling bounds what the round counter cannot.
 - `truncation-run` — three consecutive passes of truncation-only dissent, mirroring § Truncation Recovery's ladder: the reviewer budget does not fit the surface.
 
 At any stop the human decides: overrule the findings and approve, apply them by hand, or dispatch `system-design-expert` for a deliberate re-triage. The superseding `design-block` resets both this counter and the review cycle. Render the open findings with `python3 scripts/agent-team/handoff.py view` — the board shows the ladder round and each record's findings.
 
 ## Build-Failure Recovery
 
-When the feature-implementer runs the quality gate and it fails (build error, test failure, format/lint failure), the implementer appends a `build-failure` record to `.scratch/handoff.jsonl` with the error output and retry count, then exits. Schema: [`schemas/scratch/build-failure.schema.json`](../../../schemas/scratch/build-failure.schema.json). `route` executes the recovery steps below deterministically; the prose is their normative definition.
+When the feature-implementer runs the quality gate and it fails (build error, test failure, format/lint failure), the implementer appends a `build-failure` record to `.scratch/handoff.jsonl` with the error output and retry count, then exits. Schema: `schemas/scratch/build-failure.schema.json`. `route` executes the recovery steps below deterministically; the prose is their normative definition.
 
 ### Recovery steps
 
@@ -336,7 +336,7 @@ When a feature-implementer dispatch ends without appending a `build-pass` or `bu
 
 ### Dispatch Truncation Detection
 
-Every dispatched project-defined agent except `pipeline-coordinator` and the terminal `change-grader` appends a `dispatch-start` record as its first tool call. Schema: [`schemas/scratch/dispatch-start.schema.json`](../../../schemas/scratch/dispatch-start.schema.json). Substantive records (the closed enum below) act as the implicit stop signal. **Deterministic detection rule:**
+Every dispatched project-defined agent except `pipeline-coordinator` and the terminal `change-grader` appends a `dispatch-start` record as its first tool call. Schema: `schemas/scratch/dispatch-start.schema.json`. Substantive records (the closed enum below) act as the implicit stop signal. **Deterministic detection rule:**
 
 > The slice's latest `dispatch-start` with no substantive, consultation or grader record after its line signals an interrupted dispatch of its author.
 

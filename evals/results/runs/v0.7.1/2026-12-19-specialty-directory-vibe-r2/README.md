@@ -161,7 +161,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Specialty directory (fix round: UL provenance banner hedge)
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -171,15 +172,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | **✔** | · |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Specialty directory · (prd-expert) · ***◷ 5m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 12m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 1m***
   - ▹ rec: Conjectural path, non-blocking: GET /specialties.html performs two unpaged full-table reads per request, bounded today only because the specialty and vet catalogs have no application write path (NG-2) and are sized by the seed scripts. If a write path for specialties or veterinarians is ever added, revisit bounds or pagination on this route in the same change.
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 3m***
@@ -200,18 +197,14 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - **[blocked]** `system-design.md:104` The SpecialtyRepository Contracts row carries a why-explanation inline with no ADR back-link — 'read-only and deliberately not cached — a no-arg cached find would collide with `VetRepository.findAll()` in the shared `vets` cache under the default key generator' — which the Prohibited Patterns table (document-writing review-checks.md) rates Critical: why-explanations in system-design.md require an ADR, the doc carrying only the rule plus an ADR back-link. It also contradicts the doc's own provenance banner (docs/system-design.md:8, 'the reason is absent here by design — it is not inferred') and AGENT comment (line 4, 'The path to each decision lives in adr/'); the design-block's recorded choice (handoff line 7, 'No ADR … each rationale is one clause on the current-state Contracts line') cannot amend the standing rule. Class sweep: no other new why-explanation in the diff (line 106 states a constraint without a reason; line 128 is descriptive).
     - fix: Move the cache-collision rationale into an ADR under docs/adr/ and reduce the cell to the rule plus an ADR back-link (e.g. '…read-only and deliberately not cached — see \[ADR: title\](adr/…)'); this also brings the ~34-word cell under the 30-word sentence bar.
   - [clarify] `ubiquitous-language.md:37` The provenance banner still reads 'A human has confirmed it as canonical' although the file now carries terms added after the 2026-07-31 survey: the Veterinarian directory entry (line 53) bears no `(confirmed …)` mark and the prd-entry (handoff line 4) records the new terms as awaiting owner confirmation, so the banner overclaims confirmation for at least that entry. The PRD banner was hedged for the same situation (docs/prd.md:10, 'Every individual requirement without a `(confirmed <date>)` mark remains provisional') but this one was not, despite the prd-entry noting both banners 'were hedged to stay true' — please hedge the UL banner the same way or record the wording proposal as an open point.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (2 findings)
 - ◇ **prd-entry** Specialty directory (fix round: UL provenance banner hedge) · (prd-expert) · ***◷ 26s***
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (2 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality, test · (5 findings) · ***◷ 14m***
   - ↳ consult → **design** · This fix round resolved the conflict in favor of the brief: SpecialtyControllerTests now runs @SpringBootTest with MockMvc (the sanctioned web harness) against the real H2-backed repositories and the db/h2/data.sql seed data, and a new @DataJpaTest SpecialtyRepositoryTests proves findAll's completeness at the repository seam. Will you amend the design record (superseding design-block or consultation-response) so it stops prescribing framework stubs for this boundary?
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 1m***
   - [autofix] `SpecialtyControllerTests.java:46` The new class Javadoc closes '...through MockMvc, the sanctioned web test harness.' — 'sanctioned' quotes docs/testing-principles.md:98's policy row ('The one sanctioned mock is the framework's in-process web test harness') instead of describing the code, so a cold reader meets brief vocabulary they cannot resolve from the repository; the Comments and Javadoc checklist bars handoff/brief vocabulary in code comments.
     - fix: Drop the appositive ', the sanctioned web test harness' — the sentence already carries its information: 'Tests for the specialty directory, run against the real H2-backed repositories and the db/h2/data.sql seed data through MockMvc.'
@@ -219,21 +212,18 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review security** · **approved** · ***◷ 2m***
   - ▹ rec: Carried forward unchanged from round 1 (handoff line 17); conjectural path, non-blocking: GET /specialties.html performs two unpaged full-table reads per request, bounded today only because the specialty and vet catalogs have no application write path (NG-2) and are sized by the seed scripts. The fix delta leaves SpecialtyController.java untouched, so if a write path for specialties or veterinarians is ever added, revisit bounds or pagination on this route in the same change.
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 4m***
-  - [autofix] `SpecialtyControllerTests.java:108-109` Construction audit, conventions-map rows judged: SpecialtyRepositoryTests constructions (1) line 46 'Specialty oncology = new Specialty();' and SpecialtyControllerTests constructions (1) line 108, the same sequence with setName("oncology") on the next line in both files. Both suites write the persistence entity's construction sequence inline in the test body, but docs/testing-principles.md § Test Data Construction binds a slice's new tests to the suite's named defaults — 'The named default is where the sequence lives' and 'A slice adding a test writes it that way from the start' — so a mandatory-signature change to Specialty now edits two construction sites instead of one named default, and the sequence is duplicated across two suites. Class sweep: conventions-map lists exactly these two construction rows in the change set; no other instance exists.
+  - [autofix] `SpecialtyRepositoryTests.java:46-47 an` Construction audit, conventions-map rows judged: SpecialtyRepositoryTests constructions (1) line 46 'Specialty oncology = new Specialty();' and SpecialtyControllerTests constructions (1) line 108, the same sequence with setName("oncology") on the next line in both files. Both suites write the persistence entity's construction sequence inline in the test body, but docs/testing-principles.md § Test Data Construction binds a slice's new tests to the suite's named defaults — 'The named default is where the sequence lives' and 'A slice adding a test writes it that way from the start' — so a mandatory-signature change to Specialty now edits two construction sites instead of one named default, and the sequence is duplicated across two suites. Class sweep: conventions-map lists exactly these two construction rows in the change set; no other instance exists.
     - fix: Introduce a no-arg named default (aSpecialty()) that holds the new Specialty() construction sequence, and have both tests start from it, setting the name each test cares about on the default, per docs/testing-principles.md § Test Data Construction (persistence-entity exception).
   - ▹ rec: The seed-id constants RADIOLOGY_ID=1, SURGERY_ID=2, DENTISTRY_ID=3 (SpecialtyControllerTests.java:53-57) couple the suite to data.sql insert order; the failure is loud rather than silent, but reading the ids from the repository by name would remove the coupling the comment at line 52 currently documents.
 - ✔ **review doc** · **approved** · ***◷ 4m***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality, test · (2 findings) · ***◷ 4m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: Residual polish, non-blocking (carried from round 2, still present): src/test/java/org/springframework/samples/petclinic/vet/SpecialtyRepositoryTests.java:30-32 — the class Javadoc's 'stored through the persistence mapping's entry point' has no resolvable referent for a cold reader; naming TestEntityManager directly would read colder.
 - ✔ **review test** · **approved** · ***◷ 1m***
   - ▹ rec: Residual polish carried forward from round 2, non-blocking: the seed-id constants RADIOLOGY_ID=1, SURGERY_ID=2, DENTISTRY_ID=3 (SpecialtyControllerTests.java:53-59) still couple the suite to db/h2/data.sql insert order; reading the ids from the repository by name would remove the coupling the comment at line 52 currently documents.
   - ▹ rec: Security testing assessment: the delta touches test code only — no request-input binding, no template or controller change — so no untrusted-input path exists for security tests to cover and no security testing finding is raised from this review.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page at /specialties.html
   - blast_radius — **skim** — All production code is new and additive inside the single vet module — a new read-only controller, repository, and template, plus three new test files and five doc files; no existing production file or behavior is modified, no sensitive path is touched, and a defect would land only on the new /specialties.html page.
   - semantic_surprise — **skim** — Every prod hunk was read: the controller groups vets by specialty id exactly as the requirement bullets state, a vet holding no specialty contributes no map entry, the repository is a static ordered JPQL query with no request-derived value, the template escapes everything through th:text, and the deliberately uncached read is ADR-documented against a real no-arg cache-key collision; the null map lookup for a vet-less specialty rendering 'none' is pinned by the edge-case test. No behavioral surprise remains unruled-out.

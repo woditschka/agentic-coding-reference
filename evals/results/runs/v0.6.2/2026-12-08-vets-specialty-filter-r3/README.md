@@ -157,7 +157,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Veterinarian directory can be filtered by specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -167,15 +168,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Veterinarian directory can be filtered by specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 12m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 24s***
   - ▹ rec: src/main/resources/templates/vets/vetList.html: the 'filtered ? @{...(page=..,specialty=..)} : @{...(page=..)}' ternary is repeated at five link sites. Thymeleaf renders a null link parameter as a bare name, so the branch is needed, but a small th:fragment taking the page number would remove the repetition. Not blocking: the flag is computed once via th:with and the links are verified by tests.
 - ✔ **review security** · **approved** · ***◷ 24s***
@@ -187,16 +184,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `ClinicServiceTests.java` system-design.md records the guardrail 'Specialty-filtered lookups bypass the unbounded veterinarian cache' against unbounded memory growth from caller-chosen keys. No test covers it. Adding @Cacheable to either findDistinctBySpecialtiesNameIgnoreCase method would pass the whole suite. The only cache test in the repo, the vets.findAll() 'served from cache' call in PetClinicIntegrationTests, covers the unfiltered path.
     - fix: Add one test against the real cache that calls a filtered lookup with a name and then asserts the 'vets' cache holds no entry for it, or that a second call is not served from the cache. Use the real CacheManager and avoid mocks.
   - ▹ rec: theDirectoryPageShouldOfferNoFilterControl asserts only that '\<form', '\<select' and '\<input' are absent from the rendered page. That fails if a control is added, but it would also fail if the layout fragment gained a search box unrelated to this slice. Watch for that if the layout changes.
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 13s***
   - ▹ rec: src/test/java/org/springframework/samples/petclinic/PetClinicIntegrationTests.java: the added import org.springframework.data.domain.PageRequest sits between org.springframework.cache.interceptor.SimpleKey and org.springframework.boot.restclient.RestTemplateBuilder, out of alphabetical order. checkFormat does not enforce it; move it with the other org.springframework.data imports when next touched.
 - ✔ **review test** · **approved** · ***◷ 25s***
   - ▹ rec: PetClinicIntegrationTests imports org.springframework.cache.* and org.springframework.data.domain.PageRequest between the org.springframework.boot.SpringApplication and org.springframework.boot.restclient imports, so the block is out of alphabetical order. Tidy it when the file is next touched; checkFormat does not flag it.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · filter the vet directory by specialty
   - blast_radius — **skim** — Production reach is three files in the vet feature (controller, repository, list template, 81 lines) plus doc edits that record the owner's stated decisions: NG-9 narrowed, REQ-VET-004 minted as successor to the withdrawn REQ-VET-002, and the machine-readable-route Known Defect row removed. The new input reaches the database only as a bound derived-query parameter and the template only as URL-encoded link parameters.
   - semantic_surprise — **skim** — Read every production hunk. With no filter, both routes still call the cached findAll overloads. Filtering strips the value and treats a blank one as absent. Matching uses a whole-name IgnoreCase derived query with Distinct, so the paged count counts distinct vets. The template swaps the __${...}__ preprocessing in its paging links for link-expression parameters, so unfiltered links render /vets.html?page=N as before. No inverted condition, dropped guard, or hidden behavior change found.
@@ -204,7 +198,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers approved; the fix-delta roster (code-quality, test) approved with evidence cited and only an import-order nit left. Round-one recommendations are small: template link repetition, and a doc link that does not back the 'no size bound' claim. I checked that claim against CacheConfiguration, which sets no size limit, so it holds. The NVD gap is a standing one the security brief already records.
   - scope_deviation — **skim** — No design revisions, consultations or build retries. The change matches the intake decisions point for point (URL-only contract, no page control, JSON surface reinstated under a fresh id). The one fix round added tests only, with no production delta.
   - why — The read found nothing behind the clean row: whole-name, case-insensitive filtering through bound derived queries; the cache bypassed for caller-chosen keys, with a test pinning that; unfiltered paths unchanged; tests that assert real outcomes. A glance at the docs/prd.md and system-design.md edits, which record the owner's product decisions, confirms it.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

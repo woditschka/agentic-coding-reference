@@ -37,7 +37,7 @@ members=("$here/../bookstore-api" "$here/../bookstore-backend" "$here/../booksto
 each_member() {
   local rc=0 ran=0 m
   for m in "${members[@]}"; do
-    if [ ! -d "$m/.git" ]; then
+    if [ ! -e "$m/.git" ]; then
       printf 'stack.sh: %s absent, skipped\n' "${m##*/}" >&2
       continue
     fi
@@ -78,7 +78,7 @@ run_named_test() {
     (cd "$m" && gradle_if_spring test --tests "$1") || rc=1
   done
   if [ "$found" -eq 0 ]; then
-    printf 'stack.sh: no member has a test %s\n' "$1" >&2
+    printf 'stack.sh: no member has a test %s; name it as Class or Class.method\n' "$1" >&2
     return 1
   fi
   return $rc
@@ -99,7 +99,7 @@ dependencies_resolve() {
 # verb that resolves it publishes it first, so each verb runs alone and reads
 # the contract as it stands.
 publish_contract() {
-  [ -d "${members[0]}/.git" ] || return 0
+  [ -e "${members[0]}/.git" ] || return 0
   (cd "${members[0]}" && gradle_run publishToMavenLocal)
 }
 

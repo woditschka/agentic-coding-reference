@@ -152,7 +152,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Veterinarian list can be narrowed to one specialty by its address
 
-2 review rounds · 2 build-passes · **1 build-failure** · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · **1 build-failure** · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -162,18 +163,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Veterinarian list can be narrowed to one specialty by its address · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **new** · (design) · ***◷ 3m***
-- • route-decision (route-engine)
-- ◆ **implement** (implementer)
+- ◆ **implement** (implementer) · ***◷ 14m***
   - ▲ **build ✗ test failed** · retry 1
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 17s***
   - ▹ rec: VetController.findPaginated takes Optional\<String> as a parameter. A nullable String, or the already-normalized name, would read more plainly, but it works and is private, so it is polish only.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 33s***
@@ -182,19 +177,15 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review security** · **approved** · ***◷ 33s***
 - ✔ **review test** · **approved** · ***◷ 56s***
   - ▹ rec: Optional, not blocking: the ADR states the narrowed queries are deliberately uncached, but no test fails if @Cacheable is later added to findDistinctBySpecialtiesNameIgnoreCase; no PRD criterion requires it, so it is left as a note.
-- • route-decision (route-engine)
-- • route-decision (root)
+- • route escalate `autofix-only-round` · (route-engine)
+- • route dispatch `override` · (root)
 - ↻ **fix prd-expert** ← doc · (1 finding)
 - ◇ **prd-entry** Veterinarian list can be narrowed to one specialty by its address · (prd-expert) · ***◷ 16s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 38s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 6s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · narrow both veterinarian lists by an optional specialty parameter
   - blast_radius — **skim** — One module, 61 production lines across VetController, VetRepository and vetList.html plus docs; two existing public GET routes gain an optional read-only parameter, no new route, no sensitive paths, and the security reviewer walked the injection, link-encoding and cache-key surface.
   - semantic_surprise — **skim** — Read every production hunk: the absent or blank parameter falls through to the same cached findAll calls as before, the narrowed path calls new uncached derived distinct queries, and the pagination rewrite from __${i}__ preprocessing to link parameters is pinned by a test asserting the unnarrowed links still render as /vets.html?page=N; no inverted condition, flipped boundary or weakened guard found. A space-padded name is passed through untrimmed and will not match, which the PRD records as an open question rather than a hidden choice.
@@ -202,7 +193,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved and the cited lines I checked resolve (architecture-principles.md:86, system-design.md:104), but the round-1 approvals carry recommendations that were never revisited because round 2 dispatched only the doc reviewer. The test reviewer's note matters: nothing fails if @Cacheable is later added to findDistinctBySpecialtiesNameIgnoreCase, and that would reopen the threat-model row on caller-chosen cache keys. The code reviewer's note about the Optional parameter is polish only.
   - scope_deviation — **skim** — The diff matches the owner's three recorded decisions: NG-9 narrowed with a non-goal ADR, /vets reinstated under fresh REQ-VET-004 with REQ-VET-002 kept withdrawn, and no page control added. Round 2 was a PRD prose fix routed by a root override after an autofix-only escalate, with no code change. One build failure in round 1 sits before the latest design-block, so the extractor's build_retries of 0 undercounts the slice, but neither is a scope signal.
   - why — The code reads clean and the tests are real, so most of the diff can be skimmed. The one residual is that nothing enforces the decision to keep the narrowed queries uncached, which protects against cache growth from caller-chosen specialty names. Before merging, confirm the two new VetRepository methods carry no @Cacheable and decide whether a guard test is wanted.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

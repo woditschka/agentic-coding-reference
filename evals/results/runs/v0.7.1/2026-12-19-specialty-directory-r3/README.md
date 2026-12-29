@@ -153,7 +153,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -163,15 +164,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** (1) | · |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 10m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 17s***
   - ▹ rec: SpecialtyRepository.findAll Javadoc carries '@return all specialties', which restates the signature; the checklist's Javadoc bullet drops such tags. Check whether VetRepository carries the same tag before changing it, since mirroring a neighbor is a reason to keep it.
   - ▹ rec: specialtyDirectory.html builds holder separation with th:text="${holder + ' '}" on a self-closing span, so spacing depends on a trailing space in each text node. Wrapping the holders in a comma-joined text or a list would read more clearly, but the page works and the tests pin its output, so this is polish only.
@@ -184,14 +181,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `SpecialtyDirectoryTests.java:115` The assertion uses contains(...), which passes whatever else the directory lists. The sibling tests compare the whole expected list with containsExactly, as the brief's whole-object comparison asks. The test would pass if the held specialty were duplicated or dropped from the list.
     - fix: Assert containsExactly with both entries: SpecialtyHolders(radiology.getName(), List.of(holder full name)) and SpecialtyHolders(SURGERY, List.of()), in name order. Give the specialties names that sort in that order.
 - ✔ **review security** · **approved** · ***◷ 29s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (2 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 12s***
 - ✔ **review test** · **approved** · ***◷ 12s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — Every code change is a new file in the vet package (a controller, a repository, two records, a template). No existing production file is edited, and the doc edits only add to prd.md, system-design.md and ubiquitous-language.md. The one security-surface path is a GET route that binds no parameters.
   - semantic_surprise — **skim** — I read all four production classes and the template. Specialties are sorted by name and holders by last name, then first name, as criterion 7 requires. Pairing by id is deliberate and documented, because the cached vet read yields other Specialty instances. The 'specialties' menu key in the layout call matches no nav item, which fits the no-entry-point decision. The only residuals are minor: the comparators are case-sensitive and not null-safe, which is harmless on seeded data.
@@ -199,7 +193,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers ended approved, with conventions-map rows and file:line citations. The doc-reviewer approved with an open clarify finding: docs/system-design.md:80 says SpecialtyDirectory pairs 'by identity' when the code compares ids. The fix round left it unchanged, so the wording can still mislead. The code-quality reviewer's first-round recommendations (template spacing via trailing-space spans, a Javadoc @return tag) are polish only.
   - scope_deviation — **skim** — No build retries, no consultations and no design revisions. The fix round touched only SpecialtyDirectoryTests. The route, unpaged single page, full-name format and absence of any nav link match the intake decisions. The two new PRD open questions record exactly what the absent owner asked to be recorded. Reusing the existing message keys instead of adding new ones keeps the change narrower than the design's primary paths.
   - why — The production logic is contained, matches the PRD, and holds no surprise. Before merging, check two small residuals. First, confirm that specialtyDirectory.html lines 17-22 render holder names, because no test asserts this. Second, decide whether system-design.md:80 should say 'by id' rather than 'by identity'.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -268,7 +268,13 @@ def load_schema(
             f"(known types: {_known_types(schemas_dir)})."
         )
     path = Path(schemas_dir) / f"{record_type}.schema.json"
-    if not path.is_file():
+    try:
+        found = path.is_file()
+    except OSError:
+        # An interpreter before 3.14 raises for a name the file system
+        # refuses, such as one past its length limit.
+        found = False
+    if not found:
         raise SchemaError(
             f"no schema for record type '{named}' in {sanitize(schemas_dir)}"
             f" (known types: {_known_types(schemas_dir)})"
@@ -382,7 +388,7 @@ def read_layout(layout_path: str) -> dict[str, Any]:
         return {}
     try:
         return tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         raise SchemaError(f"{layout_path} exists but cannot be parsed: {exc}") from exc
 
 

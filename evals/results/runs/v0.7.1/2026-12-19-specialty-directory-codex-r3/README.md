@@ -128,7 +128,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Specialty directory
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -138,29 +139,22 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Specialty directory · (prd-expert) · ***◷ 25s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 28s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 5m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 23s***
 - ✔ **review doc** · **approved** · ***◷ 25s***
 - ✔ **review code-quality** · **approved** · ***◷ 36s***
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 50s***
   - [autofix] `SpecialtyControllerTests.java:59` The page assertion checks specialty and holder names independently across the HTML. A template that puts Helen Leary in every row, including specialties with no holders, would pass this test and leave the grouping unit tests green.
     - fix: Keep the full-page specialty assertions and assert one representative rendered specialty row contains its known holder in the holder cell. Assert that the existing unheld fixture's row contains no holder names, while retaining the escaping check.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 21s***
 - ✔ **review test** · **approved** · ***◷ 24s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · Add a read-only specialty directory
   - blast_radius — **skim** — The new endpoint, grouping code and template stay within the vet directory. Existing routes and shared navigation are unchanged.
   - semantic_surprise — **skim** — The page starts with every stored specialty and matches holders by ID, preserving empty groups and distinguishing identical names.
@@ -168,7 +162,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers approved. The revised assertions in SpecialtyControllerTests.java lines 66–67 resolve the only finding.
   - scope_deviation — **skim** — The change adds one URL-only page without pagination or management actions. The fix round changed only the MVC test.
   - why — A quick read of the specialty ID lookup and the two rendered cell assertions should suffice. They show how the page keeps every specialty while listing only its holders.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

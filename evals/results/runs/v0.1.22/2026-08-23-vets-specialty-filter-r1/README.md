@@ -172,7 +172,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Filter the veterinarian directory by specialty on both surfaces
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -194,7 +195,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Extract private static final int PAGE_SIZE = 5; and reference it throughout paginate().
   - [autofix] `VetController.java:65` @GetMapping({ "/vets" }) wraps a single value in an unnecessary array literal. Spring accepts a plain string for single mappings.
     - fix: Change to @GetMapping("/vets").
-  - [truncation] Reviewer reached planned checkpoint (after first 3 production files) with VetTests.java and VetControllerTests.java not yet reviewed. Findings above cover Vet.java, VetController.java, VetRepository.java, and vetList.html only.
+  - [truncation] `vet/` Reviewer reached planned checkpoint (after first 3 production files) with VetTests.java and VetControllerTests.java not yet reviewed. Findings above cover Vet.java, VetController.java, VetRepository.java, and vetList.html only.
 - ✎ **review test** · **changes_requested** · (4 findings) · ***◷ 5m***
   - **[blocked]** `VetControllerTests.java` Two PRD 'Done when' bullets for REQ-VET-003 specify 'either surface' but only the HTML surface is tested. Missing: (1) given a specialty matching no veterinarian, the JSON endpoint returns an empty vetList with HTTP 200; (2) given a blank or whitespace-only specialty, the JSON endpoint behaves as though no filter was given. The existing theSpecialtyFilterShouldYieldAnEmptyListWhenNoVetMatches and theBlankSpecialtyShouldBehaveAsNoFilter tests cover HTML only. A future regression in the JSON surface normalisation or filtering path would go undetected.
   - [autofix] `VetControllerTests.java:158-169` thePaginationLinksShouldCarryTheSpecialty contains a for-loop in the test body. The testing brief (§ Four-Phase Test Structure / § Agent Decision Checklist item 4) requires tests to be straight-line code with no loops. Replace the loop with a call to a factory helper or a stream-based collector at class level, or expand inline to the six literal factory calls.

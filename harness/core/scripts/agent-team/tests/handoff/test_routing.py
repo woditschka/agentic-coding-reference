@@ -70,6 +70,7 @@ OPENED_BESIDE = "REQ-D-001"
 SEVERAL_REPEATS = 6
 SOME_ERRORS = ["a gate error"]
 SOME_DELTA = ("NG-5",)
+VARIANT_HUMAN = "Human"
 SOME_QUESTION = "Is REQ-XX-001's scope one behavior?"
 FIRST_LINE = 1
 NO_SUCH_LINE = 99
@@ -433,6 +434,25 @@ class PrdGate(unittest.TestCase):
         self.assertEqual(decision.rule, "prd-gate-failed")
         self.assertEqual(decision.next, (PRODUCT,))
         self.assertEqual(decision.context["errors"], SOME_ERRORS)
+
+    def test_a_failing_entry_bounces_under_a_later_design_or_consultation(self):
+        later_records = {
+            "design-block": [a_slice_record("design-block", verdict="covered")],
+            "consultation": [
+                a_request(PRODUCT, DESIGNER),
+                a_response(DESIGNER, in_response_to=2),
+            ],
+        }
+        for name, later in later_records.items():
+            with self.subTest(later=name):
+                decision = route(
+                    a_slice_record("prd-entry", author=PRODUCT),
+                    *later,
+                    gate=FakeGate(prd_entry=SOME_ERRORS),
+                )
+
+                self.assertEqual(decision.rule, "prd-gate-failed")
+                self.assertEqual(decision.next, (PRODUCT,))
 
     def test_a_changed_non_goal_without_an_override_bounces(self):
         decision = route(a_slice_record("prd-entry"), delta=SOME_DELTA)
@@ -2339,6 +2359,55 @@ class PendingConsultation(unittest.TestCase):
 
         self.assertEqual(decision.rule, "design-approved")
         self.assertEqual(decision.next, (IMPLEMENTER,))
+
+    def test_an_earlier_request_of_another_author_is_dispatched_after_the_later_one(
+        self,
+    ):
+        decision = route(
+            a_slice_record("build-pass", author=IMPLEMENTER),
+            a_request(A_REVIEWER, DESIGNER),
+            a_request(ANOTHER_REVIEWER, PRODUCT),
+            a_response(PRODUCT, in_response_to=3),
+            approved(ANOTHER_REVIEWER),
+        )
+
+        self.assertEqual(decision.rule, "consultation-dispatch")
+        self.assertEqual(decision.next, (DESIGNER,))
+        self.assertEqual(decision.context["requester"], A_REVIEWER)
+
+    def test_a_response_returns_to_its_requester_before_an_earlier_request_is_dispatched(
+        self,
+    ):
+        decision = route(
+            a_slice_record("build-pass", author=IMPLEMENTER),
+            a_request(A_REVIEWER, DESIGNER),
+            a_request(ANOTHER_REVIEWER, PRODUCT),
+            a_response(PRODUCT, in_response_to=3),
+        )
+
+        self.assertEqual(decision.rule, "consultation-return")
+        self.assertEqual(decision.next, (ANOTHER_REVIEWER,))
+
+    def test_a_human_reply_to_a_variant_spelled_target_resumes_the_requester(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_request(DESIGNER, VARIANT_HUMAN),
+            a_response(HUMAN, in_response_to=2),
+        )
+
+        self.assertEqual(decision.rule, "consultation-return")
+        self.assertEqual(decision.next, (DESIGNER,))
+
+    def test_a_bad_answer_to_a_variant_spelled_human_target_names_no_agent(self):
+        decision = route(
+            a_slice_record("prd-entry", author=PRODUCT),
+            a_request(DESIGNER, VARIANT_HUMAN),
+            a_response(DESIGNER, in_response_to=2),
+        )
+
+        self.assertEqual(decision.kind, "blocked")
+        self.assertEqual(decision.rule, "consultation-invalid")
+        self.assertEqual(decision.next, ())
 
     def test_a_bad_answer_for_the_human_halts_and_names_no_agent(self):
         decision = route(
@@ -4428,6 +4497,32 @@ class OwnerAbsenceBounds(unittest.TestCase):
 
         self.assertEqual(decision.rule, "owner-absent")
 
+    def test_a_specialist_request_between_two_human_requests_earns_no_second_resume(
+        self,
+    ):
+        decision = route(
+            an_intake(owner_present=False),
+            a_request(IMPLEMENTER, HUMAN),
+            a_request(IMPLEMENTER, DESIGNER),
+            a_response(DESIGNER, in_response_to=3),
+            a_request(IMPLEMENTER, HUMAN),
+        )
+
+        self.assertEqual(decision.rule, "owner-absent-repeat")
+        self.assertEqual(decision.context["first_request_line"], 2)
+
+    def test_a_human_request_from_before_the_governing_intake_spends_no_resume(self):
+        decision = route(
+            an_intake(owner_present=True),
+            a_request(IMPLEMENTER, HUMAN),
+            a_request(IMPLEMENTER, DESIGNER),
+            a_response(DESIGNER, in_response_to=3),
+            an_intake(owner_present=False),
+            a_request(IMPLEMENTER, HUMAN),
+        )
+
+        self.assertEqual(decision.rule, "owner-absent")
+
     def test_a_request_without_an_author_blocks_as_invalid(self):
         decision = route(
             an_intake(owner_present=False),
@@ -4493,6 +4588,29 @@ class SliceContinuity(unittest.TestCase):
             *approvals(),
             a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
             a_planned_entry(2, 2),
+            a_slice_record("design-block", verdict="covered"),
+            *review_pass(),
+        )
+
+        self.assertEqual(decision.rule, "process-findings")
+        self.assertEqual(decision.context["round"], FIRST_ROUND)
+
+    def test_a_bounced_entry_naming_a_later_slice_opens_no_review_cycle(self):
+        graded = [
+            a_slice_record("build-pass"),
+            *approvals(),
+            a_slice_record("grader-verdict", author=GRADER, verdict="skim"),
+        ]
+        decision = route(
+            a_planned_entry(1, 3),
+            a_slice_record("design-block", verdict="covered"),
+            *graded,
+            a_planned_entry(3, 3),
+            a_planned_entry(2, 3),
+            a_slice_record("design-block", verdict="covered"),
+            *review_passes(BELOW_THE_CAP),
+            *graded,
+            a_planned_entry(3, 3),
             a_slice_record("design-block", verdict="covered"),
             *review_pass(),
         )

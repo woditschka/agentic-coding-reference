@@ -25,7 +25,17 @@ from handoff import (
     uncovered_paths,
 )
 
-from tests.support import A_DESIGN_DOC, SOME_TS, FakeRepository, a_record, entries
+from tests.support import (
+    A_DESIGN_DOC,
+    SOME_AUTHOR,
+    SOME_TS,
+    FakeRepository,
+    a_record,
+    entries,
+)
+
+PRODUCT = "product-requirements-expert"
+A_MALFORMED_OVERRIDE = {"NG-1": "narrowed"}
 
 AN_ADR = "docs/adr/0001-x.md"
 A_NON_GOAL_ADR = "docs/adr/2026-01-02-non-goal-x.md"
@@ -52,7 +62,6 @@ AN_OVERRIDE = {
 }
 LINES_OUTSIDE_THE_CAP = f"lines_changed outside the 1-{AUTOFIX_LINE_CAP} autofix cap"
 CHARS_OUTSIDE_THE_CAP = f"chars_changed outside the 1-{AUTOFIX_CHAR_CAP} autofix cap"
-A_MALFORMED_OVERRIDE = {"NG-1": "narrowed"}
 FIX_MISMATCH = "new_content is not byte-identical to source_finding.fix"
 CONTENT_UNCHANGED = "content does not change"
 CONTENT_OVER_THE_LINE_CAP = (
@@ -62,6 +71,23 @@ CONTENT_OVER_THE_CHAR_CAP = (
     f"content changes more than {AUTOFIX_CHAR_CAP} characters, over the autofix cap"
 )
 FIFTY_LINES = "a line of text\n" * 50
+NON_GOALS_ROW = "Non-Goals table row"
+A_HEADING_LINE = "content touches a '## ' heading line"
+# A file line, the fragment of it a fix replaced, the fragment it wrote, and
+# the error the whole line earns.
+FRAGMENTS_OF_A_STRUCTURAL_LINE = {
+    "non-goals row": (
+        "| NG-4 | Export to PDF is in scope |",
+        "is out of scope",
+        "is in scope",
+        NON_GOALS_ROW,
+    ),
+    "heading": ("## Rate limits", "limit", "limits", A_HEADING_LINE),
+    "code fence": ("```go", "g", "go", "code-fence line"),
+    "req id": ("see REQ-A-002 here", "1 here", "2 here", "REQ-ID tokens differ"),
+    "link target": ("[a](docs/y.md)", "x.md", "y.md", "link targets differ"),
+    "anchor id": ('<a id="two"></a>', 'one"', 'two"', "anchor ids differ"),
+}
 
 
 def covered_note(count):
@@ -94,6 +120,10 @@ def a_prd_autofix(**fields):
 
 def an_edit(old, new):
     return an_autofix(old_content=old, new_content=new, source_finding={"fix": new})
+
+
+def a_prd_edit(old, new):
+    return a_prd_autofix(old_content=old, new_content=new, source_finding={"fix": new})
 
 
 class BoundErrors(unittest.TestCase):
@@ -281,6 +311,48 @@ class ContentErrors(unittest.TestCase):
 
         self.assertEqual(errors, [])
 
+    def test_a_fragment_is_judged_on_the_whole_line_the_file_holds_it_in(self):
+        for kind, (line, old, new, error) in FRAGMENTS_OF_A_STRUCTURAL_LINE.items():
+            with self.subTest(kind=kind):
+                record = parse_record(a_prd_edit(old, new))
+
+                errors = content_errors(record, f"intro\n{line}\noutro\n")
+
+                self.assertEqual(len(errors), 1)
+                self.assertIn(error, errors[0])
+
+    def test_a_fragment_the_file_holds_twice_is_judged_as_recorded(self):
+        record = parse_record(a_prd_edit("old text", FIX_TEXT))
+
+        errors = content_errors(record, f"## {FIX_TEXT}\n{FIX_TEXT}\n")
+
+        self.assertEqual(errors, [])
+
+    def test_a_fragment_the_file_does_not_hold_is_judged_as_recorded(self):
+        record = parse_record(a_prd_edit("old text", FIX_TEXT))
+
+        self.assertEqual(content_errors(record, "## Another line\n"), [])
+
+    def test_a_line_break_at_the_edge_of_both_contents_keeps_the_neighbouring_line_out(
+        self,
+    ):
+        edges = {
+            "leading": ("\nold text", f"\n{FIX_TEXT}", f"## Before\n{FIX_TEXT}\n"),
+            "trailing": ("old text\n", f"{FIX_TEXT}\n", f"{FIX_TEXT}\n## After\n"),
+        }
+        for edge, (old, new, file_text) in edges.items():
+            with self.subTest(edge=edge):
+                record = parse_record(a_prd_edit(old, new))
+
+                self.assertEqual(content_errors(record, file_text), [])
+
+    def test_a_line_break_the_fix_added_keeps_the_line_it_cut_in(self):
+        record = parse_record(a_prd_edit("old text", f"\n{FIX_TEXT}"))
+
+        errors = content_errors(record, f"## Before\n{FIX_TEXT}\n")
+
+        self.assertEqual(errors, [A_HEADING_LINE])
+
     def test_new_content_must_equal_the_finding_fix(self):
         errors = content_errors(parse_record(an_autofix(new_content="paraphrased")))
 
@@ -452,6 +524,15 @@ class AuditedLines(unittest.TestCase):
         log = entries(an_autofix(req_id=OTHER_SLICE), a_record("design-block"))
 
         self.assertEqual(audited_autofix_lines(log), {1})
+
+    def test_a_req_id_that_is_no_string_names_no_slice_to_close(self):
+        for req_id in (["REQ-A-001"], {"id": "REQ-A-001"}, None):
+            with self.subTest(req_id=req_id):
+                log = entries(
+                    an_autofix(req_id=req_id), a_record("design-block", req_id=req_id)
+                )
+
+                self.assertEqual(audited_autofix_lines(log), {1})
 
 
 class RecordCovers(unittest.TestCase):
@@ -670,6 +751,38 @@ class DesignDocCoverage(unittest.TestCase):
 
         self.assertEqual(audit.uncovered, (A_DESIGN_DOC,))
 
+    def test_a_new_non_goal_adr_rides_the_product_experts_entry(self):
+        entry = a_record("prd-entry", author=PRODUCT, scope_overrides=[])
+
+        audit = self.coverage(FakeRepository(dirty=(A_NON_GOAL_ADR,)), entry)
+
+        self.assertEqual(audit.uncovered, ())
+
+    def test_the_adr_index_follows_a_new_non_goal_adr(self):
+        entry = a_record("prd-entry", author=PRODUCT, scope_overrides=[])
+        repository = FakeRepository(dirty=(A_NON_GOAL_ADR, ADR_INDEX))
+
+        audit = self.coverage(repository, entry)
+
+        self.assertEqual(audit.uncovered, ())
+
+    def test_a_changed_non_goal_adr_needs_more_than_an_entry(self):
+        entry = a_record("prd-entry", author=PRODUCT, scope_overrides=[])
+        repository = FakeRepository(
+            dirty=(A_NON_GOAL_ADR,), committed=frozenset({A_NON_GOAL_ADR})
+        )
+
+        audit = self.coverage(repository, entry)
+
+        self.assertEqual(audit.uncovered, (A_NON_GOAL_ADR,))
+
+    def test_a_new_non_goal_adr_under_another_authors_entry_is_uncovered(self):
+        entry = a_record("prd-entry", author=SOME_AUTHOR, scope_overrides=[])
+
+        audit = self.coverage(FakeRepository(dirty=(A_NON_GOAL_ADR,)), entry)
+
+        self.assertEqual(audit.uncovered, (A_NON_GOAL_ADR,))
+
     def test_the_baseline_seconds_expire_older_records(self):
         repository = FakeRepository(
             dirty=(A_DESIGN_DOC,), baseline=Baseline(True, BASELINE_SECONDS)
@@ -712,6 +825,43 @@ class AuditLog(unittest.TestCase):
 
         self.assertEqual(len(audit.failures), 1)
         self.assertIsNone(audit.note)
+
+    def test_a_changed_non_goals_row_beside_a_prd_fix_needs_a_scope_override(self):
+        repository = FakeRepository(
+            prd_lines=["| NG-1 | declined |"], prd_text="| NG-1 | reworded |"
+        )
+        logs = {
+            "no override": (entries(a_prd_autofix()), 1),
+            "an override": (
+                entries(
+                    a_prd_autofix(),
+                    a_record("prd-entry", scope_overrides=[AN_OVERRIDE]),
+                ),
+                0,
+            ),
+            "no open prd fix": (entries(an_autofix()), 0),
+        }
+        for name, (log, failures) in logs.items():
+            with self.subTest(log=name):
+                self.assertEqual(len(audit_log(log, repository).failures), failures)
+
+    def test_a_prd_fix_is_judged_on_the_working_prd(self):
+        line, old, new, _ = FRAGMENTS_OF_A_STRUCTURAL_LINE["non-goals row"]
+
+        audit = audit_log(entries(a_prd_edit(old, new)), FakeRepository(prd_text=line))
+
+        self.assertEqual(len(audit.failures), 1)
+        self.assertIn(NON_GOALS_ROW, audit.failures[0])
+
+    def test_a_design_doc_fix_is_judged_on_the_working_file(self):
+        line, old, new, _ = FRAGMENTS_OF_A_STRUCTURAL_LINE["heading"]
+        edit = an_autofix(old_content=old, new_content=new, source_finding={"fix": new})
+        repository = FakeRepository(texts={A_DESIGN_DOC: line})
+
+        audit = audit_log(entries(edit), repository)
+
+        self.assertEqual(len(audit.failures), 1)
+        self.assertIn(A_HEADING_LINE, audit.failures[0])
 
     def test_a_fix_in_a_declared_members_docs_audits_clean(self):
         repository = FakeRepository(members=SOME_MEMBERS)

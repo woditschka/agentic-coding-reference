@@ -157,7 +157,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — A booked visit's date and description can be corrected
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -167,15 +168,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (3) | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** A booked visit's date and description can be corrected · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 11m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 49s***
   - ▹ rec: VisitController.java:54-62: the Javadoc of loadPetWithVisit gained @param visitId but does not say that a correction request returns an unattached copy and adds nothing to the pet, and its pre-existing '@return Pet' (line 62) is wrong: the method returns the Visit bound as 'visit'. A next reader of the two-branch method would be better served by a corrected @return naming both cases.
   - ▹ rec: Owner.java:196: the pet refusal in correctVisit reuses 'Invalid Pet identifier!' from addVisit (line 181) and names no id, while the visit refusal two lines below names visitId and petId. Including petId would make the two diagnosable alike.
@@ -195,16 +192,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: No test fails if `copy.setId(recorded.getId())` in VisitController.copyForCorrection is removed, although the template's `th:if="${visit['new']}"` heading would then read 'New Visit' on the edit form. No PRD bullet states the heading; asserting its absence in theVisitFormShouldShowTheRecordedDateAndDescription would guard the design-block's integration point.
   - ▹ rec: An oversized description has no test and no boundary rejection on either booking or correction (schema.sql:62 `description VARCHAR(255)`; Visit.description carries only @NotBlank). Not reproduced in this review. It predates the slice and a limit is an owner decision, so it is recorded here and not as a finding.
   - ▹ rec: The new web tests read the real clock (`LocalDate.now()`), as the controller does; docs/testing-principles.md Mocking Policy prefers a fixed date. The rule itself is tested with a fixed date, so only a midnight-boundary run is exposed.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← security, doc · (4 findings)
 - ◇ **prd-entry** A booked visit's date and description can be corrected · (prd-expert) · ***◷ 38s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 52s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← security, test · (2 findings) · ***◷ 2m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 12s***
   - ▹ rec: Still open from line 17, optional and in code this fix delta does not touch: the loadPetWithVisit Javadoc in VisitController.java does not say that a correction returns an unattached copy, and its '@return Pet' is wrong because the method returns a Visit; the pet refusal in Owner.correctVisit names no petId; the first entityManager.clear() in theStoredVisitShouldTakeTheCorrectionWithoutAnotherVisitBeingAdded would benefit from a one-line why comment.
 - ✔ **review test** · **approved** · ***◷ 25s***
@@ -213,7 +206,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review security** · **approved** · ***◷ 28s***
 - ✔ **review doc** · **approved** · ***◷ 38s***
   - ▹ rec: docs/ubiquitous-language.md:51 '**Visit correction**: ... (confirmed 2026-12-24)': the exact form of the term is already recorded as an open point for the owner (prd-entry line 23 notes), so the mark should be read with that reservation; no change is needed for this slice.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add in-place correction of a booked visit
   - blast_radius — **skim** — Production code changes are 94 added or removed lines in four files of the owner package. No schema, template, dependency or sensitive path is touched. The one shared path is booking: its date check moved onto Visit, and by reading the condition is equivalent.
   - semantic_surprise — **scrutinize** — Visit.hasAcceptableDate accepts a missing date, so by reading, submitting the edit form with an empty date passes validation and Owner.correctVisit overwrites the recorded date with null. At booking the same leniency only creates an undated visit; here it erases existing data. The form's date input is not marked required. I did not execute this request.
@@ -221,7 +213,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved, but three after requesting changes, and three final approvals carry recommendations. Security's finding on unbounded description length was closed by an open question, not a code change: by its reading, over 255 characters ends in the error page on H2 and MySQL. The test reviewer notes that nothing guards the copied id that drops the form's New heading. The citations I checked resolve.
   - scope_deviation — **skim** — The code stays on the requested edit routes, with no edit link, template change or cancellation. Moving the date rule was placed by the design. The fix round changed only documents and one test. The documents also record a pre-existing defect, owner fields binding on pet and booking submissions, without fixing it.
   - why — The edit flow is contained and well tested, but an empty date appears to erase a booked visit's recorded date. Read Visit.hasAcceptableDate, VisitController.processEditVisitForm and Owner.correctVisit, then decide whether to accept that and the unbounded description length before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

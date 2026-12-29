@@ -104,18 +104,22 @@ def reviewer_ladder(review: ReviewPass) -> ReviewerLadder:
     undispatched: list[str] = []
     for reviewer in review.reviewers:
         current: Entry | None = None
-        starts = 0
-        for entry in review.records:
-            if entry.no <= review.build_pass_line or entry.author != reviewer:
-                continue
-            if isinstance(entry.record, ReviewFeedback):
+        for entry, _ in review.feedback_since_build_pass():
+            if entry.author == reviewer:
                 current = entry
-                starts = 0
-            elif isinstance(entry.record, DispatchStart):
-                starts += 1
-        if starts == 0 and current is not None:
+        reported = current.no if current is not None else review.build_pass_line
+        starts = silent_starts(review.records, reported, reviewer)
+        # A verdict stands only while its reviewer was not started again: a
+        # start that ended in a consultation still owes the pass a verdict.
+        restarted = any(
+            entry.no > reported
+            and entry.author == reviewer
+            and isinstance(entry.record, DispatchStart)
+            for entry in review.records
+        )
+        if not restarted and current is not None:
             feedback[reviewer] = current
-        elif starts == 0:
+        elif not restarted:
             undispatched.append(reviewer)
         elif starts < SILENT_STARTS_BEFORE_STALL:
             retry_once.append(reviewer)
@@ -156,13 +160,21 @@ def dissent_ceiling(
 
 
 def churned_reviewers(review: ReviewPass) -> list[str]:
-    """List the roster reviewers whose substantive dissents in this pass reached the cap."""
+    """List the roster reviewers whose substantive dissents in this pass reached the cap and who still dissent."""
     dissents: dict[str, int] = {}
+    latest: dict[str, object] = {}
     for entry, feedback in review.feedback_since_build_pass():
         author = entry.author
-        if isinstance(author, str) and is_substantive_dissent(feedback):
+        if not isinstance(author, str):
+            continue
+        if is_substantive_dissent(feedback):
             dissents[author] = dissents.get(author, 0) + 1
-    return sorted(r for r in review.roster if dissents.get(r, 0) >= PASS_DISSENT_CAP)
+        latest[author] = feedback.verdict
+    return sorted(
+        r
+        for r in review.roster
+        if dissents.get(r, 0) >= PASS_DISSENT_CAP and latest[r] != APPROVED
+    )
 
 
 def truncation_only_passes(review: ReviewPass) -> int:

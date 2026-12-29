@@ -158,7 +158,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-004 — Reader narrows the veterinarian directory to one specialty
 
-2 review rounds · 2 build-passes · **1 build-failure** · no grade yet
+2 review rounds · 2 build-passes · **1 build-failure** · no grade yet  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -179,9 +180,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review security** · **approved** · ***◷ 51s***
 - ✔ **review doc** · **approved** · ***◷ 1m***
 - ✎ **review test** · **changes_requested** · (2 findings) · ***◷ 2m***
-  - [autofix] `PetClinicIntegrationTests.java:67` Six newly written tests do not follow the BDD naming school (`docs/testing-principles.md` § Test Naming: `the{Subject}Should{Outcome}`), which governs tests written or modified from 2026-07-31 onward regardless of the host file's pre-existing convention. `shouldFindVetsHoldingASpecialty`, `shouldFindVetsBySpecialtyRegardlessOfLetterCase`, `shouldNotFindVetsByPartOfASpecialtyName`, `shouldFindNoVetsForAnUnheldSpecialty`, and `shouldPageOverTheVetsHoldingASpecialtyAlone` in ClinicServiceTests, plus `vetListNarrowedToOneSpecialty` in PetClinicIntegrationTests, all mirror the host file's pre-2026-07-31 method-name style instead. The new tests in VetControllerTests in the same change set (e.g. `theVetListShouldShowOnlyVeterinariansHoldingTheNamedSpecialty`) correctly follow the school, showing the omission is inconsistent within the same slice.
+  - [autofix] `ClinicServiceTests.java:219-262; src/t` Six newly written tests do not follow the BDD naming school (`docs/testing-principles.md` § Test Naming: `the{Subject}Should{Outcome}`), which governs tests written or modified from 2026-07-31 onward regardless of the host file's pre-existing convention. `shouldFindVetsHoldingASpecialty`, `shouldFindVetsBySpecialtyRegardlessOfLetterCase`, `shouldNotFindVetsByPartOfASpecialtyName`, `shouldFindNoVetsForAnUnheldSpecialty`, and `shouldPageOverTheVetsHoldingASpecialtyAlone` in ClinicServiceTests, plus `vetListNarrowedToOneSpecialty` in PetClinicIntegrationTests, all mirror the host file's pre-2026-07-31 method-name style instead. The new tests in VetControllerTests in the same change set (e.g. `theVetListShouldShowOnlyVeterinariansHoldingTheNamedSpecialty`) correctly follow the school, showing the omission is inconsistent within the same slice.
     - fix: Rename the six methods to `the{Subject}Should{Outcome}` form, e.g. `theRadiologySearchShouldMatchRegardlessOfLetterCase`, `theVetListNarrowedBySpecialtyShouldMatchRegardlessOfLetterCase` for the integration test.
-  - [autofix] `vetList.html` prd.md's REQ-VET-004 Done-when bullet "given either form of the directory, when it is presented, then it carries no control for choosing a specialty" (also acceptance criterion 11 in the prd-entry) has no dedicated test. Nothing in the diff asserts that vetList.html renders no form/input/select for specialty, on either the filtered or unfiltered page.
+  - [autofix] `VetControllerTests.java; src/main/reso` prd.md's REQ-VET-004 Done-when bullet "given either form of the directory, when it is presented, then it carries no control for choosing a specialty" (also acceptance criterion 11 in the prd-entry) has no dedicated test. Nothing in the diff asserts that vetList.html renders no form/input/select for specialty, on either the filtered or unfiltered page.
     - fix: Add a test (e.g. `theVetListShouldRenderNoControlForChoosingASpecialty`) that asserts the rendered HTML contains no `<form`, `<input`, or `<select` tied to a specialty parameter, run against both a filtered and an unfiltered request.
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 4m***
   - ▲ **build ✓ clean** · build · test · checkFormat · checkstyleMain · handoff-validate · autofix-audit

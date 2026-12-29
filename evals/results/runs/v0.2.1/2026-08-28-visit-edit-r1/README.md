@@ -156,7 +156,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — A booked visit's date and description can be corrected
 
-4 review rounds · 5 build-passes · **1 build-failure** · no grade yet
+4 review rounds · 5 build-passes · **1 build-failure** · no grade yet  
+*ladder round 4 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 | R4 |
 | --- | --- | --- | --- | --- |

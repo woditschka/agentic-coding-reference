@@ -158,7 +158,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Specialty filter on the veterinarian list surfaces
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -168,15 +169,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (3) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Specialty filter on the veterinarian list surfaces · (prd-expert) · ***◷ 58s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 17m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review security** · **changes_requested** · (1 finding) · ***◷ 1m***
   - [autofix] `VetControllerTests.java:179` The user-controlled specialty value is echoed into the pagination hrefs of vetList.html through #uris.escapeQueryParam plus Thymeleaf attribute escaping — safe by construction today, but every test drives the filter with alphanumeric constants (RADIOLOGY, CARDIOLOGY), so no test pins the encoding of hostile characters. A future refactor that drops escapeQueryParam or moves the value into the link expression would reintroduce reflected XSS with no test failing.
     - fix: Add a MockMvc test that requests /vets.html with a specialty value containing a double quote, a less-than sign, an ampersand, a space, and a non-ASCII character, and asserts the rendered pagination href carries the percent-encoded form (%22, %3C, %26, %20, UTF-8 percent-encoding) with no raw metacharacters, on both a filtered multi-page result and the JSON surface's absence of reflection.
@@ -198,23 +195,18 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [clarify] `handoff.jsonl:7` The design-block record's integration point claims 'Thymeleaf link expressions omit null-valued parameters, so unfiltered URLs stay byte-identical to today' — recorded as empirically false on this stack in .scratch/escalations.md item 1 (unfiltered links rendered /vets.html?page=2&specialty=; not independently re-verified in this review). The implementation instead computes the suffix conditionally (src/main/resources/templates/vets/vetList.html:27, th:with) and the guard test pins unfiltered hrefs free of 'specialty=' (src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java:203-213). The record is append-only durable memory that future slices read; please append a superseding record correcting the mechanism claim — the recorded goal (filtered links carry the parameter, unfiltered URLs unchanged) is met by the implementation.
   - [clarify] `prd.md:133` The PRD pins empty/whitespace-only specialty values (docs/prd.md:133) but is silent on whitespace-padded non-blank values, while the implementation strips them (src/main/java/org/springframework/samples/petclinic/vet/VetController.java:88-94, normalizeSpecialty), so a padded value matches — the same convention REQ-OWN-002 pins explicitly for owner search (docs/prd.md:65). The implementer recorded the open question in .scratch/escalations.md item 2 and no test pins the padded case; please decide whether the PRD should pin the padded-value semantics as REQ-OWN-002 does, promote the question to docs/prd.md Open Questions beside the attributes-other-than-specialty question (docs/prd.md:198), or leave it in scratch.
   - ▹ rec: Consider confining the REQ-VET-002 reinstatement history to the PRD's history surfaces (Superseded list, Open Questions, the non-goal ADR) and reducing the requirement narrative (docs/prd.md:123) and edge case 2 (docs/prd.md:140) to current-state prose per documentation-standards § Describe the Current State; the fact is currently restated in six places (docs/prd.md:35, 47, 123, 140, 183, 192), which invites drift. Held below the finding bar because the PRD owner's established conventions sanction dated marks in the Non-Goals rows, Superseded list, and Open Questions.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (3 findings)
 - ◇ **prd-entry** Specialty filter on the veterinarian list surfaces · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (3 findings)
 - ◈ **design-block** **covered** · (design) · ***◷ 19s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 4m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: Standing from round 1, non-blocking and not required for this approval: the normalized value is local `filter` in showVetList (VetController.java:48) but parameter `specialty` downstream (addPaginationModel:53, findPaginated:63, findVets:81); one name throughout would read cleaner. The fix round renamed only the model attribute, which was the finding; this drift remains as offered.
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✔ **review doc** · **approved** · ***◷ 1m***
 - ✔ **review test** · **approved** · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add an optional specialty filter to both vet list surfaces
   - blast_radius — **skim** — Contained to the single vet module — one controller, one repository interface, one template, 73 production lines, no sensitive paths. The row flags VetController.java and vetList.html as security surfaces and the template hunk rewrites every pagination link, but the request-derived value reaches output only through one escaped th:with suffix, which I read in full; the five docs files are the requirement's own recording surface.
   - semantic_surprise — **skim** — Reading every production hunk, each candidate surprise is ruled out or recorded rather than hidden: the pagination-link rewrite also touches the unfiltered path but the suffix is empty there and a test pins that case; normalizeSpecialty strips padded non-blank values, broader than the pinned empty/whitespace-only contract, deterministically and mirroring owner search, recorded as an undecided PRD open question; the join-duplication assumption on duplicate specialty names is recorded in the design-block.

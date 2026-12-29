@@ -552,15 +552,11 @@ index 208758c..a668804 100644
 | **doc** | ✎ (3) | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Read-only specialty directory page listing each specialty with its veterinarians · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 43s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 15m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 2m***
 - ✔ **review code-quality** · **approved** · ***◷ 4m***
   - ▹ rec: docs/system-design.md § Scale and Load now carries only the GET /specialties.html row; pre-existing scaling paths (paged /vets.html, owner prefix search) have no rows. Outside this change set, so recorded as a recommendation, not a finding — the owner may add rows when those paths are next touched.
@@ -579,16 +575,12 @@ index 208758c..a668804 100644
     - fix: Either cite the owner, e.g. served from the declared `vets` cache (`src/main/java/org/springframework/samples/petclinic/system/CacheConfiguration.java`), or drop the literal and write: served from the declared veterinarian cache.
   - **[blocked]** `prd.md:143` Edge case 3 reads: a veterinarian holding several specialties appears under each of them on the specialty directory page. The word several is on the prohibited-words list and is used without data; it is also ambiguous against the behavior the case describes, since the covered situation is a veterinarian holding more than one specialty, including the two-specialty case the slice's test exercises (radiology and surgery). On the PRD path an edge-case-item change is never autofix-eligible, so this routes to the product-requirements-expert.
     - fix: Reword to: a veterinarian holding more than one specialty appears under each of them on the specialty directory page.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (3 findings)
 - ◇ **prd-entry** Read-only specialty directory page listing each specialty with its veterinarians · (prd-expert) · ***◷ 43s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · supersedes L7 · ***◷ 1m***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 5m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✔ **review code-quality** · **approved** · ***◷ 2m***
   - ▹ rec: docs/system-design.md § Scale and Load still carries only the GET /specialties.html row; pre-existing scaling paths (paged /vets.html, owner prefix search) have no rows. Outside this change set, so a recommendation, not a finding — the owner may add rows when those paths are next touched.
@@ -596,7 +588,6 @@ index 208758c..a668804 100644
   - ▹ rec: theSpecialtyDirectoryShouldPresentSpecialtiesInAStableOrder (VetControllerTests.java:168-173) proves the page renders specialties in the order the repository returns, but the name order itself lives only in the JPQL ORDER BY at VetRepository.java:68; grep -rn 'findSpecialties' src/test/ shows only the Mockito stub at VetControllerTests.java:101, so dropping the ORDER BY would fail no test. Consider a @DataJpaTest pinning findSpecialties name order on the repository seam.
   - ▹ rec: theSpecialtyDirectoryShouldRenderEverySpecialtyOnOnePageWithoutPagination (VetControllerTests.java:150-157) repeats the three containsString assertions of theSpecialtyDirectoryShouldListEverySpecialtyByItsStoredName (lines 129-131); only model().attributeDoesNotExist at line 153 is distinct — consider trimming the duplicated content assertions.
 - ✔ **review doc** · **approved** · ***◷ 4m***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · Add read-only specialty directory page at GET /specialties.html
   - blast_radius — **skim** — Contained in one module: three prod files in the vet package (VetController +17, VetRepository +13, one new 29-line template) plus one test file and five docs; no sensitive paths, no auth/CSRF/build-file changes, and the only new exposed surface is a read-only GET serving the same public directory data as the existing /vets.html, inside the recorded no-auth baseline.
   - semantic_surprise — **skim** — Read every hunk: the controller groups vets by specialty id because Specialty carries no equals/hashCode (comment verified against BaseEntity), the template renders stored values only through th:text with #lists.isEmpty(null) correctly yielding the 'none' branch for an unheld specialty, the @Cacheable explicit key 'specialties' correctly avoids colliding with findAll()'s default cache key, and no existing route or guard changed — /vets appears only as diff context.
@@ -604,7 +595,7 @@ index 208758c..a668804 100644
   - reviewer_hedging — **scrutinize** — Round 1 carried two changes_requested verdicts (test-reviewer autofix findings, doc-reviewer blocked findings) that the round-2 records verifiably landed with grep evidence, but both the code-quality-reviewer and the test-reviewer attach recommendations lists to their round-2 approvals (unpinned repository name-order, duplicated pagination assertions, Scale-and-Load rows for pre-existing paths) — approval-with-caveats parked on a late round, not a clean unanimous pass.
   - scope_deviation — **skim** — The diff delivers exactly the six REQ-VET-003 acceptance bullets and nothing past them: NG-10 holds (no 'specialties.html' reference in any template or the layout fragment), NG-2 and all write paths are untouched, and design_revisions=1 was a wording-only re-triage of edge case 3 ('several' to 'more than one specialty') through a superseding prd-entry and design-block that left scope and file targets identical; build_retries=0 and consultations=0.
   - why — A contained, read-only, one-module change with a green gate and rendered-content tests, but the new JPQL ORDER BY executes only behind a mocked repository so no test pins the name-order edge case, and two round-2 approvals carry parked recommendations. Read the VetController/VetRepository hunks and the test-reviewer's ordering note before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

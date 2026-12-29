@@ -148,7 +148,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can narrow the veterinarian directory to one specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -158,15 +159,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can narrow the veterinarian directory to one specialty · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 11m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 21s***
   - ▹ rec: Both VetController handlers wrap the same repository choice (filtered vs unfiltered) in different shapes. If a third form of the directory is added, consider a single private method for that choice. Not needed at two sites.
 - ✔ **review security** · **approved** · ***◷ 24s***
@@ -175,18 +172,15 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Reword to 'The veterinarian repository's unfiltered read methods are cached with no eviction configured.'
 - ✔ **review test** · **approved** · ***◷ 1m***
   - ▹ rec: Optional, not a defect: theFilteredPageShouldPageAndCountOnlyTheMatchingVeterinarians reads only the first page. A page-two read at the repository would prove that the offset applies to the filtered query. The controller stubs any(Pageable), so the requested page number reaching the filtered lookup is not asserted anywhere. The unfiltered path shares findPaginated and had the same gap before this slice, so it is cheap to leave.
-- • route-decision (route-engine)
-- • route-decision (root)
+- • route escalate `autofix-only-round` · (route-engine)
+- • route dispatch `override` · (root)
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **minor** · (design) · ***◷ 11s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 27s***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 10s***
 - ✔ **review code-quality** · **approved** · ***◷ 25s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter the veterinarian directory by specialty
   - blast_radius — **skim** — Three production files in the vet package (controller, repository, template) plus five doc files that record the owner's three intake decisions; the new parameter is optional and additive on two existing read-only GET routes, no sensitive paths, and the unfiltered path keeps its cached repository calls.
   - semantic_surprise — **skim** — Read every prod hunk: a blank value maps to absent via StringUtils.hasText, a non-blank value reaches the derived DISTINCT ...IgnoreCase query unchanged, the filtered finders are deliberately uncached, and the pagination links move from __${}__ preprocessing to literal substitution with an escaped filter suffix, giving identical unfiltered output (asserted by theUnfilteredPageLinksShouldCarryNoFilter). Untrimmed values not matching is a recorded PRD open question, not a surprise. One residual: the paged DISTINCT query has no ORDER BY, so page order on MySQL/PostgreSQL is planner-defined, but the unfiltered findAll(Pageable) already had this property.
@@ -194,7 +188,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four dispatched reviewers approved, and the fix round (code-quality, doc) approved with no recommendations. Spot-checked citations resolve: VetControllerTests.java:200, the @Cacheable lines at VetRepository.java:45 and 55, and system-design.md:103 and 228. The test reviewer's round-1 page-number recommendation is counted under test adequacy, the code-quality recommendation is polish, and the missing NVD scan is the security brief's existing gap.
   - scope_deviation — **skim** — No retries, no consultations, and no design revisions. The single fix round changed one sentence in system-design.md. The diff matches the owner's verbatim intake decisions: NG-9 narrowed by a non-goal ADR, /vets reinstated under a newly minted REQ-VET-004 with REQ-VET-002 still withdrawn, and no form control added. Open edges (untrimmed values, name filters) are recorded as PRD open questions rather than decided.
   - why — A contained, additive filter that matches the owner's decisions and is correct on reading. The one gap: no test proves the requested page number reaches the filtered query, so criterion 7 holds only by inspection. Read the findPaginated hunk in VetController and decide whether a page-two repository test should come before merge.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

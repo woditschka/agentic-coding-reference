@@ -153,7 +153,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Filter the veterinarian list by specialty
 
-3 review rounds · 3 build-passes · **1 build-failure** · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · **1 build-failure** · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -163,15 +164,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (7) | **✔** | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Filter the veterinarian list by specialty · (prd-expert) · ***◷ 4m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 27m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 2m***
   - [autofix] `VetRepository.java:63` The two added Javadoc blocks carry tags that restate the signature, which the code-quality checklist's Javadoc default forbids: line 63 '@param pageable the page to retrieve', line 64 '@return a Page of matching {@link Vet}s (or an empty Page if none found)', and lines 73-75 the same '@param name' / '@return' pair on the unpaged overload (grep -n quotes above). The tag style copies the neighboring OwnerRepository javadoc, which architecture-principles.md § Design Principles classes as recorded debt that is 'never copied'. conventions-map enumerates these as the only added comment blocks in the change set (VetRepository.java:58-65 and 69-76; the VetController.java:72 comment passes as a why-comment), so the class sweep is complete.
@@ -197,20 +194,14 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: In docs/system-design.md line 126 replace "A seeded handful of veterinarians and specialties" with "Six seeded veterinarians and three seeded specialties".
   - [autofix] `prd.md:127` First use of "HTML" and "JSON" in the PRD arrives undefined in the new REQ-VET-003 narrative (docs/prd.md:127; grep -F shows no earlier occurrence in docs/prd.md and no parenthetical definition anywhere in the file), violating "Acronyms defined on first use" (document-writing SKILL.md § Validation Checklist; review-checks.md § 4). The later uses at docs/prd.md:132,133,137 are covered once first use is defined.
     - fix: In docs/prd.md line 127 replace "Both the HTML page and the machine-readable JSON endpoint" with "Both the HTML (HyperText Markup Language) page and the machine-readable JSON (JavaScript Object Notation) endpoint", leaving the \[REQ-VET-003\] tags and (confirmed 2026-12-19) marks untouched.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (7 findings)
 - ◇ **prd-entry** Filter the veterinarian list by specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ↻ **fix design** ← test, doc · (11 findings)
 - ◈ **design-block** **minor** · (design) · supersedes L7 · ***◷ 2m***
-- • route-decision (route-engine)
-- ↻ **implement** (implementer) ← code-quality, test · (5 findings)
+- ↻ **implement** (implementer) ← code-quality, test · (5 findings) · ***◷ 16m***
   - ▲ **build ✗ check-format failed** · retry 1
-- • route-decision (route-engine)
-- ◆ **implement** (implementer) · ***◷ 9m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✖ **review test** · **blocked** · (2 findings) · ***◷ 3m***
   - [autofix] `VetControllerTests.java:149` Now that VetRepositoryTests owns the matching rule's case table against the real database (7 tests green, TEST-org.springframework.samples.petclinic.vet.VetRepositoryTests.xml tests="7" failures="0"), the web suite still repeats that table through given(...) stubs, each asserting the stubbed answer comes back so none can fail when the query's matching rule is wrong: theVetDirectoryShouldMatchASpecialtyNameThatDiffersOnlyInLetterCase (:149), theVetDirectoryShouldNotMatchAPrefixOfASpecialtyName (:162), theVetDirectoryShouldReturnAnEmptyListWhenNoVeterinarianHoldsTheSpecialty (:175), theVetDirectoryShouldListAMultiSpecialtyVeterinarianUnderEachHeldSpecialty (:188), theVetListJsonShouldMatchASpecialtyNameThatDiffersOnlyInLetterCase (:223), theVetListJsonShouldNotMatchAPrefixOfASpecialtyName (:236), theVetListJsonShouldReturnAnEmptyListWhenNoVeterinarianHoldsTheSpecialty (:248). The prefix and unheld pairs (:162 vs :175, :236 vs :248) are also two tests through the same empty-result equivalence class, and the eq("RADIOLOGY") stubs (:152, :226) would fail a behavior-preserving refactor that normalizes case in the controller while matching stays case-insensitive via the IgnoreCase query. docs/testing-principles.md § Coverage ('one representative path per decision it makes, never through the collaborator's case table'; 'a second test through the same class proves nothing further') and § Stop Re-Testing Other Units ('a sociable test never repeats a collaborator's case table'), and the superseding design-block (handoff line 26, integration_points: 'The web tests keep one representative path per controller decision — parameter present, absent, blank or whitespace — and assert composition, not the repository's case table'), assign these cases to the repository seam.
@@ -223,11 +214,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Naming polish, non-blocking: the normalized specialty value carries three names along its path — `filter` (VetController.java:47 and :80), `specialty` (the helper parameters at :52 and :62 and the model attribute at :58), and `specialtyFilter` (vetList.html:26) — so a reader cannot tell at each hop whether the value changed; one term from binding to link (for example a `normalizedSpecialty` local; docs/ubiquitous-language.md:53 already defines Specialty) would remove the ambiguity.
 - ✔ **review doc** · **approved** · ***◷ 5m***
   - ▹ rec: One clause, non-blocking: docs/prd.md:143 (edge case 2) still asserts the multi-specialty completeness direction while docs/prd.md:202 records the same question as open — the product-requirements-expert recorded this deliberately at handoff line 23 (the statement stands as the expert's reading, provisional per the PRD preamble), so it is noted here in one clause per review-workflow § Artifact Ownership and not re-blocked.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 3m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 52s***
   - ▹ rec: Naming polish, carried forward unchanged from my record at handoff line 41 and still accurate — this fix delta touched no production file (changeset --base-tree 78829dfe… --name-only lists only VetControllerTests.java): the normalized specialty value carries three names along its path — `filter` (VetController.java:47 and :80), `specialty` (the helper parameters and the model attribute), and `specialtyFilter` (vetList.html:26) — so a reader cannot tell at each hop whether the value changed; one term from binding to link would remove the ambiguity.
 - ✔ **review security** · **approved** · ***◷ 1m***
@@ -237,7 +226,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Cross-vendor case handling remains unverified: MySqlIntegrationTests.java:62-64 and PostgresIntegrationTests.java:82-84 still call only vets.findAll() (grep-verified this dispatch), so the design-block (handoff line 26) risk 1 mitigation — verify the generated query's case handling under each vendor profile before claiming cross-vendor case-insensitivity, or record any divergence as a known defect — stays open; the H2-backed repository seam cannot observe MySQL or PostgreSQL behavior.
   - ▹ rec: Special-character and Unicode specialty values remain untested at both seams; the derived query is parameterized, so this stays on the security-reviewer's surface — noted for completeness as in rounds 1 and 2.
   - ▹ rec: The PRD open question — a non-empty specialty value with leading or trailing spaces (docs/prd.md:201) — is implemented as strip() (VetController.java:71-74) with no test locking the behavior; when the owner settles the question, lock it with a test.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add a specialty filter to both veterinarian list surfaces
   - blast_radius — **skim** — Contained to the vet feature package: one module, three prod files (controller, repository, template) plus their tests and the slice's docs, no layout-sensitive paths; it does widen client input on two unauthenticated surfaces (the declared security surface), which the security reviewer approved with no findings.
   - semantic_surprise — **scrutinize** — normalizeSpecialty's strip() silently settles the PRD's open question — a padded value like ' radiology ' now matches 'radiology' — and the case-insensitive matching claim is proven only against H2 even though the project's own known-defects table records this exact claim diverging on PostgreSQL.

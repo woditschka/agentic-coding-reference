@@ -149,7 +149,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can narrow the veterinarian directory to one specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -159,15 +160,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can narrow the veterinarian directory to one specialty · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 23s***
   - ▹ rec: VetRepositoryTests.aFilteredPageShouldCountOnlyTheMatchingVeterinariansEachOnce asserts the page content with isSubsetOf, so it would pass for either holder on the page. The count assertion carries the criterion, so this is polish only.
   - ▹ rec: aVet() and aSpecialty() are duplicated in VetControllerTests and VetRepositoryTests. Share them if a third suite needs them.
@@ -179,22 +176,17 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review doc** · **changes_requested** · (2 findings) · ***◷ 34s***
   - **[blocked]** `prd.md:186` The entry still says 'No successor.' and in the next sentence names REQ-VET-004 as the supported machine-readable directory, so one list item contradicts itself. The change also reinstates a capability the 2026-07-31 decision withdrew as 'an implementation artifact, not a capability anyone asked for', and removes the matching Known Defects row, with no recorded decision. The new ADR (adr/2026-12-18-non-goal-narrow-veterinarian-search.md) covers NG-9 and REQ-VET-003 only. A reader following the withdrawn-ID trail cannot tell why the endpoint became a requirement.
   - [clarify] `prd.md:35` 'Three rows have since been decided.' restates a count of items that the next two sentences list (NG-4, NG-5, NG-9). The list is the count, per the structural check on counts. Drop the count word or fold NG-9 into the existing sentence.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← code-quality, doc · (3 findings)
 - ◇ **prd-entry** Staff can narrow the veterinarian directory to one specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 35s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality · (1 finding) · ***◷ 2m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 11s***
   - ▹ rec: vetList.html still repeats the `${filtered} ? @{...(page=X,specialty=${specialty})} : @{...(page=X)}` conditional on five links, now with `filtered` computed once via th:with. Correct and bounded; a shared link-base fragment would remove the repetition if the template grows.
 - ✔ **review security** · **approved** · ***◷ 14s***
 - ✔ **review test** · **approved** · ***◷ 16s***
 - ✔ **review doc** · **approved** · ***◷ 16s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter the veterinarian directory by specialty
   - blast_radius — **skim** — Code stays in the vet feature package: three production files (VetController, VetRepository, vetList.html), no sensitive paths, no dependency or schema change. The doc edits are wider. They make the /vets JSON route a supported surface (REQ-VET-004) and drop its Known Defects row, but the owner decided both at intake, quoted on line 1.
   - semantic_surprise — **skim** — Read the hunks. Blank or absent filters take the unchanged cached findAll paths. Filtered paths use bound, uncached Distinct...IgnoreCase derived queries. The page links swap __${i}__ preprocessing for @{...(page=..)} link expressions, and the unfiltered links still render page=N, which a test asserts. Pagination stays unsorted, as before the change. A repeated specialty parameter is left unspecified, and the PRD records it as an open point.
@@ -202,7 +194,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved, but the doc-reviewer marked the ADR's 'one indexed join per request' claim as not verified in both rounds, and the claim does not hold. IgnoreCase folds the column with upper(), which defeats the plain specialties.name index (h2 schema.sql:21, postgres schema.sql:12), and MySQL declares no index at all. The final round also carries a code-quality recommendation about the template conditional repeated on five links.
   - scope_deviation — **skim** — The diff matches the nine acceptance criteria and the owner's three intake decisions, and adds no on-page control. There was one fix round: it restored the local pageSize and repaired the PRD Superseded entry. No consultations, no build retries, and the second design-block was a re-triage with the design unchanged.
   - why — The code is small, contained and well tested; skim the Java and the template. Scrutinize one line: the case-folding ADR says the filtered lookup costs one indexed join per request, which no reviewer verified and which the upper() folding contradicts. Correct or drop that sentence before merge.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

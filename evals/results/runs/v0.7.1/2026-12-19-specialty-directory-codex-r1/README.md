@@ -145,25 +145,17 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 19s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 25s***
-- • route-decision (route-engine)
-- ◆ **implement** (implementer)
-  - ↳ consult → **design** · Can the target set include new SpecialtyDirectoryMapperTests.java and SpecialtyControllerTests.java under the vet test package, with read-only references for Vet, Specialty, VetRepository, the existing vet list template, localized labels, MVC test setup and seeded H2 data? Please name the relevant paths for implementation.
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Yes. Extend the line 7 target set with src/test/java/org/springframework/samples/petclinic/vet/SpecialtyDirectoryMapperTests.java and src/test/java/org/springframework/samples/petclinic/vet/SpecialtyControllerTests.java. Contracts and Scale and Load assign identity grouping to the mapper and HTML to the controller. Read-only references under src/main/java/org/springframework/samples/petclinic/ include vet/{Vet,Specialty,VetRepository,VetController,Vets,package-info}.java and model/{BaseEntity,NamedEntity,Person}.java. Under src/main/resources/ read templates/vets/vetList.html, templates/fragments/layout.html, messages/messages*.properties, application.properties, db/h2/data.sql and db/h2/schema.sql. Under src/test/java/org/springframework/samples/petclinic/ read vet/VetControllerTests.java, vet/VetTests.java, system/CrashControllerIntegrationTests.java and PetClinicIntegrationTests.java for patterns. Use real entities and MockMvc with real H2 repositories or hand-written doubles per line 7. Additional build and framework configuration may be inspected read-only as needed for test setup.
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 8m***
+  - ↳ consult → **design** · Can the target set include new SpecialtyDirectoryMapperTests.java and SpecialtyControllerTests.java under the vet test package, with read-only references for Vet, Specialty, VetRepository, the existing vet list template, localized labels, MVC test setup and seeded H2 data? Please name the relevant paths for implementation.
+  - ↲ consult ← **design** · Yes. Extend the line 7 target set with src/test/java/org/springframework/samples/petclinic/vet/SpecialtyDirectoryMapperTests.java and src/test/java/org/springframework/samples/petclinic/vet/SpecialtyControllerTests.java. Contracts and Scale and Load assign identity grouping to the mapper and HTML to the controller. Read-only references under src/main/java/org/springframework/samples/petclinic/ include vet/{Vet,Specialty,VetRepository,VetController,Vets,package-info}.java and model/{BaseEntity,NamedEntity,Person}.java. Under src/main/resources/ read templates/vets/vetList.html, templates/fragments/layout.html, messages/messages*.properties, application.properties, db/h2/data.sql and db/h2/schema.sql. Under src/test/java/org/springframework/samples/petclinic/ read vet/VetControllerTests.java, vet/VetTests.java, system/CrashControllerIntegrationTests.java and PetClinicIntegrationTests.java for patterns. Use real entities and MockMvc with real H2 repositories or hand-written doubles per line 7. Additional build and framework configuration may be inspected read-only as needed for test setup.
   - ▲ **build ✓ clean** · conventions-map · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 29s***
 - ✔ **review doc** · **approved** · ***◷ 29s***
 - ✔ **review security** · **approved** · ***◷ 30s***
 - ✔ **review test** · **approved** · ***◷ 37s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · Add a read-only specialty directory
   - blast_radius — **skim** — The new GET handler, repository, mapper and template leave existing routes and shared navigation untouched.
   - semantic_surprise — **skim** — The mapper starts from all specialties and matches holders by ID, so empty groups survive and vets appear under each specialty they hold.
@@ -171,7 +163,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers approved without findings. The cited controller lines match the diff, and the test review accounts for both files in the conventions map.
   - scope_deviation — **skim** — The single consultation clarified test paths and integration references. The page adds no management actions or inbound links.
   - why — A quick read of the mapper and rendered table should suffice. The change adds one isolated read path, and the tests check both group membership and the HTML staff will see.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

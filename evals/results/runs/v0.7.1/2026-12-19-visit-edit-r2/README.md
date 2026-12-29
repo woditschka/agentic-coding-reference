@@ -161,7 +161,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -171,15 +172,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 9m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (2 findings) · ***◷ 26s***
   - [autofix] `Pet.java:86-91` Javadoc on getVisit carries `@param id the visit's id`, which restates the signature (conventions-map hit 86-91: `/**`). The checklist allows one sentence of purpose without restating tags.
     - fix: Drop the `@param id` tag; keep the purpose sentence and the `@return` that says empty means this pet holds no such visit.
@@ -192,14 +189,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Add a one-line named default per file (aPet() in PetTests and VisitControllerTests, aVisit() in VisitTests) and use it at the listed rows. A test that cares about one attribute sets only that attribute on the default.
 - ✔ **review doc** · **approved** · ***◷ 40s***
 - ✔ **review security** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test, code-quality · (4 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 9s***
 - ✔ **review test** · **approved** · ***◷ 12s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add correction of a booked visit's date and description
   - blast_radius — **skim** — Three production files in the owner package (Pet, Visit, VisitController) plus docs. The change adds one new unauthenticated GET/POST pair that mutates existing visits, but that matches the app's recorded no-auth baseline. The NG-5 narrowing is recorded in a new ADR and an amended status line.
   - semantic_surprise — **scrutinize** — The booking date check moved to Visit.isDatedOnOrBefore with logic identical to the old inline check, and the new allow-list does not change what booking binds. But a correction reuses the future-date rule, so a visit dated today or earlier cannot be corrected at all, even to fix only its description, unless it is also moved to a future date. This is the literal reading of the request and the PRD lists it as an open question. The reused form also still shows the 'Add Visit' button when editing.
@@ -207,7 +201,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers approved in round 1 or round 2. Both reviewers re-dispatched for round 2 approved with no findings or recommendations. The security reviewer's citations (VisitController.java:55, :60, :85, :128) match the file. Its one caveat, that the framework's error-message default was not verified, is context and not a hedge.
   - scope_deviation — **skim** — The change stays inside the request: edit routes, update in place, no link on the owner page, NG-5 narrowed through an ADR. It had no design revisions, consultations, or build retries. The round-2 fix only reworded Javadoc and added test helpers and one test.
   - why — The code is small and correct as written. A human should still confirm two things before merging: that refusing corrections of past or today-dated visits (an open question in the PRD) is acceptable, and that the in-place update through the owner cascade holds against the real database, since the tests mock the repository.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

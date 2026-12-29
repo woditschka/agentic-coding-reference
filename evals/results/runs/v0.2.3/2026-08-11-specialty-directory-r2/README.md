@@ -91,7 +91,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-SPC-001 — Reader opens a specialty directory listing every specialty with the veterinarians holding it
 
-2 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**
+2 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

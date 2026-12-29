@@ -189,7 +189,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ◈ **design-block** **new** · (design) · supersedes L8 · ***◷ 2m***
 - ✔ **review code-quality** · **approved** · ***◷ 44s***
 - ✔ **review doc** · **approved** · (1 finding)
-  - **[escalate]** `code-quality-gate` Carried forward from the first-pass review (unresolved, outside every agent's write scope): CLAUDE.md's Quality Gate section and the code-quality-gate skill name './gradlew formatJava' and './gradlew checkJavaFormat' as required checks, but no such Gradle tasks exist in this project's build. This is a standing drift in harness-owned configuration, not in this slice's docs, and does not block REQ-VET-003.
+  - **[escalate]** `CLAUDE.md; skills/code-quality-gate` Carried forward from the first-pass review (unresolved, outside every agent's write scope): CLAUDE.md's Quality Gate section and the code-quality-gate skill name './gradlew formatJava' and './gradlew checkJavaFormat' as required checks, but no such Gradle tasks exist in this project's build. This is a standing drift in harness-owned configuration, not in this slice's docs, and does not block REQ-VET-003.
 - ✔ **review test** · **approved** · ***◷ 54s***
 - ◆ **grade SKIM** · test 'quoted' word
   - blast_radius — **skim** — a

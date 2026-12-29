@@ -253,16 +253,12 @@ index cc34bb8..1bcef50 100644
 | **doc** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner search treats a page number below 1 as the first page · (prd-expert) · ***◷ 37s***
 - ◇ **prd-entry** Owner search treats a page number below 1 as the first page · (prd-expert)
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 42s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 10s***
   - ▹ rec: VetController has its own page parameter. Not verified in this review whether it shares the below-one failure. It is outside this slice's change set, so no finding is raised.
 - ✔ **review doc** · **approved** · ***◷ 18s***
@@ -270,7 +266,6 @@ index cc34bb8..1bcef50 100644
 - ✔ **review security** · **approved** · ***◷ 14s***
 - ✔ **review test** · **approved** · ***◷ 28s***
   - ▹ rec: Criterion 3 (last name set, page below 1) runs through the same clamp line as criterion 1, so it is close to a second test through one equivalence class. It stays because the PRD states it as its own criterion and a change moving the clamp into the empty-search branch would fail it alone. If the suite is trimmed later, fold it into the parameterized test.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp owner listing page below 1 to the first page
   - blast_radius — **skim** — One controller method in one module gains a single clamp line and a renamed bound parameter; the rest is 46 test lines and one-line REQ-ID additions to the PRD and the system-design Contracts row. No sensitive paths; the security-surface flag on OwnerController was covered by a security review.
   - semantic_surprise — **skim** — Read the hunk and the whole handler: Math.max(requestedPage, 1) runs before both branches, and the clamped page feeds both PageRequest.of(page - 1) and the currentPage model attribute, so the pager cannot show page 0. @RequestParam(name = "page") keeps the query-string name after the rename, and pages of 1 or above pass through unchanged. No guard was removed or weakened.
@@ -278,7 +273,7 @@ index cc34bb8..1bcef50 100644
   - reviewer_hedging — **skim** — All four dispatched reviewers approved on the first round with no findings. Their recommendations are out-of-slice context (VetController shares the defect, open questions for pages past the last page are not yet in the PRD) or test-trim polish, not reservations about this change. The cited architecture-principles.md:86 placement row and the conventions-map citation resolve.
   - scope_deviation — **skim** — Zero build retries, consultations, and design revisions. The diff touches exactly the prd-entry file targets plus the system-design row the design expert claimed, and it stays within the intake request (page below 1 shows the first page with HTTP 200). The VetController twin was correctly left out of scope.
   - why — A one-line boundary clamp, applied before both uses of the page value, fixes the page-0 error with no hidden behavior change. The tests would fail against the unfixed code, and approval was clean and unanimous. A glance at the controller hunk confirms it. Note separately that VetController has the same defect.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

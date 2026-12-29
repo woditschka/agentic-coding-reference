@@ -149,7 +149,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-SPEC-001 — Staff can see which veterinarians hold a given specialty
 
-2 review rounds · 2 build-passes · no grade yet
+2 review rounds · 2 build-passes · no grade yet  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -173,7 +174,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review test** · **changes_requested** · (2 findings) · ***◷ 2m***
   - [autofix] `SpecialtyControllerTests.java:135-150` The test body itself contains a Files.walk().filter().forEach() with a nested for-loop and an if-statement scanning template lines. testing-principles.md's Agent Decision Checklist item 4 ('Linearity: No branching or loops in the test body') and the Assertions section ('No branching in assertions... Use collection-aware assertions instead') both forbid this. The scan is legitimate (it is what makes the test able to fail — confirmed: it reads templates from disk and is not vacuous), but the iteration belongs in a helper, not inline in the test method.
     - fix: Extract the Files.walk/filter/forEach/for-loop into a private static method, e.g. `referencesToSpecialtyDirectory()` returning List\<String>, so the test body reduces to `List<String> references = referencesToSpecialtyDirectory(); assertThat(references).isEmpty();` — straight-line, matching the pattern already used by readLines().
-  - [autofix] `SpecialtyControllerTests.java:170-185` The private helpers `specialty(int id, String name)` and `vet(String firstName, String lastName, Specialty... specialties)` are byte-for-byte duplicated across the two test classes. testing-principles.md's Testing Vocabulary section calls for shared vocabulary extraction ('Extract shared test utilities into a common base class or utility module') and Agent Decision Checklist item 14 ('Zero duplication: Reusable patterns in the shared vocabulary?').
+  - [autofix] `SpecialtyDirectoryTests.java:118-133 a` The private helpers `specialty(int id, String name)` and `vet(String firstName, String lastName, Specialty... specialties)` are byte-for-byte duplicated across the two test classes. testing-principles.md's Testing Vocabulary section calls for shared vocabulary extraction ('Extract shared test utilities into a common base class or utility module') and Agent Decision Checklist item 14 ('Zero duplication: Reusable patterns in the shared vocabulary?').
     - fix: Move the two factory methods into a shared test-support class in the vet test package (e.g. VetFixtures) and have both test classes call it, instead of maintaining two copies.
 - ↻ **implement** (implementer) ← code-quality, test · (3 findings)
 - ↻ **fix design** ← doc · (1 finding)

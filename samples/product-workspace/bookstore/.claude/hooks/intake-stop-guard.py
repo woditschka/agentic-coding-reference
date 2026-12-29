@@ -284,7 +284,7 @@ def human_spoke_since(transcript: Iterable[str], latest_record: datetime) -> boo
     last = None
     for line in transcript:
         row = json.loads(line) if line.strip() else None
-        if typed_by_a_human(row):
+        if row is not None and typed_by_a_human(row):
             last = datetime.fromisoformat(row["timestamp"])
     return last is None or last > latest_record
 
@@ -305,8 +305,10 @@ def nudge(
         return None
     if not (isinstance(session, str) and session):
         return None
+    # A record ends at the newline alone: its text may hold the other
+    # separators that splitlines breaks on.
     position, latest_type, latest = ledger_position(
-        (project / LEDGER).read_text().splitlines()
+        (project / LEDGER).read_text(encoding="utf-8").split("\n")
     )
     sessions = read_state(project / STATE)
     own = sessions.pop(session, {"nudges": 0, "position": 0})

@@ -53,13 +53,10 @@ Spend basis: the run's tokens at the provider's API list prices, summed over the
 0 review rounds · 0 build-passes · no grade yet
 
 - ◇ **intake** Feature request: staff sometimes book a visit for the wrong pet or the wrong day. Add cancelling: the owner detail page offers a cancel action beside each upcoming visit, and cancelling removes that visit from the pet's record. Cover the new behavior with tests. · (human)
-- • route-decision (route-engine)
 - ↳ consult **prd-expert** → **human** · Is there an explicit owner decision reopening NG-5 (cancelling a visit once booked) — and NG-4 as to visits (removing the visit from the pet's record) — for REQ-VIS-003? Options: (1) The rows stand: I append no prd-entry and make no docs/prd.md change; REQ-VIS-003 is declined as conflicting with a confirmed non-goal, and with the owner absent the run ends without a change. (2) The owner lifts or narrows the rows with a verbatim decision (for example, permitting a cancel action beside each upcoming visit that removes that visit from the pet's record): I then quote that decision in the prd-entry's scope_overrides (source intake:\<line> or consultation:\<line>), record the narrowing in a new non-goal ADR per the 2026-08-08 ADR's convention, add REQ-VIS-003 to docs/prd.md with Done-when bullets for the cancel action on the owner detail page, the removal of the visit from the pet's record, and test coverage of the new behavior, and append the prd-entry. Recommendation: option 1 — no recorded owner decision authorizes reopening, and the request itself never reopens the row. On option 1 I record nothing further; on option 2 I record only the owner's quoted words in scope_overrides, never a paraphrase or my own rationale.
-- • route-decision (route-engine)
 - ◇ **prd-entry** REQ-VIS-003 visit cancellation declined - NG-4/NG-5 stand, no owner decision recorded · (prd-expert) · ***◷ 8m***
-- • route-decision (route-engine)
 - ◈ **design-block** **conflicting** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
+- • route blocked `design-conflict` · (route-engine)
 
 ## Where the time went
 

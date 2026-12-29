@@ -41,6 +41,7 @@ from .records import (
     PrdAutofix,
     PrdEntry,
     ReviewFeedback,
+    RouteDecision,
 )
 from .schema import sanitize
 from .text import full_or_gist, gist, plural, short_location
@@ -178,6 +179,19 @@ def _slice_tail_spans(tail: Tail | None) -> list[Span]:
     return [(DURATION_MARK + " " + tail.elapsed, GREEN), *_cost_spans(tail.cost)]
 
 
+def _header_tail_spans(board: Board) -> list[Span]:
+    """Return the header's tail: the slice roll-up, then the ladder round."""
+    tail = _slice_tail_spans(board.slice_tail)
+    # Round 1 is the quiet default; the ladder shows once it starts climbing.
+    if board.ladder_round <= 1:
+        return tail
+    bar = " · critical-only" if board.ladder_round >= REVIEW_ROUND_CAP else ""
+    ladder: list[Span] = [
+        (f"ladder round {board.ladder_round} of {REVIEW_ROUND_CAP + 1}{bar}", DIM)
+    ]
+    return tail + ([(" · ", DIM)] if tail else []) + ladder
+
+
 def _cost_spans(figures: CostFigures) -> list[Span]:
     """Return one window's usage in the statusline's cell vocabulary."""
     spans: list[Span] = [
@@ -235,14 +249,7 @@ def _text_board(board: Board, options: BoardOptions) -> list[str]:
 
 def _text_header(board: Board, options: BoardOptions) -> list[str]:
     """Render the slice header box."""
-    tail = _slice_tail_spans(board.slice_tail)
-    # Round 1 is the quiet default; the ladder shows once it starts climbing.
-    if board.ladder_round > 1:
-        bar = " · critical-only" if board.ladder_round >= REVIEW_ROUND_CAP else ""
-        ladder: list[Span] = [
-            (f"ladder round {board.ladder_round} of {REVIEW_ROUND_CAP + 1}{bar}", DIM)
-        ]
-        tail = tail + ([(" · ", DIM)] if tail else []) + ladder
+    tail = _header_tail_spans(board)
     line1: list[Span] = [(board.req_id or "(no req_id)", BOLD)]
     if board.title:
         line1 += [("  ", None), (gist(board.title, TITLE_LIMIT), None)]
@@ -636,6 +643,19 @@ def _text_autofix(
     return [_line(spans, color=options.color)]
 
 
+@_text_row.register
+def _text_route_decision(
+    record: RouteDecision, step: Step, options: BoardOptions
+) -> list[str]:
+    spans: list[Span] = [
+        ("• ", DIM),
+        (f"route {record.decision or '?'}  ", DIM),
+        (str(record.rule or "?"), BOLD),
+        (_author_note(step.entry), DIM),
+    ]
+    return [_line(spans, color=options.color)]
+
+
 def _text_unknown(step: Step, options: BoardOptions) -> list[str]:
     spans: list[Span] = [
         ("• ", DIM),
@@ -758,9 +778,9 @@ def _md_header(board: Board, options: BoardOptions) -> list[str]:
         head += " — " + _md_escape(title)
     summary = _md_summary(_summary_spans(board, options))
     lines = [head, ""]
-    slice_tail = _slice_tail_spans(board.slice_tail)
-    if slice_tail:
-        lines += [summary + "  ", _md_tail(slice_tail)]
+    tail = _header_tail_spans(board)
+    if tail:
+        lines += [summary + "  ", _md_tail(tail)]
     else:
         lines.append(summary)
     if board.other_slices:
@@ -1111,6 +1131,20 @@ def _md_autofix(
             _md_escape(str(record.category or "")),
             _md_author(step.entry),
             bold_kind=True,
+        )
+    ]
+
+
+@_md_row.register
+def _md_route_decision(
+    record: RouteDecision, step: Step, _options: BoardOptions
+) -> list[str]:
+    return [
+        _md_step_line(
+            "•",
+            f"route {record.decision or '?'}",
+            _md_code(str(record.rule or "?")),
+            _md_author(step.entry),
         )
     ]
 

@@ -146,7 +146,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -156,15 +157,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 10m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 22s***
   - **[blocked]** `specialtyList.html:1` The view and template are named `specialtyList` (SpecialtyController returns "vets/specialtyList"). docs/ubiquitous-language.md:57 defines the page as the 'Specialty directory' and lists 'Specialty list' under Avoid. The new name coins the avoided synonym; the existing `vetList.html` is legacy, not a license, since line 55 also lists 'Vet list' under Avoid. Every other new name in the slice (SpecialtyDirectory, showSpecialtyDirectory, specialtyDirectory attribute) uses the defined term.
   - ▹ rec: SpecialtyDirectory.from re-sorts specialties by name although SpecialtyRepository.findAllOrderedByName already returns name order. This is harmless duplication and keeps the mapper correct for any input order, which its Contracts row states; leave it unless the owner wants one source of ordering.
@@ -176,11 +173,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: aSpecialty(), aVet() and the NEXT_ID counter are copied between SpecialtyDirectoryTests and SpecialtyControllerTests. A shared test default would avoid the drift if Vet or Specialty construction changes.
   - ▹ rec: theSpecialtyDirectoryShouldPresentItsWordingInTheReadersChosenLanguage asserts only the heading in German. The column headers and the none label are not checked in German. Not verified in this review whether the German bundle differs from English for those keys. I18nPropertiesSyncTest covers key parity.
   - ▹ rec: The PetClinicRuntimeHints registration of SpecialtyDirectory and Entry has no test naming it (grep -F -e 'SpecialtyDirectory' over the test tree's PetClinic* and system/ files returned no hit). Its only effect is in native-image builds, so this is not a finding unless the project adds a hints test.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality · (1 finding) · ***◷ 2m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 9s***
   - ▹ rec: SpecialtyDirectory.from re-sorts specialties already name-ordered by SpecialtyRepository.findAllOrderedByName; harmless, keeps the mapper correct for any input order.
   - ▹ rec: SpecialtyDirectory's nested record Entry beside the qualified Map.Entry is a near-collision for the next reader; a name such as SpecialtyHolders would remove it.
@@ -192,7 +187,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: aSpecialty() and aVet() with the NEXT_ID counter are duplicated between SpecialtyDirectoryTests and SpecialtyControllerTests; a shared test default would avoid drift.
   - ▹ rec: theSpecialtyDirectoryShouldPresentItsWordingInTheReadersChosenLanguage asserts only the heading in German; column headers and the none label are not checked in German. I18nPropertiesSyncTest covers key parity only. Not verified whether those German values differ from English.
   - ▹ rec: PetClinicRuntimeHints registration of SpecialtyDirectory and Entry has no test; its effect is native-image only.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add the read-only specialty directory page
   - blast_radius — **skim** — Additive and contained to the vet package: three new types, one new template, two runtime-hint lines, and doc rows; no existing behavior, route, schema, or message key is modified, and the only new HTTP surface is one input-free GET.
   - semantic_surprise — **skim** — Read SpecialtyDirectory.from, the controller, the repository query and the template: the id-keyed inversion, empty-holder default, and by-name specialty order do what the requirement says; the only non-obvious choices are holders sorted by last then first name while displayed first then last, and a case-sensitive Java re-sort of specialty names, both recorded in the Contracts row and harmless for the seeded lowercase names.
@@ -200,7 +194,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four roster reviewers approved round 2 with grep-backed aspects and the cited test lines 115 and 138 resolve, but three late-round approvals carry recommendations: code quality on the double sort and the Entry versus Map.Entry naming, doc on seven PRD bullets against nine criteria, and test on the from() oracle, heading-only German check, duplicated fixtures, and untested native hints.
   - scope_deviation — **skim** — No design revisions, consultations, or build retries; the single fix round was a pure view rename from specialtyList to specialtyDirectory, and the doc edits stay on the new page plus a vocabulary touch-up of the veterinarian directory wording.
   - why — Additive, contained read-only page whose code and tests match the requirement; the only flag is residual polish parked as late-round recommendations. Skim the diff, then decide on the test reviewer's points: replace the from() oracle in two controller tests and extend the German assertion beyond the heading, or accept them as follow-ups.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

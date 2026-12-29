@@ -160,15 +160,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can narrow the veterinarian directory to one specialty · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 11m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 16s***
   - ▹ rec: VetController.showVetList declares a local variable named specialtyFilter, which is also the name of the private static method it calls. This is legal but slightly confusing on a cold read, so a name such as activeSpecialty for the local would read more clearly. Not a defect.
 - ✔ **review doc** · **approved** · ***◷ 22s***
@@ -177,7 +173,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Criteria 5, 6 and 7 trace theDirectoryPageShouldListAndPageTheSpecialtyFilteredVets and theJsonDirectoryShouldListOnlyTheSpecialtyFilteredVets as proofs, but those controller tests stub the repository with the exact name 'radiology' and cannot prove case-insensitivity, prefix refusal or the no-holder case; the repository tests in ClinicServiceTests carry that proof. Trim the trace to the repository tests so a future reader is not told the web tests guard those rules.
   - ▹ rec: Criterion 7 says the response is a normal success with an empty list on both forms. The repository tests prove the empty result, but no controller test renders an empty filtered page or serializes an empty vetList. If kept in scope, add one test per form with an empty stubbed result; the change it would catch is a template or serialization defect on zero matches.
   - ▹ rec: theFilteredDirectoryPageLinksShouldEachCarryTheSpecialtyFilter is subsumed by theFilteredDirectoryPageLinksShouldUrlEncodeTheSpecialtyFilter: the second asserts the same endsWith('&specialty=...') on every link with a stricter value, and no plausible change fails the first alone. Consider folding them; not a defect that blocks merge.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter the veterinarian directory by specialty
   - blast_radius — **skim** — The code change stays in the vet package: two new uncached derived queries on VetRepository, an optional parameter on the two existing GET routes, and pagination links in vetList.html. The five doc files record owner decisions made at intake (NG-9 narrowed, /vets reinstated as REQ-VET-004) and do not widen the code reach. No sensitive paths are touched.
   - semantic_surprise — **skim** — Reading the hunks found nothing surprising. A blank or absent filter falls through to the original cached findAll calls, so the unfiltered behavior is unchanged. The filter is bound as a parameter in a derived Distinct...IgnoreCase query, which matches the whole name. The rebuilt links still render /vets.html?page=N when unfiltered, because the empty-list trick drops the parameter, and a test pins that. The one subtle choice is deliberate and documented: surrounding spaces are not trimmed, and the PRD lists it as an open question.
@@ -185,7 +180,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved, but the test-reviewer added recommendations with real substance. The coverage trace cites controller tests as proof of criteria 5-7, but they stub the exact name and cannot prove them. Criterion 7's normal empty response is not tested at the web level on either form. One link test is redundant. The code-quality recommendation (a local variable that shares a method's name) is cosmetic.
   - scope_deviation — **skim** — There were no design revisions, consultations, or build retries. Bundling REQ-VET-004 into the slice and narrowing NG-9 trace back to the owner's recorded intake decisions and the prd-entry notes. The diff adds no page control, which matches the URL-only non-goal.
   - why — The code is small, contained, and correct as read, and the matching rules are tested against a real database. The verdict is scrutinize because the test-reviewer's approval carries recommendations: the coverage trace overclaims what the controller tests prove, and the empty-result response is not tested at the web level. Confirm that this residual is acceptable, and check the NG-9 and REQ-VET-002/004 PRD edits.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

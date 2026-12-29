@@ -150,7 +150,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -160,15 +161,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 18s***
   - **[blocked]** `SpecialtyDirectory.java:56-59` holds(vet, specialty) rebuilds a Set of the vet's specialty ids on every call, and entryFor calls it once per (specialty, vet) pair, so the work is O(S*H*k) rather than the O((S + H) log(S + H)) the docs/system-design.md Scale and Load 'Specialty directory' row states ('Grouping and sorting are O((S + H) log(S + H)) time'). The code does not deliver the recorded bound, and the per-pair set construction is a nested loop where one lookup serves (Workload Fit common shape). The row is not hot-path, hence fixable.
     - fix: Compute each vet's held-specialty id set once (or invert once into a Map\<Integer, List\<String>> of specialty id to ordered holder names built in one pass over orderedVets) and look entries up by specialty id; keep id matching, the name ordering, and the by-last-then-first holder ordering unchanged.
@@ -188,17 +185,14 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Not verified in this review: whether docs/ubiquitous-language.md should define 'specialty directory'. grep -i -e 'director' on that file returns no line, and 'veterinarian directory' is likewise undefined there, so the new term follows existing practice.
   - ▹ rec: docs/system-design.md:75 says three kinds of contract carry an Implements value of '—', but the Vets row also carries '—' and is a fourth kind. This predates the slice and is not touched by it.
 - ✔ **review security** · **approved** · ***◷ 31s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality, test · (6 findings) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 5s***
 - ✔ **review code-quality** · **approved** · ***◷ 16s***
 - ✔ **review test** · **approved** · ***◷ 17s***
   - ▹ rec: SpecialtyDirectoryTests theSpecialtyDirectoryShouldListAVeterinarianUnderEachSpecialtyTheyHold and theSpecialtyDirectoryShouldShowEachVeterinarianByFirstNameThenLastName both pin the first-then-last name format through a single holder; the second is the sole owner of that bullet, so the first could assert only specialty membership. Polish, not a defect.
 - ✔ **review security** · **approved** · ***◷ 11s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — Purely additive inside the vet package: three new classes, one new template, one new public GET route (/specialties.html), test additions, and PRD/system-design rows; no existing production file, shared layout, message bundle, or sensitive path is modified.
   - semantic_surprise — **skim** — Read SpecialtyDirectory.of in full: specialties sorted by name, vets sorted by last then first name before a sequential groupingBy keyed on specialty id (encounter order preserved, so holder order holds), unheld specialties default to an empty list, vets with no specialty contribute no entries; the controller binds no input and the template escapes via th:text with existing keys (none, specialties, vets confirmed in messages.properties:21-24). Nothing does more or less than the requirement states.
@@ -206,7 +200,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four dispatched reviewers approved in round 2 after round-1 changes_requested (a blocked operationally-honest complexity finding and three tested-as-spec findings, all resolved); citations spot-checked resolve (messages.properties:21-24, layout.html:31). The test-reviewer's round-2 approval carries a recommendation about duplicated name-format assertions, which counts as residual polish on a late-round approval; it is minor.
   - scope_deviation — **skim** — No design revisions, consultations, or build retries; the change delivers the eight REQ-VET-003 bullets with no nav entry, matching the owner's address-only decision, and records the entry-point question as an open question. The fix-round delta only replaced the per-pair lookup in SpecialtyDirectory with a single grouping pass, preserving behavior.
   - why — A clean, additive read-only page whose grouping and ordering logic reads correctly against every acceptance bullet. The only flag is a polish recommendation parked on the test-reviewer's round-2 approval. Read SpecialtyDirectory.of and the test-reviewer note briefly; nothing else needs a close read.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

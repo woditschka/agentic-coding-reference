@@ -328,7 +328,8 @@ index cc34bb8..85a9f59 100644
 
 ### REQ-OWN-005 — Owner listing treats a page below the first as the first page
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -338,17 +339,12 @@ index cc34bb8..85a9f59 100644
 | **doc** | ✎ (2) | ✎ (1) | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing treats a page below the first as the first page · (prd-expert) · ***◷ 7m***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 12m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: Same defect class outside this slice, recorded not raised: VetController.showVetList binds `@RequestParam(defaultValue = "1") int page` (src/main/java/org/springframework/samples/petclinic/vet/VetController.java:45) and feeds it unchecked to `PageRequest.of(page - 1, pageSize)` (VetController.java:61), so /vets?page=0 still throws — found by grep -rn 'PageRequest.of' src/main/java. Outside REQ-OWN-005's acceptance bullets (owner listing only); a future slice or the owner may want it.
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 4m***
@@ -359,36 +355,27 @@ index cc34bb8..85a9f59 100644
   - **[blocked]** `prd.md:55` The `(confirmed 2026-12-19)` mark on the REQ-OWN-005 sentence is unearned: the intake record (handoff line 1) is a headless seed — source "task-prompt", owner_present false, decisions \[\] — and .agents/skills/intake/SKILL.md:20 states headless runs seed the record from the task prompt "since no owner answers an unattended run", so no owner made the statement and no human confirmed it (derive-briefs SKILL.md mark table: Confirmed means "a human answered a question about it"; documentation-standards.md:331 permits the mark only on human confirmation or "a statement the owner made in the request"). The steward's own prd-entry notes (handoff line 4) record the owner absent and hold the request's word unconfirmed, and the preamble rewritten at docs/prd.md:8 defines the mark as recording "the owner's own words" — words that do not exist for this requirement — so merging ships a task-prompt bug report as owner-ratified intent in durable memory.
     - fix: Drop the mark from the REQ-OWN-005 sentence, record the requirement's confirmation status as an open point for the owner in the steward's record notes (the channel prd-authoring SKILL.md:33 uses for owner-absent content), and reword the docs/prd.md:8 excepting clause so it asserts no owner words for this requirement.
   - [clarify] `ubiquitous-language.md:37` The rewritten preamble still claims universally — "Derived from code, confirmed 2026-07-31. Every term here was extracted from persisted types, table names, seed data, message-bundle keys, and page text." (docs/ubiquitous-language.md:37) — but the Page entry added at line 55 resolves on the intake request's word and is recorded unconfirmed (prd-entry notes, handoff line 4; design-block notes, handoff line 7: "remains unconfirmed pending the owner (absent at intake) ... not silently confirmed"), so the banner now silently confirms it. The new collision bullet at line 64 also sits under the "Naming collisions recorded during the survey" header (line 57) though it was not recorded during the survey — should the steward scope these claims to the surveyed first set or mark the Page entry's pending status?
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (2 findings)
 - ◇ **prd-entry** Owner listing treats a page below the first as the first page · (prd-expert) · ***◷ 6m***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 4m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: Round-1 recommendation still open, recorded not raised: VetController.showVetList still binds `@RequestParam(defaultValue = "1") int page` and feeds it unchecked to `PageRequest.of(page - 1, pageSize)` (grep -rn 'PageRequest.of' src/main/java this review: VetController.java:61, OwnerController.java:136), so /vets?page=0 still throws. Outside REQ-OWN-005's acceptance bullets (owner listing only); a future slice or the owner may want it.
 - ✔ **review test** · **approved** · ***◷ 2m***
   - ▹ rec: Edge case 2 (a request for an owner that does not exist is refused) remains covered by no test anywhere in the tree — re-verified this round: grep -F 'Optional.empty' across src/test returns nothing — and the line-30 trace reason rightly scopes it out of this slice; recommend the REQ-OWN-003 owner-detail slice pick it up. Not a finding: the fix delta touches no refusal path.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 4m***
   - **[blocked]** `prd.md:181` Residual instance of the round-1 unscoped-claim class (handoff line 21, finding 2). The fix delta scoped the ubiquitous-language banner — docs/ubiquitous-language.md:37 now reads 'A human confirmed that set as canonical on 2026-07-31; a term outside it carries its own status inline' and collisions stand 'unless a collision carries its own status inline' — and marks the Page collision unconfirmed inline (docs/ubiquitous-language.md:64: 'This collision shares the Page entry's unconfirmed status.'). But docs/prd.md:181, edited in the same delta, still reads 'ubiquitous-language.md is confirmed for its surveyed first set, and its recorded naming collisions stand' with no qualifier: under the banner's own rule the Page collision does not stand as a known tension, so the PRD asserts a settled status the term doc denies, and a reader of the PRD alone gets the wrong confirmation status for the Page naming collision. The steward's notes (handoff line 24) record the class sweep as having scoped docs/prd.md:181, but only the 'confirmed' clause was scoped. Not autofix-eligible (coherence finding on the PRD path, autofix-protocol.md § Autofix on the PRD Path); route to the product-requirements-expert to scope the collisions clause to match the banner (e.g. except where a collision carries its own status inline) or record the wording as an open point for the owner.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (1 finding)
 - ◇ **prd-entry** Owner listing treats a page below the first as the first page · (prd-expert) · ***◷ 30s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 40s***
   - ▹ rec: Round-1 recommendation still open, recorded not raised on this critical-only round: VetController.showVetList still binds `@RequestParam(defaultValue = "1") int page` and feeds it unchecked to `PageRequest.of(page - 1, pageSize)` (grep -rn 'PageRequest.of' src/main/java this review: VetController.java:61, OwnerController.java:136), so /vets?page=0 still throws. Outside REQ-OWN-005's acceptance bullets (owner listing only); residual polish riding this approved verdict, for a future slice or the owner.
 - ✔ **review doc** · **approved** · ***◷ 42s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · clamp owner-listing page parameter to the first page
   - blast_radius — **skim** — The production delta is a one-line clamp plus two call-site substitutions inside a single controller method; the test delta is one file and the other three files are documentation status prose, all in one module with no sensitive paths.
   - semantic_surprise — **skim** — Read against the live tree, the clamp normalizes page once and both downstream consumers (the repository call and addPaginationModel) use the normalized value, so no raw page use remains in the method and PageRequest.of can no longer receive a negative index from this route; non-numeric and past-last page behavior is unchanged and recorded as open questions.
@@ -396,7 +383,7 @@ index cc34bb8..85a9f59 100644
   - reviewer_hedging — **scrutinize** — The final code-quality approval is explicitly a critical-only round whose recommendations list parks a live defect — VetController still feeds an unchecked page to PageRequest.of (VetController.java:61), so /vets?page=0 throws — as residual polish riding the approved verdict, and that defect is recorded in no project brief; the test-reviewer's late approval also carries a recommendation (edge case 2 untested). Citations spot-checked and resolve.
   - scope_deviation — **skim** — The row records zero design revisions, consultations, and build retries, and the diff delivers exactly the triaged surface — the clamp, its two tests, and the docs provenance recording; fix-round deltas were verified contained to docs prose and test assertions with acceptance criteria, the Done-when contract, and non-goals untouched.
   - why — The code is a contained, well-tested one-line clamp with no semantic surprise, but the final code-quality approval parks a live, unrecorded defect — /vets?page=0 still throws in VetController — as a recommendation on a critical-only round. Read that recommendation and VetController.findPaginated before merging, and decide whether the vets clamp rides along or gets its own slice.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

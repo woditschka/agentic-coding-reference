@@ -72,7 +72,7 @@ This project exposes five MCP tools, configured under **Settings → Tools → M
 | `search_symbol` | Semantic symbol lookup. Resolves an identifier; `Grep` only matches text. |
 | `get_symbol_info` | Quick-doc at a position: signature, type, docs, and declaration code when resolvable — the route to library sources without a file-read tool. |
 | `get_project_modules` | Resolved module list. |
-| `get_project_dependencies` | Resolved library set. Backs the dependency security check and the health probe. |
+| `get_project_dependencies` | Resolved library set. Backs the health probe. |
 
 For what each tool returns in detail, see the [`intellij-idea` skill § Available tools](SKILL.md).
 

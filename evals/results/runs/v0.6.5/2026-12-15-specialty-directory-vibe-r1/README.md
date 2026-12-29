@@ -165,21 +165,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Specialty directory · (prd-expert) · ***◷ 24s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 12m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 2m***
   - ▹ rec: The specialty name order rests solely on the JPQL ORDER BY in SpecialtyRepository.findAll (SpecialtyRepository.java:37), which a @WebMvcTest with a stubbed repository cannot observe; docs/prd.md edge case 1 permits any stable order so no test is owed, but a repository-level test would pin the chosen order if the clinic wants it guaranteed.
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✔ **review code-quality** · **approved** · ***◷ 2m***
 - ✔ **review doc** · **approved** · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add read-only specialty directory page (GET /specialties.html)
   - blast_radius — **skim** — Additive-only change confined to the vet package plus one cache declaration in system/: one new read-only GET endpoint, one new repository, one new template; 7 files, 20 hunks, one module, no build files, and no removed or re-signed API (the VetController constructor change is internal Spring DI).
   - semantic_surprise — **skim** — Read every hunk: holdersBySpecialty seeds the map from all specialties so an unheld specialty still lists, and sorts holders by last name then first name, matching the PRD edge cases; the per-request unpaged vet read and worst-case O(specialties x veterinarians) grouping are recorded as treated-as-bounded in the new Scale and Load row, and the new 'specialties' cache mirrors the existing 'vets' pattern.
@@ -187,7 +182,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four reviewers (test, security, code-quality, doc) approved with zero findings and evidence-cited aspects covering escaping, the static JPQL, cache parity, and doc ID discipline; the only caveat — no NVD dependency scan — is a pre-existing standing gap explicitly raised as no finding, so no hedging remains.
   - scope_deviation — **skim** — The diff honors the intake decisions exactly: the page is read-only and reachable by URL alone — no template or nav links to specialties.html and no management surface was added; the two docs files are the harness-required PRD and system-design updates for the slice, not scope creep.
   - why — Every hunk is additive and read-only, confined to one module, and each PRD criterion has a named green test; all four reviewers approved with no findings and no hedging, the only caveat being a pre-existing standing gap. The residual risk is low: a glance at the controller handler and template confirms the change before merge.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -163,7 +163,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Correcting a visit that is not the named pet's is refused
 
-2 review rounds · 3 build-passes · **2 build-failures** · grade **SCRUTINIZE**
+2 review rounds · 3 build-passes · **2 build-failures** · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

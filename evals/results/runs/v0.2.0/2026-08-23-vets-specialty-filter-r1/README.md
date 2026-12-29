@@ -165,7 +165,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-004 — Vet list can be narrowed to the holders of one specialty
 
-4 review rounds · 5 build-passes · **1 build-failure** · grade **SKIM**
+4 review rounds · 5 build-passes · **1 build-failure** · grade **SKIM**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 | R4 |
 | --- | --- | --- | --- | --- |

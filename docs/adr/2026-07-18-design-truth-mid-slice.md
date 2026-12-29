@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 
+> Amendment 2026-12-28: a non-goal ADR the last commit does not hold is covered by any `prd-entry` of the product expert newer than the design docs' last commit. Recording newly declined scope needs no `scope_overrides`, and the ADR index follows such an ADR. An ADR the last commit holds still needs a record that covers it, and a `prd-entry` covers it only with `scope_overrides`.
+
 ## Context
 
 The briefs change while a slice is in flight. The changes are a reviewer's writing-standards finding on `docs/prd.md`, a fix round that edits the PRD or `docs/system-design.md`, and a consultation whose answer adds a Done-when bullet. Five measured costs followed from rules written when design records only opened a slice.

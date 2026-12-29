@@ -149,7 +149,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Filter the veterinarian directory by specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -159,15 +160,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Filter the veterinarian directory by specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **new** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 12m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 33s***
 - ✔ **review security** · **approved** · ***◷ 38s***
 - ✔ **review doc** · **approved** · ***◷ 1m***
@@ -178,14 +175,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `SpecialtyFilterTest.java` PRD edge case 5 (spaces around a non-blank name are part of the value, so the name does not match) is proven only on the predicate: the coverage trace names theVetShouldHoldOnlySpecialtiesNamedInFullWhateverTheirCase alone, and the only padded specialty values found in src/test/java are its CsvSource rows (grep -F for "' radiology" hits VetTests.java:49). The value the controller hands to that predicate is boundary normalization, owned by VetController (brief § Seams, § Mocking Policy 'where the argument is the behavior, the outcome shows it'). Change it would catch: VetController strips the parameter, as owner search does (OwnerController.java:103 'lastName = lastName.strip();'), e.g. blankToNull returning specialty.strip(); ' surgery ' then lists surgeons, and no web test sends a padded non-blank value, so by reading the suite stays green (not planted).
     - fix: Add a named test in SpecialtyFilterTest: list aVetHolding(SURGERY), request the directory with specialty " " + SURGERY + " ", and assert an empty list (e.g. theDirectoryPageShouldNotMatchASpecialtyPaddedWithSpaces). Both routes share blankToNull today, but each calls it separately, so cover the JSON route too, in its own test. Add the new test names to the edge_case 5 trace.
   - ▹ rec: PetClinicIntegrationTests.theFilteredVeterinarianDirectoryShouldReturnStoredSpecialists matches substrings of the raw JSON (contains(SURGEONS).doesNotContain(RADIOLOGIST)). Extracting $.vetList\[*\].lastName with containsExactlyInAnyOrder would state the result exactly (brief § Assertions); the matching rule itself is already covered below.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 13s***
 - ✔ **review test** · **approved** · ***◷ 22s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter the veterinarian directory by specialty
   - blast_radius — **skim** — Production edits are 53 changed lines in three files of the vet feature: Vet, VetController and vetList.html. No route, query, schema, cache or build file changes. The other six files outside tests are documentation. Churn was not extracted.
   - semantic_surprise — **skim** — The hunks do what they say: whole-name equalsIgnoreCase, blank treated as absent, and unfiltered requests still using the original repository reads. The page cut uses skip and limit, so a page past the end is empty. All five pagination links were rewritten from preprocessed strings to link parameters, with the filter passed only as a parameter. Filtered pages are cut in memory, a departure from owner search that an ADR records.
@@ -200,7 +194,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers ended at approved, with reservations. The doc reviewer cites docs/system-design.md lines 331 and 400, but the file has 234 lines; the quoted rows exist at 126 and 195. Its three recommendations remain open: a PRD sentence one word too long, a Scale and Load row that says a page is cut for JSON too, and the undecided repeated specialty parameter missing from the PRD, which my grep confirms. The test reviewer first requested changes over untested padded values; its re-approval cites the build-pass at handoff line 22, which is actually line 23.
   - scope_deviation — **skim** — The change matches the owner's request: both surfaces filter, there is no page control, NG-9 is narrowed by ADR, and the JSON endpoint gets the new id REQ-VET-004. There were no consultations, design revisions or build retries, and the fix round added only two tests.
   - why — The code and tests read clean; the flag comes from the reviews, not a suspected defect. Read the documentation diff yourself, since the doc approval has wrong line citations. Decide whether to record the repeated-parameter question in the PRD, and confirm you accept in-memory paging and space-sensitive matching.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

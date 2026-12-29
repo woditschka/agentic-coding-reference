@@ -147,7 +147,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Specialty directory: which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -157,16 +158,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (root)
-- • route-decision (route-engine)
+- • route dispatch `override` · (root)
 - ◇ **prd-entry** Specialty directory: which veterinarians hold each specialty · (prd-expert) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 14m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: SpecialtyGrouping.java:38-42: the computeIfPresent remapping lambda mutates the holder list in place, and a vet whose specialty id is absent from the directory list is silently dropped; a plain get/null-check loop would read more clearly cold and make the drop visible. Correct as written (the specialty list is the list of record per the design-block) - polish only.
@@ -180,11 +177,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review doc** · **approved** · ***◷ 7m***
   - ▹ rec: Non-blocking polish, not a finding: docs/system-design.md:128 cites `VetRepository.findAll()` — the only method-signature citation in the document (a grep for backticked Type.method() patterns over docs/system-design.md matches only line 128). It is accurate today and disambiguates the no-arg overload from findAll(Pageable) (VetRepository.java:45,55), so it stays a recommendation; naming the type only, as the same cell already does for `SpecialtyRepository`, would remove the rename-rot risk the document's own header warns about.
   - ▹ rec: Owner-absent open points recorded by the stewards — prd-entry notes (.scratch/handoff.jsonl line 5: SpecialtyDirectory term canonicalization, holder-less specialty rendering, display order) and design-block notes (line 8: menu highlight, specialty caching, view/class naming) — stand as recorded; per the artifact-ownership rule they are stated here in one clause and are not re-raised as findings.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 3m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: Index-masking residual, verified not a code-quality defect: schema.sql:21 reads 'CREATE INDEX specialties_name ON specialties (name)', so on H2 dropping the ORDER BY entirely still returns name order and the new assertions (SpecialtyDirectoryIntegrationTests.java:66-67) pin order changes (ORDER BY name DESC fails) but not removal. The implementer recorded this in .scratch/escalations.md open point 1 as requiring a schema-level change outside this slice's scope; whether the fix fully closes the round-1 test finding (line 20, which named both dropping and changing) is the test-reviewer's call. No finding raised from this review.
   - ▹ rec: Round-1 polish recommendations stand on unchanged surface (production files byte-identical to the round-1 tree): SpecialtyGrouping.java:38-42 computeIfPresent lambda readability, VetControllerTests private-helper placement, and the holder delimiter at specialtyDirectory.html:21. None was a finding; none regressed.
@@ -197,7 +192,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Carried forward from round 1 (log line 20), unaddressed by the fix delta, non-blocking: no test asserts HTML-escaping of stored names on the new page — a th:text to th:utext regression in vets/specialtyDirectory.html would render stored vet and specialty names unescaped and fail no test. Exploitability stays low (no write path, NG-2); consider one web-slice test whose vet name contains a less-than sign asserting the escaped output.
   - ▹ rec: Carried forward from round 1 (log line 20), unaddressed by the fix delta, non-blocking: aSpecialty() and aVet() exist as private copies in both SpecialtyGroupingTests and VetControllerTests; one package-private fixture would hold the named defaults in a single place per docs/testing-principles.md § Testing Vocabulary.
   - ▹ rec: Recorded limitation, stands as documented in .scratch/escalations.md open question 1: the new order assertions pin order changes (ORDER BY name DESC fails the test) but dropping ORDER BY entirely is masked on this stack because H2 satisfies the unordered query through the specialties_name index (schema.sql). Catching removal would need a schema-level change (no index) or a planner hint — out of this slice's scope; no finding raised, the caveat stays on record for the owner.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only /specialties.html specialty directory page
   - blast_radius — **skim** — The slice's own diff is contained: four production files and four test files plus three docs entries, all inside the vet package, its templates, and its tests; no sensitive paths. The extracted row overcounts (206 files, 219 hunks, 198 unknown paths) because the worktree snapshot sweeps in gitignored harness materialization (.agents/, .scratch/); git status shows the true merge surface is the 11 slice files, so the diff wins over the row.
   - semantic_surprise — **skim** — Read every production hunk: the new route is parameterless and read-only, grouping is keyed by specialty id for a documented reason (BaseEntity defines no equals/hashCode) with every specialty pre-seeded as a map key so computeIfPresent cannot silently drop a holder, ORDER BY specialty.name matches the recorded contract, and the template escapes via th:text throughout; holder ordering (last name then first) and the 'vets' menu parameter are recorded design-block decisions, not hidden behavior changes.
@@ -205,7 +199,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four round-2 approvals are unanimous and their aspects cite resolvable file:line evidence (verified SpecialtyDirectoryIntegrationTests.java:66-67 and the data.sql:8-10 seed order), but every late-round approval carries a recommendations list parking residuals — the index-masking limitation, the unaddressed HTML-escaping gap, fixture duplication, and carried polish items — which is approval-with-caveats reaching the human here, not clean approval.
   - scope_deviation — **skim** — Zero design revisions, consultations, and build retries; the diff matches the prd-entry file targets and the design-block build targets exactly, and the fix-round delta is precisely the two order assertions the round-1 test finding (line 20) prescribed, in one test file, touching no other route or flow.
   - why — Contained, read-only addition in one package with real multi-level tests and evidence-cited unanimous approvals, but every round-2 approval parks residuals in recommendations: the name-order contract is only partially pinned (the H2 index masks ORDER BY removal) and no test pins HTML escaping. Read the flagged hunks and the carried recommendations before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

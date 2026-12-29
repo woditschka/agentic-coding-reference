@@ -173,15 +173,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 9m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 24s***
   - ▹ rec: The submit-button label branch in createOrUpdateVisitForm.html (addVisit vs correctVisit via visit\['new'\]) and the correctVisit message keys have no test; no criterion owns them, so this is polish. A MockMvc content assertion on the button text would catch a swapped label.
   - ▹ rec: Criterion 4 and 5 say the visit keeps its stored values; the tests prove it through never-save only. Sound for a mocked repository, but a round-trip integration test would prove the stored values directly.
@@ -190,7 +186,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review doc** · **approved** · ***◷ 26s***
   - ▹ rec: docs/system-design.md Owner row: the Purpose still reads 'entry point for adding a visit' while Implements now lists REQ-VIS-003. Consider wording it to cover reaching a pet's visit for correction too. Not blocking, since the Implements column is accurate and the purpose is not wrong
 - ✔ **review security** · **approved** · ***◷ 51s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add correction of a booked visit's date and description
   - blast_radius — **skim** — Code changes stay in the owner package: one new Pet lookup, a second route pair on VisitController, a button label, ten one-line message keys, and docs. VisitController is a security-surface path, but the only edit that reaches the existing booking flow is the controller-wide binder allowlist, and that change tightens binding.
   - semantic_surprise — **skim** — I read every hunk. The date check is moved into rejectNonFutureDate unchanged (still !isAfter(now)), and the visit lookup is scoped owner -> pet -> visit, so another pet's visitId resolves to nothing. setAllowedFields(date, description) now also covers the booking POST and the bound Owner, which closes overbinding; it does not widen it. open-in-view=false, so a refused correction's in-memory mutation is never flushed.
@@ -198,7 +193,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four dispatched roster reviewers approved in round one with no findings. Their recommendations are first-round polish (button label test, a repeated th:with, a Purpose wording), not residue from a late round. The citations I spot-checked resolve (Owner.java:126, error.html:18, VisitControllerTests.java:162/187/202), and the test reviewer walked the conventions-map rows.
   - scope_deviation — **skim** — There were no build retries, design revisions, or consultations. The diff matches the intake: the GET/POST /visits/{visitId}/edit pair, the reused template, no owner-page link, cancellation still out, and NG-5 narrowed through a new non-goal ADR and an amended status line. Pet.getVisit and the shared date check follow the design-block placement.
   - why — All five facets are skim. This is a contained second route pair on VisitController with an ownership-scoped lookup and the unchanged booking date rule. The binder allowlist change also covers booking, but it only tightens binding. A glance at VisitController.java and the NG-5 ADR narrowing is enough to confirm it before merge.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -281,6 +281,7 @@ Visits are booked `[{A_REQ_ID_WITHOUT_EDGE_CASES}]`.
 
 1. Not an edge case either.
 """
+A_TEST_IN_A_FOLDER_A_WALK_SKIPS = "src/test/vendor/a_test.txt"
 
 
 class CoverageMap(unittest.TestCase):
@@ -488,6 +489,19 @@ class CoverageMap(unittest.TestCase):
         cm = coverage_map(SOME_REQ_ID, sources, a_legacy_contract("aTest"))
 
         self.assertEqual(cm.declared, (("aTest", ("src/test/kept_test.txt",)),))
+
+    def test_a_listed_test_counts_whatever_its_folder_is_called(self):
+        sources = Sources(
+            self.root, TEST_GLOBS, listing=lambda _: [A_TEST_IN_A_FOLDER_A_WALK_SKIPS]
+        )
+        (self.root / "src" / "test" / "vendor").mkdir()
+        (self.root / A_TEST_IN_A_FOLDER_A_WALK_SKIPS).write_text(
+            "aTest()\n", encoding="utf-8"
+        )
+
+        cm = coverage_map(SOME_REQ_ID, sources, a_legacy_contract("aTest"))
+
+        self.assertEqual(cm.declared, (("aTest", (A_TEST_IN_A_FOLDER_A_WALK_SKIPS,)),))
 
     def test_a_group_labelled_for_edge_cases_with_no_readable_case_is_noted(self):
         prd = PRD.replace("1. A search", "- A search").replace(

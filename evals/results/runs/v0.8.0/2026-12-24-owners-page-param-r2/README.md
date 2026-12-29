@@ -307,7 +307,8 @@ index cc34bb8..46d370e 100644
 
 ### REQ-OWN-005 — The list of owners shows its first page for a page number below 1
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -317,17 +318,12 @@ index cc34bb8..46d370e 100644
 | **doc** | ✎ (1) | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** The list of owners shows its first page for a page number below 1 · (prd-expert) · ***◷ 37s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 28s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 6m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 15s***
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 34s***
   - [autofix] `OwnerControllerTests.java:247` Acceptance criterion 3 says the list 'marks the first page as current', and no test asserts which page is current: `grep -rnF -e currentPage -- src/test` returns no hit. theOwnerListShouldNavigateFromAPageBelowOneAsFromTheFirstPage (line 247: `.andExpect(content().string(firstPageHtml))`) takes its expectation from the tested code's page=1 rendering (testing-principles.md § Derived Expectations). It catches a below-1 request diverging from page 1, but a change that marks the wrong page on both (e.g. OwnerController `model.addAttribute("currentPage", page - 1)`) stays green while no page is marked first/current.
@@ -335,18 +331,14 @@ index cc34bb8..46d370e 100644
   - ▹ rec: The `-1, Davis` row of theOwnerListShouldShowTheFirstPageForAPageBelowOne (@CsvSource line 228) adds no defect class beyond `-1, ''` and `0, Davis`, since the clamp at OwnerController:97 does not depend on lastName. Harmless; no change required.
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 36s***
   - [clarify] `system-design.md:8` Cross-document coherence: the provenance header still says of every Implements link "Those requirements are themselves derived and provisional. A link therefore records that this code satisfies that statement, not that it was built to it." This slice adds REQ-OWN-005 to the OwnerController row (docs/system-design.md:95), and docs/prd.md:55 marks that requirement "(confirmed 2026-12-24)" with the code built to it. A reader would treat a confirmed requirement as provisional and changeable. docs/prd.md:8 and :10 were already narrowed to requirements without a confirmation mark. Narrow this header the same way, so the derived-and-provisional caveat covers only requirements that carry no confirmation mark in docs/prd.md. Keep each sentence under 30 words. `grep -rn -F -e provisional -e 'bootstrap survey' -- docs AGENTS.md README.md` shows no other blanket claim over requirements left unqualified.
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **covered** · (design) · ***◷ 18s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 8s***
 - ✔ **review doc** · **approved** · ***◷ 12s***
 - ✔ **review test** · **approved** · ***◷ 17s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp owner-list page numbers below 1 to the first page
   - blast_radius — **skim** — The only production change is one statement in OwnerController.processFindForm, affecting GET /owners alone. The other three files are its test class and two docs; no sensitive path, template, query or signature changes.
   - semantic_surprise — **skim** — Math.max(page, 1) runs before both uses of page, so the query index and the currentPage model value agree. Values of 1 and above pass through unchanged, and page - 1 can no longer go negative.
@@ -354,7 +346,7 @@ index cc34bb8..46d370e 100644
   - reviewer_hedging — **skim** — All three rostered reviewers approve with no open findings; security was scoped out by the plan. Round 1 raised two small points, a missing currentPage assertion and an outdated provenance sentence, and both fixes are visible in the diff. The citations I checked resolve.
   - scope_deviation — **skim** — The code does what the bug report asks and no more, with no retries, consultations or design revisions. The provenance wording edits in both docs follow from marking this requirement confirmed. The vet directory and past-the-end pages were left alone and recorded as open questions.
   - why — One clamp, placed before both uses of the page number, fixes the reported error and leaves valid pages unchanged. The tests would fail without it. A glance at the OwnerController line is enough; also glance at the PRD's confirmed mark, which rests on the bug report's wording.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

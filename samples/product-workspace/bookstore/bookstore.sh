@@ -52,9 +52,12 @@ java_major() {
   "$1" -version 2>&1 | awk -F'"' '/version/ { split($2, v, "."); print (v[1] == "1") ? v[2] : v[1]; exit }'
 }
 
+port_open() { nc -z localhost "$1" 2>/dev/null; }
+
 wait_for_port() {
-  local port="$1" name="$2" tries=60
-  until nc -z localhost "$port" 2>/dev/null; do
+  local port="$1" name="$2" pid="$3" tries=60
+  until port_open "$port"; do
+    kill -0 "$pid" 2>/dev/null || die "$name stopped before it opened port $port; log: $log_dir/$name.log"
     tries=$((tries - 1))
     [ "$tries" -gt 0 ] || die "$name did not open port $port; log: $log_dir/$name.log"
     sleep 1
@@ -68,6 +71,11 @@ start() {
   backend_jar="$backend/build/libs/bookstore-backend-$version.jar"
   web_jar="$web/build/libs/bookstore-web-$version.jar"
   [ -f "$backend_jar" ] && [ -f "$web_jar" ] || die "boot jars missing — run: bookstore.sh build"
+  # A port another program holds would answer the wait below in a service's place.
+  local port
+  for port in "$grpc_port" "$http_port"; do
+    if port_open "$port"; then die "port $port is in use — stop the program that holds it"; fi
+  done
 
   "$java" -jar "$backend_jar" >"$log_dir/backend.log" 2>&1 &
   local backend_pid=$!
@@ -76,8 +84,8 @@ start() {
   # shellcheck disable=SC2064  # the pids are fixed now; expand at trap time
   trap "kill $backend_pid $web_pid 2>/dev/null; wait $backend_pid $web_pid 2>/dev/null; printf 'bookstore: stopped\n'" INT TERM EXIT
 
-  wait_for_port "$grpc_port" backend
-  wait_for_port "$http_port" web
+  wait_for_port "$grpc_port" backend "$backend_pid"
+  wait_for_port "$http_port" web "$web_pid"
   printf 'bookstore: backend gRPC on localhost:%s, web on http://localhost:%s/ (logs in %s); Ctrl-C stops both\n' \
     "$grpc_port" "$http_port" "$log_dir"
   wait

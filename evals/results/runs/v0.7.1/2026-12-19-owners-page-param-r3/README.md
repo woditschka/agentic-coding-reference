@@ -257,21 +257,16 @@ index cc34bb8..dbe3484 100644
 | **doc** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner list shows the first page for a page number below 1 · (prd-expert) · ***◷ 43s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 43s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · check-dependencies · check-format · lint · test · build · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 5s***
 - ✔ **review doc** · **approved** · ***◷ 11s***
 - ✔ **review test** · **approved** · ***◷ 22s***
   - ▹ rec: Optional polish: the page literals (0, 1, 2) and "Franklin" in the new tests are bare. The parameter name pageBelowOne and the test names carry the role, so this does not block. Named constants such as FIRST_PAGE_INDEX would make the expected pageNumber derive from the input.
 - ✔ **review security** · **approved** · ***◷ 22s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · clamp owner list page below 1 to the first page
   - blast_radius — **skim** — One production line of behavior in OwnerController.processFindForm plus a renamed handler parameter, controller tests, and two in-slice doc rows; one module, no sensitive paths. The security-surface flag on OwnerController reflects request input, and the change narrows that input rather than widening it.
   - semantic_surprise — **skim** — Read the handler: the clamped page feeds both findPaginatedForOwnersLastName (PageRequest.of(page - 1, ...)) and addPaginationModel, so the query and currentPage agree. @RequestParam(name = "page") keeps the binding name, Math.max cannot overflow at Integer.MIN_VALUE, and pages 1 and above, the single-match redirect and the not-found path are unchanged. No inverted operator, boundary flip or weakened guard.

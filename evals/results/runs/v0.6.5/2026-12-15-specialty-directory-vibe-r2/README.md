@@ -159,7 +159,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Specialty directory page (GET /specialties.html)
 
-6 review rounds · 6 build-passes · grade **SCRUTINIZE**
+6 review rounds · 6 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 | R3 | R4 | R5 | R6 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -169,17 +170,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | ✎ (1) | **✔** | ✎ (1) | ✎ (1) | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (root)
-- • route-decision (route-engine)
+- • route dispatch `override` · (root)
 - ◇ **prd-entry** Specialty directory page (GET /specialties.html) · (prd-expert) · ***◷ 1m***
 - ◇ **prd-entry** Specialty directory page (GET /specialties.html) · (prd-expert)
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 5m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 18m***
   - ▲ **build ✓ clean** · conventions-map · format · build · test · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 2m***
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 4m***
   - **[blocked]** `VetController.java:70` The new page-named artifacts coin the avoided synonym "specialty list" for the page whose defined term is "specialty directory": docs/ubiquitous-language.md:55 reads "**Specialty directory**: ... Avoid: Specialty list, Specialty roster.", and the PRD REQ-VET-003 prose (docs/prd.md:125), the eight new test method names, and the VetRepository javadoc (VetRepository.java:61) all use "specialty directory". The avoided synonym appears at the handler `showSpecialtyList` (VetController.java:70), the view name `"vets/specialtyList"` (VetController.java:75), the template file src/main/resources/templates/vets/specialtyList.html, and the test constant `SPECIALTY_LIST_VIEW = "vets/specialtyList"` (VetControllerTests.java:62, used at :175) — grep -rn -F -e "specialtyList" -e "SpecialtyList" -e "SPECIALTY_LIST" src/ returns exactly those sites, while grep -rn -F -e "specialtyDirectory" -e "SpecialtyDirectory" src/ matches only test names and the javadoc, never the handler, view, or file. The model attribute `listSpecialties` (VetController.java:73) is a collection name parallel to `listVets` and is cleared by grep -rn -F "listSpecialties" src/. The prd-entry's file_targets names templates/vets/specialtyList.html, so the file rename also moves that declared target.
@@ -197,14 +194,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - **[blocked]** `system-design.md:124` The new Scale and Load row contains the matched text "both reads served from the `vets` cache after first load". `vets` is the source constant literal for the cache name (CacheConfiguration.java:37, "cm.createCache(\\"vets\\", cacheConfiguration())"); grep -rn 'vets\`' docs/system-design.md shows line 124 is its only occurrence. The document's own header rule and § Abstraction Level prohibit transcribing constant literals in a table or in prose, and the sentence fails the rename self-test: renaming the cache in source would silently invalidate it, while the rest of the document says 'the veterinarian cache' (Dependency Policy, Approved Sources row).
     - fix: In the row at docs/system-design.md:124, replace "the `vets` cache" with role language plus a source pointer, e.g. "the veterinarian cache declared by `CacheConfiguration`", matching the document's existing phrasing; alternatively name the constant in § Constants with its source file. Tagged blocked rather than autofix because abstraction-level findings on design-doc paths are never autofix-eligible; routes to system-design-expert.
   - ▹ rec: VetRepository.findAllSpecialties's javadoc says 'in name order, so a specialty no veterinarian holds is still listed' — the direct specialties-table read is what lists an unheld specialty, not the ordering; wording cleanup left to the code-quality pass.
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (2 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality, test · (3 findings) · ***◷ 3m***
   - ▲ **build ✓ clean** · handoff-log · build · test · format · check · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 2m***
 - ✔ **review test** · **approved** · ***◷ 2m***
   - ▹ rec: VetRepository.findAllSpecialties still carries ORDER BY specialty.name (VetRepository.java:66), a display order no REQ-VET-003 PRD bullet names and the design-block recorded as not required (handoff.jsonl line 9, note 1); the tests assert no order. With the owner absent (owner_present: false, line 1), either drop the ORDER BY as the narrowest reading or record owner confirmation as a follow-up; either way no test change is owed.
@@ -212,15 +206,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 4m***
   - [clarify] `prd.md:127` The new REQ-VET-003 prose ends "the page lists specialties, not the full vet roster", using "vet" in PRD prose. The Veterinarian entry (docs/ubiquitous-language.md:51) makes "Veterinarian" the term for prose ("Vet" is the accepted short form in code and page text only), and grep -n -w -i 'vet' docs/prd.md shows line 127 is the only standalone prose use of "vet" in the PRD — every other hit is a req-vet-* anchor or a REQ-VET-002 ID. Term drift between the ubiquitous-language doc and its projections is a clarify finding per review-checks §2, not autofix: should the sentence read "the full veterinarian roster"?
   - ▹ rec: CacheConfiguration's Contracts row (docs/system-design.md:105) still lists only REQ-VET-001 in Implements although the Scale and Load row (docs/system-design.md:126) serves both specialty-directory reads from the cache it declares; the change did not touch CacheConfiguration.java so the row-fidelity check passes as-is, but consider adding REQ-VET-003 to that row on the next design-doc touch.
-- • route-decision (route-engine)
 - ◇ **prd-entry** Specialty directory page (GET /specialties.html) · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 3m***
   - ▲ **build ✓ clean** · handoff-log · build · test · format · check · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 2m***
 - ✔ **review doc** · **approved** · ***◷ 3m***
 - ✔ **review test** · **approved** · ***◷ 4m***
@@ -228,12 +218,10 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Criterion 6 is proven on /vets.html alone (theVetListPageShouldCarryNoNavigationEntryOrLinkToTheSpecialtyDirectory, VetControllerTests.java:240-244); that stays adequate because every page renders through the shared fragments/layout.html navbar (menu items at lines 41-57 list only '/', '/owners/find', '/vets.html', '/oups') and grep -rn -F 'specialties.html' src/main/resources/ exits 1, so no template can carry an inbound link to the route.
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 6m***
   - [clarify] `VetController.java:80` The slice's one new business rule — the vet-by-specialty grouping groupVetsBySpecialty (VetController.java:80, a Map\<Specialty id, List\<Vet>> view model built for the template) — lands in the web controller. docs/architecture-principles.md:86 (Web controller row: "Holds no business rule") and :92 ("a new rule added to a controller is a fresh violation, not covered by the existing one") send it elsewhere, with :144 assigning a view model to an anti-corruption mapper, while docs/system-design.md:18 records that cross-entity rules sit in controller methods and its Open Question 2 (docs/system-design.md:225) leaves "whether the code or the pattern moves" undecided. The two briefs read against each other on this rule's home: where should the vet-by-specialty grouping live — controller, domain type, anti-corruption mapper, or domain service?
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality · (1 finding) · ***◷ 5m***
   - ↳ consult → **design** · Where should the vet-by-specialty grouping (the Map\<Specialty id, List\<Vet>> view model built for the specialty directory template) live — controller, domain type, anti-corruption mapper, or domain service — and should the type that ends up holding it join the Contracts table of docs/system-design.md with REQ-VET-003? Pending your answer I proceed on the narrowest reading of the recorded briefs: an anti-corruption mapper (plain stateless class, static pure to{Target}() method, no instance state, no injected dependency, no stereotype annotation, per architecture-principles.md § Language Realization) in the vet feature package, adopting the 'Available, not currently used' catalog pattern without an ADR per § Pattern Catalog. Please also record how Open Question 2 (docs/system-design.md:225) resolves for the pre-existing controller-held rules this slice does not touch.
   - ▲ **build ✓ clean** · handoff-log · build · test · format · check · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 2m***
 - ✔ **review code-quality** · **approved** · ***◷ 3m***
   - ▹ rec: docs/system-design.md's Contracts table (rows at :103-105) still carries no row for the new package-private SpecialtyDirectoryMapper — the second half of the round-3 clarify (.scratch/handoff.jsonl line 57) that no consultation-response answered; the consultation-request at line 60 records the narrowest reading the implementer proceeded on. grading.py contracts-sync --feature REQ-VET-003 exits 0 without it, so nothing gates on it. Recommend the system-design-expert add a Contracts row for the mapper (Implements REQ-VET-003) or record the open point on the next design-doc touch, and settle Open Question 2 in docs/system-design.md for the pre-existing controller-held rules this slice does not touch.
@@ -243,17 +231,15 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 4m***
   - **[blocked]** `system-design.md:100-105` Cross-document coherence: the round-4 fix moved the REQ-VET-003 vet-by-specialty grouping out of VetController into the new package-private type SpecialtyDirectoryMapper (src/main/java/org/springframework/samples/petclinic/vet/SpecialtyDirectoryMapper.java:28, 'final class SpecialtyDirectoryMapper {', called at VetController.java:70), resolving the round-3 clarify finding (.scratch/handoff.jsonl line 57), but docs/system-design.md records no contract for it: grep -rn -F -e 'SpecialtyDirectoryMapper' docs/ exits 1, while the Contracts table's own rule at docs/system-design.md:74 reads 'Each row names a type once and points at the file that owns its signature' with Implements citing the requirements the type serves. The vet rows at :100-105 (Vet, Specialty, Vets, VetRepository, VetController, CacheConfiguration) carry REQ-VET-003, yet no row exists for the type that now holds the grouping rule, so the row-fidelity coherence check (document-writing review-checks section 2: 'The Contracts rows of the types the change touched carry the slice's requirement id') fails; the build gate's contracts-sync floor passed only because REQ-VET-003 appears in other rows (:103-105, :126). Same class, second instance: the Package Structure line docs/system-design.md:36 ('vet/ — veterinarians and their specialties: entities, repository, controller') omits the mapper now present under src/main/java/org/springframework/samples/petclinic/vet/. A reader acting on the design doc alone cannot discover where the REQ-VET-003 grouping lives — the exact placement the round-3 review disputed. Severity critical per review-workflow reference Issue Classification (cross-document coherence defaults to critical).
     - fix: In docs/system-design.md add a Contracts row naming `SpecialtyDirectoryMapper` — purpose: maps the veterinarian and specialty reads to the specialty directory's view model, grouping veterinarians under each specialty; source: src/main/java/org/springframework/samples/petclinic/vet/SpecialtyDirectoryMapper.java; Implements: REQ-VET-003 — and update the vet/ Package Structure line at :36 to include the mapper. Routes to system-design-expert, owner of docs/system-design.md (review-workflow reference Artifact Ownership); not autofix because design-doc paths sit outside the enumerated autofix categories.
-- • route-decision (route-engine)
+- • route blocked `review-non-convergence` · (route-engine)
 - • human-decision (human)
-- • route-decision (root)
+- • route dispatch `override` · (root)
 - ↻ **fix design** ← doc · (1 finding)
 - ↲ consult **design** → **implementer** · The vet-by-specialty grouping lives in the vet feature package as a package-private anti-corruption mapper, SpecialtyDirectoryMapper — the placement docs/architecture-principles.md:144 (Logic Placement: a change of representation such as a view model goes to an anti-corruption mapper) assigns, in the § Language Realization shape (final class, private constructor, one static pure to{Target}() method, no instance state, no injected dependency, no stereotype annotation). That is what shipped: VetController.showSpecialtyDirectory (VetController.java:67-75) holds only the two cached repository reads and delegates at :70; grep -F 'groupVetsBySpecialty' src/ exits 1. Yes, the mapper joins the Contracts table with REQ-VET-003: this dispatch adds the row at docs/system-design.md:105 (source src/main/java/org/springframework/samples/petclinic/vet/SpecialtyDirectoryMapper.java) and updates the vet/ Package Structure line at :36 to include the specialty directory mapper. Open Question 2 (docs/system-design.md:225) resolves on the narrowest reading for this slice: the pre-existing controller-held rules the slice does not touch stay in their controllers, the recorded deviation at docs/system-design.md:18 stands and is not widened (docs/architecture-principles.md:92), and whether the code or the pattern moves remains an open question recorded for the owner (intake line 1, owner_present: false) rather than settled by this slice.
 - ◈ **design-block** **minor** · (design) · supersedes L44 · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 3m***
   - ▲ **build ✓ clean** · handoff-log · build · test · format · check · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 2m***
 - ✔ **review code-quality** · **approved** · ***◷ 3m***
   - ▹ rec: Polish only, not a finding: templates/vets/specialtyDirectory.html:20 renders each veterinarian as ${vet.firstName + ' ' + vet.lastName + ' '} with a trailing space inside every span; if exact spacing ever matters, a separator attribute would read cleaner.
@@ -265,19 +251,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 5m***
   - [autofix] `system-design.md:123` Structural check 'No relative references (above/below/previous)' (document-writing review-checks section 1): the new Scale and Load intro at docs/system-design.md:123 ends with 'The rows below are the recorded design that implementation and review judge against.' — the only relative reference in the touched docs: grep -n -i -E '\\b(above|below|previous)\\b' docs/prd.md docs/system-design.md docs/ubiquitous-language.md returns this line alone, and git show 783043a:docs/system-design.md and git show 783043a:docs/prd.md contain none, so this slice introduced the first one. An agent reader cannot resolve a positional reference as a link, and the sentence goes stale if the table ever moves above the intro. The check category is structural, the fix is a literal one-line replacement within the 5-line/200-char caps, and it touches no heading, anchor, REQ-ID, provenance mark, code fence, or link target in the single named file — so tag autofix is eligible per autofix-protocol.md section 'Autofix on Design-Doc Paths'.
     - fix: The rows are the recorded design that implementation and review judge against.
-- • route-decision (route-engine)
 - ✚ **doc-autofix** `docs/system-design.md` · structural · (root)
 - ↻ **implement** (implementer) ← test · (1 finding) · ***◷ 2m***
   - ▲ **build ✓ clean** · handoff-log · build · test · format · check · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: Polish only, not a finding: templates/vets/specialtyDirectory.html:20 renders each veterinarian as ${vet.firstName + ' ' + vet.lastName + ' '} with a trailing space inside every span; a separator attribute would read cleaner if exact spacing ever matters.
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✔ **review test** · **approved** · ***◷ 2m***
   - ▹ rec: Carried from the line-89 record, still open with the owner absent (intake-decision line 1, owner_present: false): VetRepository.findAllSpecialties keeps ORDER BY specialty.name (VetRepository.java:66) although no REQ-VET-003 Done-when bullet names a specialty ordering — harmless, no test owed either way. SpecialtyDirectoryMapper.toVetsBySpecialty's computeIfAbsent branch (SpecialtyDirectoryMapper.java:42) covers a vet holding a specialty absent from the directory read; unreachable under the vet_specialties FK with both reads from the same tables and untested — defensive branch, not a PRD case.
 - ✔ **review doc** · **approved** · ***◷ 3m***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page (GET /specialties.html) with mapper, cached repository read, template, tests, and docs
   - blast_radius — **skim** — The row's 256 files / 296 hunks overcount: 250 are unknown_paths (harness runtime files from the install-harness commit between the recorded base 783043a and the worktree), and the diff itself shows nine slice files in one module (src, vet package) plus three docs. No sensitive paths, no build/dependency/config or security-config files; the only new reachability is one read-only GET endpoint. Row and diff disagree on size; the diff wins and the reach is contained.
   - semantic_surprise — **skim** — Read every hunk: the handler binds no request object (POST asserted 405), the mapper is a pure static grouping keyed by Specialty id with a WHY comment I verified accurate (model classes override no equals/hashCode, so identity grouping would split one stored specialty), the new @Cacheable uses an explicit 'specialties' key precisely to avoid colliding with findAll()'s empty key in the same vets cache, the JPQL is a static literal, and the template renders every value through th:text with no th:utext anywhere. Nothing in the diff does more than its description says.
@@ -285,7 +268,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four dispatched reviewers approved with empty findings and evidence-dense aspects (spot-checked citations VetController.java:67, VetRepository.java:67, ubiquitous-language.md:55 all resolve), so no null-status or fabricated-citation hedge; but two final-round approvals carry recommendations lists, which reads as approval-with-caveats: test-reviewer carries forward ORDER BY specialty.name in findAllSpecialties (a display order no REQ-VET-003 bullet names, kept only because owner_present is false) plus an untested unreachable computeIfAbsent branch, and code-quality-reviewer parks a trailing-space polish note. Recorded open points, not correctness doubts, but they are the residual the human should see.
   - scope_deviation — **skim** — consultations=1 was answered (system-design-expert line 76 placed the grouping rule in the anti-corruption mapper), design_revisions=1, build_retries=0; the diff stays inside the triaged surface — all nine files serve REQ-VET-003, the round-2 fix delta (deleted redundant web test, one-line doc autofix) was re-reviewed, and no behavior changed on any route or flow the slice's bullets do not name. The ORDER BY sits on the new page's own surface and is recorded as an open point rather than wandered in.
   - why — Contained, read-only, honestly described, and well tested — but with the owner absent, two final-round approvals park open points on the narrowest reading (the unnamed ORDER BY specialty.name at VetRepository.java:67 and the untested defensive branch at SpecialtyDirectoryMapper.java:42). Read those flagged hunks plus the new endpoint and template before merging; nothing else needs a close look.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

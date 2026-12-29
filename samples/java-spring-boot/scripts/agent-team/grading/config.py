@@ -177,7 +177,10 @@ def load_layout(scripts_dir: Path) -> Layout:
     raw = _read_toml(scripts_dir / "layout.toml")
     defaults = load_stack_defaults(scripts_dir)
     review = merged_table("review", raw, defaults)
-    extras = validate_reviewer_extras(raw.get("harness", {}).get("extra_reviewers", []))
+    harness = raw.get("harness", {})
+    if not isinstance(harness, dict):
+        raise LayoutError("layout.toml: [harness] must be a table")
+    extras = validate_reviewer_extras(harness.get("extra_reviewers", []))
     conventions = merged_table("conventions", raw, defaults)
     return Layout(
         test_globs=_string_list(raw, "test"),
@@ -223,7 +226,7 @@ def _read_toml(path: Path) -> Raw:
     try:
         with path.open("rb") as handle:
             return tomllib.load(handle)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         raise LayoutError(f"{path.name}: {exc}") from exc
 
 

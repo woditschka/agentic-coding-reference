@@ -146,7 +146,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -156,15 +157,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 48s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 46s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 9m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 36s***
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 51s***
   - **[blocked]** `VisitController.java:142` The new correction handler applies the future-date business rule through the controller's extracted validateDate helper. The architecture catalog at docs/architecture-principles.md:86 says the web controller “Holds no business rule,” and line 87 assigns field-level checks to a form validator. The recorded booking deviation does not cover adding this rule to a new controller path.
@@ -180,17 +177,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Keep the model assertion and verify the actual form controls carry the booked date and description as their values.
   - **[blocked]** `VisitControllerTests.java:193` The successful POST runs inside the rollback-only test transaction, so the managed visit is dirty-checked when assertStoredOwner flushes. Removing the controller's save call can then pass the test even though an ordinary HTTP request would leave the correction uncommitted.
     - fix: Run the successful POST outside any test transaction with an already committed fixture. Reload the owner independently to assert the stored values, visit identifier and unchanged shape, and use framework-managed cleanup for the committed fixture.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (2 findings)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 21s***
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (2 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 34s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← code-quality, test · (3 findings) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 32s***
   - ▹ rec: The reviewer command ./gradlew checkJavaFormat returned Task 'checkJavaFormat' not found. AGENTS.md:177 specifies './gradlew checkFormat', and the current build-pass records the format gate as passed. Correct the reviewer command separately.
   - ▹ rec: The unchanged docs/architecture-principles.md:92 still lists 'non-future-visit-date checks' as a controller deviation. Remove that example when maintaining the architecture brief. The updated contract at docs/system-design.md:98 already assigns that rule to VisitValidator.
@@ -199,7 +192,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: A short prose lead at docs/system-design.md:121 could make the lookup scope easier to scan before the Scale and Load table.
 - ✔ **review security** · **approved** · ***◷ 33s***
 - ✔ **review test** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · Allow corrections to booked visits
   - blast_radius — **skim** — The production changes stay within the visit controller, form validator and shared template. The persistence model and schema are unchanged.
   - semantic_surprise — **skim** — Only edits require an explicit date. Both flows reject today and earlier dates, and edits copy only validated fields onto the visit selected by the URL.
@@ -207,7 +199,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved. Code and documentation reviewers flagged a stale architecture example, and the final code review omitted the catalog citation for moving the date rule.
   - scope_deviation — **skim** — The ADR narrows NG-5 only for corrections. Cancellation stays excluded and the owner page gains no edit link.
   - why — Read VisitController.java lines 60–67 alongside VisitValidator and the form validator row in docs/architecture-principles.md. The shared rule now covers booking and editing, but line 92 of that brief still describes the check as a controller responsibility.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

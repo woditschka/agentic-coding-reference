@@ -19,6 +19,8 @@ DeltaReader = Callable[[object, object], "Raw | None"]
 TreeFilesReader = Callable[[object, object], "list[str] | None"]
 
 SECURITY_REVIEWER = "security-reviewer"
+# The tag of a finding that marks where a review stopped before its end.
+_CHECKPOINT_TAG = "truncation"
 NOISY_RETRIES = 2
 SURFACE_KINDS = frozenset({"docs", "test", "config"})
 # The directories an agent tool reads its instructions and wiring from. Every
@@ -446,11 +448,15 @@ def fix_plan(inputs: PlanInputs, readers: GitReaders) -> Plan:
     widened = _widening(inputs, dissenters, _FixReads(delta, critical, read))
     triggers = (["prior-critical"] if critical.cold else []) + read.triggers
     reviewers = [r for r in roster if r in set(dissenters) | set(widened)]
+    # A review that stopped at its checkpoint left part of the change unread,
+    # and the fix delta shows none of that part.
+    unread = any(f.tag == _CHECKPOINT_TAG for f in context.open_findings)
+    scope: Scope = "full-diff" if unread else "fix-delta"
     if triggers:
         return Plan(
             "high",
             tuple(roster),
-            "full-diff" if read.escaped else "fix-delta",
+            "full-diff" if read.escaped else scope,
             f"fix-cycle risk ({', '.join(triggers)}); full roster",
             tuple(triggers),
             context.open_findings,
@@ -459,7 +465,7 @@ def fix_plan(inputs: PlanInputs, readers: GitReaders) -> Plan:
         return Plan(
             "high",
             tuple(roster),
-            "fix-delta",
+            scope,
             "no roster member among dissenters; full roster (fail-closed)",
             ("no-dissenter-in-roster",),
             context.open_findings,
@@ -467,8 +473,8 @@ def fix_plan(inputs: PlanInputs, readers: GitReaders) -> Plan:
     return Plan(
         "low",
         tuple(reviewers),
-        "fix-delta",
-        _low_fix_rationale(widened, critical, read),
+        scope,
+        _low_fix_rationale(widened, critical, read, scope),
         (),
         context.open_findings,
     )
@@ -597,9 +603,9 @@ def _delta_read(
 
 
 def _low_fix_rationale(
-    widened: list[str], critical: _CriticalRead, read: _DeltaRead
+    widened: list[str], critical: _CriticalRead, read: _DeltaRead, scope: Scope
 ) -> str:
-    """Word the low plan: what the delta touched and who reads it."""
+    """Word the low plan: what the delta touched, who reads, and how much."""
     note = f" (widened for {', '.join(widened)})" if widened else ""
     if critical.kinds:
         note += f" (prior critical on {', '.join(sorted(critical.kinds))} surface)"
@@ -608,7 +614,12 @@ def _low_fix_rationale(
         if read.escape_kinds
         else "fix contained to reviewed surface"
     )
-    return f"{containment}; dissenters re-review the delta{note}"
+    what = (
+        "the delta"
+        if scope == "fix-delta"
+        else "the whole change, since a review stopped at its checkpoint"
+    )
+    return f"{containment}; dissenters re-review {what}{note}"
 
 
 def _lift_delta(raw: Raw) -> Delta:
@@ -696,7 +707,7 @@ def cycle_start(records: Records) -> int:
     A design-block that validly supersedes an earlier one starts a cycle. So
     does a prd-entry that opens a later slice of a split: its first plan is a
     first pass, never a fix pass over the earlier slice's review. The rule is
-    the ledger's, read here over raw records.
+    the ledger's for a reader without Gate 1, read here over raw records.
     """
     by_no = dict(records)
     start, seen_index = 0, 1
@@ -705,8 +716,9 @@ def cycle_start(records: Records) -> int:
             start = no
             continue
         index = _slice_index(raw)
-        if index is not None and index > seen_index:
-            # A new later slice opens; its fix-round repeat does not.
+        if index is not None and index == seen_index + 1:
+            # The next slice opens; its fix-round repeat does not, and an
+            # index that skips one is an entry Gate 1 bounces.
             start, seen_index = no, index
     return start
 

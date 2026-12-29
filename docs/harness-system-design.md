@@ -85,7 +85,7 @@ Execution model, as it exists:
 | Routing leaves | `handoff/findings.py`, `handoff/tiers.py`, `handoff/roster.py`, `handoff/ladder.py`, `handoff/scope_lock.py`, `handoff/slice_start.py` | the ledger and the leaves; the ladder adds findings and the roster, the tiers add findings |
 | Repository gateway | `handoff/repository.py`, `handoff/non_goals.py` | the timestamps leaf and `gitcall.py`; the Non-Goals delta reads through the gateway's protocol |
 | Grading engine gateway | `handoff/grading_engine.py` | nothing in the package; the entry script alone imports it |
-| Append gates and the audit | `handoff/autofix.py`, `handoff/gates.py` | the ledger, the leaves, and the repository gateway; the gates add the audit |
+| Append gates and the audit | `handoff/autofix.py`, `handoff/gates.py` | the ledger, the leaves, and the repository gateway; the gates add the audit and the findings leaf |
 | Middle | `handoff/routing.py`, `handoff/cost.py`, `handoff/board.py`, `handoff/view.py` | the ledger and the leaves; the routing core adds the routing leaves, the cost overlay adds the vendored `accounting`, the board adds the overlay, the view adds the board and the overlay's figures record |
 | Gateways and models | `changeset/git_facts.py`, `changeset/baseline.py`, `changeset/emit.py`, `grading/features.py`, `grading/handoff_facts.py`, `grading/planner.py` | their own package's leaves, `gitcall.py`, the layout layer, and the change-set gateway |
 | Composition roots | `handoff.py`, `grading.py`, `changeset.py`, `doctor.py`, `rewind_unpublished_commits.py`, `check_regroup.py`, `rehearse_regroup.py`, `unpublished_range.py`, `gate_checkout.py` | the packages they compose, and the `project.py` and `gitcall.py` leaves; `rehearse_regroup.py` also the regroup check |

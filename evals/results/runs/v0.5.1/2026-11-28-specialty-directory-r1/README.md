@@ -141,7 +141,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -151,15 +152,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** (1) | · |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 7m***
   - ▲ **build ✓ clean** · conventions-map · build · test · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 15s***
 - ✔ **review doc** · **approved** · (1 finding) · ***◷ 24s***
   - [clarify] `system-design.md:128` The Scale and Load row restates seed counts ("the seed holds three specialties and six veterinarians"). data.sql:1-10 matches today (six vets rows, three specialties rows), but a seed change silently invalidates the sentence, the source-rename self-test the abstraction checks apply. Consider naming the seed script instead of counting.
@@ -169,14 +166,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Add a test, e.g. theSpecialtyDirectoryShouldOrderHoldersSharingALastNameByFirstName, with two holders of one specialty with the same last name, listed in reverse first-name order, asserting the whole SpecialtyHolders. Rename the existing test to state last-name ordering (e.g. theSpecialtyDirectoryShouldOrderHoldersByLastName).
   - ▹ rec: Setter-sequence construction of Vet and Specialty is repeated: radiology() and surgery() exist in both SpecialtyHoldersTests and VetControllerTests. The brief's § Test Data Construction names the persistence-entity setter sequence as the entry point, placed in one named default. Consolidating into shared named defaults would follow it; the brief binds new tests, but the duplication costs little here, so this is not raised as a finding.
   - ▹ rec: theSpecialtyDirectoryShouldCarryNavigationToOwnerSearchAndTheVeterinarianDirectory asserts links that the shared layout fragment renders, not anything this slice adds, and no Done-when bullet states it. Not verified in this review whether any other layout test already covers those links; if one does, the test is a candidate for removal under 'A test no plausible change would fail'.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 43s***
   - ▲ **build ✓ clean** · build · test · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 13s***
   - ▹ rec: In the new test, the variable helenCarter is built from helenLeary() and then renamed with setLastName; a small named default for a veterinarian with a given name would read more directly. Cosmetic, not a defect.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — Contained to the vet package: one new GET route on VetController, a new read-only SpecialtyRepository (derived findAll, readOnly transaction), a pure record mapper, one new template, plus PRD and system-design rows; no sensitive paths, no existing route, query, or entity changed.
   - semantic_surprise — **skim** — Read the mapper and route: specialties come from their own repository so unheld ones still list, holding is matched by id (comment explains the distinct instances), names render first-then-last, values render through escaped th:text, and the cached vets are read without mutation. Two small surprises, neither harmful: the code fixes an order (specialties by name, holders by last then first name) that the design-block placed while the PRD open question says REQ-VET-003 sets none, and the page highlights the Veterinarians nav item because the layout is passed 'vets'.
@@ -184,7 +178,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved, but the doc-reviewer's approval carries a still-open clarify finding: docs/system-design.md:128 hard-codes the seed counts (three specialties, six veterinarians), and the final diff still has that text. The test-reviewer went from changes_requested to approved with recommendations, noting the navigation test may be one that no plausible change would fail, and its final approval cites no conventions-map rows. The other approvals cite greps and file lines that hold up against the diff.
   - scope_deviation — **skim** — No design revisions, consultations, or build retries. The diff matches the intake's stated surface (GET /specialties.html, full names, no pagination, no nav link added; layout.html is untouched), and the ordering and identity-matching rules are placed by the design-block and the SpecialtyHolders Contracts row. The fix round changed only the test file.
   - why — The code is contained, and its read-only behavior matches the request. The scrutinize comes from residual reviewer caveats, not from risky code. Before merging, decide on the open doc clarify (hard-coded seed counts at system-design.md:128) and the PRD open question that says no order is set while the code sets one. Then glance at the weak controller test.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

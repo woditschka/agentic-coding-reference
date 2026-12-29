@@ -167,7 +167,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -177,31 +178,24 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 9m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 24s***
   - ▹ rec: Not verified as a defect: docs/adr/2026-08-08-non-goal-deletion-and-visit-amendment.md body still reads `a booked visit is immutable`. The amended Status line covers it, so no change is required. The new Scale and Load section in docs/system-design.md records `Linear scan ... simplest readable form`, which the source's own comment makes sufficient.
 - ✔ **review code-quality** · **approved** · ***◷ 26s***
 - ✔ **review security** · **approved** · ***◷ 43s***
 - ✎ **review test** · **changes_requested** · (2 findings) · ***◷ 58s***
-  - **[blocked]** docs/system-design.md assigns 'finds one of them by identity' to Pet, a domain seam below the web boundary. `grep -rn 'getVisit(' src/test` finds only ClinicServiceTests.java:261, which uses it as an oracle. Its found, other-pet's-visit-absent and unknown-id cases are reached only through MockMvc controller tests (VisitControllerTests, which also asserts the thrown IllegalArgumentException from the controller). Placement rule: a domain-seam rule covered only through a framework-booted test is a finding. A change that makes getVisit match on the wrong collection or ignore the id would fail only the controller tests, which also carry the refusal contract.
+  - **[blocked]** `owner/` docs/system-design.md assigns 'finds one of them by identity' to Pet, a domain seam below the web boundary. `grep -rn 'getVisit(' src/test` finds only ClinicServiceTests.java:261, which uses it as an oracle. Its found, other-pet's-visit-absent and unknown-id cases are reached only through MockMvc controller tests (VisitControllerTests, which also asserts the thrown IllegalArgumentException from the controller). Placement rule: a domain-seam rule covered only through a framework-booted test is a finding. A change that makes getVisit match on the wrong collection or ignore the id would fail only the controller tests, which also carry the refusal contract.
   - [autofix] `VisitControllerTests.java:170,172` conventions-map construction rows `Pet otherPet = new Pet();` and `Visit otherPetsVisit = new Visit();` are raw inline constructions in a test file whose brief-mandated named default `aStoredVisit()` (line 102) already builds a Visit. Rows 92-93 (`owner = new Owner()`, `pet = new Pet()`) sit in the modified setUp and are the host file's recorded gap, so I raise only the two new ones.
     - fix: Build the other pet's visit from aStoredVisit() with its id set to OTHER_PETS_VISIT_ID, or add an `aPet()` named default beside it and use that for otherPet.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 10s***
 - ✔ **review test** · **approved** · ***◷ 33s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add correction of a booked visit's date and description
   - blast_radius — **skim** — Contained to one module: 50 production lines across Pet.java and VisitController.java plus docs. VisitController is flagged as security surface because it adds an unauthenticated POST that writes data, but it follows the existing booking route's pattern, and the binder's id/*.id disallow still applies to it.
   - semantic_surprise — **skim** — The hunks do what the request says. The visit is resolved only among the named pet's own visits, and the booking date check moved unchanged into rejectNonFutureDate, so booking behavior is preserved. The owner is taken with binding=false. On a refused correction the loaded visit is changed in memory but never saved, because open-in-view is off and save is skipped. One thing worth knowing: a past visit can only be corrected by moving its date to after today. That is deliberate and recorded as an open PRD question.
@@ -209,7 +203,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — Approval came after a round-1 tested-as-spec block (no domain-level test for Pet.getVisit), which was reworked in the fix round. The doc-reviewer left a recommendation: the 2026-08-08 ADR body still says 'a booked visit is immutable' (line 19), and only its Status line was amended. The final test-reviewer approval also lists untested cases (a pet with several visits, or none).
   - scope_deviation — **skim** — No design revisions, consultations or build retries. The diff matches the intake exactly: GET/POST edit routes, reuse of the existing form template, no link on the owner page, cancellation still out of scope, and the NG-5 narrowing recorded in a new non-goal ADR. The one fix round changed only test files.
   - why — The code is small, correct on reading, and well tested. Scrutinize comes only from reviewer residue: a test gap was reworked under a tested-as-spec block, and a stale 'booked visit is immutable' sentence remains in the 2026-08-08 ADR. Read that ADR line and the two open PRD questions before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

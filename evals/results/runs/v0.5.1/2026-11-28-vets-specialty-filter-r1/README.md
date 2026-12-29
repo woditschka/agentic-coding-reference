@@ -158,7 +158,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Reader narrows the veterinarian directory and list to one specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -168,15 +169,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Reader narrows the veterinarian directory and list to one specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 20s***
   - ▹ rec: The PRD's open question (docs/prd.md, 'Should a specialty name with leading or trailing spaces match as if trimmed?') is unresolved, yet VetController.normalize uses strip(), so ' surgery ' matches 'surgery'. The behavior is harmless and consistent with owner search, but the owner should answer the open question so the code and the PRD agree.
   - ▹ rec: showVetList and showResourcesVetList each repeat the null-or-name branch between the unfiltered and filtered repository call. Two sites do not justify a change now; if a third surface appears, fold the branch into one controller method.
@@ -189,18 +186,15 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Add a controller test that requests specialty "  radiology " and stubs the repository for "radiology", asserting the filtered list and the model specialty "radiology".
 - ✔ **review doc** · **approved** · ***◷ 27s***
 - ✔ **review security** · **approved** · ***◷ 40s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (3 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 13s***
   - ▹ rec: Not verified: ./gradlew checkJavaFormat fails with 'task not found' (the project's task is checkFormat, and the reviewer command allowlist names only checkJavaFormat), so format was not run in this review; rely on the build-pass gate's format check.
   - ▹ rec: Minor: VetControllerTests mixes `new PageImpl<Vet>(...)` and `new PageImpl<>(...)`; the diamond form is enough.
 - ✔ **review doc** · **approved** · ***◷ 11s***
 - ✔ **review security** · **approved** · ***◷ 10s***
 - ✔ **review test** · **approved** · ***◷ 39s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · filter both vet list surfaces by specialty
   - blast_radius — **skim** — Production edits stay in the vet package (VetController, VetRepository, vetList.html) plus PRD, system-design, and one new non-goal ADR. Nothing touches a sensitive path. The two controller routes and the template are request-facing, and reviewers cleared them: parameters are bound in derived queries, links are URL-encoded link expressions, and filtered reads are uncached.
   - semantic_surprise — **scrutinize** — VetController.normalize calls specialty.strip(), so a request for ' radiology ' matches radiology. The design-block (line 7) recorded the narrowest reading, under which a padded value is passed through untrimmed and no test pins either outcome, and the PRD lists trimming as an open question. The code quietly settles that question the other way. The rest checks out on read: findAll still runs when there is no parameter, the 0-based page offset is preserved, and the template now builds its links with parameterized link expressions instead of __ preprocessing.

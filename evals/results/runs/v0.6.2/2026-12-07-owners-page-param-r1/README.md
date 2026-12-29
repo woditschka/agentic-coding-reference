@@ -274,7 +274,8 @@ index cc34bb8..84d2966 100644
 
 ### REQ-OWN-005 — Owner listing treats a page number below 1 as the first page
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -284,16 +285,11 @@ index cc34bb8..84d2966 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing treats a page number below 1 as the first page · (prd-expert) · ***◷ 49s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 35s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 10s***
   - ▹ rec: In OwnerControllerTests the @ValueSource entry `-FIRST_PAGE` stands in for 'a negative page'; a literal -1 or a named NEGATIVE_PAGE constant would read more directly. Cosmetic, and test-reviewer's dimension.
 - ✔ **review doc** · **approved** · ***◷ 14s***
@@ -301,14 +297,11 @@ index cc34bb8..84d2966 100644
   - [autofix] `OwnerControllerTests.java:210-255` Tier 3 values in the new tests (conventions-map literal rows 215 and 242). The negative page row is written `-FIRST_PAGE`, which reads as 'minus the first page' and names no role, so the negative-page class is not legible by name. Line 242 passes the bare literal "Franklin" as the search term where the new UNKNOWN_LAST_NAME sits beside it as a named constant; the single-match test also relies on the setUp stub for that surname without naming the link. Brief: Three-Tier Data Naming, 'No mystery values'.
     - fix: Add a named constant for the negative page (for example NEGATIVE_PAGE = -1) and use it in the @ValueSource; take the single-match search term from george().getLastName() or a named constant instead of the bare "Franklin".
 - ✔ **review security** · **approved** · ***◷ 26s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 9s***
 - ✔ **review test** · **approved** · ***◷ 31s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · clamp owner listing page below 1 to the first page
   - blast_radius — **skim** — One production line of behavior (Math.max clamp plus an explicit @RequestParam name on the renamed parameter) in OwnerController.processFindForm, tests in its own test class, and three doc lines; one module, no sensitive paths.
   - semantic_surprise — **skim** — Read the hunk: page is clamped once at line 97 before the search, so the repository Pageable, the single-match redirect, the not-found path and the currentPage model attribute all see 1 for any value below 1; @RequestParam(name = "page") keeps the bound name, and pages of 1 or above pass through unchanged.
@@ -316,7 +309,7 @@ index cc34bb8..84d2966 100644
   - reviewer_hedging — **scrutinize** — All four reviewers approved and the last round carries no recommendations, but the security approval cites OwnerController.java:133 for pageSize and :134 for PageRequest.of, which sit at lines 135 and 136 (133 is blank); the quoted code exists and its claim holds on my check, yet the citation does not resolve as written.
   - scope_deviation — **skim** — No design revisions, consultations or build retries; the diff stays on GET /owners and the PRD, contracts-row and Owner listing glossary edits match the design-block; the fix round changed only test constants.
   - why — The fix is a correct one-line clamp with real tests, and nothing in the code surprises. Scrutinize only because the security approval's controller line citations do not resolve; confirm in under a minute that the clamp at OwnerController.java:97 precedes PageRequest.of at :136, then merge.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

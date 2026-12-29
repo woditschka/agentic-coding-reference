@@ -232,7 +232,8 @@ index dd379a5..81c890a 100644
 
 ### REQ-OWN-005 — Owner listing treats a page number below 1 as the first page
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

@@ -155,7 +155,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -165,15 +166,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | ✎ (2) | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 18s***
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 25s***
   - [autofix] `specialtyList.html:19` Each veterinarian name is rendered as a span with text vetName + ' ', so several veterinarians on one specialty run together as 'Anna Jenkins Sharon Jenkins Rafael Ortega'. Full names are two words each, so the reader cannot tell where one veterinarian ends and the next begins; the page cannot show criterion 3 (first name followed by last name) unambiguously. The vetList.html pattern it copies shows single-word specialty names, where a space is enough.
@@ -187,11 +184,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Name the count (for example MORE_THAN_ONE_VET_PAGE) and state its meaning at the constant, or derive the count from a named page-size constant in the test, so the reader sees why 6 is meaningful.
   - ▹ rec: theSpecialtyDirectoryShouldShowASpecialtyHeldByNoVetAsNone asserts containsString("none") and containsString("dentistry") independently; it would still pass if 'none' rendered under another specialty. Anchor it to the dentistry entry if the template allows it (not blocking).
   - ▹ rec: theSpecialtyDirectoryShouldBeLinkedFromNoNavigationEntry samples only /vets.html for criterion 7; acceptable because navigation is a shared layout fragment, noted as a limit.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← code-quality, test · (3 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review test** · **approved** · ***◷ 13s***
   - ▹ rec: VET_PAGE_SIZE = 5 in VetControllerTests copies the controller's local page size; it is now named and documented, so a page-size change shows in one place, but it is not derived from production. Acceptable; not blocking.
 - ✔ **review code-quality** · **approved** · ***◷ 20s***
@@ -202,20 +197,16 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Add `**Design:** [system-design.md#contracts](system-design.md#contracts)` after the edge cases of the Specialty directory group.
   - [autofix] `system-design.md:178` Line 178 reads 'a serialized veterinarian collection on a second veterinarian route'. The VetController row (line 106) now says the serialized collection is served from a third route, and the controller now binds three. The ordinal drifted and the two statements disagree.
     - fix: Replace the ordinal with a position-free phrase, for example 'a serialized veterinarian collection on a separate route', matching the wording of the VetController row.
-- • route-decision (route-engine)
-- • route-decision (root)
+- • route escalate `autofix-only-round` · (route-engine)
+- • route dispatch `override` · (root)
 - ↻ **fix prd-expert** ← doc · (2 findings)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 19s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 23s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 1m***
   - ▲ **build ✓ clean** · conventions-map · build · test · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 6s***
 - ✔ **review code-quality** · **approved** · ***◷ 9s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — Additive and contained to the vet package: two new production types, one new GET handler and constructor parameter on VetController, one new template, and doc rows; no existing route, query, entity, or the shared layout/nav is modified, and no sensitive path is touched.
   - semantic_surprise — **skim** — Read SpecialtyDirectory.of, the handler, and the template hunks: specialties sort by name, vets filter by specialty id (correct, since BaseEntity defines no equals and the cached vets carry their own Specialty instances), sort last-then-first, and render first-then-last; th:text escapes the comma-joined names, the 'none' branch covers empty lists, the menu literal 'specialties' highlights no nav item, and every message key exists in all bundles. No inverted condition or weakened guard found.
@@ -223,7 +214,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — Final-round code-quality and doc approvals are clean and cite evidence, and security and test approved earlier with greps. The test-reviewer's standing approval (line 30), echoed by code-quality in round 2, carries a recommendation: VET_PAGE_SIZE = 5 in VetControllerTests copies the controller's local pageSize (VetController.java:70) rather than deriving it, so the one-page proof for criterion 2 silently stops exceeding a page if production's page size grows.
   - scope_deviation — **skim** — The diff matches the owner's request and the seven criteria: one read-only GET route, no nav entry, no management surface. The mid-slice override to the product and design experts superseded the prd-entry and design-block only to fix two doc-prose findings (a Design link and a route ordinal), with criteria unchanged; the row's design_revisions of 0 undercounts these, but no behavior moved. Zero build retries and no consultations.
   - why — A small, additive, read-only page whose grouping logic and template read correct and are well tested. The only flag is a parked test-reviewer recommendation: the criterion-2 test hard-codes the vet page size. Read VetControllerTests' VET_PAGE_SIZE hunk and decide whether that coupling is acceptable; the rest can be skimmed.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -19,6 +19,8 @@
 # the verbs to it.
 set -uo pipefail
 
+# With CDPATH set, cd prints the folder it found, which would join the path below.
+unset CDPATH
 here="$(cd "$(dirname "$0")" && pwd)"
 
 # The build checks, in gate order. `verify` runs them top to bottom. None
@@ -68,10 +70,13 @@ run_verb() (
 
 # Runs one step of `verify`, reports it, and keeps a failure in rc.
 step() {
-  local name="$1"
+  local name="$1" status
   shift
   printf '== %s ==\n' "$name"
-  if "$@"; then
+  # Called outside a condition: inside one, bash ignores a verb's own `set -e`.
+  "$@"
+  status=$?
+  if [ "$status" -eq 0 ]; then
     printf 'gate: %s OK\n' "$name"
   else
     printf 'gate: %s FAILED\n' "$name" >&2

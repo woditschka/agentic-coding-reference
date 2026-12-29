@@ -132,7 +132,7 @@ These chokepoints reference the IDE tools as a when-connected accelerator, with 
 | `design-validation` § Verdict criteria | `search_symbol` / `get_symbol_info` to confirm a `covered` / `minor` verdict's `architectural_fit` still resolves as memory recalls it (**required citation**). |
 | `tdd-workflow` § Fast inner-loop verification | `get_file_problems` for per-cycle inspections (the cycle's own `scripts/agent-team/build-tool.sh test` already carries compiler truth); `search_symbol` / `get_symbol_info` to ground a Refactor's "matches the pattern" decision (**required citation**). |
 | `code-quality-review` § IDE-Assisted Review | `get_file_problems` as a mechanical pre-filter; `search_symbol` / `get_symbol_info` to verify `consistent-with-codebase` claims (**required citation**). |
-| `security-checks` § IDE-Assisted Checks | `get_project_dependencies` for the resolved dep set; `search_symbol` / `get_symbol_info` for route/access-control reference claims (**required citation**). |
+| `security-checks` § IDE-Assisted Checks | `search_symbol` / `get_symbol_info` for route/access-control reference claims (**required citation**); the resolved dep graph is not granted to this role — run `./gradlew dependencies` for the resolved set. |
 
 ## Setup and other clients
 

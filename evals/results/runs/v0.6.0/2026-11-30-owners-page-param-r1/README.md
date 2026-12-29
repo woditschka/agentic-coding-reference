@@ -270,26 +270,19 @@ index cc34bb8..0f7de39 100644
 | **doc** | **✔** |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner listing shows the first page for a page number below 1 · (prd-expert) · ***◷ 39s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 37s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - • review-plan (review-planner)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 7s***
 - ✔ **review code-quality** · **approved** · ***◷ 8s***
   - ▹ rec: OwnerController.java:99 local `firstOrRequestedPage` reads awkwardly; a name such as `effectivePage` would say what it is. Polish only; it can ship.
 - ✔ **review test** · **approved** · ***◷ 32s***
   - ▹ rec: Only page=0 is exercised. The criteria say 'zero or negative', and a negative value falls in the same equivalence class under Math.max, so a second test would be redundant. If the clamp is ever changed to a different rule, add a negative row then.
   - ▹ rec: The stubs use any(Pageable), so the page index passed to the repository is never asserted directly; the tests catch an unclamped page only through the PageRequest exception. That is sufficient now. If a captor is ever wanted, compare a whole PageRequest.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · show the first owner page for a page number below 1
   - blast_radius — **skim** — One handler (OwnerController.processFindForm) gains a single clamp and a constant; the rest is 42 test lines and two one-line doc mappings. No sensitive or security-surface path, one module, and the clamped value never leaves the handler.
   - semantic_surprise — **skim** — Read the hunks: Math.max(page, 1) runs before the null-lastName branch, so it covers every path. The clamped value feeds both PageRequest.of(page - 1, 5) and currentPage. Pages 1 and up behave exactly as before, and the empty-result and single-match branches are unchanged. No inverted boundary or weakened guard.
@@ -297,7 +290,7 @@ index cc34bb8..0f7de39 100644
   - reviewer_hedging — **skim** — The three reviewers the planner dispatched approved in the first round with no findings, and security-reviewer was deliberately left out of the plan. The recommendations are optional polish: rename one local, optionally add a negative-page test and capture the page request. The cited lines OwnerController.java:99/129, prd.md:55,67-68 and system-design.md:95 all match the files.
   - scope_deviation — **skim** — Only the two files named in prd-entry file_targets and the expected PRD and Contracts-row updates changed. There were zero design revisions, consultations and build retries. The non-goals were respected: pages past the last page, non-numeric values and VetController are untouched.
   - why — A seven-line clamp in one controller handler. It is placed correctly ahead of every branch and feeds both the page request and the current-page marker. Tests fail without the fix and assert real outcomes, and reviewers approved in the first round. A glance at OwnerController.java:99-124 is enough before merging.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

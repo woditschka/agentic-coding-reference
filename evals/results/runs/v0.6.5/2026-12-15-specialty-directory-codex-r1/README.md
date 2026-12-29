@@ -138,7 +138,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Specialty directory
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -148,15 +149,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (3) | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Specialty directory · (prd-expert) · ***◷ 38s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 50s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 32s***
 - ✎ **review doc** · **changes_requested** · (3 findings) · ***◷ 46s***
   - **[blocked]** `system-design.md:122` The new Scale and Load section opens directly with a technical table. It needs a short prose opening that explains the workload and the design assumption to a reader unfamiliar with the implementation.
@@ -170,19 +167,15 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Make the representative HTML assertion require Helen Leary to appear inside the radiology row. Keep the existing single-response coverage of the full specialty list and leave the exhaustive holder cases with the mapper tests.
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 1m***
   - **[blocked]** `specialtyList.html:16` The page reads the new record through SpringEL at line 16 `th:text="${entry.specialtyName}"` and line 18 `th:each="vetName : ${entry.vetNames}"`. The generated native reflection metadata includes the new repository at line 13118 `"type": "org.springframework.samples.petclinic.vet.SpecialtyRepository"` but `rg -n 'SpecialtyDirectoryMapper' build/generated/aotResources/META-INF/native-image/org.springframework.samples/spring-petclinic/reachability-metadata.json` found no registration for Entry. GraalVM needs reflection metadata for runtime accessors of a model value supplied inside a controller method. Register both accessors and verify they appear in AOT metadata so the new route works on the native runtime promised by docs/system-design.md:176, `or a GraalVM native image`. Native execution itself was not tested. See \[Spring Framework AOT reflection hints\](https://docs.spring.io/spring-framework/reference/core/aot.html).
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (3 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 30s***
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test, code-quality · (2 findings) · ***◷ 2m***
   - ▲ **build ✓ clean** · conventions-map · build · test · check · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 27s***
 - ✔ **review doc** · **approved** · ***◷ 27s***
 - ✔ **review security** · **approved** · ***◷ 30s***
 - ✔ **review test** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · Add a read-only specialty directory
   - blast_radius — **skim** — Changes stay within the vet directory, its tests and documentation. Existing routes and the database schema are unchanged.
   - semantic_surprise — **skim** — Grouping by specialty ID keeps empty specialties visible and places each veterinarian under every specialty they hold.
@@ -190,7 +183,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved. The critical native-image fix was verified in generated metadata, but the page ran only on the JVM.
   - scope_deviation — **skim** — The new GET route adds no navigation links, pagination or management actions.
   - why — Focus on the native-image fix at VetController.java line 49. Compare the registered record with the two template accessors. Both appear in generated metadata, but native rendering remains untested.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

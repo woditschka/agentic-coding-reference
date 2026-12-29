@@ -15,7 +15,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 harness="$(cd "$here/.." && pwd)"
 fail=0
 
-T="$(mktemp -d)"
+T="$(mktemp -d "${TMPDIR:-/tmp}/generic-stack.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 # A developer's own hook or signing key decides no commit made here.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
@@ -177,6 +177,26 @@ rm -rf "$T/.git" "$T/.scratch" "$T/docs"
 mv "$T/docs.kept" "$T/docs"
 expect "list names every verb" 0 "apply-fixes" list
 
+# --- 3e. a verb that leaves its failure to `set -e` fails verify ---
+cat > "$T/scripts/stack.sh" <<'EOF'
+#!/usr/bin/env bash
+set -e
+verb_check_dependencies() { return 0; }
+verb_check_format() { return 0; }
+verb_lint()   { false; echo "ran past the failure"; }
+verb_test()   { return 0; }
+verb_build()  { return 0; }
+EOF
+expect "a verb stopped by set -e fails verify" 1 "gate: lint FAILED" verify
+
+# --- 3f. an exported CDPATH does not change where the script finds its folder ---
+out="$( cd "$T" && CDPATH=.:/nonexistent scripts/agent-team/build-tool.sh check-format 2>&1 )" && rc=0 || rc=$?
+if [ "$rc" -eq 0 ]; then
+  echo "ok   the script runs by its relative path under an exported CDPATH"
+else
+  echo "FAIL build-tool.sh under CDPATH exited $rc: $out"; fail=1
+fi
+
 # --- 4. doctor passes on the materialized briefs ---
 if ( cd "$T" && python3 scripts/agent-team/doctor.py check >/dev/null 2>&1 ); then
   echo "ok   doctor passes on the generic project"
@@ -203,7 +223,7 @@ done <<< "$(cd "$harness/stacks/generic" && find . -type f | sed 's#^\./##')"
 
 # --- 6. tool-surface filtering works for generic (claude-only) ---
 # init args: <stack> <target> <name> <desc> [version] [tools-csv] [channel].
-T2="$(mktemp -d)"
+T2="$(mktemp -d "${TMPDIR:-/tmp}/generic-stack.XXXXXX")"
 python3 "$harness/init.py" generic "$T2" "Widget2" "claude-only generic" "" "claude" "copy" >/dev/null
 python3 "$harness/materialize.py" generic "$T2" --no-verify >/dev/null
 if [ -n "$(find "$T2/.claude/skills" -type f 2>/dev/null)" ] \
@@ -219,7 +239,7 @@ rm -rf "$T2"
 # RUNTIME_PATHS) must cover it, or a manifest/marketplace generic consumer
 # commits harness runtime while the doctor's channel invariant reports it clean.
 if command -v git >/dev/null 2>&1; then
-  T3="$(mktemp -d)"
+  T3="$(mktemp -d "${TMPDIR:-/tmp}/generic-stack.XXXXXX")"
   git -C "$T3" init -q
   python3 "$harness/init.py" generic "$T3" "Widget3" "manifest generic" "" "claude" "manifest" >/dev/null
   python3 "$harness/materialize.py" generic "$T3" --no-verify >/dev/null

@@ -145,7 +145,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -155,16 +156,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | · |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 1m***
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert)
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 4m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review code-quality** · **changes_requested** · (1 finding) · ***◷ 22s***
   - [autofix] `SpecialtyRepository.java:findAllByName` The name reads as a Spring Data derived query filtering on a `name` parameter, but the method takes none and the explicit @Query supplies an ORDER BY. A cold reader expects a filter. It is called from SpecialtyController and ClinicServiceTests.
     - fix: Rename it to state the ordering, for example `findAllOrderedByName`, and update the two callers and the test.
@@ -179,16 +176,13 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `SpecialtyControllerTests.java:70-96,11` Assertion style is mixed within the file: fully-qualified org.hamcrest.Matchers.containsString inside content().string(...) in four tests, while the other tests use AssertJ assertThat(page).contains(...). The brief and checklist call for fluent AssertJ.
     - fix: Read the response body and assert with AssertJ (assertThat(page).contains(...)) in all tests, as the two tests already doing so; drop the Hamcrest import-by-qualified-name.
   - ▹ rec: aSpecialty/aVet helpers are duplicated verbatim in SpecialtyControllerTests and SpecialtyDirectoryTests; acceptable as the persistence-entity named-default exception (testing-principles Test Data Construction), but a shared package-private helper would remove the copy.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← code-quality, test · (4 findings) · ***◷ 1m***
   - ▲ **build ✓ clean** · conventions-map · build · test · format · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 16s***
 - ✔ **review security** · **approved** · ***◷ 14s***
 - ✔ **review test** · **approved** · ***◷ 39s***
   - ▹ rec: theSpecialtyDirectoryShouldRenderEachSpecialtyByStoredNameWithItsHoldersByFullName performs the GET twice (directoryPage plus a second perform for view().name); one request could assert both. Polish only.
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — Additive and contained to the vet package: three new production classes, one new template, one new read-only GET route (/specialties.html), and brief edits in three docs. No existing production code is modified, and no sensitive paths are touched.
   - semantic_surprise — **skim** — Read the hunks. SpecialtyDirectory.of groups vets by specialty id, so the separate specialty read and the cached vet read (EAGER fetch) still match. Specialties sort by name and holders by last then first name. The template renders only through escaping th:text and reuses the existing specialties/none message keys. The JPQL is static, and the handler binds no input. Nothing does more than the diff claims.
@@ -196,7 +190,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved, but with residuals. The doc-reviewer recommends reconciling docs/prd.md (6 Done-when bullets) with the prd-entry (9 criteria); the diff confirms that pagination, navigation and reader-language are missing from the PRD and that the criterion numbering is out of step. The test-reviewer parks a duplicate-request polish note. Every other claim cites a grep or file.
   - scope_deviation — **skim** — No design revisions, no consultations and no build retries. The one fix round was a method rename plus a test split, with no new route or rule. The change matches the prd-entry surface and adds no navigation entry, which matches the owner's URL-only decision.
   - why — The code is small, additive and well tested, and it held no surprise on reading. The flag is documentary: docs/prd.md records only 6 of the slice's 9 acceptance criteria, so the PRD's numbering disagrees with the build trace. Skim the code, and before merging decide whether to reconcile the PRD now or later.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

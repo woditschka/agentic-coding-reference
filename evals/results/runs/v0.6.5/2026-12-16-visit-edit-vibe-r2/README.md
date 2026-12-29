@@ -167,7 +167,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — A booked visit's date and description can be corrected
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -177,16 +178,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | **✔** |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (root)
-- • route-decision (route-engine)
+- • route dispatch `override` · (root)
 - ◇ **prd-entry** A booked visit's date and description can be corrected · (prd-expert) · ***◷ 3m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 4m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 14m***
   - ▲ **build ✓ clean** · conventions-map · format · build · test · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 2m***
   - ▹ rec: The visit POST handlers bind the whole Owner aggregate with only `id`/`*.id` disallowed (VisitController.java:51-53 and :130), so crafted extra parameters (e.g. `firstName`) bind onto the owner and persist via owners.save at VisitController.java:138. This is the pre-existing booking-path shape — processNewVisitForm bound Owner identically before this slice — and the no-auth demonstration baseline already exposes those same fields through POST /owners/{ownerId}/edit, so the new edit route adds no new reach; if the demo ever gains authentication, scope the visit-form binder with setAllowedFields. Conjectural path only, hence a recommendation, not a finding.
 - ✔ **review code-quality** · **approved** · ***◷ 2m***
@@ -198,14 +195,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Append ", REQ-VIS-003" to the Implements cell of the `Pet` row at docs/system-design.md:90.
 - ✔ **review test** · **approved** · ***◷ 8m***
   - ▹ rec: Polish only: theNewVisitFormShouldOfferTheEarliestAcceptableDateByDefault and theVisitCorrectionShouldRedisplayTheFormWhenTheDateIsNotInTheFuture recompute LocalDate.now() at assertion time while production computes it at request time (VisitController.java:96 minVisitDate, Visit.java:48 constructor), so a run crossing midnight between the two could flake; window is negligible and no change is requested this round.
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (2 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 48s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 1m***
   - ▲ **build ✓ clean** · conventions-map · format · build · test · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 3m***
 - ✔ **review code-quality** · **approved** · ***◷ 3m***
   - ▹ rec: Pre-existing and outside this slice, carried from round 1 (line 19): loadPetWithVisit's javadoc still carries the empty `@param petId` tag (src/main/java/org/springframework/samples/petclinic/owner/VisitController.java:60); filling it in would be a future cleanup, not something this change owes.
@@ -213,7 +207,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Carried from round 1 (line 18), unchanged by the fix delta: the visit POST handlers bind the whole Owner aggregate with only `id`/`*.id` disallowed (VisitController.java:53), so crafted extra parameters (e.g. `firstName`, `pets[0].name`) bind onto the owner and persist via owners.save (VisitController.java:122 booking, :138 correction). This is the pre-existing booking-path shape — processNewVisitForm bound Owner identically before this slice — and the no-auth demonstration baseline already exposes those same fields through POST /owners/{ownerId}/edit, so the new edit route adds no new reach; if the demo ever gains authentication, scope the visit-form binder with setAllowedFields. Conjectural path only, hence a recommendation, not a finding.
 - ✔ **review test** · **approved** · ***◷ 9m***
   - ▹ rec: Polish only, carried from round 1: theNewVisitFormShouldOfferTheEarliestAcceptableDateByDefault and theVisitCorrectionShouldRedisplayTheFormWhenTheDateIsNotInTheFuture recompute LocalDate.now() at assertion time while production computes it at request time (VisitController.java:96 minVisitDate, Visit.java constructor), so a run crossing midnight between request and assertion could flake on the former; window is negligible and no change is requested this round.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · add booked-visit correction flow (edit GET/POST routes, optional visitId path variable, Pet.getVisit lookup, in-place update)
   - blast_radius — **skim** — Reading the diff, the slice touches 2 prod files (Pet.java, VisitController.java) and 2 test files, all in the single owner module, plus 4 docs and 1 new non-goal ADR; no sensitive paths, one security-surface path (VisitController.java) which was read. The row's 256 files / 304 hunks overcount: 252 unknown paths are the vendored harness install commit f69545c between base 783043a and HEAD, not slice work — the diff wins over the row.
   - semantic_surprise — **skim** — Read the VisitController/Pet hunks: the new edit routes resolve visitId strictly within owner -> pet -> pet.getVisit (no cross-owner reach, unknown visit throws), the edit POST updates the loaded visit in place without re-attaching it (Set semantics plus the captor test asserting the pet keeps exactly 1 visit), the non-future-date rejection is extracted verbatim and applied to both routes, and the @InitBinder id/*.id mass-assignment guard still stands; the form template posts to its own URL, so the correction form submits to the edit route.

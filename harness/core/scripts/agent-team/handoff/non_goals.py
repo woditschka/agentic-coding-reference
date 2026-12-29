@@ -17,7 +17,11 @@ def ng_rows(text: str) -> dict[str, str]:
     for line in text.splitlines():
         match = NG_ROW_RE.match(line)
         if match:
-            rows[match.group(1)] = line.strip()
+            # Rows that share an id are kept together, so a reword of any one
+            # of them shows.
+            earlier = rows.get(match.group(1))
+            row = line.strip()
+            rows[match.group(1)] = row if earlier is None else f"{earlier}\n{row}"
     return rows
 
 

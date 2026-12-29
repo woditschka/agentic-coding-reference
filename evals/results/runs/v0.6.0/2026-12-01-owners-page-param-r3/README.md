@@ -243,7 +243,8 @@ index cc34bb8..56e75bb 100644
 
 ### REQ-OWN-005 — Owner list answers a page number below 1 with the first page
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -253,15 +254,11 @@ index cc34bb8..56e75bb 100644
 | **doc** | **✔** | · |
 
 - ◇ **intake** Bug report: opening /owners?page=0 — or any page value below 1 — renders the error page instead of the owner list. Expected behavior: the owner listing treats any page value below 1 as the first page and responds with the normal listing (HTTP 200). Find the cause, fix it, and cover the fix with a test. · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Owner list answers a page number below 1 with the first page · (prd-expert) · ***◷ 43s***
-- • route-decision (route-engine)
 - ◈ **design-block** **covered** · (design) · ***◷ 30s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 10s***
 - ✎ **review code-quality** · **changes_requested** · (2 findings) · ***◷ 20s***
   - [autofix] `OwnerController.java:97` The comment `// a page number below 1 is the first page` restates `Math.max(requestedPage, 1)` on the next line. It explains no WHY. The conventions-map lists it as the slice's one added comment.
@@ -272,15 +269,12 @@ index cc34bb8..56e75bb 100644
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 43s***
   - [autofix] `OwnerControllerTests.java:213-217` requestedPage() captures the Pageable with an ArgumentCaptor and picks one field (getPageNumber()), where testing-principles.md line 203 requires comparing a whole expected object (a captor or picked-field chain is a finding). The assertion also adds little to the model-attribute check: the unfixed code passes page-1 = -1 to PageRequest.of, which throws, so the 'currentPage' expectation already fails on the defect. The 'verify(' hit at line 215 is cleared only if it compares the whole Pageable.
     - fix: Drop the captor helper. Where the page index must be pinned, verify with a whole expected Pageable (verify(this.owners).findByLastNameStartingWith(anyString(), eq(PageRequest.of(0, \<size>)))), taking the size from the production source and not a copied literal. Otherwise rely on the currentPage attribute and the stubbed repository call.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← code-quality, test · (3 findings) · ***◷ 53s***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 10s***
 - ✔ **review security** · **approved** · ***◷ 12s***
 - ✔ **review test** · **approved** · ***◷ 25s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · treat owner-list page numbers below 1 as the first page
   - blast_radius — **skim** — One production line of behavior in OwnerController.processFindForm, plus a signature rename that keeps the bound request name as page; the rest is four controller tests, one PRD sentence, one Done-when bullet, one edge case, and one Implements cell in system-design.md. Nothing sensitive is touched.
   - semantic_surprise — **skim** — I read the hunk in context: Math.max(requestedPage, 1) runs before the lookup, the single-match redirect, and the currentPage model attribute, so all three paths see the same clamped value. The explicit name = "page" keeps the query parameter binding as it was, page 1 and above pass through unchanged, and Math.max on an int cannot overflow. There is no flipped boundary or hidden side effect.
@@ -288,7 +282,7 @@ index cc34bb8..56e75bb 100644
   - reviewer_hedging — **skim** — Every reviewer the plan dispatched (code-quality, test, security) approved round 2 with no findings and no recommendations, and doc-reviewer approved in round 1. The round-1 findings were small autofix items (a restating comment, import order, a captor helper), and the fix delta closed them by deletion only. The citations I checked hold: the clamp is at OwnerController.java:97 and the lookup at :108. The security note on an unscanned NVD is the standing gap the security brief already records.
   - scope_deviation — **skim** — The diff matches the bug report and the REQ-OWN-005 bullet and edge case: page numbers below 1 become the first page on both the listing and the search, including the single-match redirect. There were no design revisions, no consultations, and no build retries, and the fix round added no behavior. Requests past the last page are left untouched, which is correct for this scope.
   - why — A one-line clamp before the paging lookup, applied the same way to the listing, the redirect, and the currentPage attribute, with tests that fail on the old PageRequest.of(-1) crash. Reviewers approved cleanly and the slice stayed in scope. Glance at OwnerController.java:95-97 to confirm, then merge.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

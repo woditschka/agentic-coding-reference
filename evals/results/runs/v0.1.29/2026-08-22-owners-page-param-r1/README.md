@@ -226,7 +226,8 @@ index dd379a5..e519f12 100644
 
 ### REQ-OWN-002 — Owner search results page from the first page
 
-3 review rounds · 2 build-passes · grade **SCRUTINIZE**
+3 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -243,7 +244,7 @@ index dd379a5..e519f12 100644
     - fix: Move `import java.util.List;` out of the org.springframework block into its own java.* group, e.g. directly after the `import static org.assertj...` line and before the org.junit/org.springframework block (or wherever the file's existing convention places java.* imports), separated by a blank line.
 - ✔ **review security** · **approved** · ***◷ 1m***
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 1m***
-  - [autofix] `PetClinicIntegrationTests.java:71` Both new tests (theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne and theOwnerListShouldTreatAPageBelowTheFirstAsTheFirstPage) iterate the two boundary page values (0, -1) with a `for` loop in the test body. testing-principles.md's Four-Phase Test Structure / Assertions sections ('No branching in assertions... no if/else, switch, or loops') and the Agent Decision Checklist item 4 (Linearity) prohibit loops in new test bodies, and the Edge Case Coverage checklist calls for @ParameterizedTest with @CsvSource/@ValueSource for exactly this repetitive-boundary-value case. These are new tests (written 2026-08-22), so the naming/structure school applies without the pre-existing-suite carve-out. Convert both to @ParameterizedTest (e.g. @ValueSource(ints = {0, -1})) so each boundary value is an independently reported test case instead of a silent loop iteration.
+  - [autofix] `OwnerControllerTests.java:156 and src/` Both new tests (theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne and theOwnerListShouldTreatAPageBelowTheFirstAsTheFirstPage) iterate the two boundary page values (0, -1) with a `for` loop in the test body. testing-principles.md's Four-Phase Test Structure / Assertions sections ('No branching in assertions... no if/else, switch, or loops') and the Agent Decision Checklist item 4 (Linearity) prohibit loops in new test bodies, and the Edge Case Coverage checklist calls for @ParameterizedTest with @CsvSource/@ValueSource for exactly this repetitive-boundary-value case. These are new tests (written 2026-08-22), so the naming/structure school applies without the pre-existing-suite carve-out. Convert both to @ParameterizedTest (e.g. @ValueSource(ints = {0, -1})) so each boundary value is an independently reported test case instead of a silent loop iteration.
     - fix: Replace the for-loop with @ParameterizedTest @ValueSource(ints = {0, -1}) (or @CsvSource) in both test methods, one parameterized int per case.
 - ✔ **review doc** · **approved** · (2 findings) · ***◷ 1m***
   - [clarify] `prd.md:53-66` The fix gives /owners a public, tested behavioral guarantee — a page parameter below 1 renders the first page instead of erroring — but REQ-OWN-002's 'Done when' bullets and Known Defects table say nothing about invalid/out-of-range page values. No existing doc contradicts the new code, so this is not a blocking coherence break, but the boundary behavior is now unspecified in the durable requirement text a future reader would consult. Recommend adding a numbered edge case (or a 'Done when' bullet) under REQ-OWN-002 stating that a page below the first is treated as the first page, matching the two new tests (PetClinicIntegrationTests#theOwnerListShouldTreatAPageBelowTheFirstAsTheFirstPage, OwnerControllerTests#theOwnerListShouldPageFromTheFirstPageWhenThePageIsBelowOne).

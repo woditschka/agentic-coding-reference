@@ -161,7 +161,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VISITEDIT-001 — Correcting a booked visit
 
-3 review rounds · 3 build-passes · **2 build-failures** · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · **2 build-failures** · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |

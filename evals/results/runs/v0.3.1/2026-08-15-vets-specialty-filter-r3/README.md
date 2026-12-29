@@ -171,7 +171,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VETSSPECIALTYFILTER-001 — Veterinarian directory can be filtered on one specialty
 
-2 review rounds · 2 build-passes · **1 build-failure** · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · **1 build-failure** · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |

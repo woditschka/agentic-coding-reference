@@ -155,7 +155,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Staff can see which veterinarians hold each specialty
 
-2 review rounds · 2 build-passes · grade **SCRUTINIZE**
+2 review rounds · 2 build-passes · grade **SCRUTINIZE**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -165,15 +166,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✔** | **✔** |
 
 - ◇ **intake** Feature request: the vet list answers "which specialties does this vet hold", but staff also ask the inverse — "which vets hold this specialty". Two product decisions come with it, made here as the product owner: - A read-only specialty view of the existing directory is in scope; managing   veterinarians or specialties stays out of scope as before (non-goal NG-2   is unchanged). - The page is reachable by its URL alone: no navigation entry and no link   from another page is part of this request. A visible entry point may come   as a follow-up request. Add a specialty directory page: - GET /specialties.html lists every specialty the clinic knows by its stored   name, each with the veterinarians holding it. - Each veterinarian is shown by full name: first name, then last name (for   example "Helen Leary"). - A veterinarian holding no specialty appears under no specialty; the page   lists specialties, not the full vet roster. - All specialties render on one page — no pagination. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can see which veterinarians hold each specialty · (prd-expert) · ***◷ 51s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 3m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 17s***
   - ▹ rec: src/main/resources/templates/vets/specialtyDirectory.html: the holders span builds its text as firstName + ' ' + lastName + ' ' with a trailing space to separate adjacent spans. vetList.html:18 uses the plain `firstName + ' ' + lastName` form. Rendering holders as a list element or comma-separated would drop the whitespace trick; polish only, not a defect.
 - ✔ **review doc** · **approved** · ***◷ 15s***
@@ -183,18 +180,15 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Keep the entity setter sequence in one parameterless named default per type (aSpecialty(), aVet()), shared by both test classes, and vary the attribute under test on it; name the meaningful values (e.g. HELEN_FIRST_NAME, RADIOLOGY_NAME) and derive the expected strings from them; give irrelevant ids SOME_/ANY_ names.
   - ▹ rec: noTemplateShouldLinkToTheSpecialtyDirectory greps for the literal '/specialties.html' only, so a link built as @{/specialties} would pass; acceptable as a floor, not blocking.
   - ▹ rec: Line coverage tripwire (80% for vet package) not read from the jacoco report in this review; not verified.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 4m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 14s***
 - ✔ **review security** · **approved** · ***◷ 10s***
 - ✔ **review code-quality** · **approved** · ***◷ 23s***
   - ▹ rec: SpecialtyDirectoryTests.java and SpecialtyControllerTests.java each still carry a private parameterized helper pair (`specialty(int, String)` and `vet(String, String, Specialty...)`) with identical bodies built on the shared VetTestData.aSpecialty()/aVet(); moving them into VetTestData would remove the duplication. Polish, not a defect.
   - ▹ rec: SpecialtyDirectoryTests.java derives ids as `RADIOLOGY_ID + 1` and `RADIOLOGY_ID + 2` for SURGERY and DENTISTRY; separate SURGERY_ID and DENTISTRY_ID constants would read more directly, as SpecialtyControllerTests already does.
 - ✔ **review test** · **approved** · ***◷ 23s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add read-only specialty directory page
   - blast_radius — **skim** — Additive and contained: three new classes and one template in the vet package, one new message key per bundle, and doc rows. No existing production file is modified, no sensitive paths are touched, and the only shared dependency is a read of the existing cached VetRepository.findAll().
   - semantic_surprise — **skim** — Reading the hunks found nothing surprising. SpecialtyDirectory.of sorts specialties by name, matches holders by specialty id, and orders holders by last name then first name. An unheld specialty keeps an empty entry, which the template renders as 'none', and a vet with no specialty falls out naturally. Vet.specialties is EAGER, so the cached, detached vets render safely with open-in-view off. The JPQL is static and the controller binds no input. The only residual risk is an NPE in the comparator if a specialty name is null, which persisted data does not produce.
@@ -202,7 +196,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four roster reviewers approved after one test-only fix round. The round-2 code-quality approval still carries recommendations, though: the parameterized specialty()/vet() helpers are duplicated across both test classes, and the SURGERY/DENTISTRY ids are derived as RADIOLOGY_ID + 1/+2. Round 1 also noted that the no-link test misses an @{/specialties} link form. These are polish items, not correctness worries, but they are residue a late-round approval parked.
   - scope_deviation — **skim** — No design revisions, consultations or build retries. The diff delivers exactly the requested GET /specialties.html with full names, one page and no nav entry or link, and stays read-only in line with NG-2. The fix delta touched tests only. Holder ordering is a choice the request did not make, but the design-block's SpecialtyDirectory contract row places it.
   - why — The production change is small, additive and reads correctly, and its tests assert real outcomes. The only flag is residual polish the reviewers parked: duplicated test helpers and a literal-only no-link check. Skim the production hunks; read the recommendations and decide whether to fold them in before merge.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

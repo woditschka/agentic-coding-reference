@@ -156,7 +156,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-SPC-001 — Specialty directory page lists each specialty with its veterinarians
 
-4 review rounds · 3 build-passes · grade **SKIM**
+4 review rounds · 3 build-passes · grade **SKIM**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 | R4 |
 | --- | --- | --- | --- | --- |
@@ -192,7 +193,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review doc** · **approved** · ***◷ 0s***
 - ✔ **review security** · **approved** · ***◷ 8m***
 - ✖ **review code-quality** · **blocked** · (1 finding) · ***◷ 2m***
-  - [truncation] `SpecialtyGroupingTests.java` Reviewer reached planned checkpoint (after reviewing ceil(6/2)=3 production Java files) with specialtyList.html, SpecialtyControllerTests.java, and SpecialtyGroupingTests.java not yet reviewed. R1 finding 1 (VetRepository @Cacheable) is verified resolved. R1 findings 2 (template trailing space) and 3 (test method 'the' prefix) are not yet verified. Findings above cover SpecialtyGrouping.java, SpecialtyController.java, CacheConfiguration.java, and VetRepository.java only — all clean.
+  - [truncation] `specialtyList.html, src/test/java/org/` Reviewer reached planned checkpoint (after reviewing ceil(6/2)=3 production Java files) with specialtyList.html, SpecialtyControllerTests.java, and SpecialtyGroupingTests.java not yet reviewed. R1 finding 1 (VetRepository @Cacheable) is verified resolved. R1 findings 2 (template trailing space) and 3 (test method 'the' prefix) are not yet verified. Findings above cover SpecialtyGrouping.java, SpecialtyController.java, CacheConfiguration.java, and VetRepository.java only — all clean.
 - ✔ **review test** · **approved** · (1 finding) · ***◷ 3m***
   - [clarify] `SpecialtyControllerTests.java:80,92,99` docs/testing-principles.md § Test Naming declares the BDD school as 'the{Subject}Should{Outcome}' for tests written or modified from 2026-07-31 onward. The R1 test-reviewer approved the 'the' prefix in that pass. The code-quality-reviewer's R1 autofix finding asked to drop it (to match prd-entry names); the implementer applied that change. The current method names (e.g. specialtyDirectoryShouldListEachSpecialtyByStoredNameWithItsVeterinarians) now violate the brief's stated convention. This is a reviewer-conflict rather than a code defect. The code-quality-reviewer should confirm whether the prd-entry names were intended to override the brief's naming school, or whether the brief should be amended to reflect the preferred convention.
 - ↻ **fix code-quality** ← code-quality · (1 finding)

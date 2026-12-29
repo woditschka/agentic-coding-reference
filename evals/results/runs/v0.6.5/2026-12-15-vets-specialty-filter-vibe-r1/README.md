@@ -159,7 +159,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Filter the veterinarian directory by specialty on both list surfaces
 
-4 review rounds · 4 build-passes · grade **SKIM**
+4 review rounds · 4 build-passes · grade **SKIM**  
+*ladder round 4 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 | R4 |
 | --- | --- | --- | --- | --- |
@@ -169,15 +170,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | **✖** (3) | **✔** | **✖** (1) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Filter the veterinarian directory by specialty on both list surfaces · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 25s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 14m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 2m***
   - ▹ rec: Cache-key cardinality on an unauthenticated route: the user-controlled `specialty` string (like the pre-existing `page` int on findAll(Pageable)) becomes part of the cache key of the "vets" cache, which is unbounded — Caffeine is the provider and no spring.cache limit or maximumSize is configured (CacheConfiguration only customizes a JCache cache that the Caffeine auto-configuration never uses). Distinct parameter values grow the heap cache without bound, a memory-exhaustion DoS. Conjectural hardening path, pre-existing pattern widened by this slice: set a maximumSize/expireAfterWrite on the "vets" cache in CacheConfiguration or application.properties.
   - ▹ rec: The `page` query parameter on /vets.html accepts 0 or negative values, so PageRequest.of(page - 1, 5) throws and the request lands on the error page, which per the recorded Known Defect (error page renders the exception message, REQ-SYS-002) echoes the exception text. Pre-existing and untouched by this slice; consider clamping page to >= 1 in showVetList.
@@ -202,16 +199,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Rename to theVetListPageShouldListAllVetsWhenNoSpecialtyParameterIsGiven and theVetsDocumentShouldListAllVetsWhenNoSpecialtyParameterIsGiven, and carry the new names for criterion 8 in the next build-pass coverage trace (the trace at handoff line 10 names showVetListHtml/showResourcesVetList).
   - ▹ rec: Scope the negative no-control assertion in theVetListPageShouldPresentNoControlForApplyingTheSpecialtyFilter (VetControllerTests.java:276-280): it rejects any form/select/input tag anywhere in the rendered page including the shared layout, so a future unrelated layout control would fail it as if it regressed REQ-VET-003; assert within the vets table and pagination block instead.
   - ▹ rec: Once the repository-seam tests land, add a special-character row (e.g. specialty '%' or a quote) proving it matches nothing, pinning that the query stays a whole-name equality with no LIKE wildcard semantics (PRD edge case 2).
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (3 findings)
 - ◇ **prd-entry** Filter the veterinarian directory by specialty on both list surfaces · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 8m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 3m***
   - ▹ rec: docs/prd.md:123 still uses the bare anaphor 'the filter' where the canonical term is 'Specialty filter' (docs/ubiquitous-language.md:55); the referent is unambiguous in context, so this stays polish for the PRD steward (carried over from round 1).
 - ✔ **review code-quality** · **approved** · ***◷ 3m***
@@ -223,11 +216,9 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: Pre-existing and untouched by this slice: page on /vets.html accepts 0 or negative values, so PageRequest.of(page - 1, 5) throws and the request lands on the error page, which per the recorded Known Defect (REQ-SYS-002) echoes the exception message. Consider clamping page to >= 1 in showVetList (VetController.java:46-49).
 - ✔ **review test** · **approved** · ***◷ 8m***
   - ▹ rec: Pin the web-layer reflection of the specialty parameter: the value is echoed into pagination hrefs via Thymeleaf @{/vets.html(page=..., specialty=${specialty})} (src/main/resources/templates/vets/vetList.html:30,35,40,45,50). Special characters are currently pinned only at the repository seam (theVetRepositoryShouldMatchNoVetWhenTheSpecialtyValueIsAWildcardCharacter, src/test/java/org/springframework/samples/petclinic/service/ClinicServiceTests.java:256-262, proves % and _ match nothing). A web test asserting that a quote- or angle-bracket-carrying specialty renders URL-encoded and attribute-escaped in the href would guard the template against a future switch to unescaped output; the codebase carries no escaping tests elsewhere, so this is polish, not a defect.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← security · (1 finding) · ***◷ 15m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 3m***
   - ▹ rec: CacheConfiguration.java:36-50 still declares a JCacheManagerCustomizer that would create the 'vets' cache through the JCache API; it is inert today (caffeine-3.2.4.jar carries no META-INF/services/javax.cache.spi.CachingProvider, verified with unzip -l, so Boot's Caffeine auto-configuration owns the cache manager and spring.cache.caffeine.spec applies), but adding any JCache provider to the runtime classpath would silently bypass the caffeine spec and re-open the unbounded cache — consider deleting the inert customizer or moving the bound into a Caffeine CacheManager bean.
   - ▹ rec: Pre-existing and unchanged by this slice (carried from round 2): page on /vets.html accepts 0 or negative values, so PageRequest.of(page - 1, 5) at VetController.java:63-66 throws and the request lands on the error page, which per recorded Known Defect REQ-SYS-002 echoes the exception message; clamping page to >= 1 in showVetList would close it.
@@ -244,14 +235,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Reword the premise at docs/system-design.md:221 to match src/main/resources/application.properties:19, e.g. 'The veterinarian repository's read methods are cached with a size bound and an expire-after-write configured in application.properties; no invalidation-on-write exists.' Routes to system-design-expert as owner of docs/system-design.md; coherence findings on design-doc paths are never autofix-eligible (document-writing autofix-protocol.md, Autofix on Design-Doc Paths).
   - ▹ rec: Carried from rounds 1-2 (handoff lines 19 and 36): docs/prd.md:123 still opens the URL-contract sentence with the bare anaphor 'The filter' where the canonical term is 'Specialty filter' (docs/ubiquitous-language.md:55); the referent is unambiguous in context, so this stays polish for the PRD steward.
   - ▹ rec: Pre-existing and untouched by this slice: docs/system-design.md:135 calls Caffeine 'The JCache implementation behind the veterinarian cache', but the resolved caffeine jar carries no javax.cache.spi.CachingProvider (security-reviewer finding, handoff line 38) and CacheConfigurationTests asserts CaffeineCacheManager - the runtime 'vets' cache is Spring Boot's Caffeine auto-configuration bounded by spring.cache.caffeine.spec, and the JCacheManagerCustomizer bean in CacheConfiguration.java never applies. Related: the Contracts row at docs/system-design.md:105 ('declares the veterinarian cache through the JCache API') is accurate about the code as written, but the runtime cache does not come from that bean.
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **minor** · (design) · ***◷ 53s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 2m***
   - ▲ **build ✓ clean** · build · test · check · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 1m***
   - ▹ rec: docs/system-design.md:135 (pre-existing, outside this fix delta): the dependency row calls Caffeine 'The JCache implementation behind the veterinarian cache', but the resolved caffeine-3.2.4.jar carries no META-INF/services/javax.cache.spi.CachingProvider (unzip -l lists no META-INF/services entries), so Spring Boot's Caffeine auto-configuration owns the cache manager and the spec at application.properties:19 governs; 'cache provider' would say what the row means. Doc surface — for the doc-reviewer.
 - ✔ **review doc** · **approved** · ***◷ 1m***
@@ -261,7 +249,6 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - ▹ rec: docs/system-design.md:105 and :135 still attribute the cache mechanism to JCache ('declares the veterinarian cache through the JCache API'; Caffeine as 'the JCache implementation behind the veterinarian cache'), while the runtime manager is native Caffeine: the resolved caffeine-3.2.4.jar carries zero jcache entries and no META-INF/services (unzip -l) and CacheConfigurationTests asserts CaffeineCacheManager. The fixed line 221 now correctly ties the bound to spring.cache.caffeine.spec, so 105/135 are the remaining mechanism-attribution drift for the doc-reviewer/system-design-expert; they do not deny the bound, so on this critical-only round they are polish, not a block.
   - ▹ rec: Carried unchanged from rounds 2-3: CacheConfiguration.java:36-50's JCacheManagerCustomizer bean is inert (no JCache CachingProvider on the runtime classpath, unzip -l on caffeine-3.2.4.jar); adding any JCache provider would silently bypass the spring.cache.caffeine.spec bound that application.properties:19 sets — consider deleting the customizer or moving the bound into a Caffeine CacheManager bean.
   - ▹ rec: Carried unchanged from rounds 2-3: page on /vets.html accepts 0 or negative values, so PageRequest.of(page - 1, 5) in VetController throws and the request lands on the error page, which per Known Defect REQ-SYS-002 (docs/system-design.md Known Defects table) echoes the exception message; pre-existing and untouched by this slice, clamping page to >= 1 would close it.
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · Add an optional whole-name, case-insensitive specialty filter to both veterinarian directory surfaces (/vets.html and /vets), with pagination carrying the parameter
   - blast_radius — **skim** — Contained reach: one module (src), prod delta in four files all on the vet directory surface (VetController, VetRepository, vetList.html, application.properties) plus docs; the single sensitive path is a six-line additive cache bound in application.properties, not a weakening.
   - semantic_surprise — **skim** — Read every hunk: normalizeSpecialty maps blank/absent to no filtering exactly as the PRD states; the derived IgnoreCase query is whole-name equality so % and _ are literal (tested negative); null specialty is omitted from pagination links (asserted); the one non-obvious behavior — request-derived keys on the unauthenticated vets cache — is explicit in the diff and closed by the new maximumSize/expireAfterWrite spec with a runtime test.
@@ -269,7 +256,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — Latest round is unanimous approved with empty findings; the round-3 critical (doc denying the shipped cache bound) was fixed and re-verified with file:line citations that resolve (checked @Cacheable at VetRepository.java:45,55,65,75 and the spec at application.properties:19); remaining recommendations restate standing project gaps (JCache wording, REQ-SYS-002 page clamp), and the test-reviewer's absence from the round-4 roster matches the risk-proportional plan that scoped it out after it approved in the full rounds.
   - scope_deviation — **skim** — design_revisions=0, consultations=0, build_retries=0; the diff stays on the prd-entry's file targets and bullets, the cache bound and CacheConfigurationTests are placed by design-block line 55 in response to the round-3 security block, the round-4 fix delta is docs-only on the named surface, and every non-goal (no free-text search, no page control, specialty-only) is respected and test-enforced.
   - why — I read all 52 hunks against the PRD: the filter behaves exactly as specified on both surfaces — blank means unfiltered, matching is whole-name and case-insensitive with wildcards literal, pagination carries the parameter — and the one non-obvious addition, bounding the request-keyed vets cache on unauthenticated routes, is explicit in the diff, placed by the design block, and proven at runtime. Clean unanimous approval, zero retries, no scope drift. A glance at the diff confirms it.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

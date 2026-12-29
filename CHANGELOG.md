@@ -8,8 +8,12 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- A tracker connector in `scripts/backlog.sh` runs under `pipefail`: a command that fails ahead of a pipe fails `/next`, where the board came back empty. A filter that may match nothing, such as `grep`, ends in `|| true`, and `awk 'NR<=50'` takes the place of `head -50`.
+- `build-tool.sh verify` fails a check whose verb in `scripts/stack.sh` stops under the file's own `set -e`. Such a verb was reported as `OK`.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse `localhost` or a loopback address as the `[open-weight]` peer, and the message names `"host"` for a server on this machine. They refuse an allow-list entry in a short, hexadecimal or integer address form, and `access` refuses an empty allow-list. `/install-dev` brings the change.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse a writable mount that the host's `PATH` leads through, such as `--rw ~/go` with `~/go/bin` on the `PATH`. The message names the folder; it leaves the `PATH` for that command, or the mount becomes read-only.
+- A Gate 1 bounce behind an answer to the product expert's own question names that answer. The expert was sent back without it and asked again.
+- A new non-goal ADR passes the design-doc audit when the ADR index changes with it. The audit named `docs/adr/README.md` as uncovered.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` start with a network when an allow-list names a host beside a domain entry that covers it, such as `--allow .github.com`. An engine older than Moby 26 is warned about on every launch, and `--rw`, `--ro` or `--allow` without a value is refused by name. `/install-dev` brings the fix.
 - The same four commands ignore a `PATH` folder inside the project, such as an activated virtual environment, when they look for `python3` and `docker` on the host. They start as `/bin/bash`. `/install-dev` brings both changes.
 - A relative `[mounts]` entry in a dev command's policy file, such as `~/.gitconfig`, is refused by name, where it was looked up inside the project. An entry starts with `/` or with `$HOME`; `/install-dev` brings the change.
@@ -21,15 +25,32 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - The doctor passes a project's own file whatever its name or place: a registered hook in a subfolder, a brief that links `api-glossary.md`, a declined requirement id on a Non-Goals row, a `.DS_Store` in a runtime folder, a plugin named by a relative path.
 - The doctor names a project file that is not UTF-8 in one failing row, where it ended in a traceback. It fails a symbolic link below a skills folder under the link's own path, also in a project without Claude Code.
 - A fix round whose change touches the harness runtime tree takes the whole roster again, also for a file the slice touched before. A fix to production code brings the security reviewer back where the project declares no `security_surface` probe.
+- After a reviewer stops at its checkpoint, the plan of the next round has the reviewers read the whole change. The fix delta shows none of the part left unread.
+- A product-authored `prd-entry` that fails its schema or slice checks bounces also under a later `design-block` or consultation answer. Either one carried it past the gate.
+- A `prd-entry` that Gate 1 bounced, or whose slice index skips one, opens no review cycle. A bounced entry naming a later slice made that slice inherit the review rounds of the one before.
+- A reviewer started again after its verdict owes the pass a new one; the earlier approval does not stand. A start that ended in a consultation request counts toward no stall.
+- The `pass-churn` halt applies only while the reviewer's latest verdict in the pass still dissents. An approval after three dissents ends it.
+- With two consultation requests open, `route` returns an answer to its own requester first, then dispatches the earlier request of the other author, which it dropped. A request whose target is spelled `Human` resumes its requester on the human's reply.
+- In an owner-absent run the one resume per slice holds across a specialist request between two questions to the human. A question put while the owner was present spends none.
 - `grading.py conventions-map` takes `--feature <req_id>`, which names the requirement to list when the ledger holds more than one open requirement.
+- `grading.py coverage-map` counts a test file git does not ignore in a folder named `vendor` or `bin`.
 - Claude Code's log guard denies a write to the handoff log whose target follows a backslash and a line break, or a heredoc marker inside an open quote. Both reached the log unchecked.
 - The handoff log drops the direction mark U+061C from a record's text and folds the line breaks U+0085, U+2028 and U+2029 to a space. A timestamp whose clock is not two digits, a colon and two digits shows no time on the board.
+- A `scripts/layout.toml` that is not UTF-8, or whose `[harness]` is no table, is reported as a layout fault by name. The engines ended in a traceback.
+- The engines read a repository the same under a user's git settings: `color.diff = always`, `diff.interHunkContext`, `status.showUntrackedFiles = no` and `core.fileMode = false`. A commit message outside UTF-8 is read with the byte replaced.
+- `/next` warns in a depth-limited clone that a requirement delivered before the cut is listed as open, and names `git fetch --unshallow`. A tracker row outside UTF-8 is read with the byte replaced.
+- The board keeps a halt, an override and a human decision beside the implement session they fall in, and gives a routine dispatch decision no row. Its Markdown form names the ladder round, and a finding's location keeps a folder's name and a second path.
 - The board and the statusline price a model id whose major version is followed by a date by its family. The date's first digit read as a minor version.
+- On a Python older than 3.11, Mistral Vibe's spawn guard denies the spawn and says which version it found and which it needs.
 - The detection patterns of `security-checks` are a list in the Grep tool's dialect. As table cells, a pattern with alternatives matched none of them, and two Java patterns did not parse.
+- The Go test reviewer expects `*_integration_test.go` without a build tag, so the gate's `go test ./...` compiles and runs it. On Java, the security reviewer reads the resolved dependencies from `./gradlew dependencies`, and test data is expected in `src/test/resources/`.
 - The design expert keeps `README.md`, and in a product workspace each member's README, module design and decision records. A stale line there is fixed in the review round, with no question to the human. Where the fix copies a recorded fact, the main session applies it and no owner is dispatched for it. The implementer leaves `README.md` to the design expert.
 - The gate's audit of a document fix the main session applied measures the change from its text, against the five-line and 200-character limits. It accepts a file in a folder beside the project only for a member `scripts/layout.toml` declares.
+- `handoff.py audit-autofix` judges a root-applied fix on the whole lines it sits in, so a fragment of a heading, a table row, an id or a link target fails. Beside an open PRD fix, a changed Non-Goals row fails without a scope override.
+- The design-doc audit accepts a new non-goal ADR under the product expert's `prd-entry`. It failed the gate for a newly added Non-Goals row, which needs no scope override.
 - The testing brief `/init` writes describes what a good suite looks like, and shows with two short examples when a repeated test goes and when it stays. Removing a test that catches nothing of its own counts as much as adding a missing one, for the implementer and the test reviewer.
 - A requirement lists an edge case only where no "Done when" line states the case, so a limit or a refusal is stated once. Existing edge-case numbers stay. Behavior a request wants kept is one criterion.
+- On the Java stack, `build-tool.sh test aTest` runs a test by its bare method name. `/init` writes the verb; an existing `scripts/stack.sh` stays as the project has it.
 - `claude-dev`, `opencode-dev`, `vibe-dev` and `codex-dev` refuse a host outside the allow-list before looking its name up. A refused name no longer leaves as a DNS query. `/install-dev` brings the fix.
 - After `codex-dev logout`, a second session of the project that closes later keeps a login made since. It read the missing link as a sign-out of its own and removed that login.
 - `install.sh <tool> reset-config` keeps an earlier `.bak` of other content and stores the old policy as `.bak.<date>` beside it. A second reset leaves the backup of the edited policy in place.
@@ -40,7 +61,7 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 - The statusline keeps its cells while Claude Code is still writing the last line of the transcript. The cache report keeps its percentages under a comma-radix `LC_ALL` such as `de_DE.UTF-8`.
 - The statusline, the cache report and their installer use the folder `CLAUDE_CONFIG_DIR` names in place of `~/.claude`. The installer writes through a linked `settings.json` and quotes a path that holds a space. `/install-harness-statusline` brings the four changes.
 
-**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. It proposes the new paragraphs of § The Cost of a Test beside the text `docs/testing-principles.md` has. The owner accepts or declines them, and removes the two older paragraphs on accepting.
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. It proposes the new paragraphs of § The Cost of a Test beside the text `docs/testing-principles.md` has. The owner accepts or declines them, and removes the two older paragraphs on accepting. A tracker connector in `scripts/backlog.sh` whose filter may match nothing, such as `grep`, ends in `|| true`.
 
 ## [0.8.0] - 2026-12-24
 

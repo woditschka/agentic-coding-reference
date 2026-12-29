@@ -162,7 +162,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit's date and description
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -172,15 +173,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** | · |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 4m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 28s***
   - [autofix] `ubiquitous-language.md` The change introduces "correction" as a domain term (a booked Visit's date and description changed in place, as opposed to cancelling it). PRD, ADR and system-design all use it, but `grep -F -e "correction" -e "Correction" docs/ubiquitous-language.md` returns no match. The Visit entry's Avoid list also names "Booking", and the new text builds on "booked visit" (PRD Visits paragraph, ADR title and Decision). The coherence check requires every domain term in prd.md and system-design.md to be defined in ubiquitous-language.md in the same change. The booked/booking wording already existed in REQ-VIS-001 and NG-5, so the new Correction entry is the required fix.
     - fix: Add a Correction entry to docs/ubiquitous-language.md. It should define changing a Visit's date and description in place, distinguish it from cancelling, and list its relationship to Visit. Add the entry's Avoid words as appropriate. Keep the new prose consistent with the Visit entry's Avoid list, or record in the entry why "booked" stays as the established wording.
@@ -196,16 +193,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: In the test (or init()), give a second pet of the same owner a visit with id OTHER_PETS_VISIT_ID, then post the correction under TEST_PET_ID. Assert the refusal, that no save happens, and optionally that the other pet's visit is unchanged.
   - ▹ rec: Pet.findVisit is new domain lookup logic with no unit test at the Pet seam; its isNew and id-mismatch branches are reached only through the web slice. Not raised as a finding because system-design.md line 97 lists only VisitController, so I cannot confirm the design assigns the lookup below the boundary. Consider a small PetTests case.
   - ▹ rec: setAllowedFields("date","description") now restricts binding on the booking route too. No test posts an extra field such as id, pet or visits to show it is ignored. The security-reviewer owns the judgment; a regression test would pin it.
-- • route-decision (route-engine)
 - ↻ **fix prd-expert** ← doc · (1 finding)
 - ◇ **prd-entry** Staff can correct a booked visit's date and description · (prd-expert) · ***◷ 41s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 31s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 20s***
 - ✔ **review doc** · **approved** · ***◷ 20s***
   - ▹ rec: The Status lines of docs/adr/2026-08-08-non-goal-deletion-and-visit-amendment.md:3 and the README index row append free text to 'Accepted'; docs/adr/README.md:15 lists Proposed | Accepted | Deprecated | Superseded by as the vocabulary. Consider keeping the status word bare and carrying the amendment note in the body.
@@ -213,15 +206,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - [autofix] `Pet.java:findVisit` docs/system-design.md:90 now assigns the lookup to Pet: 'owns its visits by cascade, finds one of them by identity' (REQ-VIS-003). That is a rule the design places at the domain seam, below the controller. Its only coverage is through the MockMvc slice in VisitControllerTests; `grep -rn -F -e findVisit src/test` returns no match and the owner test directory lists no PetTests. Placement rule: a rule assigned below the boundary needs a unit test at that seam, and web-slice coverage does not excuse it. A change dropping the `!visit.isNew()` guard, or matching on something other than id, would pass the suite today, since the controller tests never hold an unsaved visit with a null id next to a lookup by id.
     - fix: Add PetTests with named tests on Pet.findVisit: returns the visit with the matching id; returns empty for an id none of the pet's visits has; returns empty for an id held only by another pet's visit if modelled, and does not return an unsaved (isNew) visit. Use real Pet/Visit objects, no mocks. Keep the controller tests as the one representative path.
   - ▹ rec: setAllowedFields("date","description") also restricts the booking route; no test posts an extra field (id, pet) to pin that it is ignored. Polish, left to the security reviewer's judgment.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer · routine) ← test · (1 finding) · ***◷ 1m***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 36s***
   - ▹ rec: VisitController.loadPetWithVisit now serves two modes (new vs existing visit by visitId) and its Javadoc still describes only the original; consider updating it in a later pass.
 - ✔ **review test** · **approved** · ***◷ 49s***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · add correction of a booked visit's date and description
   - blast_radius — **skim** — One package (owner): a 10-line Pet.findVisit, a loader branch and two handlers in VisitController, plus tests and docs; VisitController is on the security surface but the new routes sit inside the already-recorded no-auth posture and the lookup is pet-scoped.
   - semantic_surprise — **scrutinize** — The new @InitBinder allow-list setAllowedFields("date","description") applies to every model attribute in VisitController, including the @ModelAttribute Owner bound on both POST handlers, so it silently changes binding on the existing booking route too (it closes owner-field binding there); likely a tightening, but it is a behavior change outside the edit feature, and loadPetWithVisit's Javadoc still describes only the new-visit mode.
@@ -229,7 +219,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All dispatched reviewers approved after three rounds, but the final approvals carry recommendations: code-quality flags the stale loadPetWithVisit Javadoc and twice questioned whether the shared allow-list belongs in this slice, and doc-reviewer flags free text on ADR Status lines; the cited Pet.java:92 isNew guard resolves correctly.
   - scope_deviation — **skim** — Routes, loader branch and flash deliver the intake bullets with no owner-page link and no cancellation path; design_revisions, build_retries and consultations are all 0, and the one off-bullet change (the allow-list) is recorded in the system-design threat-model row rather than unplaced.
   - why — The edit feature itself is clean and well tested. The point to read is VisitController.java:53: the new allow-list binder also changes how the existing booking POST binds Owner and Visit, untested; confirm that tightening is intended, and note the stale loader Javadoc.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

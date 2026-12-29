@@ -1,6 +1,6 @@
 # Open-Weight Models
 
-On Claude Code, Copilot CLI and OpenCode, every harness agent pins one of two Anthropic models in its frontmatter, `claude-opus-5-6` or `claude-sonnet-5-6`. On Mistral Vibe every agent pins one Mistral model, `mistral-5-flash`. On Codex CLI every agent pins one of two OpenAI models, `gpt-6.3-astra` or `gpt-6.2-sol`. The runtime ships no provider configuration. The same runtime runs on an open-weight model when the agent tool points at a provider that serves it and remaps the pinned names in the tool's own configuration. The pins never change. Claude Code remaps them through the `modelOverrides` settings key and OpenCode through the `id` field of a model entry, so both keep the two-tier split. Copilot CLI takes one provider model for the whole session and loses the split. Mistral Vibe has one pin and no split to keep. No mapping is stated for Codex CLI: its `[model_providers]` key takes a Responses-compatible endpoint, and nothing has been run. Every mapping lives in a file the operator owns, never in the materialized runtime, so no harness change is involved. This document carries the mapping per tool, a worked example on Ollama Cloud, and the operating notes that decide whether a run completes.
+On Claude Code, Copilot CLI and OpenCode, every harness agent pins one of two Anthropic models in its frontmatter, `claude-opus-5-6` or `claude-sonnet-5-6`. On Mistral Vibe every agent pins one Mistral model, `mistral-5-flash`. On Codex CLI every agent pins one of two OpenAI models, `gpt-6.3-astra` or `gpt-6.2-sol`. The runtime ships no provider configuration. The same runtime runs on an open-weight model when the agent tool points at a provider that serves it and remaps the pinned names in the tool's own configuration. The pins never change. Claude Code remaps them through the `modelOverrides` settings key and OpenCode through the `modelID` field of a model entry, so both keep the two-tier split. Copilot CLI takes one provider model for the whole session and loses the split. Mistral Vibe has one pin and no split to keep. No mapping is stated for Codex CLI: its `[model_providers]` key takes a Responses-compatible endpoint, and nothing has been run. Every mapping lives in a file the operator owns, never in the materialized runtime, so no harness change is involved. This document carries the mapping per tool, a worked example on Ollama Cloud, and the operating notes that decide whether a run completes.
 
 The gates, the router, the hooks, and the ledger are deterministic and model-agnostic. What varies with the model is prompt discipline. The eval bench is the instrument that measures it: trend rows key on the model pin, and the served model's name lands in every rep's transcript. The mapping per tool follows, then the example, then the confined runs, then the operating notes.
 
@@ -108,11 +108,11 @@ export COPILOT_MODEL=glm-5.3:cloud
 
 ## Confined Runs: `--ow`
 
-`claude-dev` and `opencode-dev` run a session in a container whose only route out is a filtering proxy ([`tools/agent-dev/README.md`](../tools/agent-dev/README.md)). Their `--ow` flag, long form `--open-weight`, runs that session on an open-weight model server instead of the vendor API. No per-project file is needed: the policy file the operator owns carries the map, and the launcher injects it. Both shipped policy files enable it for the Ollama daemon on this machine. `codex-dev` offers no `--ow`: Codex 0.177.3 speaks the Responses API alone, and the reverse port admits no shape for it yet ([`tools/agent-dev/README.md` § codex-dev](../tools/agent-dev/README.md#codex-dev)).
+`claude-dev`, `opencode-dev` and `vibe-dev` run a session in a container whose only route out is a filtering proxy ([`tools/agent-dev/README.md`](../tools/agent-dev/README.md)). Their `--ow` flag, long form `--open-weight`, runs that session on an open-weight model server instead of the vendor API. No per-project file is needed: the policy file the operator owns carries the map, and the launcher injects it. All three shipped policy files enable it for the Ollama daemon on this machine. `codex-dev` offers no `--ow`: Codex 0.177.3 speaks the Responses API alone, and the reverse port admits no shape for it yet ([`tools/agent-dev/README.md` § codex-dev](../tools/agent-dev/README.md#codex-dev)).
 
 ### The default
 
-The shipped `[open-weight]` table names the host's Ollama daemon as the peer and maps the two pins to the pairing in the [worked example](#worked-example-ollama-cloud). The opus pin is the root session's model. A pin is the model name an agent carries in its frontmatter, `claude-opus-5-6` in `claude-dev.toml`. `opencode-dev.toml` spells its pins dotted, `claude-opus-5.6`: the part of an OpenCode agent's model after `openrouter/anthropic/`.
+The shipped `[open-weight]` table names the host's Ollama daemon as the peer and maps the two pins to the pairing in the [worked example](#worked-example-ollama-cloud). The opus pin is the root session's model. A pin is the model name an agent carries in its frontmatter, `claude-opus-5-6` in `claude-dev.toml`. `opencode-dev.toml` spells its pins dotted, `claude-opus-5.6`: the part of an OpenCode agent's model after `openrouter/anthropic/`. `vibe-dev.toml` maps the one alias the Vibe agents pin, `mistral-5-flash`.
 
 Without `--ow` the table changes nothing. The launcher validates it on every launch and refuses a defect by name.
 
@@ -129,6 +129,7 @@ The default tags are cloud tags. [The reverse port's limits](../tools/agent-dev/
 ```sh
 claude-dev --ow
 opencode-dev --ow
+vibe-dev --ow
 claude-dev access --ow
 ```
 
@@ -138,7 +139,7 @@ Before anything is created, the launcher asks the peer for its model listing fro
 
 ### Configure
 
-Edit the installed policy file: `~/.config/claude-dev/claude-dev.toml` or `~/.config/opencode-dev/opencode-dev.toml`. The shipped copy in `tools/agent-dev/` documents every key. Common changes:
+Edit the installed policy file: `~/.config/claude-dev/claude-dev.toml`, `~/.config/opencode-dev/opencode-dev.toml` or `~/.config/vibe-dev/vibe-dev.toml`. The shipped copy in `tools/agent-dev/` documents every key. Common changes:
 
 ```toml
 # Both pins on one local model, for a host that holds one model at a time
@@ -177,7 +178,7 @@ To turn the flag off, delete the `[open-weight]` table: `--ow` then refuses to l
 
 The peer need not be Ollama. A server is a peer when it does all of the following:
 
-- It answers the tool's one inference path: `POST /v1/messages` for claude-dev, `POST /v1/chat/completions` for opencode-dev. The table in [The Mapping](#the-mapping) lists which servers serve which.
+- It answers the tool's one inference path: `POST /v1/messages` for claude-dev, `POST /v1/chat/completions` for opencode-dev and vibe-dev. The table in [The Mapping](#the-mapping) lists which servers serve which.
 - It speaks plain HTTP at a host name or IPv4 address the proxy can reach.
 - It accepts the placeholder credential. The launcher supplies no real key.
 - It lists its models at Ollama's `/api/tags` or at the OpenAI `/v1/models`. The preflight tries both.
@@ -188,17 +189,17 @@ A hosted API behind HTTPS, or one that needs a real key, is not an `--ow` peer. 
 
 The launcher renders the map into each tool's own settings form:
 
-| | `claude-dev --ow` | `opencode-dev --ow` |
-|---|---|---|
-| Endpoint | `ANTHROPIC_BASE_URL=http://proxy:3129` | provider `settings.baseURL` `http://proxy:3129/v1` |
-| Map | `modelOverrides` and `model` | provider `models` with `modelID`, plus `model` and the title agent's model |
-| Timeout | 30 minutes, `API_TIMEOUT_MS` | 30 minutes, the provider's `settings.timeout` |
+| | `claude-dev --ow` | `opencode-dev --ow` | `vibe-dev --ow` |
+|---|---|---|---|
+| Endpoint | `ANTHROPIC_BASE_URL=http://proxy:3129` | provider `settings.baseURL` `http://proxy:3129/v1` | a `VIBE_PROVIDERS` entry with `api_base` `http://proxy:3129/v1` |
+| Map | `modelOverrides` and `model` | provider `models` with `modelID`, plus `model` and the title agent's model | `VIBE_MODELS` and `VIBE_ACTIVE_MODEL` |
+| Timeout | 30 minutes, `API_TIMEOUT_MS` | 30 minutes, the provider's `settings.timeout` | 30 minutes, `VIBE_API_TIMEOUT` |
 
 The admitted request shape, the credential handling and the settings channel are confinement facts. [`tools/agent-dev/README.md` § opencode-dev](../tools/agent-dev/README.md#opencode-dev) tabulates them per tool.
 
 ### Limits
 
-A maintainer run on 2026-10-06 served an `--ow` session from the host's Ollama daemon; no test repeats it. The suites pin the mechanism against a stub peer. OpenCode's behavior was measured on OpenCode 1.18.34 on 2026-10-06. The [reverse-port ADR](adr/2026-07-16-confined-agent-tools.md) records the claude-dev mechanism, and the [one-engine ADR](adr/2026-07-16-confined-agent-tools.md) records the shared engine and the OpenCode profile. A model without the `tools` capability fails every request. The operating notes below apply unchanged.
+A maintainer run on 2026-10-06 served an `--ow` session from the host's Ollama daemon; no test repeats it. The suites pin the mechanism against a stub peer. OpenCode's behavior was measured on OpenCode 1.18.34 on 2026-10-06. No `vibe-dev --ow` session has run on a peer. The [reverse-port ADR](adr/2026-07-16-confined-agent-tools.md) records the claude-dev mechanism, and the [one-engine ADR](adr/2026-07-16-confined-agent-tools.md) records the shared engine and the OpenCode profile. A model without the `tools` capability fails every request. The operating notes below apply unchanged.
 
 ## Operating Notes
 
@@ -208,12 +209,12 @@ Four things decide whether a mapped run completes or fails without an error mess
 
 | Loaded by root | Tokens |
 |---|---|
-| `AGENTS.md` | 4,900 |
-| `handoff-routing` skill, `SKILL.md` and `route-rules.md` | 8,300 |
-| Handbook copy in the skill | 9,500 |
-| `route-spec.md`, read on demand | 10,600 |
+| `AGENTS.md` | 5,800 |
+| `handoff-routing` skill, `SKILL.md` and `route-rules.md` | 10,000 |
+| Handbook copy in the skill | 10,600 |
+| `route-spec.md`, read on demand | 15,600 |
 
-The tool's own system prompt and tool schemas add to that, and a reviewer adds a whole change set. A 64k window is the floor, and 128k is the Copilot page's recommendation. A request whose prompt exceeds the daemon's context length is served with tokens dropped. The only trace is the server log line `truncating input prompt`, and the symptom in the session is an agent that lost its rules. `OLLAMA_CONTEXT_LENGTH` sets the daemon's window, and `ollama ps` shows the window in force per loaded model: 4,096 tokens on this host before the variable was set. On the Claude Code side, `CLAUDE_CODE_MAX_CONTEXT_TOKENS` caps the window Claude Code assumes and makes it compact before that cap, in the main session and in subagents. Without it Claude Code sizes compaction for the pinned name, not the served model.
+The four rows sum to 42,000 tokens. The tool's own system prompt and tool schemas add to that, and a reviewer adds a whole change set. A 64k window is the floor, and 128k is the Copilot page's recommendation. A request whose prompt exceeds the daemon's context length is served with tokens dropped. The only trace is the server log line `truncating input prompt`, and the symptom in the session is an agent that lost its rules. `OLLAMA_CONTEXT_LENGTH` sets the daemon's window, and `ollama ps` shows the window in force per loaded model: 4,096 tokens on this host before the variable was set. On the Claude Code side, `CLAUDE_CODE_MAX_CONTEXT_TOKENS` caps the window Claude Code assumes and makes it compact before that cap, in the main session and in subagents. Without it Claude Code sizes compaction for the pinned name, not the served model.
 
 **Endpoint gaps.** Ollama's Anthropic endpoint has no `count_tokens`, ignores `cache_control`, and rejects `tool_choice`. A model without the `tools` capability fails every request with status 400. vLLM needs `--enable-auto-tool-choice` with the parser matching the model family, or tool calls arrive as text and every dispatch ends after one turn. Thinking models need the matching `--reasoning-parser`. The vendor pages in the Sources block carry the full lists.
 
@@ -223,4 +224,4 @@ The tool's own system prompt and tool schemas add to that, and a reviewer adds a
 
 **Cost accounting.** Claude Code's own cost figure prices the run at the pinned name's rate: the local run reported $0.02 for 2,000 tokens on a free model. The session transcript records the served model's name, `gemma4:latest` in that run. Harness Stats and the eval bench price an unrecognized model at $0.00 by design, and the eval trend lists it as the resolved model. Neither figure is the run's cost.
 
-**Confined runs.** `claude-dev --ow` and `opencode-dev --ow` run these same settings inside a container, with the map carried by the operator's policy file. [Confined Runs: `--ow`](#confined-runs---ow) states the default, the prerequisites and the examples.
+**Confined runs.** `claude-dev --ow`, `opencode-dev --ow` and `vibe-dev --ow` run these same settings inside a container, with the map carried by the operator's policy file. [Confined Runs: `--ow`](#confined-runs---ow) states the default, the prerequisites and the examples.

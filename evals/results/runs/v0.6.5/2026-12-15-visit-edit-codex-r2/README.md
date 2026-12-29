@@ -169,7 +169,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VIS-003 — Staff can correct a booked visit
 
-3 review rounds · 3 build-passes · grade **SCRUTINIZE**
+3 review rounds · 3 build-passes · grade **SCRUTINIZE**  
+*ladder round 3 of 4 · critical-only*
 
 | reviewer | R1 | R2 | R3 |
 | --- | --- | --- | --- |
@@ -179,15 +180,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (1) | **✔** | · |
 
 - ◇ **intake** Feature request: visits can currently only be created, never corrected. Two product decisions come with it, made here as the product owner: - Non-goal NG-5 is narrowed: cancelling a booked visit stays out of scope,   but correcting its date and description is now in. Record the narrowing   the way the project records non-goal changes. - The edit form is reachable by its URL alone: the owner detail page gains   no edit link in this request. A visible entry point may come as a   follow-up request. Add editing for a booked visit: - GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit shows the visit   form prefilled with that visit's current date and description. Reuse the   existing visit form template (pets/createOrUpdateVisitForm) and its `visit`   model attribute. - POST to the same URL validates like visit creation (description required,   date in the future). On success it updates that visit in place — the pet   must not gain an additional visit record — and redirects to the owner   detail page. On validation failure it redisplays the form. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (2 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Staff can correct a booked visit · (prd-expert) · ***◷ 47s***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 49s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 11m***
   - ▲ **build ✓ clean** · conventions-map · format · build · test · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✎ **review doc** · **changes_requested** · (1 finding) · ***◷ 34s***
   - **[blocked]** `system-design.md:120` The new Scale and Load section opens directly with a technical table. The document structure checklist requires an opening prose paragraph that gives readers the workload scope and conclusion. Introduce the per-owner scope of a visit correction and the workload assumption before the table.
 - ✎ **review security** · **changes_requested** · (1 finding) · ***◷ 44s***
@@ -201,24 +198,15 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✎ **review test** · **changes_requested** · (1 finding) · ***◷ 1m***
   - [autofix] `VisitControllerTests.java:229` The successful edit runs in the test transaction (line 128, @Transactional), and assertStoredVisits calls entityManager.flush() at line 222. Hibernate can flush the managed visit's dirty fields even if VisitController.java:104 (owners.save(owner);) is removed, so this test can pass after losing the production write path.
     - fix: Run the successful MockMvc edit outside any test transaction, with committed fixtures and automatic cleanup. Verify the visit ID, count and corrected values from a separate persistence context after the response.
-- • route-decision (route-engine)
 - ↻ **fix design** ← doc · (1 finding)
 - ◈ **design-block** **minor** · (design) · ***◷ 18s***
-- • route-decision (route-engine)
-- ↻ **implement** (implementer) ← security, code-quality, test · (4 findings)
+- ↻ **implement** (implementer) ← security, code-quality, test · (4 findings) · ***◷ 7m***
   - ↳ consult → **design** · Which message bundle paths may the implementer use to localize the edit button and any new field error? Can the 255-character storage bound stay an edit-only input shape check under the Web controller row, preserving booking behavior?
-- • route-decision (route-engine)
-- ↲ consult **design** → **implementer** · Use all eleven existing src/main/resources/messages/messages*.properties files as supporting paths for the localized updateVisit label and description overflow field error. Include messages.properties and the de, en, es, fa, hi, ja, ko, pt, ru and tr bundles per REQ-LANG-002 in system-design.md Contracts. Keep addVisit for creation and select updateVisit on edit, including invalid redisplays. Yes, apply the 255-character bound only to the edit form in VisitController before applying any changes. H2 and MySQL use VARCHAR(255) and PostgreSQL uses TEXT. The architecture-principles Web controller row assigns request shape to binding, and the VisitController contract assigns field errors there. Reject overflow on description without truncating, mutating or saving. Preserve the booking path and shared entity constraints.
-- • route-decision (route-engine)
-- ↻ **implement** (implementer) ← security, code-quality, test · (4 findings)
+  - ↲ consult ← **design** · Use all eleven existing src/main/resources/messages/messages*.properties files as supporting paths for the localized updateVisit label and description overflow field error. Include messages.properties and the de, en, es, fa, hi, ja, ko, pt, ru and tr bundles per REQ-LANG-002 in system-design.md Contracts. Keep addVisit for creation and select updateVisit on edit, including invalid redisplays. Yes, apply the 255-character bound only to the edit form in VisitController before applying any changes. H2 and MySQL use VARCHAR(255) and PostgreSQL uses TEXT. The architecture-principles Web controller row assigns request shape to binding, and the VisitController contract assigns field errors there. Reject overflow on description without truncating, mutating or saving. Preserve the booking path and shared entity constraints.
   - ↳ consult → **prd-expert** · May the fix restore the prior missing-owner and missing-pet handling for visits/new and keep 404 handling exclusive to the edit route, with no change to booking behavior relative to HEAD?
-- • route-decision (route-engine)
-- ↲ consult **prd-expert** → **implementer** · Yes. Restore the existing missing-owner and missing-pet handling for visits/new and keep the new 404 handling exclusive to edits. The owner asked to "Add editing for a booked visit" at intake line 1. Preserving the booking route as it behaved at HEAD removes an unintended change and keeps REQ-VIS-001 and REQ-VIS-002 intact. The refusal of mismatched edits satisfies Visits edge case 3 under REQ-VIS-003.
-- • route-decision (route-engine)
-- ↻ **implement** (implementer) ← security, code-quality, test · (4 findings) · ***◷ 5m***
+  - ↲ consult ← **prd-expert** · Yes. Restore the existing missing-owner and missing-pet handling for visits/new and keep the new 404 handling exclusive to edits. The owner asked to "Add editing for a booked visit" at intake line 1. Preserving the booking route as it behaved at HEAD removes an unintended change and keeps REQ-VIS-001 and REQ-VIS-002 intact. The refusal of mismatched edits satisfies Visits edge case 3 under REQ-VIS-003.
   - ▲ **build ✓ clean** · conventions-map · format · build · test · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review security** · **approved** · ***◷ 28s***
 - ✔ **review code-quality** · **approved** · ***◷ 32s***
 - ✔ **review doc** · **approved** · ***◷ 41s***
@@ -228,15 +216,12 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
     - fix: Use Spring-managed cleanup with an isolated ephemeral database or a framework lifecycle fixture. Retain the committed setup, the request outside its test transaction, and the fresh repository read.
   - [autofix] `VisitControllerTests.java:292` The new storage-bound check has coverage for 256 characters and for a short valid description. No case proves that exactly 255 characters remain valid. A change from > to >= in VisitController would pass both tests and reject a permitted edit.
     - fix: Use a named 255-character description in the successful persisted-edit test so the accepted and rejected sides of the storage boundary are both proven.
-- • route-decision (route-engine)
 - ↻ **implement** (implementer) ← test · (2 findings) · ***◷ 2m***
   - ▲ **build ✓ clean** · conventions-map · format · build · test · check · handoff-log · autofix-audit · contracts-sync
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 24s***
   - ▹ rec: The role's checkJavaFormat invocation refers to an unavailable task. Align the reviewer command with AGENTS.md's checkFormat in a separate harness maintenance change.
 - ✔ **review test** · **approved** · ***◷ 1m***
-- • route-decision (route-engine)
 - ◆ **grade SCRUTINIZE** · Edit a booked visit in place
   - blast_radius — **skim** — Changes stay within the visit flow. Most files are translations or documentation, and the database schema is unchanged.
   - semantic_surprise — **scrutinize** — The shared controller now adds a new visit only after validation. The edit path also requires an explicit date and caps descriptions at 255 characters.
@@ -244,7 +229,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **scrutinize** — All four reviewers approved. Documentation review suggested clarifying what counts as a valid description, and code review flagged a stale formatting command in the harness.
   - scope_deviation — **skim** — Recorded consultations cover the edit limit and preservation of booking errors. The new ADR keeps cancellation out of scope, and access remains URL-only.
   - why — Read VisitController’s form binding and validation alongside the booking path. Confirm that requiring an explicit date and limiting descriptions to 255 characters only on edits matches the intended behavior, especially where the PRD describes successful corrections.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>

@@ -158,7 +158,8 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 
 ### REQ-VET-003 — Reader can narrow the veterinarian directory to one specialty
 
-2 review rounds · 2 build-passes · grade **SKIM**
+2 review rounds · 2 build-passes · grade **SKIM**  
+*ladder round 2 of 4*
 
 | reviewer | R1 | R2 |
 | --- | --- | --- |
@@ -168,15 +169,11 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 | **doc** | ✎ (2) | **✔** |
 
 - ◇ **intake** Feature request: filter the vet list by specialty. Three product decisions come with it, made here as the product owner: - Non-goal NG-9 is narrowed: free-text veterinarian search stays out of   scope, but filtering the directory by an attribute it already shows is in.   Record the narrowing the way the project records non-goal changes. - The JSON endpoint at /vets is reinstated as a supported surface — this   filter is its first requested capability. Mint a fresh requirement for it;   the withdrawn REQ-VET-002 stays withdrawn and its id is not reused. - The filter is a URL contract only. Neither surface gains a form, dropdown,   or other page control in this request; pagination links carry the   parameter so filtered pages stay navigable. A visible control may come as   a follow-up request. Both vet list surfaces accept an optional `specialty` query parameter: - /vets.html?specialty=\<name> — the HTML page shows only vets holding that   specialty; pagination applies to the filtered list. - /vets?specialty=\<name> — the JSON endpoint returns only those vets. Matching is on the whole specialty name, case-insensitive — not a prefix. A specialty matching no vet yields the normal page or JSON document with an empty vet list (HTTP 200). An empty or whitespace-only value behaves as if the parameter were absent, like the empty owner search. Without the parameter both endpoints behave as today. Cover the new behavior with tests. These are all the product decisions; no further product answer will come during the work. Where a choice still seems open, take the narrowest reading consistent with this request and record the open question rather than waiting. · (3 decisions) · (human)
-- • route-decision (route-engine)
 - ◇ **prd-entry** Reader can narrow the veterinarian directory to one specialty · (prd-expert) · ***◷ 1m***
-- • route-decision (route-engine)
 - ◈ **design-block** **minor** · (design) · ***◷ 2m***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer) · ***◷ 11m***
   - ▲ **build ✓ clean** · format · build · test · check · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review code-quality** · **approved** · ***◷ 24s***
   - ▹ rec: VetController.findUnpaged and findPaginated each repeat the filtered repository call; acceptable at two sites, worth a single helper if a third form appears.
   - ▹ rec: Template link lines in vetList.html now exceed the 120-column width of neighboring markup; no formatter enforces templates, so cosmetic only.
@@ -189,17 +186,14 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
 - ✔ **review test** · **approved** · ***◷ 52s***
   - ▹ rec: VetControllerTests: the trace names theFilteredDirectoryPageShouldListOnlyTheVeterinariansTheFilterReads and theFilteredJsonListShouldReturnOnlyTheVeterinariansTheFilterReads for criteria 5 and 6 (case and prefix). Those stub the repository with the exact RADIOLOGY string, so they prove only pass-through of the filter; criteria 5 and 6 are actually carried by the ClinicServiceTests repository tests. Trace honesty only, no gap.
   - ▹ rec: theUnfilteredDirectoryPageShouldListEveryVeterinarianAPageAtATime stubs findAll(Pageable) to a two-element PageImpl and asserts the model list, so it would not fail if the page size changed from 5; its name promises more than it proves. Polish, not a merge defect.
-- • route-decision (route-engine)
-- • route-decision (root)
+- • route escalate `autofix-only-round` · (route-engine)
+- • route dispatch `override` · (root)
 - ↻ **fix design** ← doc · (2 findings)
 - ◈ **design-block** **minor** · (design) · ***◷ 16s***
-- • route-decision (route-engine)
 - ◆ **implement** (implementer · routine) · ***◷ 23s***
   - ▲ **build ✓ clean** · build · test · format · handoff-log · autofix-audit · contracts-sync · conventions-map
 - • review-plan (review-plan-engine)
-- • route-decision (route-engine)
 - ✔ **review doc** · **approved** · ***◷ 6s***
-- • route-decision (route-engine)
 - ◆ **grade SKIM** · filter the vet list by specialty
   - blast_radius — **skim** — Three production files in the one vet package (controller, repository, list template) plus the requirement, design, glossary and ADR documents; no sensitive path, no build or config change, and the unfiltered routes still go through the same cached findAll calls.
   - semantic_surprise — **skim** — Reading the hunks shows no flipped guard or hidden change: blank or whitespace values become no filter through StringUtils.hasText, the filtered method uses a whole-name IgnoreCase match with Distinct and is deliberately left uncached, and the pagination links moved from __${...}__ preprocessing to encoded link parameters, with a test confirming unfiltered links keep the plain ?page=N form; the one unstated case is that a padded value such as ' surgery ' is not trimmed and so matches nothing, which is the narrow reading the request allows.
@@ -207,7 +201,7 @@ Patch over 400 lines — too large to embed; see [`change.patch`](change.patch).
   - reviewer_hedging — **skim** — All four dispatched reviewers approved in round one or after a docs-only fix round in which the doc-reviewer's two autofix drifts were resolved and re-approved with line evidence; the code-quality and test recommendations are first-round polish (repeated filtered call, template line width, trace wording, page-size pin), and the controller, repository and template line citations I checked resolve.
   - scope_deviation — **skim** — No design revisions, consultations or build retries; the diff delivers exactly the intake's URL-only filter on both routes, with no form control, free-text search or JSON paging, and the NG-9 narrowing ADR and the fresh REQ-VET-004 are the documentation edits the owner asked for; the fix round touched only docs/system-design.md.
   - why — A contained, well-tested addition: the filter reaches the database only as a bound whole-name parameter, filtered reads skip the cache, and the template moved off __${...}__ preprocessing. Every facet reads clean. A glance at VetController and vetList.html confirms it; the only minor residual is that padded filter values are not trimmed.
-- • route-decision (route-engine)
+- • route blocked `feature-complete` · (route-engine)
 
 <details>
 <summary>What the reviewers approved (from <code>handoff.jsonl</code>)</summary>
