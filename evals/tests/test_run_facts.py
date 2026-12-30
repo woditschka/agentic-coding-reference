@@ -11,7 +11,9 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 from unittest import mock
 
+import bench_paths
 import run_eval
+import run_records
 from run_eval import (
     EVALS,
     MAX_LEDGER_BYTES,
@@ -1387,9 +1389,8 @@ class ResultRecord(unittest.TestCase):
                     "started": "2026-01-01T10:00:00+00:00",
                 },
             )
-            bench = run_eval.summarize
-            with mock.patch.object(bench, "RUNS_DIR", Path(tmp) / "runs"):
-                (run,) = bench.load_runs()
+            with mock.patch.object(bench_paths, "RUNS_DIR", Path(tmp) / "runs"):
+                (run,) = run_records.load_runs()
 
         self.assertEqual(run.bar, 2)
         self.assertFalse(run.cleared)

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from summarize import JUDGE_FACETS
+from run_records import JUDGE_FACETS
 
 HERE = Path(__file__).resolve().parent
 TREND_DATA = HERE / "results" / "trend-data.json"
@@ -39,7 +39,7 @@ TASK_STYLE = {
 }
 FALLBACK_STYLES = (("#8A94A0", 1.6), ("#5C6B7A", 1.6))
 
-# Facet styles are assigned by position over the judge roster summarize.py
+# Facet styles are assigned by position over the judge roster run_records.py
 # owns, so a facet rename cannot strand a style; the first facet carries the
 # accent.
 _FACET_PALETTE = (

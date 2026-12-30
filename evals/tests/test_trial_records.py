@@ -12,9 +12,12 @@ from unittest.mock import patch
 
 import compare_tools
 import generalist_trial
+import ledger_facts
 import progress
 import run_eval
+import run_records
 import summarize
+import trial_page
 
 from tests.folders import a_folder
 from tests.test_summarize import a_placed_manifest, a_run, patch_runs_dir
@@ -24,8 +27,8 @@ BASELINE = generalist_trial.BASELINE_TAG
 SOME_TASK = "visit-edit"
 SOME_VERSION = "v0.0.1"
 A_RESULT = {
-    "schema": summarize.RESULT_SCHEMA,
-    "bar": summarize.BAR_VERSION,
+    "schema": run_records.RESULT_SCHEMA,
+    "bar": run_records.BAR_VERSION,
     "status": "complete",
 }
 
@@ -185,8 +188,8 @@ class InstalledPlugin(unittest.TestCase):
 class TrialFolder(unittest.TestCase):
     def scanned(self):
         with redirect_stderr(io.StringIO()):
-            every, unloaded = summarize.scan_every_run()
-            harness, _ = summarize.scan_runs()
+            every, unloaded = run_records.scan_every_run()
+            harness, _ = run_records.scan_runs()
         return every, harness, [folder.reason for folder in unloaded]
 
     def test_a_trial_run_loads_and_is_no_run_of_the_harness(self):
@@ -265,7 +268,7 @@ class TrialFolder(unittest.TestCase):
 
 class TrialPage(unittest.TestCase):
     def page(self, *runs, spent=None):
-        return summarize.render_trial(TRIAL, list(runs), spent=spent)
+        return trial_page.render_trial(TRIAL, list(runs), spent=spent)
 
     def test_a_trial_without_a_run_has_no_page(self):
         self.assertIsNone(self.page(a_run()))
@@ -341,7 +344,7 @@ class TrialPage(unittest.TestCase):
             a_run(folder="the-team"),
             spent={"the-team": {"Build": 6.0}},
         )
-        self.assertNotIn(summarize.MONEY_HEADING, page)
+        self.assertNotIn(trial_page.MONEY_HEADING, page)
 
 
 class TrialEnd(unittest.TestCase):
@@ -364,15 +367,15 @@ class StageCosts(unittest.TestCase):
         }
         for name, stage in names.items():
             with self.subTest(name):
-                self.assertEqual(summarize.agent_stage(name), stage)
+                self.assertEqual(trial_page.agent_stage(name), stage)
 
     def test_a_record_sums_its_agents_and_one_without_them_splits_nothing(self):
         agents = [
             {"agent_type": "test-reviewer", "totals": {"cost": 1.0}},
             {"agent_type": "doc-reviewer", "totals": {"cost": 0.5}},
         ]
-        self.assertEqual(summarize.stage_costs({"per_agent": agents}), {"Review": 1.5})
-        self.assertEqual(summarize.stage_costs({"total": {"cost": 1.0}}), {})
+        self.assertEqual(trial_page.stage_costs({"per_agent": agents}), {"Review": 1.5})
+        self.assertEqual(trial_page.stage_costs({"total": {"cost": 1.0}}), {})
 
 
 class TrialDevPage(unittest.TestCase):
@@ -386,20 +389,20 @@ class TrialDevPage(unittest.TestCase):
             version={"label": self.A_DEV_LABEL, "kind": "dev"},
         )
         with redirect_stderr(io.StringIO()):
-            every, unloaded = summarize.scan_every_run()
+            every, unloaded = run_records.scan_every_run()
         self.assertEqual(([r.trial for r in every], unloaded), ([TRIAL], []))
 
     def test_a_dev_run_stands_on_the_local_page_alone(self):
         runs = [a_run(trial=TRIAL), a_run(trial=TRIAL, version=self.A_DEV_LABEL)]
-        pages = summarize.trial_views(runs)
-        committed = pages.pop(summarize.trial_page_path(TRIAL))
-        local = pages.pop(summarize.trial_page_path(TRIAL, dev=True))
+        pages = trial_page.trial_views(runs)
+        committed = pages.pop(trial_page.trial_page_path(TRIAL))
+        local = pages.pop(trial_page.trial_page_path(TRIAL, dev=True))
         self.assertNotIn(self.A_DEV_LABEL, committed)
         self.assertIn(self.A_DEV_LABEL, local)
 
     def test_a_trial_run_on_dev_alone_has_no_committed_page(self):
-        pages = summarize.trial_views([a_run(trial=TRIAL, version=self.A_DEV_LABEL)])
-        self.assertEqual(list(pages), [summarize.trial_page_path(TRIAL, dev=True)])
+        pages = trial_page.trial_views([a_run(trial=TRIAL, version=self.A_DEV_LABEL)])
+        self.assertEqual(list(pages), [trial_page.trial_page_path(TRIAL, dev=True)])
 
 
 class TrialBar(unittest.TestCase):
@@ -427,12 +430,12 @@ class TrialBar(unittest.TestCase):
 
     def test_a_build_after_the_approval_does_not(self):
         reworked = ("build-pass", "review-feedback", "build-pass")
-        self.assertEqual(self.label(*reworked), summarize.LATE_IMPLEMENTATION)
+        self.assertEqual(self.label(*reworked), ledger_facts.LATE_IMPLEMENTATION)
 
     def test_a_route_that_still_names_somebody_does_not(self):
         self.assertEqual(
             self.label("build-pass", "review-feedback", route="dispatch"),
-            summarize.ROUTER_OWES_DISPATCH,
+            ledger_facts.ROUTER_OWES_DISPATCH,
         )
 
     def test_a_ledger_of_the_harness_keeps_its_reading(self):

@@ -24,7 +24,8 @@ from pathlib import Path
 from types import FrameType
 from typing import NamedTuple
 
-import summarize
+import run_records
+import tools_page
 from run_eval import (
     BENCH_LOCK,
     REPO,
@@ -35,7 +36,7 @@ from run_eval import (
     resolve_base,
     sh,
 )
-from summarize import KIND_REFUSAL, TOOL_CLAUDE, TOOL_TITLES, Run
+from run_records import KIND_REFUSAL, TOOL_CLAUDE, TOOL_TITLES, Run
 from tool_runs import tagged_version
 
 EVALS = Path(__file__).resolve().parent
@@ -45,7 +46,7 @@ DEFAULT_REPS = 3
 TIME_LIMIT_MINUTES = 120
 STOPPED = 130
 # The session ran to its end or to the limit; any other status says it broke.
-RAN = frozenset({summarize.STATUS_COMPLETE, summarize.STATUS_TIMEOUT})
+RAN = frozenset({run_records.STATUS_COMPLETE, run_records.STATUS_TIMEOUT})
 # Every Vibe agent file of a version pins one model, and the root runs on it.
 TOOL_VIBE = "vibe"
 OWN_MODEL = "the runner's own"
@@ -134,9 +135,9 @@ def read_record(version_dir: Path) -> Record:
             record.interrupted.append(path.parent)
             continue
         task, sut = manifest.get("task"), manifest.get("sut")
-        if summarize.manifest_trial(manifest) is not None:
+        if run_records.manifest_trial(manifest) is not None:
             continue
-        tool = summarize.manifest_tool(manifest)
+        tool = run_records.manifest_tool(manifest)
         if tool is None or not isinstance(task, dict):
             continue
         record.finished[Cell(tool, str(task.get("id")))] += 1
@@ -219,7 +220,7 @@ def judge_command(version: str) -> list[str]:
 
 def _tagged(runs: Iterable[Run]) -> list[Run]:
     """Return the runs of released versions, leaving the local dev runs out."""
-    return [r for r in runs if summarize.version_key(r.version)[0] == 0]
+    return [r for r in runs if run_records.version_key(r.version)[0] == 0]
 
 
 def typical_cells(runs: Iterable[Run]) -> dict[Cell, Typical]:
@@ -230,8 +231,8 @@ def typical_cells(runs: Iterable[Run]) -> dict[Cell, Typical]:
         by_cell.setdefault(cell, {}).setdefault(run.version, []).append(run)
     typical = {}
     for cell, versions in by_cell.items():
-        newest = versions[max(versions, key=summarize.version_key)]
-        costs = [c for r in newest if (c := summarize.list_price(r)) is not None]
+        newest = versions[max(versions, key=run_records.version_key)]
+        costs = [c for r in newest if (c := tools_page.list_price(r)) is not None]
         minutes = [r.wall / 60 for r in newest if r.wall is not None]
         if costs and minutes:
             typical[cell] = Typical(statistics.mean(costs), statistics.mean(minutes))
@@ -243,7 +244,7 @@ def typical_judge_cost(runs: Iterable[Run]) -> float:
     judged = [r for r in _tagged(runs) if r.judge_cost is not None]
     if not judged:
         return 0.0
-    newest = max((r.version for r in judged), key=summarize.version_key)
+    newest = max((r.version for r in judged), key=run_records.version_key)
     return statistics.mean(
         r.judge_cost for r in judged if r.version == newest and r.judge_cost is not None
     )
@@ -441,7 +442,7 @@ def main(argv: Sequence[str] | None = None, runner: Runner | None = None) -> int
         record = read_record(version_dir)
         tools = list(dict.fromkeys(args.tool or TOOL_TITLES))
         owed = owed_cells(record.finished, tools, chosen, args.reps)
-        runs = summarize.scan_runs()[0]
+        runs = run_records.scan_runs()[0]
         typical = typical_cells(runs)
         to_score = _unscored(runs, version_dir.name) + sum(
             tasks[cell.task].kind != KIND_REFUSAL for cell in owed

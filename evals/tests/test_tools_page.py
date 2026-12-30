@@ -13,19 +13,18 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import bench_paths
+import ledger_facts
+import operator_notes
+import page_text
+import run_page
+import run_records
+import run_scope
 import summarize
-from summarize import (
-    TOOL_TITLES,
-    NotesError,
-    Run,
-    ToolNote,
-    load_tool_notes,
-    patch_changes,
-    render_tools,
-    run_outcome,
-    trend_views,
-    validate_tool_notes,
-)
+from operator_notes import NotesError, ToolNote, load_tool_notes, validate_tool_notes
+from run_records import TOOL_TITLES, Run, run_outcome
+from tools_page import PRINCIPLES_HEADING, patch_changes, render_tools
+from trend_page import trend_views
 
 from tests.folders import a_folder
 
@@ -112,7 +111,7 @@ class ResultsTree:
 
     def scan(self) -> tuple[list[Run], dict[str, str]]:
         with redirect_stderr(io.StringIO()):
-            runs, unloaded = summarize.scan_runs()
+            runs, unloaded = run_records.scan_runs()
         return runs, {Path(u.folder).name: u.reason for u in unloaded}
 
     def run_main(self, *flags: str) -> tuple[int, str]:
@@ -127,7 +126,7 @@ def a_results_tree(test: unittest.TestCase) -> ResultsTree:
     results = ResultsTree(a_folder(test) / "results")
     results.runs.mkdir(parents=True)
     read_from = mock.patch.multiple(
-        summarize,
+        bench_paths,
         RUNS_DIR=results.runs,
         EVALS=results.root.parent,
         TREND=results.root / "TREND.md",
@@ -302,9 +301,9 @@ class OutcomeOnTheLoadedRun(unittest.TestCase):
         self.assertEqual(runs[0].outcome, "paused")
 
     def test_a_long_rule_is_cut_to_a_label(self) -> None:
-        rule = summarize.closing_rule([a_decision("x" * 5000)])
+        rule = ledger_facts.closing_rule([a_decision("x" * 5000)])
 
-        self.assertEqual(len(rule or ""), summarize.MAX_LABEL_CHARS)
+        self.assertEqual(len(rule or ""), page_text.MAX_LABEL_CHARS)
 
     def test_the_closing_rule_is_the_ledgers_last_routing_decision(self) -> None:
         records = [
@@ -313,7 +312,7 @@ class OutcomeOnTheLoadedRun(unittest.TestCase):
             a_decision("feature-complete"),
         ]
 
-        self.assertEqual(summarize.closing_rule(records), "feature-complete")
+        self.assertEqual(ledger_facts.closing_rule(records), "feature-complete")
 
 
 def a_decision(rule: str) -> dict[str, Any]:
@@ -423,8 +422,8 @@ def patch_notes(test: unittest.TestCase, content: str | None) -> None:
     test.addCleanup(shutil.rmtree, notes_dir, ignore_errors=True)
     if content is not None:
         (notes_dir / "notes.toml").write_text(content, encoding="utf-8")
-    test.addCleanup(setattr, summarize, "NOTES", summarize.NOTES)
-    summarize.NOTES = notes_dir / "notes.toml"
+    test.addCleanup(setattr, bench_paths, "NOTES", bench_paths.NOTES)
+    bench_paths.NOTES = notes_dir / "notes.toml"
 
 
 def tools_page(
@@ -479,10 +478,12 @@ class TrendStaysWithClaudeCode(unittest.TestCase):
         with_tool = trend_views([self.CLAUDE, self.CODEX])
         without = trend_views([self.CLAUDE])
 
-        self.assertEqual(with_tool[summarize.TREND], without[summarize.TREND])
+        self.assertEqual(with_tool[bench_paths.TREND], without[bench_paths.TREND])
 
     def test_a_run_on_another_tool_is_absent_from_the_trend_data(self) -> None:
-        data = json.loads(trend_views([self.CLAUDE, self.CODEX])[summarize.TREND_DATA])
+        data = json.loads(
+            trend_views([self.CLAUDE, self.CODEX])[bench_paths.TREND_DATA]
+        )
 
         self.assertEqual(
             [rep["run_folder"] for rep in data["reps"]], [self.CLAUDE.folder]
@@ -491,11 +492,11 @@ class TrendStaysWithClaudeCode(unittest.TestCase):
     def test_only_runs_on_other_tools_leave_an_empty_trend(self) -> None:
         views = trend_views([self.CODEX])
 
-        self.assertIn("No runs recorded yet.", views[summarize.TREND])
+        self.assertIn("No runs recorded yet.", views[bench_paths.TREND])
 
     def test_the_series_the_runner_reads_holds_claude_code_alone(self) -> None:
         self.assertEqual(
-            summarize.claude_runs([self.CLAUDE, self.CODEX]), [self.CLAUDE]
+            run_records.claude_runs([self.CLAUDE, self.CODEX]), [self.CLAUDE]
         )
 
 
@@ -593,7 +594,7 @@ class PatchChanges(unittest.TestCase):
         self.assertEqual(patch_changes("no patch was recorded\n"), ())
 
     def test_a_patch_over_the_size_cap_reads_as_no_file(self) -> None:
-        filler = "x" * summarize.MAX_PATCH_BYTES
+        filler = "x" * run_scope.MAX_PATCH_BYTES
 
         self.assertEqual(patch_changes(a_file_diff(CONTROLLER, filler)), ())
 
@@ -601,7 +602,7 @@ class PatchChanges(unittest.TestCase):
 class ComparedVersions(unittest.TestCase):
     def test_no_run_on_another_tool_means_no_page(self) -> None:
         self.assertIsNone(render_tools([a_run()]))
-        self.assertNotIn(summarize.TOOLS_PAGE, trend_views([a_run()]))
+        self.assertNotIn(bench_paths.TOOLS_PAGE, trend_views([a_run()]))
 
     def test_a_version_without_a_run_on_another_tool_has_no_section(self) -> None:
         page = tools_page(a_run(version=OLDER_VERSION), a_run("codex"))
@@ -614,12 +615,12 @@ class ComparedVersions(unittest.TestCase):
 
         views = trend_views([a_run(), a_run("codex"), dev])
 
-        self.assertNotIn(DEV_VERSION, views[summarize.TOOLS_PAGE])
+        self.assertNotIn(DEV_VERSION, views[bench_paths.TOOLS_PAGE])
 
     def test_only_dev_runs_on_another_tool_mean_no_page(self) -> None:
         views = trend_views([a_run(), a_run("codex", version=DEV_VERSION)])
 
-        self.assertNotIn(summarize.TOOLS_PAGE, views)
+        self.assertNotIn(bench_paths.TOOLS_PAGE, views)
 
     def test_the_newest_version_comes_first(self) -> None:
         page = tools_page(
@@ -981,7 +982,9 @@ class ToolNotesFile(unittest.TestCase):
     def test_trend_notes_and_tool_notes_share_the_file(self) -> None:
         patch_notes(self, self.ENTRY + f'[[note]]\ndate = {NOTE_DATE}\ntext = "x"\n')
 
-        self.assertEqual((len(load_tool_notes()), len(summarize.load_notes())), (1, 1))
+        self.assertEqual(
+            (len(load_tool_notes()), len(operator_notes.load_notes())), (1, 1)
+        )
 
     def test_an_unknown_key_is_refused_by_name(self) -> None:
         patch_notes(self, self.ENTRY + 'severity = "high"\n')
@@ -1500,9 +1503,7 @@ class Folds(unittest.TestCase):
 
     def fold(self, run: Run | None = None, patch: str = PATCH) -> str:
         page = tools_page((run or a_run("codex"), patch))
-        return page[
-            page.index("<summary><b>") : page.index(summarize.PRINCIPLES_HEADING)
-        ]
+        return page[page.index("<summary><b>") : page.index(PRINCIPLES_HEADING)]
 
     def test_only_the_newest_version_carries_its_folds(self) -> None:
         newer = (a_run("codex"), self.PATCH)
@@ -1552,7 +1553,7 @@ class Folds(unittest.TestCase):
         self.assertIn("| **Where** | deleted `OwnerController` |", page)
 
     def test_a_short_diff_of_very_long_lines_is_not_embedded(self) -> None:
-        line = "x" * (summarize.EMBED_MAX_CHARS + 1)
+        line = "x" * (page_text.EMBED_MAX_CHARS + 1)
 
         self.assertIn(
             "too long to show here", self.fold(patch=a_file_diff(CONTROLLER, line))
@@ -1588,7 +1589,7 @@ class Folds(unittest.TestCase):
 
     def test_a_diff_past_the_embed_bound_is_not_embedded(self) -> None:
         long_file = a_file_diff(
-            CONTROLLER, *("line();" for _ in range(summarize.EMBED_MAX_LINES + 1))
+            CONTROLLER, *("line();" for _ in range(page_text.EMBED_MAX_LINES + 1))
         )
 
         fold = self.fold(patch=long_file)
@@ -1597,7 +1598,7 @@ class Folds(unittest.TestCase):
         self.assertNotIn("line();", fold)
 
     def test_production_files_the_design_did_not_name_are_listed(self) -> None:
-        scope = summarize.ScopeFacts(
+        scope = run_scope.ScopeFacts(
             files=2,
             outside_triage=(TEMPLATE, TESTS_FILE),
             tests_required=0,
@@ -1736,16 +1737,16 @@ class AgentWrittenText(unittest.TestCase):
         self.assertEqual(glance(page)["Codex CLI"]["Models"], "`a b c`<br>`d e`")
 
     def test_a_heading_longer_than_a_label_is_cut(self) -> None:
-        heading = "x" * (summarize.MAX_LABEL_CHARS + 1)
+        heading = "x" * (page_text.MAX_LABEL_CHARS + 1)
 
         page = self.page(a_file_diff(PRD, f"# {heading}"))
 
-        self.assertIn(f"section `{heading[: summarize.MAX_LABEL_CHARS]}`", page)
+        self.assertIn(f"section `{heading[: page_text.MAX_LABEL_CHARS]}`", page)
 
 
 class TestingPrinciples(unittest.TestCase):
     def rates(self, page: str, rule: str) -> dict[str, str]:
-        rows = table_under(page, summarize.PRINCIPLES_HEADING)
+        rows = table_under(page, PRINCIPLES_HEADING)
         return next(row for row in rows if rule in row["Rule"])
 
     def test_a_rate_averages_the_shared_tasks_with_each_task_weighted_the_same(
@@ -1791,7 +1792,7 @@ class TestingPrinciples(unittest.TestCase):
         self.assertEqual(self.rates(page, "Test Naming")["Codex CLI"], "—")
 
     def test_every_rule_states_what_the_project_asks_for(self) -> None:
-        rows = table_under(tools_page(a_run("codex")), summarize.PRINCIPLES_HEADING)
+        rows = table_under(tools_page(a_run("codex")), PRINCIPLES_HEADING)
 
         self.assertEqual(
             [row["Asks for"] for row in rows],
@@ -1853,7 +1854,7 @@ class TestingPrinciples(unittest.TestCase):
     def test_a_version_with_refusal_runs_alone_has_no_such_section(self) -> None:
         page = tools_page(a_refusal_run("codex"))
 
-        self.assertNotIn(summarize.PRINCIPLES_HEADING, page)
+        self.assertNotIn(PRINCIPLES_HEADING, page)
 
 
 class ToolsPageOnDisk(unittest.TestCase):
@@ -1874,7 +1875,7 @@ class ToolsPageOnDisk(unittest.TestCase):
         (folder / "change.patch").write_text(
             a_file_diff(TESTS_FILE, *A_TEST), encoding="utf-8"
         )
-        summarize.NOTES.write_text(ToolNotesFile.ENTRY, encoding="utf-8")
+        bench_paths.NOTES.write_text(ToolNotesFile.ENTRY, encoding="utf-8")
 
         self.results.run_main()
 
@@ -1897,7 +1898,7 @@ class ToolsPageOnDisk(unittest.TestCase):
 
     def test_a_tool_note_for_an_unrecorded_version_aborts_the_render(self) -> None:
         write_folder(self.results.runs, a_manifest(), {"status": "complete"})
-        summarize.NOTES.write_text(ToolNotesFile.ENTRY, encoding="utf-8")
+        bench_paths.NOTES.write_text(ToolNotesFile.ENTRY, encoding="utf-8")
 
         code, stderr = self.results.run_main()
 
@@ -1940,7 +1941,7 @@ class ToolsPageOnDisk(unittest.TestCase):
 
 class ToolRunPage(unittest.TestCase):
     def page(self, manifest: dict[str, Any], result: dict[str, Any]) -> str:
-        return summarize.render_run_page(summarize.RunFolder(manifest, result, []))
+        return run_page.render_run_page(run_page.RunFolder(manifest, result, []))
 
     def test_the_page_names_the_tool_and_how_the_run_ended(self) -> None:
         page = self.page(

@@ -43,18 +43,19 @@ from types import ModuleType
 from typing import Any, NamedTuple, ParamSpec, Protocol, TypeVar
 from xml.parsers import expat
 
+import escalations
+import ledger_facts
+import run_records
 import summarize
 from claude_sessions import claude_reading
 from judge_verdict import sample_from_verdict
-from summarize import (
+from ledger_facts import MAX_LEDGER_BYTES, NO_PIPELINE_RECORD, json_lines
+from run_records import (
     BAR_VERSION,
     JUDGE_FACETS,
     KIND_REFUSAL,
-    MAX_LEDGER_BYTES,
-    NO_PIPELINE_RECORD,
     RECOST_MAX_GAP,
     RESULT_SCHEMA,
-    json_lines,
 )
 from timing_page import cost_tokens
 from timing_record import write_timing_record
@@ -274,7 +275,7 @@ def _task_from_manifest(task_dir: Path, raw: dict[str, Any]) -> Task:
     )
     # A run on another tool carries the tool at the end of its folder's task
     # part, so a task named that way would read as another task's run.
-    marks = (*summarize.OTHER_TOOLS, *FOLDER_WORDS)
+    marks = (*run_records.OTHER_TOOLS, *FOLDER_WORDS)
     if task.id.endswith(tuple(f"-{mark}" for mark in marks)):
         raise RuntimeError(
             f"task {task.id}: a task id never ends in the name of a tool or a trial"
@@ -1579,7 +1580,7 @@ def pipeline_incomplete(
     # status guard keeps it from a second label.
     # A rep can change src and pass its oracle without appending build-pass,
     # so the result's evidence counts as built and "built but never reviewed"
-    # still fires on it. The rule itself lives in summarize, which reads it
+    # still fires on it. The rule itself lives in ledger_facts, which reads it
     # over the committed ledgers for the derived views.
     if kind == KIND_REFUSAL or result.get("status") != "complete":
         return None
@@ -1588,9 +1589,9 @@ def pipeline_incomplete(
         return NO_PIPELINE_RECORD
     pipeline = result.get("pipeline")
     route = pipeline.get("route_decision") if isinstance(pipeline, dict) else None
-    return summarize.unfinished_label(
-        summarize.review_state(_ledger_records(ledger)),
-        implemented=summarize.implementation_evidence(result),
+    return ledger_facts.unfinished_label(
+        ledger_facts.review_state(_ledger_records(ledger)),
+        implemented=ledger_facts.implementation_evidence(result),
         route_decision=route if isinstance(route, str) else None,
         planless=result.get("trial") is not None,
     )
@@ -2173,7 +2174,7 @@ def consultation_requests(out_dir: Path) -> int:
     """Count the consultation-request records in the copied ledger."""
     return sum(
         1
-        for record in summarize.ledger_records(out_dir)
+        for record in ledger_facts.ledger_records(out_dir)
         if record.get("type") == "consultation-request"
     )
 
@@ -3080,7 +3081,7 @@ def trial_commit(trial: Trial) -> tuple[str, bool]:
 def trial_fields(arm: Arm, trial: Trial, commit: str, *, dirty: bool) -> dict[str, Any]:
     """Return the manifest fields of a trial arm: its tool, name, baseline tag, own commit and the plugin it ran."""
     return {
-        "tool": summarize.TOOL_CLAUDE,
+        "tool": run_records.TOOL_CLAUDE,
         "trial": {
             "name": trial.name,
             "baseline": arm.version.label,
@@ -3380,8 +3381,8 @@ def _collect(
         guard(collect_timing, cell, costs)
     result["pipeline"] = {
         "handoff_entries": entries or 0,
-        # summarize's parser is the single grader-verdict reader.
-        "grader_verdict": guard(summarize.ledger_grader_verdict, cell.out_dir),
+        # ledger_facts' parser is the single grader-verdict reader.
+        "grader_verdict": guard(ledger_facts.ledger_grader_verdict, cell.out_dir),
         "consultation_requests": guard(consultation_requests, cell.out_dir) or 0,
     }
     # The rule tells the end of a slice from a standing halt: both block.
@@ -3925,7 +3926,7 @@ def _claude_folder(out_dir: Path) -> bool:
         return True
     return (
         not isinstance(manifest, dict)
-        or summarize.manifest_tool(manifest) == summarize.TOOL_CLAUDE
+        or run_records.manifest_tool(manifest) == run_records.TOOL_CLAUDE
     )
 
 
@@ -4164,7 +4165,7 @@ def regenerate_trend() -> None:
     """Rerender the trend views in-process, then print the escalation check."""
     try:
         summarize.main([])
-        report = summarize.escalation_report(summarize.load_runs())
+        report = escalations.escalation_report(run_records.load_runs())
         if report:
             print(report)
     except Exception as error:  # noqa: BLE001 — the sweep result outranks the view

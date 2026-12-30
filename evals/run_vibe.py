@@ -48,6 +48,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from ledger_facts import MAX_LEDGER_BYTES
 from run_eval import (
     EGRESS_FILE,
     EGRESS_FILE_VARIABLE,
@@ -76,7 +77,6 @@ from run_eval import (
     sh,
     write_json,
 )
-from summarize import MAX_LEDGER_BYTES
 from timing_page import cost_tokens
 from tool_runs import (
     Conditions,

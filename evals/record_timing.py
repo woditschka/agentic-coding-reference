@@ -17,8 +17,8 @@ from pathlib import Path
 
 import codex_sessions
 import run_codex
+import run_records
 import run_vibe
-import summarize
 import vibe_sessions
 from claude_sessions import claude_reading
 from codex_sessions import codex_reading
@@ -77,8 +77,8 @@ def _vibe_readings(run_name: str) -> Iterator[Reading]:
 
 def readings(folder: Path) -> Iterator[Reading]:
     """Yield each reading the local session records give for one run folder."""
-    tool = summarize.manifest_tool(mapping(json_file(folder / "manifest.json")))
-    if tool == summarize.TOOL_CLAUDE:
+    tool = run_records.manifest_tool(mapping(json_file(folder / "manifest.json")))
+    if tool == run_records.TOOL_CLAUDE:
         yield from _claude_readings(folder.parent.name, folder.name)
     elif tool == codex_sessions.TOOL:
         yield from _codex_readings(folder.name)

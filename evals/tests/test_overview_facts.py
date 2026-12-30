@@ -8,9 +8,10 @@ from typing import Any, cast
 from unittest import mock
 
 import overview_facts
-import summarize
+import tools_page
 from overview_facts import tool_facts, unsupported_figures
-from summarize import BuiltRun
+from run_records import Run
+from tools_page import BuiltRun
 
 A_CLASS = "src/main/java/a/widget/WidgetRepository.java"
 A_GLOSSARY = "docs/ubiquitous-language.md"
@@ -38,8 +39,8 @@ def a_built_run(patch: str = "", **overrides: Any) -> BuiltRun:
         "sent_back": 0,
         "consultations": 0,
     }
-    run = cast("summarize.Run", SimpleNamespace(**{**fields, **overrides}))
-    return BuiltRun(run, summarize.patch_changes(patch))
+    run = cast("Run", SimpleNamespace(**{**fields, **overrides}))
+    return BuiltRun(run, tools_page.patch_changes(patch))
 
 
 class ToolFacts(unittest.TestCase):

@@ -13,8 +13,10 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
+import bench_paths
 import run_codex
 import run_eval
+import run_records
 import run_vibe
 import tool_runs
 from run_eval import VersionRef
@@ -256,12 +258,11 @@ class FolderAndManifest(unittest.TestCase):
         self.assertIn("intake seeded", manifest["prep"])
 
     def test_the_folder_loads_as_a_run_on_the_tool(self) -> None:
-        import summarize
 
         self.bench.ledger({"type": "route-decision", "rule": "feature-complete"})
         self.bench.closed()
-        with mock.patch.object(summarize, "RUNS_DIR", self.bench.runs):
-            runs, unloaded = summarize.scan_runs()
+        with mock.patch.object(bench_paths, "RUNS_DIR", self.bench.runs):
+            runs, unloaded = run_records.scan_runs()
 
         self.assertEqual(unloaded, [])
         self.assertEqual(

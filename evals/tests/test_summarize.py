@@ -13,63 +13,71 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, ClassVar
 
+import bench_paths
+import ledger_facts
+import page_text
+import run_page
+import run_records
+import run_scope
+import spend_noise
 import summarize
-from summarize import (
-    JUDGE_FACETS,
-    KIND_REFUSAL,
+import trend_page
+from escalations import (
+    escalation_candidates,
+    escalation_report,
+    escalation_section,
+    pin_note,
+    provisional_cells,
+    settled_moves_check,
+    settled_moves_section,
+)
+from ledger_facts import (
     MAX_LEDGER_BYTES,
-    TASKS_DIR,
-    TREND,
-    TREND_DEV,
-    LadderFacts,
-    Note,
-    NotesError,
-    Outcome,
-    Run,
+    grading_figures,
+    ledger_grader_verdict,
+    ledger_records,
+)
+from operator_notes import Note, NotesError, load_notes, validate_notes
+from page_text import models_label, scrub, wall_text
+from run_page import (
     RunFolder,
-    _fmt_wall,
-    _judge_median,
     _models_cell,
     approved_lines,
+    failed_suite_tests,
+    render_pipeline,
+    reviewer_approvals,
+)
+from run_records import (
+    JUDGE_FACETS,
+    KIND_REFUSAL,
+    LadderFacts,
+    Outcome,
+    Run,
+    _judge_median,
+    checkpoint_ladder,
+    run_stalled,
+    version_key,
+)
+from trend_page import (
     bar_cell,
     bar_versions_section,
     burn_cell,
-    checkpoint_ladder,
     ckpt_cell,
     conditions_line,
     cost_cell,
     delta_cell,
-    escalation_candidates,
-    escalation_report,
-    escalation_section,
-    failed_suite_tests,
     grader_concordance_section,
-    grading_figures,
     headline_section,
-    ledger_grader_verdict,
-    ledger_records,
-    load_notes,
-    models_label,
     notes_header_lines,
     outcome_cell,
-    pin_note,
-    provisional_cells,
     render,
-    render_pipeline,
-    reviewer_approvals,
     roster_section,
     rubric_cell,
-    run_stalled,
-    scrub,
-    settled_moves_check,
-    settled_moves_section,
     sut_line,
     table_section,
     task_note_lines,
     trend_views,
     unmeasured_note,
-    validate_notes,
-    version_key,
     wall_cell,
     waste_cell,
 )
@@ -131,7 +139,7 @@ def render_run_page(
     *rest: Any,
     **fields: Any,
 ) -> str:
-    return summarize.render_run_page(
+    return run_page.render_run_page(
         RunFolder(manifest, result, artifacts, *rest, **fields)
     )
 
@@ -155,9 +163,9 @@ def patch_judge_dir(test: unittest.TestCase) -> None:
     judge_dir = Path(tempfile.mkdtemp())
     (judge_dir / SOME_RUBRIC).write_text("rubric", encoding="utf-8")
     test.addCleanup(shutil.rmtree, judge_dir, ignore_errors=True)
-    original = summarize.JUDGE_DIR
-    summarize.JUDGE_DIR = judge_dir
-    test.addCleanup(setattr, summarize, "JUDGE_DIR", original)
+    original = bench_paths.JUDGE_DIR
+    bench_paths.JUDGE_DIR = judge_dir
+    test.addCleanup(setattr, bench_paths, "JUDGE_DIR", original)
 
 
 def patch_notes(test: unittest.TestCase, content: str | None) -> None:
@@ -169,9 +177,9 @@ def patch_notes(test: unittest.TestCase, content: str | None) -> None:
     path = notes_dir / "notes.toml"
     if content is not None:
         path.write_text(content, encoding="utf-8")
-    original = summarize.NOTES
-    summarize.NOTES = path
-    test.addCleanup(setattr, summarize, "NOTES", original)
+    original = bench_paths.NOTES
+    bench_paths.NOTES = path
+    test.addCleanup(setattr, bench_paths, "NOTES", original)
 
 
 def a_placed_manifest(label: str = UNMEASURED_VERSION, **fields: Any) -> dict[str, Any]:
@@ -213,9 +221,9 @@ def patch_runs_dir(test: unittest.TestCase) -> Path:
     runs_dir = Path(tempfile.mkdtemp()) / "runs"
     runs_dir.mkdir()
     test.addCleanup(shutil.rmtree, runs_dir.parent, ignore_errors=True)
-    original = summarize.RUNS_DIR
-    summarize.RUNS_DIR = runs_dir
-    test.addCleanup(setattr, summarize, "RUNS_DIR", original)
+    original = bench_paths.RUNS_DIR
+    bench_paths.RUNS_DIR = runs_dir
+    test.addCleanup(setattr, bench_paths, "RUNS_DIR", original)
     return runs_dir
 
 
@@ -225,7 +233,7 @@ def load_folder(
     """Load one run folder written from the given records, as the bench loads the series."""
     write_run_folder(patch_runs_dir(test), a_placed_manifest(**manifest), result)
     with redirect_stderr(io.StringIO()):
-        return summarize.load_runs()[0]
+        return run_records.load_runs()[0]
 
 
 def a_run(**overrides: Any) -> Run:
@@ -414,9 +422,9 @@ class BarStamp(unittest.TestCase):
         with redirect_stderr(io.StringIO()):
             recorded = [
                 run
-                for run in summarize.load_runs()
+                for run in run_records.load_runs()
                 if not run.version.startswith("dev-")
-                and run.started[:10] <= summarize.BAR_1_LAST_DAY
+                and run.started[:10] <= run_records.BAR_1_LAST_DAY
             ]
 
         self.assertGreater(len(recorded), 0)
@@ -487,7 +495,7 @@ class BarStamp(unittest.TestCase):
 
     def test_the_recorded_never_reviewed_run_keeps_its_cleared_reading(self) -> None:
         with redirect_stderr(io.StringIO()):
-            recorded = {run.folder: run for run in summarize.load_runs()}
+            recorded = {run.folder: run for run in run_records.load_runs()}
 
         run = recorded[A_RECORDED_NEVER_REVIEWED_RUN]
 
@@ -501,7 +509,7 @@ class BarCutover(unittest.TestCase):
 
     def a_passing_result(self, **fields: Any) -> dict[str, Any]:
         return {
-            "schema": summarize.RESULT_SCHEMA,
+            "schema": run_records.RESULT_SCHEMA,
             "status": "complete",
             "oracle": {"oracle_passed": True, "suite_green": True},
             "pipeline": {"incomplete": NEVER_REVIEWED},
@@ -517,7 +525,7 @@ class BarCutover(unittest.TestCase):
         )
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            (run,) = summarize.load_runs()
+            (run,) = run_records.load_runs()
         return run, stderr.getvalue()
 
     def test_an_unstamped_run_started_after_the_change_reads_under_the_current_bar(
@@ -563,8 +571,8 @@ class BarCutover(unittest.TestCase):
                 self.assertEqual(run.bar, FINISHED_PIPELINE_BAR)
 
     def test_the_stamp_alone_is_read_where_no_manifest_is_consulted(self) -> None:
-        self.assertEqual(summarize.bar_version({}), EARLIER_BAR)
-        self.assertEqual(summarize.bar_version({"bar": 2}), FINISHED_PIPELINE_BAR)
+        self.assertEqual(run_records.bar_version({}), EARLIER_BAR)
+        self.assertEqual(run_records.bar_version({"bar": 2}), FINISHED_PIPELINE_BAR)
 
 
 class BarVersionMarks(unittest.TestCase):
@@ -604,7 +612,7 @@ class BarVersionMarks(unittest.TestCase):
             [a_run(bar=EARLIER_BAR), a_run(rep=2, folder=SECOND_FOLDER)]
         )
 
-        reps = json.loads(views[summarize.TREND_DATA])["reps"]
+        reps = json.loads(views[bench_paths.TREND_DATA])["reps"]
 
         self.assertEqual(
             [row["bar"] for row in reps], [EARLIER_BAR, FINISHED_PIPELINE_BAR]
@@ -629,13 +637,13 @@ class ChanceRange(unittest.TestCase):
     def test_the_legend_states_the_range_of_a_task_with_three_rep_cells(self) -> None:
         runs = self.a_cell(SOME_VERSION, (9.0, 10.0, 11.0))
 
-        (line,) = summarize.noise_bullet(runs)
+        (line,) = spend_noise.noise_bullet(runs)
 
         self.assertIn(f"{SOME_TASK} ±16%", line)
 
     def test_a_series_without_a_three_rep_cell_carries_no_line(self) -> None:
         self.assertEqual(
-            summarize.noise_bullet(self.a_cell(SOME_VERSION, (9.0, 11.0))), []
+            spend_noise.noise_bullet(self.a_cell(SOME_VERSION, (9.0, 11.0))), []
         )
 
     def test_only_the_newest_version_pin_is_read(self) -> None:
@@ -644,7 +652,7 @@ class ChanceRange(unittest.TestCase):
             for n, c in enumerate((1.0, 10.0, 30.0), start=1)
         ]
 
-        (line,) = summarize.noise_bullet(runs)
+        (line,) = spend_noise.noise_bullet(runs)
 
         self.assertIn(f"{SOME_TASK} ±0%", line)
 
@@ -676,13 +684,13 @@ class ChanceRange(unittest.TestCase):
         # The report rounds, so the figure behind it is compared.
         cells = {SOME_TASK: [[7.3, 9.1, 10.0, 12.9, 16.7]]}
 
-        self.assertEqual(summarize.sweep_noise(cells), summarize.sweep_noise(cells))
+        self.assertEqual(spend_noise.sweep_noise(cells), spend_noise.sweep_noise(cells))
 
     def report_over(self, reps: list[dict[str, Any]]) -> str:
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp) / "trend-data.json"
             data.write_text(json.dumps({"reps": reps}), encoding="utf-8")
-            return summarize.noise_report(data)
+            return spend_noise.noise_report(data)
 
     @staticmethod
     def priced_reps(
@@ -747,7 +755,7 @@ class ChanceRange(unittest.TestCase):
             for n, spend in enumerate((10.0, 10.0, 10.0), start=1)
         ]
 
-        (line,) = summarize.noise_bullet(runs)
+        (line,) = spend_noise.noise_bullet(runs)
 
         self.assertIn(f"{SOME_TASK} ±16%", line)
         self.assertIn(f"`{A_PIN}` pin", line)
@@ -762,7 +770,7 @@ class ChanceRange(unittest.TestCase):
     def test_a_larger_rise_is_caught_more_often(self) -> None:
         cells = {SOME_TASK: [[9.0, 10.0, 11.0], [8.0, 10.0, 13.0]]}
 
-        noise = summarize.sweep_noise(cells)
+        noise = spend_noise.sweep_noise(cells)
 
         assert noise is not None
         self.assertGreater(noise.caught[0.30], noise.caught[0.15])
@@ -840,7 +848,7 @@ class LedgerDerivedLabel(unittest.TestCase):
             encoding="utf-8",
         )
         with redirect_stderr(io.StringIO()):
-            (run,) = summarize.load_runs()
+            (run,) = run_records.load_runs()
         return run
 
     def test_the_folder_keeps_its_bar_reading_and_names_the_ledger_label(self) -> None:
@@ -882,8 +890,8 @@ class CompletionRuleOverTheRecord(unittest.TestCase):
 
     def recorded(self) -> list[tuple[Run, dict[str, Any]]]:
         with redirect_stderr(io.StringIO()):
-            runs = summarize.load_runs()
-        results_dir = summarize.RUNS_DIR.parent
+            runs = run_records.load_runs()
+        results_dir = bench_paths.RUNS_DIR.parent
         return [
             (run, json.loads((results_dir / run.folder / "result.json").read_text()))
             for run in runs
@@ -891,7 +899,7 @@ class CompletionRuleOverTheRecord(unittest.TestCase):
         ]
 
     def test_each_recorded_label_is_the_rule_over_the_committed_ledger(self) -> None:
-        results_dir = summarize.RUNS_DIR.parent
+        results_dir = bench_paths.RUNS_DIR.parent
         carrying = [
             (run, result)
             for run, result in self.recorded()
@@ -901,7 +909,7 @@ class CompletionRuleOverTheRecord(unittest.TestCase):
 
         for run, result in carrying:
             with self.subTest(run=run.folder):
-                derived = summarize.ledger_completion_label(
+                derived = run_records.ledger_completion_label(
                     results_dir / run.folder, result, run.task_kind
                 )
 
@@ -938,7 +946,7 @@ class UnloadedFolders(unittest.TestCase):
 
     def scan(self) -> tuple[list[Run], dict[str, str]]:
         with redirect_stderr(io.StringIO()):
-            runs, unloaded = summarize.scan_runs()
+            runs, unloaded = run_records.scan_runs()
         return runs, {Path(u.folder).name: u.reason for u in unloaded}
 
     def test_a_well_placed_folder_loads(self) -> None:
@@ -1095,8 +1103,8 @@ class ViewsCheck(unittest.TestCase):
             ("TREND_DATA", results / "trend-data.json"),
             ("TOOLS_PAGE", results / "TOOLS.md"),
         ):
-            self.addCleanup(setattr, summarize, name, getattr(summarize, name))
-            setattr(summarize, name, path)
+            self.addCleanup(setattr, bench_paths, name, getattr(bench_paths, name))
+            setattr(bench_paths, name, path)
         write_run_folder(self.runs_dir, a_placed_manifest(), {"status": "complete"})
 
     def run_main(self, *flags: str) -> tuple[int, str]:
@@ -1241,7 +1249,7 @@ class ViewsCheck(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertIn("warning: run folder not loaded", stderr)
-        self.assertTrue(summarize.TREND.is_file())
+        self.assertTrue(bench_paths.TREND.is_file())
 
 
 class CostSourceGap(unittest.TestCase):
@@ -1876,7 +1884,7 @@ class ParseBoundary(unittest.TestCase):
         crafted = a_placed_manifest(rep="1](https://other.example)")
         (folder / "manifest.json").write_text(json.dumps(crafted), encoding="utf-8")
 
-        runs, unloaded = summarize.scan_runs()
+        runs, unloaded = run_records.scan_runs()
 
         self.assertEqual(runs, [])
         self.assertEqual(len(unloaded), 1)
@@ -2175,7 +2183,7 @@ class PageIntro(unittest.TestCase):
                 ),
             ]
         )
-        payload = json.loads(views[summarize.TREND_DATA])
+        payload = json.loads(views[bench_paths.TREND_DATA])
         self.assertEqual(payload["spec_version"], "0.4.0")
         self.assertEqual(payload["versions"], [SOME_VERSION])
         (row,) = payload["reps"]
@@ -2418,7 +2426,7 @@ class GateVerbsInTrendData(unittest.TestCase):
 
     def test_trend_data_carries_the_rep_s_verbs(self) -> None:
         payload = json.loads(
-            summarize.trend_data_json([a_run(gate_verbs=("build", "test"))])
+            trend_page.trend_data_json([a_run(gate_verbs=("build", "test"))])
         )
         self.assertEqual(payload["reps"][0]["gate_verbs"], ["build", "test"])
 
@@ -2430,7 +2438,7 @@ class GateVerbsInTrendData(unittest.TestCase):
             {"type": "build-pass"},
         ]
         self.assertEqual(
-            summarize.gate_verbs_run(records), ("build", "conventions-map", "test")
+            ledger_facts.gate_verbs_run(records), ("build", "conventions-map", "test")
         )
 
     def test_the_verb_set_is_capped_like_the_other_ledger_lists(self) -> None:
@@ -2438,12 +2446,12 @@ class GateVerbsInTrendData(unittest.TestCase):
             {
                 "type": "build-pass",
                 "gate_checks_run": [
-                    f"verb-{i:04d}" for i in range(summarize.MAX_GATE_VERBS + 5)
+                    f"verb-{i:04d}" for i in range(ledger_facts.MAX_GATE_VERBS + 5)
                 ],
             }
         ]
         self.assertEqual(
-            len(summarize.gate_verbs_run(records)), summarize.MAX_GATE_VERBS
+            len(ledger_facts.gate_verbs_run(records)), ledger_facts.MAX_GATE_VERBS
         )
 
 
@@ -2585,7 +2593,7 @@ class RunPage(unittest.TestCase):
         page = render_run_page(a_manifest(), result, [])
 
         self.assertIn("| $12.34 | 10m |", page)
-        self.assertIn(f"Spend basis: {summarize.TRANSCRIPT_BASIS}", page)
+        self.assertIn(f"Spend basis: {run_page.TRANSCRIPT_BASIS}", page)
 
     def test_a_run_with_a_self_report_states_no_spend_basis(self) -> None:
         self.assertNotIn("Spend basis", render_run_page(a_manifest(), a_result(), []))
@@ -2916,13 +2924,13 @@ class BoardEmbed(unittest.TestCase):
 
 class HtmlSafe(unittest.TestCase):
     def test_a_tag_is_escaped(self) -> None:
-        self.assertEqual(summarize.html_safe("a <b>"), "a \\<b>")
+        self.assertEqual(page_text.html_safe("a <b>"), "a \\<b>")
 
     def test_a_backslash_before_a_tag_keeps_the_escape(self) -> None:
-        self.assertEqual(summarize.html_safe("\\<img>"), "\\\\\\<img>")
+        self.assertEqual(page_text.html_safe("\\<img>"), "\\\\\\<img>")
 
     def test_a_backslash_elsewhere_stays(self) -> None:
-        self.assertEqual(summarize.html_safe("a\\b"), "a\\b")
+        self.assertEqual(page_text.html_safe("a\\b"), "a\\b")
 
 
 class RouterClause(unittest.TestCase):
@@ -2963,7 +2971,9 @@ class SutLine(unittest.TestCase):
 
 class UnmeasuredNote(unittest.TestCase):
     def test_every_defined_task_measured_yields_no_note(self) -> None:
-        defined = {path.parent.name for path in TASKS_DIR.glob("*/task.toml")}
+        defined = {
+            path.parent.name for path in bench_paths.TASKS_DIR.glob("*/task.toml")
+        }
         self.assertIsNone(unmeasured_note(defined))
 
     def test_a_missing_task_is_named_never_silently_dropped(self) -> None:
@@ -3198,8 +3208,8 @@ class NoteRender(unittest.TestCase):
         note = Note(date=SOME_DATE, text="page-wide")
         dev = a_run(folder=DEV_FOLDER, version=DEV_VERSION)
         views = trend_views([a_run(), dev], (note,))
-        self.assertIn("page-wide", views[TREND])
-        self.assertIn("page-wide", views[TREND_DEV])
+        self.assertIn("page-wide", views[bench_paths.TREND])
+        self.assertIn("page-wide", views[bench_paths.TREND_DEV])
 
     def test_a_dev_only_cell_cannot_carry_a_note(self) -> None:
         dev = a_run(folder=DEV_FOLDER, version=DEV_VERSION)
@@ -3339,10 +3349,10 @@ class AgentTotalsTable(unittest.TestCase):
 
 class WallFormat(unittest.TestCase):
     def test_minutes_and_seconds_truncate_together(self) -> None:
-        self.assertEqual(_fmt_wall(90), "1m 30s")
-        self.assertEqual(_fmt_wall(359.6), "5m 59s")
-        self.assertEqual(_fmt_wall(47.9), "47s")
-        self.assertEqual(_fmt_wall(None), "?")
+        self.assertEqual(wall_text(90), "1m 30s")
+        self.assertEqual(wall_text(359.6), "5m 59s")
+        self.assertEqual(wall_text(47.9), "47s")
+        self.assertEqual(wall_text(None), "?")
 
 
 class PromptQuote(unittest.TestCase):
@@ -3542,16 +3552,16 @@ class NonObjectRecordFile(unittest.TestCase):
             json.dumps(a_manifest()), encoding="utf-8"
         )
         (run_dir / "result.json").write_text(self.NON_OBJECT_JSON, encoding="utf-8")
-        original = summarize.RUNS_DIR
-        summarize.RUNS_DIR = version_dir.parent
-        self.addCleanup(setattr, summarize, "RUNS_DIR", original)
+        original = bench_paths.RUNS_DIR
+        bench_paths.RUNS_DIR = version_dir.parent
+        self.addCleanup(setattr, bench_paths, "RUNS_DIR", original)
         return run_dir
 
     def test_the_trend_loader_skips_it_and_names_it_on_stderr(self) -> None:
         run_dir = self.a_run_dir_with_a_non_object_result()
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            runs = summarize.load_runs()
+            runs = run_records.load_runs()
         self.assertEqual(runs, [])
         self.assertIn("result.json is not a JSON object", stderr.getvalue())
         self.assertIn(run_dir.name, stderr.getvalue())
@@ -3560,7 +3570,7 @@ class NonObjectRecordFile(unittest.TestCase):
         run_dir = self.a_run_dir_with_a_non_object_result()
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            pages = summarize.render_run_pages()
+            pages = run_page.render_run_pages()
         self.assertEqual(pages, {})
         self.assertIn("result.json is not a JSON object", stderr.getvalue())
         self.assertIn(run_dir.name, stderr.getvalue())
@@ -3852,7 +3862,7 @@ class RecordFile(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
         (folder / "result.json").write_text(DEEPLY_NESTED_JSON, encoding="utf-8")
 
-        self.assertIsNone(summarize._read_json(folder / "result.json"))
+        self.assertIsNone(run_records.read_json(folder / "result.json"))
 
 
 class LedgerRecords(unittest.TestCase):
@@ -3972,17 +3982,17 @@ class LedgerVerdict(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        original = summarize.RUNS_DIR
-        summarize.RUNS_DIR = version_dir.parent
+        original = bench_paths.RUNS_DIR
+        bench_paths.RUNS_DIR = version_dir.parent
         try:
-            without_verdict = summarize.load_runs()[0]
+            without_verdict = run_records.load_runs()[0]
             (run_dir / "handoff.jsonl").write_text(
                 json.dumps({"type": "grader-verdict", "verdict": "skim"}) + "\n",
                 encoding="utf-8",
             )
-            with_verdict = summarize.load_runs()[0]
+            with_verdict = run_records.load_runs()[0]
         finally:
-            summarize.RUNS_DIR = original
+            bench_paths.RUNS_DIR = original
         self.assertEqual(without_verdict.grading_spend, 0.0)
         self.assertEqual(without_verdict.agent_spend, self_report)
         self.assertEqual(with_verdict.grading_spend, grader)
@@ -4001,22 +4011,24 @@ class TrendViews(unittest.TestCase):
 
     def test_dev_rows_stay_out_of_the_committed_trend(self):
         views = trend_views([self.TAGGED, self.DEV])
-        self.assertIn(SOME_VERSION, views[TREND])
-        self.assertNotIn(DEV_VERSION, views[TREND])
+        self.assertIn(SOME_VERSION, views[bench_paths.TREND])
+        self.assertNotIn(DEV_VERSION, views[bench_paths.TREND])
 
     def test_the_dev_view_holds_the_full_comparison(self):
         views = trend_views([self.TAGGED, self.DEV])
-        self.assertIn(DEV_VERSION, views[TREND_DEV])
-        self.assertIn(SOME_VERSION, views[TREND_DEV])
-        self.assertIn("Never committed", views[TREND_DEV])
+        self.assertIn(DEV_VERSION, views[bench_paths.TREND_DEV])
+        self.assertIn(SOME_VERSION, views[bench_paths.TREND_DEV])
+        self.assertIn("Never committed", views[bench_paths.TREND_DEV])
 
     def test_no_dev_run_means_no_dev_view(self):
-        self.assertEqual(set(trend_views([self.TAGGED])), {TREND, summarize.TREND_DATA})
+        self.assertEqual(
+            set(trend_views([self.TAGGED])), {bench_paths.TREND, bench_paths.TREND_DATA}
+        )
 
     def test_only_dev_runs_leaves_an_empty_committed_trend(self):
         views = trend_views([self.DEV])
-        self.assertIn("No runs recorded yet.", views[TREND])
-        self.assertIn(DEV_VERSION, views[TREND_DEV])
+        self.assertIn("No runs recorded yet.", views[bench_paths.TREND])
+        self.assertIn(DEV_VERSION, views[bench_paths.TREND_DEV])
 
 
 class SettledMoves(unittest.TestCase):
@@ -4366,8 +4378,8 @@ class NamedDefectProbe(unittest.TestCase):
 
     def _probe(
         self, guard: str | None = r'setDisallowedFields\("\*"\)'
-    ) -> summarize.DefectProbe:
-        return summarize.DefectProbe(
+    ) -> run_scope.DefectProbe:
+        return run_scope.DefectProbe(
             id="owner-mass-assignment",
             description="binds the owner aggregate",
             added=re.compile(r"@ModelAttribute\s+Owner\b"),
@@ -4377,7 +4389,7 @@ class NamedDefectProbe(unittest.TestCase):
     def test_a_bound_aggregate_without_a_guard_hits(self) -> None:
         patch = "--- a/A.java\n+++ b/A.java\n+    public String f(@ModelAttribute Owner owner) {\n"
         self.assertEqual(
-            summarize.defect_hits(patch, (self._probe(),)),
+            run_scope.defect_hits(patch, (self._probe(),)),
             {"owner-mass-assignment": True},
         )
 
@@ -4390,7 +4402,7 @@ class NamedDefectProbe(unittest.TestCase):
         )
 
         self.assertEqual(
-            summarize.defect_hits(patch, (probe,)), {"owner-mass-assignment": True}
+            run_scope.defect_hits(patch, (probe,)), {"owner-mass-assignment": True}
         )
 
     def test_a_guard_on_an_added_line_clears_the_hit(self) -> None:
@@ -4399,7 +4411,7 @@ class NamedDefectProbe(unittest.TestCase):
             '+    binder.setDisallowedFields("*");\n'
         )
         self.assertEqual(
-            summarize.defect_hits(patch, (self._probe(),)),
+            run_scope.defect_hits(patch, (self._probe(),)),
             {"owner-mass-assignment": False},
         )
 
@@ -4411,7 +4423,7 @@ class NamedDefectProbe(unittest.TestCase):
             '+    binder.setDisallowedFields("*");\n'
         )
         self.assertEqual(
-            summarize.defect_hits(patch, (self._probe(),)),
+            run_scope.defect_hits(patch, (self._probe(),)),
             {"owner-mass-assignment": True},
         )
 
@@ -4432,12 +4444,12 @@ class NamedDefectProbe(unittest.TestCase):
             "+++ not a header\n+    public String f(@ModelAttribute Owner owner) {\n"
         )
         self.assertEqual(
-            summarize.defect_hits(patch, (self._probe(),)),
+            run_scope.defect_hits(patch, (self._probe(),)),
             {"owner-mass-assignment": True},
         )
 
     def test_a_files_prefix_keeps_prose_out(self) -> None:
-        probe = summarize.DefectProbe(
+        probe = run_scope.DefectProbe(
             id="x",
             description="",
             added=re.compile("@ModelAttribute"),
@@ -4445,7 +4457,7 @@ class NamedDefectProbe(unittest.TestCase):
             files="src/main/",
         )
         patch = "--- a/docs/adr/x.md\n+++ b/docs/adr/x.md\n+ we rejected @ModelAttribute here\n"
-        self.assertEqual(summarize.defect_hits(patch, (probe,)), {"x": False})
+        self.assertEqual(run_scope.defect_hits(patch, (probe,)), {"x": False})
 
     def test_only_added_lines_count(self) -> None:
         # A removed or context line carrying the pattern is not the change's.
@@ -4454,29 +4466,30 @@ class NamedDefectProbe(unittest.TestCase):
             "-    f(@ModelAttribute Owner owner)\n     g(@ModelAttribute Owner owner)\n"
         )
         self.assertEqual(
-            summarize.defect_hits(patch, (self._probe(),)),
+            run_scope.defect_hits(patch, (self._probe(),)),
             {"owner-mass-assignment": False},
         )
 
     def test_the_visit_edit_task_declares_the_owner_probe(self) -> None:
-        probes = summarize.load_defect_probes()
+        probes = run_scope.load_defect_probes()
         self.assertIn(SOME_TASK, probes)
         self.assertEqual([p.id for p in probes[SOME_TASK]], ["owner-mass-assignment"])
 
     def test_the_default_and_the_explicit_directory_share_one_cache_entry(self) -> None:
         self.assertIs(
-            summarize.load_defect_probes(), summarize.load_defect_probes(TASKS_DIR)
+            run_scope.load_defect_probes(),
+            run_scope.load_defect_probes(bench_paths.TASKS_DIR),
         )
 
     def test_a_missing_directory_is_read_again_once_it_exists(self) -> None:
         tasks = Path(tempfile.mkdtemp()) / "tasks"
         self.addCleanup(shutil.rmtree, tasks.parent, ignore_errors=True)
-        self.assertEqual(summarize.load_defect_probes(tasks), {})
+        self.assertEqual(run_scope.load_defect_probes(tasks), {})
         (tasks / "t").mkdir(parents=True)
         (tasks / "t" / "task.toml").write_text(
             'id = "t"\n[[defect]]\nid = "x"\nadded = "a"\n', encoding="utf-8"
         )
-        self.assertEqual(list(summarize.load_defect_probes(tasks)), ["t"])
+        self.assertEqual(list(run_scope.load_defect_probes(tasks)), ["t"])
 
     def test_a_malformed_probe_fails_loud(self) -> None:
         tasks = Path(tempfile.mkdtemp())
@@ -4486,7 +4499,7 @@ class NamedDefectProbe(unittest.TestCase):
             'id = "t"\n[[defect]]\nid = "x"\nadded = "(unclosed"\n', encoding="utf-8"
         )
         with self.assertRaises(ValueError):
-            summarize.load_defect_probes(tasks)
+            run_scope.load_defect_probes(tasks)
 
     def test_the_trend_renders_a_probe_table_per_task(self) -> None:
         lines = table_section(
@@ -4505,7 +4518,7 @@ class NamedDefectProbe(unittest.TestCase):
 
     def test_trend_data_carries_the_hits(self) -> None:
         payload = json.loads(
-            summarize.trend_data_json([a_run(known_defects={"x": True})])
+            trend_page.trend_data_json([a_run(known_defects={"x": True})])
         )
         self.assertEqual(payload["reps"][0]["known_defects"], {"x": True})
 
@@ -4544,8 +4557,8 @@ class ScopeCoverage(unittest.TestCase):
 
     def _facts(
         self, ledger: list[dict[str, object]], patch: str | None = None
-    ) -> summarize.ScopeFacts:
-        facts = summarize.scope_facts(ledger, self.PATCH if patch is None else patch)
+    ) -> run_scope.ScopeFacts:
+        facts = run_scope.scope_facts(ledger, self.PATCH if patch is None else patch)
         assert facts is not None
         return facts
 
@@ -4698,21 +4711,21 @@ class ScopeCoverage(unittest.TestCase):
         self.assertEqual((facts.tests_delivered, facts.tests_required), (1, 2))
 
     def test_no_design_block_yields_no_facts(self) -> None:
-        self.assertIsNone(summarize.scope_facts(self._ledger()[:1], self.PATCH))
+        self.assertIsNone(run_scope.scope_facts(self._ledger()[:1], self.PATCH))
 
     def test_an_input_over_its_cap_yields_no_facts(self) -> None:
-        big_patch = self.PATCH + "+" + "x" * summarize.MAX_PATCH_BYTES + "\n"
-        self.assertIsNone(summarize.scope_facts(self._ledger(), big_patch))
-        many = [f"src/{i}.java" for i in range(summarize.MAX_TRIAGE_ENTRIES + 1)]
+        big_patch = self.PATCH + "+" + "x" * run_scope.MAX_PATCH_BYTES + "\n"
+        self.assertIsNone(run_scope.scope_facts(self._ledger(), big_patch))
+        many = [f"src/{i}.java" for i in range(run_scope.MAX_TRIAGE_ENTRIES + 1)]
         self.assertIsNone(
-            summarize.scope_facts(self._ledger(primary_paths=many), self.PATCH)
+            run_scope.scope_facts(self._ledger(primary_paths=many), self.PATCH)
         )
         ledger = self._ledger()
-        ledger[0]["test_names"] = [f"t{i}" for i in range(summarize.MAX_TEST_NAMES + 1)]
-        self.assertIsNone(summarize.scope_facts(ledger, self.PATCH))
+        ledger[0]["test_names"] = [f"t{i}" for i in range(run_scope.MAX_TEST_NAMES + 1)]
+        self.assertIsNone(run_scope.scope_facts(ledger, self.PATCH))
 
     def test_the_trend_renders_a_scope_table_per_task(self) -> None:
-        scope = summarize.ScopeFacts(4, ("src/test/PetTests.java",), 5, 5)
+        scope = run_scope.ScopeFacts(4, ("src/test/PetTests.java",), 5, 5)
         lines = table_section(
             [a_run(scope=scope, consultations=1), a_run(rep=2, scope=None)]
         )
@@ -4727,7 +4740,7 @@ class ScopeCoverage(unittest.TestCase):
         self.assertNotIn("### Scope coverage", "\n".join(table_section([a_run()])))
 
     def test_the_run_page_names_the_files_outside_the_triage(self) -> None:
-        scope = summarize.ScopeFacts(4, ("src/test/Pet|Tests.java",), 5, 4)
+        scope = run_scope.ScopeFacts(4, ("src/test/Pet|Tests.java",), 5, 4)
         page = render_run_page(
             {"task": {"id": SOME_TASK}},
             {"status": "complete", "pipeline": {"consultation_requests": 2}},
@@ -4745,21 +4758,21 @@ class ScopeCoverage(unittest.TestCase):
         )
 
     def test_trend_data_carries_the_facts_with_the_path_list_capped(self) -> None:
-        many = tuple(f"src/{i}.java" for i in range(summarize.MAX_LISTED_PATHS + 1))
+        many = tuple(f"src/{i}.java" for i in range(page_text.MAX_LISTED_PATHS + 1))
         payload = json.loads(
-            summarize.trend_data_json(
-                [a_run(scope=summarize.ScopeFacts(4, many, 5, 4))]
+            trend_page.trend_data_json(
+                [a_run(scope=run_scope.ScopeFacts(4, many, 5, 4))]
             )
         )
         scope = payload["reps"][0]["scope"]
-        self.assertEqual(len(scope["outside_triage"]), summarize.MAX_LISTED_PATHS)
-        self.assertEqual(scope["outside_triage_count"], summarize.MAX_LISTED_PATHS + 1)
+        self.assertEqual(len(scope["outside_triage"]), page_text.MAX_LISTED_PATHS)
+        self.assertEqual(scope["outside_triage_count"], page_text.MAX_LISTED_PATHS + 1)
         self.assertEqual(
             (scope["files"], scope["tests_required"], scope["tests_delivered"]),
             (4, 5, 4),
         )
         self.assertIsNone(
-            json.loads(summarize.trend_data_json([a_run()]))["reps"][0]["scope"]
+            json.loads(trend_page.trend_data_json([a_run()]))["reps"][0]["scope"]
         )
 
 
@@ -4776,7 +4789,7 @@ class PatchParsingHostileLines(unittest.TestCase):
     )
 
     def test_a_form_feed_inside_an_added_line_names_no_phantom_file(self) -> None:
-        self.assertNotIn("phantom.txt", summarize._patch_files(self.PATCH))
+        self.assertNotIn("phantom.txt", run_scope.patch_files(self.PATCH))
 
     def test_a_quoted_rename_target_is_unquoted(self) -> None:
         patch = (
@@ -4784,10 +4797,10 @@ class PatchParsingHostileLines(unittest.TestCase):
             'rename from "src/a b.java"\n'
             'rename to "src/c d.java"\n'
         )
-        self.assertIn("src/c d.java", summarize._patch_files(patch))
+        self.assertIn("src/c d.java", run_scope.patch_files(patch))
 
     def test_an_added_line_with_a_form_feed_stays_with_its_real_file(self) -> None:
-        by_file = summarize._added_lines_by_file(self.PATCH)
+        by_file = run_scope.added_lines_by_file(self.PATCH)
         self.assertNotIn("phantom.txt", by_file)
         self.assertTrue(
             any("bad()" in line for line in by_file["src/main/java/A.java"])
@@ -4818,7 +4831,9 @@ class PageParamReboundProbe(unittest.TestCase):
     )
 
     def probe(self) -> Any:
-        probes = summarize.load_defect_probes(TASKS_DIR)["owners-page-param"]
+        probes = run_scope.load_defect_probes(bench_paths.TASKS_DIR)[
+            "owners-page-param"
+        ]
         return next(p for p in probes if p.id == "page-param-rebound")
 
     def test_every_rebound_shape_hits(self) -> None:

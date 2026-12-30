@@ -398,7 +398,7 @@ class Main(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         scan = mock.patch.object(
-            compare_tools.summarize, "scan_runs", lambda: (self.recorded, [])
+            compare_tools.run_records, "scan_runs", lambda: (self.recorded, [])
         )
         scan.start()
         self.addCleanup(scan.stop)

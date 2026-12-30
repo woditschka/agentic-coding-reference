@@ -16,9 +16,13 @@ import statistics
 import sys
 from collections.abc import Iterable, Sequence
 
-import summarize
+import bench_paths
+import operator_notes
+import run_records
+import tools_page
 from run_eval import sanitize_text
-from summarize import KIND_REFUSAL, TOOL_TITLES, BuiltRun, Run
+from run_records import KIND_REFUSAL, TOOL_TITLES, Run
+from tools_page import BuiltRun
 
 BRIEFS = {
     "requirements": "prd.md",
@@ -114,20 +118,20 @@ def tool_facts(built: Sequence[BuiltRun]) -> Facts:
 
 def _built(run: Run) -> BuiltRun:
     """Read a run's recorded patch beside its record."""
-    patch = summarize.RUNS_DIR.parent / run.folder / "change.patch"
+    patch = bench_paths.RUNS_DIR.parent / run.folder / "change.patch"
     text = patch.read_text(encoding="utf-8") if patch.is_file() else ""
-    return BuiltRun(run, summarize.patch_changes(text))
+    return BuiltRun(run, tools_page.patch_changes(text))
 
 
 def version_facts(version: str) -> dict[str, Facts]:
     """Return each tool's counts over the feature and bugfix tasks every tool has run."""
     runs = [
         _built(r)
-        for r in summarize.scan_runs()[0]
+        for r in run_records.scan_runs()[0]
         if r.version == version and r.task_kind != KIND_REFUSAL
     ]
-    by_tool = summarize.runs_by_tool(runs)
-    shared = summarize.shared_tasks(by_tool)
+    by_tool = tools_page.runs_by_tool(runs)
+    shared = tools_page.shared_tasks(by_tool)
     return {
         tool: tool_facts([b for b in reps if b.run.task in shared])
         for tool, reps in by_tool.items()
@@ -156,7 +160,7 @@ def check(version: str, facts: dict[str, Facts]) -> list[str]:
     """Name every overview text of the version that its counts do not support."""
     return [
         f"{TOOL_TITLES[note.tool]}: {', '.join(missing)} not in the counts"
-        for note in summarize.load_tool_notes()
+        for note in operator_notes.load_tool_notes()
         if note.version == version and note.task is None and note.tool in facts
         if (missing := unsupported_figures(note.text, facts[note.tool]))
     ]

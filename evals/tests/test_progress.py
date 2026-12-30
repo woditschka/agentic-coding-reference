@@ -11,8 +11,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 
+import bench_paths
 import progress
-import summarize
+import run_records
 from progress import Sweep, ledger_notes, recorded_range, rep_of, report, running_cell
 
 from tests.folders import a_folder
@@ -354,7 +355,7 @@ class Bar(unittest.TestCase):
 class BenchParity(unittest.TestCase):
     def test_recorded_runs_clear_exactly_where_the_bench_clears_them(self) -> None:
         with redirect_stderr(io.StringIO()):
-            bench = {run.folder: run for run in summarize.load_runs()}
+            bench = {run.folder: run for run in run_records.load_runs()}
         kinds = progress.task_kinds(progress.TASKS)
 
         for name in SOME_RECORDED_RUNS:
@@ -375,10 +376,10 @@ class BenchParity(unittest.TestCase):
         (folder / "result.json").write_text(
             json.dumps({**result, "bar": 2}), encoding="utf-8"
         )
-        self.addCleanup(setattr, summarize, "RUNS_DIR", summarize.RUNS_DIR)
-        summarize.RUNS_DIR = Path(holder.name) / "runs"
+        self.addCleanup(setattr, bench_paths, "RUNS_DIR", bench_paths.RUNS_DIR)
+        bench_paths.RUNS_DIR = Path(holder.name) / "runs"
         with redirect_stderr(io.StringIO()):
-            (bench,) = summarize.load_runs()
+            (bench,) = run_records.load_runs()
 
         rep = rep_of(folder, "feature")
 

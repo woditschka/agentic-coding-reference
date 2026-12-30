@@ -111,7 +111,7 @@ No result ships the generalist as a second product. The overlay leaves the tree 
 - `evals/generalist_trial.py`: the build. The closing hook is the team's stop guard, pointed at the review route.
 - `evals/trial.py`, `evals/trial_registry.py`: what a trial tells the bench about itself. The runner and the pages read that record and name no trial.
 - `evals/run_eval.py`: the manifest fields and a trial's bar reading.
-- `evals/summarize.py`: the trial page and the filter that keeps `TREND.md` unchanged.
+- `evals/trial_page.py`, `evals/run_records.py`: the trial page, and the filter that keeps `TREND.md` unchanged.
 - `docs/specialist-agent-workflow.md`: stage 0 names a single unaided prompt, so the word generalist keeps one meaning.
 
 ## References
