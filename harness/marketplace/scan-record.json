@@ -2,7 +2,7 @@
   "branches": {
     "agent-team": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "4c365af49e848a4060508e68b30935b0912582c4227e4e8b08772a6d81530a08",
+      "digest": "53a74adb9d5762d11a2c82bfc432151416f12fb3f87d80efef52ec309e331fcb",
       "findings": {
         "AS1 .agents/skills/init/SKILL.md": 2,
         "AS1 .claude/skills/init/SKILL.md": 2,
@@ -30,6 +30,7 @@
         "AST3 harness/core/scripts/agent-team/tests/test_grading.py": 2,
         "AST3 harness/registry.py": 2,
         "AST3 harness/skills_tree.py": 2,
+        "AST4 harness/core/.claude/hooks/intake-stop-guard.py": 1,
         "AST4 harness/core/.claude/hooks/test_handoff_allow.py": 1,
         "AST4 harness/core/.claude/hooks/test_handoff_log_guard.py": 1,
         "AST4 harness/core/.claude/hooks/test_intake_stop_guard.py": 4,
@@ -52,7 +53,7 @@
         "AST4 harness/core/scripts/agent-team/tests/test_check_regroup.py": 1,
         "AST4 harness/core/scripts/agent-team/tests/test_doctor.py": 2,
         "AST4 harness/core/scripts/agent-team/tests/test_gate_checkout.py": 2,
-        "AST4 harness/core/scripts/agent-team/tests/test_gitcall.py": 5,
+        "AST4 harness/core/scripts/agent-team/tests/test_gitcall.py": 6,
         "AST4 harness/core/scripts/agent-team/tests/test_grading.py": 5,
         "AST4 harness/core/scripts/agent-team/tests/test_handoff.py": 4,
         "AST4 harness/core/scripts/agent-team/tests/test_project.py": 3,
@@ -170,12 +171,12 @@
       "severities": {
         "HIGH": 55,
         "LOW": 12,
-        "MEDIUM": 132
+        "MEDIUM": 134
       }
     },
     "marketplace": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "e63d0e6d3fcce1042fd3c4c61cf619f2352ae35449746fc7d726e0ee80cf6bea",
+      "digest": "5ff2e7467f8ea1ed9f6ca7a3115aa748f69189aef6000c631366d45d69367c81",
       "findings": {
         "AS1 plugins/agent-team-generic/init/core/.codex/config.toml": 1,
         "AS1 plugins/agent-team-generic/registry.py": 1,
@@ -208,18 +209,21 @@
         "AST4 plugins/agent-team-generic/_engine/scripts/agent-team/bounded_check.py": 2,
         "AST4 plugins/agent-team-generic/_engine/scripts/agent-team/gitcall.py": 1,
         "AST4 plugins/agent-team-generic/_engine/scripts/agent-team/handoff/grading_engine.py": 1,
+        "AST4 plugins/agent-team-generic/hooks/intake-stop-guard.py": 1,
         "AST4 plugins/agent-team-generic/init.py": 1,
         "AST4 plugins/agent-team-generic/verify-install.py": 1,
         "AST4 plugins/agent-team-go/_engine/scripts/agent-team/backlog.py": 1,
         "AST4 plugins/agent-team-go/_engine/scripts/agent-team/bounded_check.py": 2,
         "AST4 plugins/agent-team-go/_engine/scripts/agent-team/gitcall.py": 1,
         "AST4 plugins/agent-team-go/_engine/scripts/agent-team/handoff/grading_engine.py": 1,
+        "AST4 plugins/agent-team-go/hooks/intake-stop-guard.py": 1,
         "AST4 plugins/agent-team-go/init.py": 1,
         "AST4 plugins/agent-team-go/verify-install.py": 1,
         "AST4 plugins/agent-team-spring-boot/_engine/scripts/agent-team/backlog.py": 1,
         "AST4 plugins/agent-team-spring-boot/_engine/scripts/agent-team/bounded_check.py": 2,
         "AST4 plugins/agent-team-spring-boot/_engine/scripts/agent-team/gitcall.py": 1,
         "AST4 plugins/agent-team-spring-boot/_engine/scripts/agent-team/handoff/grading_engine.py": 1,
+        "AST4 plugins/agent-team-spring-boot/hooks/intake-stop-guard.py": 1,
         "AST4 plugins/agent-team-spring-boot/init.py": 1,
         "AST4 plugins/agent-team-spring-boot/verify-install.py": 1,
         "AST7 plugins/agent-team-generic/_engine/scripts/agent-team/handoff.py": 2,
@@ -298,7 +302,7 @@
       "severities": {
         "HIGH": 45,
         "LOW": 15,
-        "MEDIUM": 75
+        "MEDIUM": 78
       }
     }
   },
@@ -306,7 +310,7 @@
   "plugins": {
     "agent-team-generic": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "16ad5a3e74397b680ff1dd19160814939238041c1db4f206612244bae8b30f64",
+      "digest": "3820b151d19f6ec61e091373b5f0ed8c7fbae00de1f58157b519a21a6c7089e9",
       "findings": {
         "AS1 init/core/.codex/config.toml": 1,
         "AS1 registry.py": 1,
@@ -321,6 +325,7 @@
         "AST4 _engine/scripts/agent-team/bounded_check.py": 2,
         "AST4 _engine/scripts/agent-team/gitcall.py": 1,
         "AST4 _engine/scripts/agent-team/handoff/grading_engine.py": 1,
+        "AST4 hooks/intake-stop-guard.py": 1,
         "AST4 init.py": 1,
         "AST4 verify-install.py": 1,
         "AST7 _engine/scripts/agent-team/handoff.py": 2,
@@ -356,12 +361,12 @@
       "severities": {
         "HIGH": 15,
         "LOW": 5,
-        "MEDIUM": 24
+        "MEDIUM": 25
       }
     },
     "agent-team-go": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "cb3c1f4ee2b858938d1e9e1fc7d9fdb52556dd1d8ce772005ceffa3c1c911281",
+      "digest": "a5971b63639c4b14b05879536b6d2b9dcaae7e4122aeecd9b81b55a8deb4a258",
       "findings": {
         "AS1 init/core/.codex/config.toml": 1,
         "AS1 registry.py": 1,
@@ -376,6 +381,7 @@
         "AST4 _engine/scripts/agent-team/bounded_check.py": 2,
         "AST4 _engine/scripts/agent-team/gitcall.py": 1,
         "AST4 _engine/scripts/agent-team/handoff/grading_engine.py": 1,
+        "AST4 hooks/intake-stop-guard.py": 1,
         "AST4 init.py": 1,
         "AST4 verify-install.py": 1,
         "AST7 _engine/scripts/agent-team/handoff.py": 2,
@@ -413,12 +419,12 @@
       "severities": {
         "HIGH": 15,
         "LOW": 5,
-        "MEDIUM": 27
+        "MEDIUM": 28
       }
     },
     "agent-team-spring-boot": {
       "advice": "DO_NOT_INSTALL",
-      "digest": "707bdcbff13028e68df68c47b0ba93751a0df1934b866b9d52710629692f5a85",
+      "digest": "f298b633bfac266756ac40d7b91e3bd599129da1c5b7df1dafaf8b20faa9c957",
       "findings": {
         "AS1 init/core/.codex/config.toml": 1,
         "AS1 registry.py": 1,
@@ -433,6 +439,7 @@
         "AST4 _engine/scripts/agent-team/bounded_check.py": 2,
         "AST4 _engine/scripts/agent-team/gitcall.py": 1,
         "AST4 _engine/scripts/agent-team/handoff/grading_engine.py": 1,
+        "AST4 hooks/intake-stop-guard.py": 1,
         "AST4 init.py": 1,
         "AST4 verify-install.py": 1,
         "AST7 _engine/scripts/agent-team/handoff.py": 2,
@@ -469,7 +476,7 @@
       "severities": {
         "HIGH": 15,
         "LOW": 5,
-        "MEDIUM": 27
+        "MEDIUM": 28
       }
     }
   },

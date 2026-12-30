@@ -311,9 +311,9 @@ NVIDIA SkillSpector 2.13.9 scanned each plugin directory statically (`--no-llm`)
 
 | Plugin | Findings | Critical | High | Score | With the shipped baseline |
 |---|---|---|---|---|---|
-| `agent-team-generic` | 44 | 0 | 15 | 100 | none open, score 0, caution |
-| `agent-team-go` | 47 | 0 | 15 | 100 | none open, score 0, caution |
-| `agent-team-spring-boot` | 47 | 0 | 15 | 100 | none open, score 0, caution |
+| `agent-team-generic` | 45 | 0 | 15 | 100 | none open, score 0, caution |
+| `agent-team-go` | 48 | 0 | 15 | 100 | none open, score 0, caution |
+| `agent-team-spring-boot` | 48 | 0 | 15 | 100 | none open, score 0, caution |
 
 The rating is a sound cue to read before installing. Three files in each plugin serve that reading:
 
