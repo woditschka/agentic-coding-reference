@@ -202,7 +202,7 @@ The restart is load-bearing: plugin *skills* register at session start. `/reload
 {
   "extraKnownMarketplaces": {
     "agent-team": {
-      "source": { "source": "github", "repo": "woditschka/agentic-coding-reference", "ref": "mp-v0.8.0" }
+      "source": { "source": "github", "repo": "woditschka/agentic-coding-reference", "ref": "mp-v0.8.1" }
     }
   },
   "enabledPlugins": { "agent-team-spring-boot@agent-team": true }

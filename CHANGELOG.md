@@ -8,6 +8,8 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-30
+
 - A tracker connector in `scripts/backlog.sh` runs under `pipefail`: a command that fails ahead of a pipe fails `/next`, where the board came back empty. A filter that may match nothing, such as `grep`, ends in `|| true`, and `awk 'NR<=50'` takes the place of `head -50`.
 - `build-tool.sh verify` fails a check whose verb in `scripts/stack.sh` stops under the file's own `set -e`. Such a verb was reported as `OK`.
 - `/materialize` and the plugin's setup stop before the first write when the release ships a file at a path `[harness] extensions` lists. The message names each path; the project renames its file or removes the entry.
