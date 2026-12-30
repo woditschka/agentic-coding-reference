@@ -60,7 +60,9 @@ class ArmEngine(unittest.TestCase):
                 ' "agent": "feature-implementer", "reason": "the-arms"}))\n',
                 encoding="utf-8",
             )
-        return SimpleNamespace(marketplace_src=source, plugin="a-plugin")
+        return run_eval.Arm(
+            run_eval.VersionRef("v0.0.1", "tag", "0.0.1"), source, "a-plugin"
+        )
 
     def a_workspace_with_an_edited_engine(self) -> Path:
         workdir = Path(tempfile.mkdtemp())

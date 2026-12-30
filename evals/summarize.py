@@ -20,9 +20,10 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
@@ -30,6 +31,8 @@ import java_patch
 from java_patch import AddedTest, FileChange, RuleCounts
 from judge_verdict import FACET_QUESTIONS
 from timing_page import record_problems, stored_record, timing_section
+from trial import Trial
+from trial_registry import TRIALS
 
 EVALS = Path(__file__).resolve().parent
 RUNS_DIR = EVALS / "results" / "runs"
@@ -180,6 +183,14 @@ TOOL_TITLES = {
     "codex": "Codex CLI",
     "vibe": "Mistral Vibe",
 }
+# The side of a trial page the harness itself stands on, and every heading a
+# comparison page gives a run: its tool's, or its side's.
+TEAM_SIDE = "team"
+ARM_TITLES = {
+    **TOOL_TITLES,
+    TEAM_SIDE: "Team",
+    **{trial.word: trial.word.capitalize() for trial in TRIALS.values()},
+}
 # How a run ended, read from the router's answer after the session: the
 # slice is complete, a recorded halt stands, a limit ended the session, or
 # anything else. A run that broke and a run with work owed are both open.
@@ -193,6 +204,8 @@ STATUS_TIMEOUT = "timeout"
 RULE_FEATURE_COMPLETE = "feature-complete"
 # The rule the router names while a recorded halt has no answer.
 RULE_HALT_STANDING = "halt-standing"
+# The other designed pause: a recorded question waits for the owner's answer.
+RULE_HUMAN_CONSULTATION = "human-consultation"
 
 # The result.json schema stamp the runner writes and this reader expects.
 RESULT_SCHEMA = 1
@@ -504,8 +517,8 @@ def _triage_entries(records: list[dict[str, object]]) -> tuple[str, ...] | None:
         ):
             continue
         seen = True
-        for field in _TRIAGE_PATH_FIELDS:
-            entries += [p for p in _list(record.get(field)) if isinstance(p, str)]
+        for key in _TRIAGE_PATH_FIELDS:
+            entries += [p for p in _list(record.get(key)) if isinstance(p, str)]
         for pattern in _list(record.get("patterns")):
             ref = pattern.get("ref") if isinstance(pattern, dict) else None
             if isinstance(ref, str):
@@ -707,6 +720,14 @@ class Run:
     ledger_incomplete: str | None = None
     # The tool the run ran on, from the manifest.
     tool: str = TOOL_CLAUDE
+    # The trial the run belongs to; None is a run of the harness itself.
+    trial: str | None = None
+    # The plugin version of a trial's run, which carries a digest of its content.
+    trial_build: str = ""
+    # Whether that plugin was built from trial files no commit holds.
+    trial_dirty: bool = False
+    # The trial's own conditions the run did not hold, by record key.
+    trial_misses: tuple[str, ...] = ()
     # How the run ended (`run_outcome`): the result's own word where it
     # states one, else the reading of its status and the router's rule.
     # None on a run that recorded no router rule and no limit.
@@ -942,11 +963,13 @@ def _review_label(state: ReviewState, *, implemented: bool) -> str | None:
     return UNCONVERGED + ", ".join(unconverged) if unconverged else None
 
 
-def _order_label(state: ReviewState, route_decision: str | None) -> str | None:
-    """Name the order condition a ledger with a review plan fails, or None."""
+def _order_label(
+    state: ReviewState, route_decision: str | None, *, planless: bool
+) -> str | None:
+    """Name the order condition a ledger fails, or None; one without a review plan is held to it when planless says so."""
     # The conditions read the review plan, and only withhold. A ledger
     # recorded before review plans keeps the reading of the labels above.
-    if not state.planned:
+    if not (state.planned or planless):
         return None
     # A named reviewer owes a verdict when none is recorded, or when a dispatch
     # after the latest build is unanswered. An earlier approval stands for a
@@ -966,11 +989,17 @@ def _order_label(state: ReviewState, route_decision: str | None) -> str | None:
 
 
 def unfinished_label(
-    state: ReviewState, *, implemented: bool, route_decision: str | None = None
+    state: ReviewState,
+    *,
+    implemented: bool,
+    route_decision: str | None = None,
+    planless: bool = False,
 ) -> str | None:
     """Name what a collected ledger leaves unshown of a finished slice, or None."""
+    # planless marks a trial that records no review plan by design; the
+    # approval after its last build is owed all the same.
     return _review_label(state, implemented=implemented) or _order_label(
-        state, route_decision
+        state, route_decision, planless=planless
     )
 
 
@@ -1145,6 +1174,41 @@ def manifest_tool(manifest: Mapping[str, object]) -> str | None:
     return tool if isinstance(tool, str) and tool in TOOL_TITLES else None
 
 
+def manifest_trial(manifest: Mapping[str, object]) -> str | None:
+    """Return the trial a manifest names, or None for a run of the harness itself."""
+    trial = manifest.get("trial")
+    if trial is None:
+        return None
+    # A malformed block is still no run of the harness: it reads as a trial
+    # nobody declared, which the placement check refuses.
+    name = trial.get("name") if isinstance(trial, dict) else trial
+    return str(name)
+
+
+def _trial_build(manifest: Mapping[str, object]) -> str:
+    """Return the plugin version a trial's run was built as, "" where none is recorded."""
+    trial = manifest.get("trial")
+    build = trial.get("plugin_version") if isinstance(trial, dict) else None
+    return build if isinstance(build, str) else ""
+
+
+def _trial_refusal(
+    manifest: Mapping[str, object], result: Mapping[str, object]
+) -> str | None:
+    """Name why a folder's trial is not on record as one run's, or None."""
+    trial = manifest_trial(manifest)
+    if trial is not None and trial not in TRIALS:
+        return f"manifest names an unknown trial {scrub(trial)!r}"
+    if trial is not None and manifest_tool(manifest) != TOOL_CLAUDE:
+        return "a trial run on another tool"
+    if result.get("trial") != trial:
+        return (
+            f"result.json names the trial {scrub(str(result.get('trial')))!r},"
+            f" manifest.json {scrub(str(trial))!r}"
+        )
+    return None
+
+
 def closing_rule(records: Iterable[Mapping[str, object]]) -> str | None:
     """Return the rule of a ledger's last routing decision, or None without one."""
     rule: str | None = None
@@ -1186,7 +1250,7 @@ def run_outcome(status: str, route_rule: str | None) -> str | None:
         return OUTCOME_OPEN
     if route_rule == RULE_FEATURE_COMPLETE:
         return OUTCOME_FINISHED
-    if route_rule == RULE_HALT_STANDING:
+    if route_rule in (RULE_HALT_STANDING, RULE_HUMAN_CONSULTATION):
         return OUTCOME_PAUSED
     return OUTCOME_OPEN
 
@@ -1203,10 +1267,15 @@ def _placement_refusal(folder: Path, manifest: dict[str, object]) -> str | None:
         return f"manifest names an unknown tool {scrub(str(manifest.get('tool')))!r}"
     task = _table(manifest, "task").get("id")
     rep = _int_or_none(manifest.get("rep"))
+    trial = manifest_trial(manifest)
     infix = "" if tool == TOOL_CLAUDE else f"-{tool}"
+    if trial is not None:
+        infix = f"-{TRIALS[trial].word}"
     name = rf"{_RUN_DAY}-{re.escape(str(task))}{infix}-r{rep}"
     if not isinstance(task, str) or rep is None or not re.fullmatch(name, folder.name):
-        return "folder name is not <date>-<task>[-<tool>]-r<rep> of its manifest"
+        return (
+            "folder name is not <date>-<task>[-<tool or trial>]-r<rep> of its manifest"
+        )
     if directory.startswith(DEV_LABEL_PREFIX):
         # A run on another tool is recorded for a tagged version alone.
         return None if tool == TOOL_CLAUDE else f"a {tool} run under a dev label"
@@ -1239,7 +1308,11 @@ def _folder_refusal(
         return "unreadable result.json"
     if manifest is None:
         return "missing or unreadable manifest.json"
-    return _placement_refusal(folder, manifest) or _figure_refusal(result)
+    return (
+        _trial_refusal(manifest, result)
+        or _placement_refusal(folder, manifest)
+        or _figure_refusal(result)
+    )
 
 
 def _figure_refusal(result: dict[str, object]) -> str | None:
@@ -1367,6 +1440,12 @@ def _run_from_folder(
         if bar < BAR_FINISHED_PIPELINE
         else None,
         tool=manifest_tool(manifest) or TOOL_CLAUDE,
+        trial=manifest_trial(manifest),
+        trial_build=_trial_build(manifest),
+        trial_dirty=_table(manifest, "trial").get("dirty") is True,
+        trial_misses=tuple(
+            key for key, held in _table(result, "trial_checks").items() if held is False
+        ),
         outcome=stated
         if isinstance(stated, str) and stated in OUTCOMES
         else run_outcome(outcome.status, route_rule),
@@ -1378,16 +1457,24 @@ def _run_from_folder(
 
 
 def scan_runs() -> tuple[list[Run], list[Unloaded]]:
-    """Load every run folder on record, and name each folder that does not load."""
+    """Load every run of the harness on record, and name each folder that does not load."""
+    # Every page and every sweep reads through here, so a trial's runs reach
+    # none of them.
+    runs, unloaded = scan_every_run()
+    return [r for r in runs if r.trial is None], unloaded
+
+
+def scan_every_run() -> tuple[list[Run], list[Unloaded]]:
+    """Load every run folder on record, a trial's included, and name each that does not load."""
     # A folder that renders nowhere is named: a silent skip would contradict
     # the every-run-persists rule. A second folder for one (version, pin,
-    # task, tool, rep) is a copy, and would count the rep twice.
+    # task, tool, trial, rep) is a copy, and would count the rep twice.
     if not RUNS_DIR.is_dir():
         return [], []
     probes_by_task = load_defect_probes()
     runs: list[Run] = []
     unloaded: list[Unloaded] = []
-    first: dict[tuple[str, str, str, str, int], str] = {}
+    first: dict[tuple[str, str, str, str, str | None, int], str] = {}
     for folder in sorted(RUNS_DIR.glob("*/*")):
         if not (folder.is_dir() or folder.is_symlink()):
             continue
@@ -1398,13 +1485,14 @@ def scan_runs() -> tuple[list[Run], list[Unloaded]]:
                 loaded.model_requested,
                 loaded.task,
                 loaded.tool,
+                loaded.trial,
                 loaded.rep,
             )
             if key not in first:
                 first[key] = folder.name
                 runs.append(loaded)
                 continue
-            loaded = f"duplicate of {first[key]}: same version, pin, task, tool and rep"
+            loaded = f"duplicate of {first[key]}: same version, pin, task, tool, trial and rep"
         unloaded.append(
             Unloaded(
                 folder.relative_to(RUNS_DIR.parent).as_posix(),
@@ -3927,6 +4015,9 @@ def _header_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
     status = scrub(str(folder.result.get("status", "error")))
     tool = manifest_tool(manifest) or TOOL_CLAUDE
     on_tool = "" if tool == TOOL_CLAUDE else f" on {TOOL_TITLES[tool]}"
+    trial = manifest_trial(manifest)
+    if trial is not None:
+        on_tool = f" of the trial {scrub(trial)}"
     outcome = folder.result.get("outcome")
     return [
         f"# {task_id} r{scrub(str(manifest.get('rep', '?')))}{on_tool} — {facts.label}",
@@ -4571,7 +4662,6 @@ MAINTAINER = "maintainer"
 # Claude Code prints its version with this suffix; the tool is already named.
 CC_VERSION_SUFFIX = " (Claude Code)"
 _TASK_HEAD = (
-    "Tool",
     "Reps",
     "Clear",
     "Outcome",
@@ -4599,6 +4689,16 @@ class BuiltRun:
 
     run: Run
     changes: tuple[FileChange, ...] = ()
+    # What each agent of the run cost, by the part of the work it did; empty
+    # when the record splits nothing.
+    stage_costs: Mapping[str, float] = field(default_factory=dict)
+    # The side of a trial the run stands on; empty is a run of its tool.
+    side: str = ""
+
+    @property
+    def arm(self) -> str:
+        """Return the column or row the run belongs to: its side of a trial, else its tool."""
+        return self.side or self.run.tool
 
     def in_area(self, *areas: java_patch.Area) -> list[FileChange]:
         """Return the changed files of the named areas, area by area in patch order."""
@@ -4719,14 +4819,14 @@ def _prices(runs: Iterable[Run]) -> list[float]:
 
 
 def runs_by_tool(runs: Iterable[BuiltRun]) -> dict[str, list[BuiltRun]]:
-    """Group runs by tool in the page's tool order, each tool's runs by rep."""
+    """Group runs by arm, the tool or the side of a trial, in the page's order, each arm's runs by rep."""
     listed = list(runs)
     grouped = {
         tool: sorted(
-            (b for b in listed if b.run.tool == tool),
+            (b for b in listed if b.arm == tool),
             key=lambda b: (b.run.rep, b.run.model_requested),
         )
-        for tool in TOOL_TITLES
+        for tool in ARM_TITLES
     }
     return {tool: reps for tool, reps in grouped.items() if reps}
 
@@ -4756,9 +4856,18 @@ def _tool_conditions(tool: str, reps: list[Run]) -> str:
     )
     limit = f", time limit {limits} minutes per run" if limits else ""
     return (
-        f"- **{TOOL_TITLES[tool]}:** {named or 'version unrecorded'},"
-        f" root model {models}, {_count(len(reps), 'run')}{limit}"
+        f"- **{ARM_TITLES[tool]}:** {named or 'version unrecorded'},"
+        f" root model {models}, {_count(len(reps), 'run')}{limit}{_builds_note(reps)}"
     )
+
+
+def _builds_note(reps: list[Run]) -> str:
+    """Name the build of a trial's runs and whether a commit holds it."""
+    builds = sorted({r.trial_build for r in reps} - {""})
+    if not builds:
+        return ""
+    source = " from uncommitted files" if any(r.trial_dirty for r in reps) else ""
+    return f", built as {' / '.join(_code_cell(build) for build in builds)}{source}"
 
 
 def _task_mean(values_by_task: list[list[float]]) -> float | None:
@@ -4805,23 +4914,25 @@ def _in_short_text(tool: str, notes: Iterable[ToolNote]) -> str:
     return " ".join(parts)
 
 
+def _glance_cells(tool: str, reps: list[BuiltRun], shared: list[str]) -> list[str]:
+    """Return an arm's overview cells over its runs of the shared tasks: name, models, time, cost."""
+    by_task = [[b.run for b in reps if b.run.task == task] for task in shared]
+    runs = [r for task_runs in by_task for r in task_runs]
+    return [
+        ARM_TITLES[tool],
+        _glance_models(runs),
+        _glance_figure([_minutes(task) for task in by_task], TIME_FORM),
+        _glance_figure(
+            [_prices(task) for task in by_task], COST_FORM, _self_report_mark(runs)
+        ),
+    ]
+
+
 def _glance_row(
     tool: str, reps: list[BuiltRun], shared: list[str], notes: list[ToolNote]
 ) -> str:
     """Render one tool's overview row over its runs of the shared tasks."""
-    by_task = [[b.run for b in reps if b.run.task == task] for task in shared]
-    runs = [r for task_runs in by_task for r in task_runs]
-    return _row(
-        [
-            TOOL_TITLES[tool],
-            _glance_models(runs),
-            _glance_figure([_minutes(task) for task in by_task], TIME_FORM),
-            _glance_figure(
-                [_prices(task) for task in by_task], COST_FORM, _self_report_mark(runs)
-            ),
-            _in_short_text(tool, notes),
-        ]
-    )
+    return _row([*_glance_cells(tool, reps, shared), _in_short_text(tool, notes)])
 
 
 def _passed_bullet(by_tool: Mapping[str, list[BuiltRun]], shared: list[str]) -> str:
@@ -4838,7 +4949,7 @@ def _passed_bullet(by_tool: Mapping[str, list[BuiltRun]], shared: list[str]) -> 
         )
     else:
         tallies = (
-            f"{TOOL_TITLES[tool]} {_cleared_count(runs)} of {len(runs)}"
+            f"{ARM_TITLES[tool]} {_cleared_count(runs)} of {len(runs)}"
             for tool, runs in counted.items()
         )
         line = (
@@ -4851,7 +4962,7 @@ def _passed_bullet(by_tool: Mapping[str, list[BuiltRun]], shared: list[str]) -> 
 def _failed_elsewhere(by_tool: Mapping[str, list[BuiltRun]], shared: list[str]) -> str:
     """Name the runs that did not clear on a task the overview leaves out, or nothing."""
     failed = [
-        b.run
+        b
         for reps in by_tool.values()
         for b in reps
         if b.run.task not in shared and not b.run.cleared
@@ -4859,7 +4970,7 @@ def _failed_elsewhere(by_tool: Mapping[str, list[BuiltRun]], shared: list[str]) 
     if not failed:
         return ""
     named = ", ".join(
-        f"{TOOL_TITLES[r.tool]} r{r.rep} on {_code_cell(r.task)}" for r in failed
+        f"{ARM_TITLES[b.arm]} r{b.run.rep} on {_code_cell(b.run.task)}" for b in failed
     )
     return f" Outside these tasks, {named} did not clear."
 
@@ -4869,21 +4980,23 @@ def _extra_reps(
 ) -> list[tuple[str, str, int]]:
     """Return each tool and shared task with more runs than the usual count, with its count."""
     counts = [
-        (TOOL_TITLES[tool], task, sum(1 for b in reps if b.run.task == task))
+        (ARM_TITLES[tool], task, sum(1 for b in reps if b.run.task == task))
         for tool, reps in by_tool.items()
         for task in shared
     ]
     return [extra for extra in counts if extra[2] > usual]
 
 
-def _runs_bullet(by_tool: Mapping[str, list[BuiltRun]], shared: list[str]) -> str:
+def _runs_bullet(
+    by_tool: Mapping[str, list[BuiltRun]], shared: list[str], noun: str = "tool"
+) -> str:
     """State which runs the overview counts, and which tool has fewer or more of them."""
     line = (
         f"**Runs:** feature and bugfix runs on the {_count(len(shared), 'task')}"
-        " every tool has run; the refusal task is left out."
+        f" every {noun} has run; the refusal task is left out."
     )
     depth = {
-        TOOL_TITLES[tool]: min(
+        ARM_TITLES[tool]: min(
             sum(1 for b in reps if b.run.task == task) for task in shared
         )
         for tool, reps in by_tool.items()
@@ -4907,7 +5020,9 @@ def _runs_bullet(by_tool: Mapping[str, list[BuiltRun]], shared: list[str]) -> st
     )
 
 
-def _reach_bullet(by_tool: Mapping[str, list[BuiltRun]], shared: list[str]) -> str:
+def _reach_bullet(
+    by_tool: Mapping[str, list[BuiltRun]], shared: list[str], noun: str = "tool"
+) -> str:
     """State how little the overview's runs can prove, from their counts."""
     counts = [
         sum(1 for b in reps if b.run.task == task)
@@ -4917,7 +5032,7 @@ def _reach_bullet(by_tool: Mapping[str, list[BuiltRun]], shared: list[str]) -> s
     fewest, most = min(counts), max(counts)
     runs = _count(most, "run") if fewest == most else f"{fewest} to {most} runs"
     return (
-        f"**Reach:** {runs} per task and tool, on {_count(len(shared), 'small task')}"
+        f"**Reach:** {runs} per task and {noun}, on {_count(len(shared), 'small task')}"
         " in one Java project. Small differences can be chance, and other projects"
         " may show a different picture."
     )
@@ -4941,6 +5056,29 @@ def _in_short_bullet(notes: list[ToolNote]) -> str:
     )
 
 
+def _glance_bullets(
+    by_tool: Mapping[str, list[BuiltRun]],
+    building: Mapping[str, list[BuiltRun]],
+    shared: list[str],
+    noun: str = "tool",
+) -> list[str]:
+    """State what the overview's columns hold and which runs they count."""
+    if not shared:
+        return [
+            f"- **Runs:** no feature or bugfix task has a run on every {noun}, so"
+            " **Time** and **Cost** stay empty."
+        ]
+    return [
+        f"- {_passed_bullet(by_tool, shared)}",
+        "- **Time:** average of the task averages, with the shortest and longest"
+        " run in brackets.",
+        "- **Cost:** average of the task averages at list prices, with the"
+        " cheapest and dearest run in brackets.",
+        f"- {_runs_bullet(building, shared, noun)}",
+        f"- {_reach_bullet(building, shared, noun)}",
+    ]
+
+
 def _glance_lines(
     by_tool: Mapping[str, list[BuiltRun]], notes: Iterable[ToolNote]
 ) -> list[str]:
@@ -4961,21 +5099,7 @@ def _glance_lines(
         ),
         "",
     ]
-    if shared:
-        lines += [
-            f"- {_passed_bullet(by_tool, shared)}",
-            "- **Time:** average of the task averages, with the shortest and longest"
-            " run in brackets.",
-            "- **Cost:** average of the task averages at list prices, with the"
-            " cheapest and dearest run in brackets.",
-            f"- {_runs_bullet(building, shared)}",
-            f"- {_reach_bullet(building, shared)}",
-        ]
-    else:
-        lines.append(
-            "- **Runs:** no feature or bugfix task has a run on every tool, so"
-            " **Time** and **Cost** stay empty."
-        )
+    lines += _glance_bullets(by_tool, building, shared)
     return [*lines, f"- {_in_short_bullet(overview)}", ""]
 
 
@@ -4987,14 +5111,17 @@ def _one_judge(runs: list[Run]) -> bool:
     )
 
 
-def _judge_bullet(judge: str, runs: Iterable[Run]) -> str:
-    """Name the judge, and say when the same model wrote Claude Code's changes."""
+def _judge_bullet(judge: str, runs: Iterable[Run], noun: str = "tool") -> str:
+    """Name the judge, and say when the same model wrote changes it scored."""
     own = any(judge in r.models for r in runs if r.tool == TOOL_CLAUDE)
-    also = ", a Claude model that also wrote Claude Code's changes" if own else ""
+    whose = "Claude Code's changes" if noun == "tool" else "changes it scored here"
+    also = f", a Claude model that also wrote {whose}" if own else ""
     return f"**Judge:** {_code_cell(judge)}{also}. The run pages hold its reasons."
 
 
-def _judge_lines_by_tool(by_tool: Mapping[str, list[BuiltRun]]) -> list[str]:
+def _judge_lines_by_tool(
+    by_tool: Mapping[str, list[BuiltRun]], noun: str = "tool"
+) -> list[str]:
     """Render the judge's scores per criterion and tool, or nothing unless one judge scored every run."""
     building = runs_by_tool(_building(b for reps in by_tool.values() for b in reps))
     shared = shared_tasks(building)
@@ -5028,16 +5155,16 @@ def _judge_lines_by_tool(by_tool: Mapping[str, list[BuiltRun]]) -> list[str]:
     return [
         JUDGE_HEADING,
         "",
-        JUDGE_LEAD,
+        JUDGE_LEAD.replace("tool", noun),
         "",
-        _row(["", *(TOOL_TITLES[tool] for tool in building)]),
+        _row(["", *(ARM_TITLES[tool] for tool in building)]),
         _rule(1 + len(building)),
         *rows,
         "",
         "- **Scores:** average of the task averages, with the lowest and highest"
         " run in brackets. Each run's score is the median of three readings, which"
         " can differ by a point, so a small gap says little.",
-        f"- {_judge_bullet(runs[0].judge_model or UNRECORDED, runs)}",
+        f"- {_judge_bullet(runs[0].judge_model or UNRECORDED, runs, noun)}",
         "",
     ]
 
@@ -5058,17 +5185,24 @@ def _mean_cell(values: Sequence[float], form: str = "{:.1f}") -> str:
     return form.format(statistics.mean(values)) if values else UNRECORDED
 
 
+def _time_cell(minutes: Sequence[float]) -> str:
+    """Render the mean time in minutes, one under a minute in seconds."""
+    if minutes and statistics.mean(minutes) < 1:
+        return f"{statistics.mean(minutes) * SECONDS_PER_MINUTE:.0f} s"
+    return _mean_cell(minutes, "{:.0f} min")
+
+
 def _task_row(tool: str, reps: list[BuiltRun], *, judged: bool) -> str:
     """Render one tool's runs of a task as a table row."""
     runs = [b.run for b in reps]
     outcomes = [r.outcome or ABSENT for r in runs]
     cells = [
-        TOOL_TITLES[tool],
+        ARM_TITLES[tool],
         ", ".join(rep_link(r) for r in runs),
         _clear_cell(runs),
         outcomes[0] if len(set(outcomes)) == 1 else " · ".join(outcomes),
         _mean_cell(_prices(runs), "${:.2f}") + _self_report_mark(runs),
-        _mean_cell(_minutes(runs), "{:.0f} min"),
+        _time_cell(_minutes(runs)),
         _mean_cell([r.sent_back for r in runs if r.sent_back is not None]),
         _mean_cell([r.review_findings for r in runs if r.review_findings is not None]),
         _mean_cell([len(b.tests) for b in reps if b.patch_read]),
@@ -5076,10 +5210,10 @@ def _task_row(tool: str, reps: list[BuiltRun], *, judged: bool) -> str:
     return _row([*cells, _judge_cell(runs)] if judged else cells)
 
 
-def _task_table(by_tool: Mapping[str, list[BuiltRun]]) -> list[str]:
+def _task_table(by_tool: Mapping[str, list[BuiltRun]], noun: str = "tool") -> list[str]:
     """Render a task's table: one row per tool, the judge's column where one model scored every run."""
     judged = _one_judge([b.run for reps in by_tool.values() for b in reps])
-    head = [*_TASK_HEAD, JUDGE_HEAD] if judged else list(_TASK_HEAD)
+    head = [noun.capitalize(), *_TASK_HEAD, *([JUDGE_HEAD] if judged else [])]
     return [
         _row(head),
         _rule(len(head)),
@@ -5167,7 +5301,7 @@ def _built_table(firsts: Mapping[str, BuiltRun]) -> list[str]:
         ],
     }
     return [
-        "| | " + " | ".join(TOOL_TITLES[tool] for tool in firsts) + " |",
+        "| | " + " | ".join(ARM_TITLES[tool] for tool in firsts) + " |",
         _rule(len(firsts) + 1),
         *(_row([f"**{label}**", *cells]) for label, cells in rows.items()),
     ]
@@ -5225,7 +5359,7 @@ def _differing_reps(reps: list[BuiltRun]) -> list[str]:
 def _differing_reps_line(by_tool: Mapping[str, list[BuiltRun]]) -> str | None:
     """Name, per tool, the reps whose classes differ from its first rep."""
     sentences = [
-        f"{TOOL_TITLES[tool]}: {', '.join(notes)}."
+        f"{ARM_TITLES[tool]}: {', '.join(notes)}."
         for tool, reps in by_tool.items()
         if (notes := _differing_reps(reps))
     ]
@@ -5369,7 +5503,7 @@ def _fold_lines(built: BuiltRun) -> list[str]:
     docs = built.in_area(java_patch.AREA_DOCS)
     tests = built.tests
     summary = (
-        f"<b>{TOOL_TITLES[built.run.tool]} r{built.run.rep}</b> —"
+        f"<b>{ARM_TITLES[built.arm]} r{built.run.rep}</b> —"
         f" {_count(len(production), 'code file')}"
         f" +{sum(len(c.added) for c in production)}"
         f" · {_count(len(docs), 'doc')} +{sum(len(c.added) for c in docs)}"
@@ -5397,7 +5531,11 @@ def _task_note_lines(notes: Iterable[ToolNote], task: str) -> list[str]:
 
 
 def _tools_task_lines(
-    runs: list[BuiltRun], notes: Iterable[ToolNote], *, detail: bool
+    runs: list[BuiltRun],
+    notes: Iterable[ToolNote] = (),
+    *,
+    detail: bool,
+    noun: str = "tool",
 ) -> list[str]:
     """Render one task of a version: its table, its notes, what each tool built, the folds."""
     by_tool = runs_by_tool(runs)
@@ -5408,13 +5546,18 @@ def _tools_task_lines(
         "",
         f"{scrub(first.task_title)} ({scrub(first.task_kind)})",
         "",
-        *_task_table(by_tool),
+        *_task_table(by_tool, noun),
         "",
         *_task_note_lines(notes, first.task),
     ]
     if first.task_kind == KIND_REFUSAL:
         return [*lines, REFUSAL_TASK_LINE, ""]
-    lines += ["**How each tool built it** (first rep)", "", *_built_table(firsts), ""]
+    lines += [
+        f"**How each {noun} built it** (first rep)",
+        "",
+        *_built_table(firsts),
+        "",
+    ]
     for line in (_shared_line(runs), _differing_reps_line(by_tool)):
         if line:
             lines += [line, ""]
@@ -5512,7 +5655,7 @@ def _principles_table(
     """Render the rules as rows and the tools as columns over the named tasks."""
     listed = list(tasks)
     return [
-        _row(["Rule", "Asks for", *(TOOL_TITLES[tool] for tool in tools)]),
+        _row(["Rule", "Asks for", *(ARM_TITLES[tool] for tool in tools)]),
         _rule(len(tools) + 2),
         *(
             _row(
@@ -5543,7 +5686,7 @@ def _names_outside_pattern(reps: list[BuiltRun]) -> list[str]:
     ]
 
 
-def _principles_lines(runs: list[BuiltRun]) -> list[str]:
+def _principles_lines(runs: list[BuiltRun], noun: str = "tool") -> list[str]:
     """Render a version's added tests against the fixture's countable testing rules."""
     by_tool = runs_by_tool(_building(runs))
     if not by_tool:
@@ -5554,18 +5697,18 @@ def _principles_lines(runs: list[BuiltRun]) -> list[str]:
     lines = [
         PRINCIPLES_HEADING,
         "",
-        PRINCIPLES_LEAD,
+        PRINCIPLES_LEAD.replace("tool", noun),
         "",
         *_principles_table(tools, counts, shared),
         "",
         f"- **Runs:** feature and bugfix runs on the {_count(len(shared), 'task')}"
-        " every tool has run. Each task weighs the same, so a tool with more"
+        f" every {noun} has run. Each task weighs the same, so a {noun} with more"
         " reps or a larger task does not count more.",
         *(f"- {bullet}" for bullet in _PRINCIPLES_BULLETS),
         "",
     ]
     for task in sorted({task for _tool, task in counts}):
-        present = ", ".join(TOOL_TITLES[t] for t in tools if (t, task) in counts)
+        present = ", ".join(ARM_TITLES[t] for t in tools if (t, task) in counts)
         lines += _fold(
             f"{html_safe(task)}: the same rules for this task alone ({present})",
             _principles_table(tools, counts, [task]),
@@ -5574,7 +5717,7 @@ def _principles_lines(runs: list[BuiltRun]) -> list[str]:
         outside = _names_outside_pattern(reps)
         if outside:
             lines += _fold(
-                f"{TOOL_TITLES[tool]}: {_count(len(outside), 'test name')} outside"
+                f"{ARM_TITLES[tool]}: {_count(len(outside), 'test name')} outside"
                 " the naming school",
                 outside,
             )
@@ -5705,6 +5848,289 @@ def trend_data_json(tagged: list[Run]) -> str:
     return json.dumps(payload, indent=1, sort_keys=True) + "\n"
 
 
+TRIAL_NOUN = "side"
+# What every trial's page says of its form, after the trial's own opening.
+TRIAL_PAGE_FORM = (
+    "Every figure is derived from a run folder. How to read a version, its tables"
+    " and its folds is stated in"
+    " [`TOOLS.md`](TOOLS.md#reading-a-version); a side stands here where a tool"
+    " stands there. Only team runs on the same version, fixture commit and task as"
+    " a trial run are shown. Team runs from another invocation are among them; each"
+    " run's folder carries its date."
+)
+MONEY_HEADING = "### Where the money went"
+# The part of the work an agent does, by its name. What no entry names, a
+# coordinator or an agent a session started by itself, is counted as other.
+STAGE_MAIN = "Main session"
+STAGE_REQUIREMENTS = "Requirements"
+STAGE_DESIGN = "Design"
+STAGE_BUILD = "Build"
+STAGE_REVIEW = "Review"
+STAGE_GRADING = "Change grading"
+STAGE_OTHER = "Other agents"
+STAGES = (
+    STAGE_MAIN,
+    STAGE_REQUIREMENTS,
+    STAGE_DESIGN,
+    STAGE_BUILD,
+    STAGE_REVIEW,
+    STAGE_GRADING,
+    STAGE_OTHER,
+)
+_AGENT_STAGES = {
+    "(parent)": STAGE_MAIN,
+    "product-requirements-expert": STAGE_REQUIREMENTS,
+    "system-design-expert": STAGE_DESIGN,
+    "feature-implementer": STAGE_BUILD,
+    "feature-implementer-routine": STAGE_BUILD,
+    "review-planner": STAGE_REVIEW,
+    "change-grader": STAGE_GRADING,
+}
+
+
+def agent_stage(agent_type: str) -> str:
+    """Return the part of the work an agent does, read from its name without the plugin's prefix."""
+    name = agent_type.rsplit(":", 1)[-1]
+    if name.endswith("-reviewer"):
+        return STAGE_REVIEW
+    return _AGENT_STAGES.get(name, STAGE_OTHER)
+
+
+def stage_costs(costs: Mapping[str, object] | None) -> dict[str, float]:
+    """Sum a cost record per part of the work; empty when the record splits nothing."""
+    spent: dict[str, float] = {}
+    for agent in _list((costs or {}).get("per_agent")):
+        if not isinstance(agent, dict):
+            continue
+        cost = finite(_table(agent, "totals").get("cost"))
+        stage = agent_stage(str(agent.get("agent_type")))
+        spent[stage] = spent.get(stage, 0.0) + (cost or 0.0)
+    return spent
+
+
+def recorded_stage_costs(
+    folders: Mapping[Path, RunFolder],
+) -> dict[str, dict[str, float]]:
+    """Return each loaded folder's cost per part of the work, keyed as a run names its folder."""
+    return {
+        out_dir.relative_to(RUNS_DIR.parent).as_posix(): spent
+        for out_dir, folder in folders.items()
+        if (spent := stage_costs(folder.costs))
+    }
+
+
+def _ungraded_rows(
+    spent: Mapping[str, Mapping[str, float]],
+    totals: Mapping[str, float],
+    counted: Mapping[str, list[list[BuiltRun]]],
+) -> list[str]:
+    """Return each side's cost and time without the change grader, where a side has one."""
+    if not any(parts[STAGE_GRADING] for parts in spent.values()):
+        return []
+    costs = [
+        f"${total - spent[side][STAGE_GRADING]:.2f}" for side, total in totals.items()
+    ]
+    minutes = [
+        _task_mean(
+            [
+                [
+                    wall / SECONDS_PER_MINUTE
+                    for b in reps
+                    if (wall := b.run.delivery_wall) is not None
+                ]
+                for reps in tasks
+            ]
+        )
+        for tasks in counted.values()
+    ]
+    return [
+        _row(["Total without change grading", *costs]),
+        _row(
+            [
+                "Time without change grading",
+                *(ABSENT if m is None else f"{m:.1f} min" for m in minutes),
+            ]
+        ),
+    ]
+
+
+def _money_lines(by_side: Mapping[str, list[BuiltRun]], note: str) -> list[str]:
+    """Render the cost per part of the work and side, or nothing unless every counted run splits its cost."""
+    building = runs_by_tool(_building(b for reps in by_side.values() for b in reps))
+    shared = shared_tasks(building)
+    counted = {
+        side: [[b for b in reps if b.run.task == task] for task in shared]
+        for side, reps in building.items()
+    }
+    runs = [b for tasks in counted.values() for reps in tasks for b in reps]
+    if not runs or not all(b.stage_costs for b in runs):
+        return []
+    spent = {
+        side: {
+            stage: _task_mean(
+                [[b.stage_costs.get(stage, 0.0) for b in reps] for reps in tasks]
+            )
+            or 0.0
+            for stage in STAGES
+        }
+        for side, tasks in counted.items()
+    }
+    totals = {side: sum(parts.values()) for side, parts in spent.items()}
+
+    def cell(side: str, stage: str) -> str:
+        cost = spent[side][stage]
+        return f"${cost:.2f} ({cost / totals[side]:.0%})" if cost else ABSENT
+
+    rows = [
+        _row([stage, *(cell(side, stage) for side in spent)])
+        for stage in STAGES
+        if any(parts[stage] for parts in spent.values())
+    ]
+    return [
+        MONEY_HEADING,
+        "",
+        _row(["Part", *(ARM_TITLES[side] for side in spent)]),
+        _rule(1 + len(spent)),
+        *rows,
+        _row(["**Total**", *(f"**${total:.2f}**" for total in totals.values())]),
+        *_ungraded_rows(spent, totals, counted),
+        "",
+        "- **Basis:** the runs and list prices of **Cost** above, per run.",
+        f"- {note}",
+        "",
+    ]
+
+
+def _trial_version_lines(
+    trial: Trial, heading: str, runs: list[BuiltRun], *, detail: bool
+) -> list[str]:
+    """Render one build of a trial on one version: its sides, the overview, the money, the judge, a section per task."""
+    by_side = runs_by_tool(runs)
+    building = runs_by_tool(_building(runs))
+    shared = shared_tasks(building)
+    lines = [f"## {heading}", ""]
+    lines += [
+        _tool_conditions(side, [b.run for b in reps]) for side, reps in by_side.items()
+    ]
+    lines += [
+        f"- **Not as planned in {_code_cell(b.run.task)} r{b.run.rep}:**"
+        f" {'; '.join(trial.misses.get(key, scrub(key)) for key in b.run.trial_misses)}"
+        for b in runs
+        if b.run.trial_misses
+    ]
+    lines += [
+        "",
+        "### At a glance",
+        "",
+        _row(["Side", "Models", "Time", "Cost"]),
+        _rule(4),
+        *(
+            _row(_glance_cells(side, building.get(side, []), shared))
+            for side in by_side
+        ),
+        "",
+        *_glance_bullets(by_side, building, shared, TRIAL_NOUN),
+        "",
+        *_money_lines(by_side, trial.money_note),
+        *_judge_lines_by_tool(by_side, TRIAL_NOUN),
+    ]
+    for task in sorted({b.run.task for b in runs}):
+        lines += _tools_task_lines(
+            [b for b in runs if b.run.task == task], detail=detail, noun=TRIAL_NOUN
+        )
+    return lines + _principles_lines(runs, TRIAL_NOUN)
+
+
+def render_trial(
+    name: str,
+    every: list[Run],
+    patches: Mapping[str, str] | None = None,
+    spent: Mapping[str, Mapping[str, float]] | None = None,
+) -> str | None:
+    """Render a trial's page: its runs beside the team's on the same version and base, or None without one."""
+    trial = TRIALS[name]
+    builds = _trial_builds([r for r in every if r.trial == name])
+    if not builds:
+        return None
+    lines = [f"# Trial: {ARM_TITLES[trial.word]} beside the Team", ""]
+    for paragraph in (*trial.intro, TRIAL_PAGE_FORM):
+        lines += [paragraph, ""]
+    for index, (heading, own) in enumerate(builds):
+        runs = [
+            BuiltRun(
+                r,
+                patch_changes((patches or {}).get(r.folder, "")),
+                (spent or {}).get(r.folder, {}),
+                TEAM_SIDE if r.trial is None else trial.word,
+            )
+            for r in (*_team_beside(own, every), *own)
+        ]
+        lines += _trial_version_lines(trial, heading, runs, detail=index == 0)
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _trial_builds(runs: list[Run]) -> list[tuple[str, list[Run]]]:
+    """Group a trial's runs by version and build, the newest first, each group under its heading."""
+    # Two builds of a trial are two harnesses, so no average holds both.
+    builds: dict[tuple[str, str], list[Run]] = {}
+    for r in sorted(runs, key=lambda r: r.started, reverse=True):
+        builds.setdefault((r.version, r.trial_build), []).append(r)
+    drafts = Counter(version for version, _build in builds)
+    ordered = sorted(builds, key=lambda key: version_key(key[0]), reverse=True)
+    return [
+        (
+            scrub(version)
+            if drafts[version] == 1
+            else f"{scrub(version)}, trial build {scrub(build or UNRECORDED)}",
+            builds[version, build],
+        )
+        for version, build in ordered
+    ]
+
+
+def _team_beside(own: list[Run], every: list[Run]) -> list[Run]:
+    """Return the team's runs on the same version, base commit and task as a trial's: no other is a comparison."""
+    keys = {(r.version, r.epoch, r.task) for r in own}
+    return [
+        r
+        for r in claude_runs(every)
+        if r.trial is None and (r.version, r.epoch, r.task) in keys
+    ]
+
+
+def trial_views(
+    every: list[Run],
+    patches: Mapping[str, str] | None = None,
+    spent: Mapping[str, Mapping[str, float]] | None = None,
+) -> dict[Path, str]:
+    """Render the page of each trial with a tagged run, and its local page while a dev run of it exists."""
+    # A committed row would link folders git never holds, as on the trend.
+    tagged = [r for r in every if not r.version.startswith(DEV_LABEL_PREFIX)]
+    pages: dict[Path, str | None] = {}
+    for name in TRIALS:
+        pages[trial_page_path(name)] = render_trial(name, tagged, patches, spent)
+        if any(
+            r.trial == name and r.version.startswith(DEV_LABEL_PREFIX) for r in every
+        ):
+            pages[trial_page_path(name, dev=True)] = render_trial(
+                name, every, patches, spent
+            )
+    return {path: text for path, text in pages.items() if text is not None}
+
+
+def trial_page_path(name: str, *, dev: bool = False) -> Path:
+    """Return where a trial's page lives, beside the trend; the dev one is ignored by git."""
+    return TREND.parent / f"TRIAL-{TRIALS[name].word}{'-dev' if dev else ''}.md"
+
+
+def _optional_pages() -> tuple[Path, ...]:
+    """Return the pages that exist only while a run backs them."""
+    trials = (
+        trial_page_path(name, dev=dev) for name in TRIALS for dev in (False, True)
+    )
+    return (TREND_DEV, TOOLS_PAGE, *trials)
+
+
 def _scope_payload(scope: ScopeFacts | None) -> dict[str, object] | None:
     """Return the rep's scope facts as JSON data, or None unrecorded."""
     if scope is None:
@@ -5719,6 +6145,14 @@ def _scope_payload(scope: ScopeFacts | None) -> dict[str, object] | None:
 
 
 FIGURE_SOURCE = EVALS.parent / "docs" / "images" / "eval-trend.drawio"
+
+
+def trial_end_notice(today: datetime.date) -> str | None:
+    """Name the trials whose end date has passed, as a nudge."""
+    over = [trial.name for trial in TRIALS.values() if today > trial.ends]
+    if not over:
+        return None
+    return f"note: past its end date, so its files leave the tree: {', '.join(over)}"
 
 
 def figure_freshness_notice(
@@ -5768,7 +6202,7 @@ def _drifted_views(views: dict[Path, str]) -> list[str]:
     ]
     drifted += [
         f"{page.relative_to(EVALS).as_posix()} (orphaned)"
-        for page in (TREND_DEV, TOOLS_PAGE)
+        for page in _optional_pages()
         if page not in views and page.is_file()
     ]
     return drifted
@@ -5785,11 +6219,11 @@ def _broken_timing_records(folders: Mapping[Path, RunFolder]) -> list[str]:
 
 
 def _write_views(views: dict[Path, str]) -> None:
-    """Write every derived view, removing a dev trend page or a tools page no run backs."""
+    """Write every derived view, removing an optional page no run backs."""
     TREND.parent.mkdir(parents=True, exist_ok=True)
     for path, text in views.items():
         path.write_text(text, encoding="utf-8")
-    for page in (TREND_DEV, TOOLS_PAGE):
+    for page in _optional_pages():
         if page not in views:
             page.unlink(missing_ok=True)
 
@@ -5800,7 +6234,8 @@ def main(argv: list[str] | None = None) -> int:
     if "--noise" in flags:
         print(noise_report(TREND_DATA))
         return 0
-    runs, unloaded = scan_runs()
+    every, unloaded = scan_every_run()
+    runs = [r for r in every if r.trial is None]
     for folder in unloaded:
         print(folder.message, file=sys.stderr)
     folders = load_run_folders()
@@ -5808,6 +6243,9 @@ def main(argv: list[str] | None = None) -> int:
         views: dict[Path, str] = {
             **trend_views(
                 runs, load_notes(), load_tool_notes(), recorded_patches(folders)
+            ),
+            **trial_views(
+                every, recorded_patches(folders), recorded_stage_costs(folders)
             ),
             **render_run_pages(folders),
         }
@@ -5837,6 +6275,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 1
         print(f"{len(views)} derived view(s) match the run folders")
+        if ended := trial_end_notice(datetime.datetime.now(datetime.UTC).date()):
+            print(ended, file=sys.stderr)
         return 0
     _write_views(views)
     print(views[TREND])

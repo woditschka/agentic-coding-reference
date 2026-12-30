@@ -68,7 +68,7 @@ Each stage keeps everything below it. Stages 0–4 each add a capability; stage 
 
 | Stage | Capability | Problem it closes | Memory or feedback it adds |
 |:-:|---|---|---|
-| 0 | Single generalist prompt | — | Nothing persists; output drifts within one session |
+| 0 | Single unaided prompt | — | Nothing persists; output drifts within one session |
 | 1 | Rules file (`AGENTS.md`) | Re-explaining conventions every session | First long-term memory |
 | 2 | Skills | Pasting the same procedure into prompts | Reusable procedural memory |
 | 3 | Specialist subagents | One context juggling PRD, design, code, and review | Separation of concerns; isolated contexts |

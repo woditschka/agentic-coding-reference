@@ -26,6 +26,7 @@ from summarize import (
     finite,
     review_counts,
 )
+from trial_registry import FOLDER_WORDS, TRIALS
 
 EVALS = Path(__file__).resolve().parent
 RUNS = EVALS / "results" / "runs"
@@ -35,12 +36,16 @@ MAX_FIELD_CHARS = 60
 UNSAFE_CATEGORIES = frozenset({"Cc", "Cf"})
 # Git lengthens an abbreviation that eight digits no longer tell apart.
 LABEL = re.compile(r"dev-[0-9a-f]{8,40}(-dirty)?|v\d+\.\d+\.\d+", re.ASCII)
+# A trial's cells print the version label with the trial's name after it.
+ARM = re.compile(rf"({LABEL.pattern})(?:-({'|'.join(TRIALS)}))?", re.ASCII)
 TAGGED = re.compile(r"v(\d+)\.(\d+)\.(\d+)", re.ASCII)
 LABEL_SHAPE = "dev-<8 or more hex digits>[-dirty] or v<major>.<minor>.<patch>"
+ARM_SHAPE = f"{LABEL_SHAPE}, with -<trial> after it for a trial's cells"
 RUN_DATE = r"\d{4}-\d{2}-\d{2}"
-# A run folder on another tool carries the tool before its rep.
+# A run folder on another tool, or of a trial, carries that word before its rep.
 CLAUDE_RUN = re.compile(
-    rf"{RUN_DATE}-(?!.*-(?:{'|'.join(OTHER_TOOLS)})-r\d+\Z).+-r\d+", re.ASCII
+    rf"{RUN_DATE}-(?!.*-(?:{'|'.join((*OTHER_TOOLS, *FOLDER_WORDS))})-r\d+\Z).+-r\d+",
+    re.ASCII,
 )
 CELL_HEAD = re.compile(r"\[\d+/\d+ · (\S+) · (\S+) · r(\d{1,6})\]")
 MILESTONE = re.compile(r"  \[(\d+:\d+)\] (\S+) · (\S+) · \S+(?: — (.*))?")
@@ -98,6 +103,13 @@ class Sweep:
     tasks_dir: Path = TASKS
     # Empty reports every task.
     tasks: tuple[str, ...] = ()
+    # The trial that ran in the team's place; None is the harness itself.
+    trial: str | None = None
+
+    @property
+    def arm(self) -> str:
+        """Return the name the sweep prints for its cells."""
+        return self.label if self.trial is None else f"{self.label}-{self.trial}"
 
 
 def complain(message: str) -> int:
@@ -184,9 +196,12 @@ def _has_claude_run(version_dir: Path) -> bool:
         return False
 
 
-def cell_folders(version_dir: Path, task: str) -> dict[int, Path]:
+def cell_folders(
+    version_dir: Path, task: str, trial: str | None = None
+) -> dict[int, Path]:
     """Return the task's run folder per rep under a version, the latest by name when a rep has several."""
-    name = re.compile(rf"{RUN_DATE}-{re.escape(task)}-r(\d+)", re.ASCII)
+    cell = task if trial is None else f"{task}-{TRIALS[trial].word}"
+    name = re.compile(rf"{RUN_DATE}-{re.escape(cell)}-r(\d+)", re.ASCII)
     try:
         entries = sorted(entry for entry in version_dir.iterdir() if entry.is_dir())
     except OSError:
@@ -385,12 +400,15 @@ def reported_kinds(sweep: Sweep) -> dict[str, str]:
 def report(sweep: Sweep, log_text: str = "") -> list[str]:
     """Render the sweep's table, its totals, and the running cell's timeline."""
     kinds = reported_kinds(sweep)
-    running = running_cell(log_text, sweep.label)
+    running = running_cell(log_text, sweep.arm)
     ranges = {
         task: recorded_range(sweep.runs_dir, sweep.base, task, kind)
         for task, kind in kinds.items()
     }
-    folders = {task: cell_folders(sweep.runs_dir / sweep.label, task) for task in kinds}
+    folders = {
+        task: cell_folders(sweep.runs_dir / sweep.label, task, sweep.trial)
+        for task in kinds
+    }
     rows = []
     finished = []
     cells = 0
@@ -419,7 +437,7 @@ def report(sweep: Sweep, log_text: str = "") -> list[str]:
     cleared = sum(1 for rep in finished if rep.cleared)
     base = clean(sweep.base) if sweep.base else "recorded"
     lines = [
-        f"{clean(sweep.label)} · {len(finished)}/{cells} done · "
+        f"{clean(sweep.arm)} · {len(finished)}/{cells} done · "
         f"{cleared} pass · {len(finished) - cleared} fail · "
         f"${sum(rep.cost for rep in finished):.2f} spent (whole run)",
         f"| Cell | State | Detail | Time | Cost (whole run) | {base} range | Ledger |",
@@ -435,11 +453,27 @@ def report(sweep: Sweep, log_text: str = "") -> list[str]:
     return lines
 
 
+def split_arm(arm: str) -> tuple[str, str | None]:
+    """Split the name a sweep prints for its cells into the version label and the trial."""
+    for name in TRIALS:
+        if arm.endswith(f"-{name}"):
+            return arm.removesuffix(f"-{name}"), name
+    return arm, None
+
+
+def team_range(label: str, trial: str | None) -> str | None:
+    """Return the version whose team runs stand beside a trial's, or None where the label has none on record."""
+    return label if trial is not None and TAGGED.fullmatch(label) else None
+
+
 def refusal(args: argparse.Namespace) -> str | None:
     """Return why the arguments name no reportable sweep, or None when they do."""
-    for name in (args.label, args.base):
-        if name is not None and not LABEL.fullmatch(name):
-            return f"a label reads {LABEL_SHAPE}, not {clean(name)!r}"
+    for name, form, shape in (
+        (args.label, ARM, ARM_SHAPE),
+        (args.base, LABEL, LABEL_SHAPE),
+    ):
+        if name is not None and not form.fullmatch(name):
+            return f"a label reads {shape}, not {clean(name)!r}"
     unknown = sorted(set(args.tasks) - set(task_kinds(TASKS)))
     if unknown:
         return (
@@ -452,7 +486,9 @@ def main(argv: Sequence[str]) -> int:
     """Print the report for one sweep label and return the exit code."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument(
-        "label", help="the sweep's run-folder label, e.g. dev-1a2b3c4d-dirty"
+        "label",
+        help="the sweep's run-folder label, e.g. dev-1a2b3c4d-dirty, "
+        "with -<trial> after it for a trial's cells",
     )
     parser.add_argument("--log", help="the sweep's own log, for the running cell")
     parser.add_argument(
@@ -481,11 +517,13 @@ def main(argv: Sequence[str]) -> int:
                 f"cannot read {args.log}: no regular file of at most {MAX_FILE_BYTES} bytes"
             )
         log_text = read
+    label, trial = split_arm(args.label)
     sweep = Sweep(
-        args.label,
+        label,
         args.reps,
-        args.base or latest_tagged(RUNS, args.label),
+        args.base or team_range(label, trial) or latest_tagged(RUNS, label),
         tasks=tuple(args.tasks),
+        trial=trial,
     )
     print("\n".join(report(sweep, log_text)))
     return 0

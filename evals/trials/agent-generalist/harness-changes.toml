@@ -1,0 +1,104 @@
+# What the agent-generalist trial leaves out of the packaged harness, and what
+# it swaps. evals/generalist_trial.py applies it to the built plugin
+# and stops on an entry the plugin does not hold.
+#
+# An entry here removes how the team is organized: who hands what to whom. It
+# never removes a rule of the work itself. A checklist, a format or a
+# principle stays word for word, or the trial would measure two changes.
+
+plugin = "agent-team-spring-boot"
+
+# Skills that hold nothing but the organization of the team.
+drop_skills = [
+    "audit-agents",
+    "change-grading",
+    "handoff-board",
+    "handoff-routing",
+    "new-feature",
+    "next",
+]
+
+# Files of a kept skill that hold nothing else either.
+drop_files = [
+    "skills/design-validation/pipeline-contract.md",
+    "skills/document-writing/autofix-protocol.md",
+]
+
+# Headings left out, each with everything under it.
+[cut_headings]
+"skills/code-quality-gate/SKILL.md" = [
+    "### Autofix Audit Procedure",
+    "### Design-Doc Sync Procedure",
+]
+"skills/design-validation/SKILL.md" = [
+    "### Foundational resume",
+    "## Consultation Mode",
+    "## Autofix Audit (Run First on Every Triage Dispatch)",
+    "### Consultation dispatch: append a `consultation-response` record",
+]
+"skills/document-writing/review-checks.md" = ["## Autofix Eligibility"]
+"skills/prd-authoring/SKILL.md" = [
+    "## Pipeline Position",
+    "## Autofix Audit (Run First on Every Entry Dispatch)",
+]
+"skills/review-workflow/SKILL.md" = [
+    "## Review Phase",
+    "## Partial-Artifact Contract",
+]
+"skills/review-workflow/reference.md" = [
+    "## Artifact Ownership",
+    "## Root-Applied Autofix Eligibility",
+    "## Processing Reviews",
+]
+"skills/tdd-workflow/SKILL.md" = [
+    "## Pipeline Position",
+    "## Scoping Pre-Check",
+    "## Partial-Artifact Contract",
+    "## Wrong-Shape Slice Abort",
+    "## Document Ownership",
+]
+"skills/tdd-workflow/tdd-principles.md" = ["## Document Ownership During TDD"]
+
+# Single lines left out, named by how they start, where no heading holds them.
+[cut_lines]
+"skills/code-quality-gate/SKILL.md" = [
+    "- [ ] Review plan emitted after",
+    "- [ ] Autofix audit passes",
+    "- [ ] Every reviewer in the active pass's roster",
+]
+"skills/design-validation/SKILL.md" = ["Read [`pipeline-contract.md`](pipeline-contract.md) first"]
+"skills/intake/SKILL.md" = ["6. **Route.** Run "]
+
+# The record authors the schemas and the record examples name.
+[authors]
+"feature-implementer" = "generalist"
+"product-requirements-expert" = "generalist"
+"system-design-expert" = "generalist"
+
+# Text swapped in one file. Each must occur exactly once.
+[[replace]]
+file = "_engine/scripts/agent-team/handoff.py"
+why = "a build-pass plans no four-reviewer roster"
+old = '''
+    if args.type == "build-pass":
+        _after_build_pass(args, record)
+'''
+new = ""
+
+[[replace]]
+file = "hooks/intake-stop-guard.py"
+why = "the closing hook asks the review route"
+old = '''script = project / "scripts" / "agent-team" / "handoff.py"'''
+new = '''script = project / "scripts" / "agent-team" / "review_route.py"'''
+
+[[replace]]
+file = "_engine/scripts/agent-team/handoff/ledger.py"
+why = "the generalist is never dispatched, so it owes no dispatch-start"
+old = "DISPATCH_EXEMPT = frozenset({PLAN_ENGINE, HUMAN, GRADER})"
+new = 'DISPATCH_EXEMPT = frozenset({PLAN_ENGINE, HUMAN, GRADER, "generalist"})'
+
+[[replace]]
+file = "skills/handoff-append/SKILL.md"
+why = "the reviewer loads this skill and leaves the author's design record unread"
+old = "Reading the whole log for context is fine."
+new = "The generalist may read the whole log; the reviewer reads the lines its prompt names."

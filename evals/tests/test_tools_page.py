@@ -237,6 +237,7 @@ class HowARunEnded(unittest.TestCase):
 
     def test_a_standing_halt_is_paused(self) -> None:
         self.assertEqual(run_outcome("complete", "halt-standing"), "paused")
+        self.assertEqual(run_outcome("complete", "human-consultation"), "paused")
 
     def test_a_block_that_is_no_standing_halt_is_not_paused(self) -> None:
         for rule in ("consultation-invalid", "layout-invalid", "missing-req-id"):

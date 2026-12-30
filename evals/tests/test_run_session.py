@@ -365,7 +365,8 @@ A_RUNNER_HOLDING_A_SESSION = (
     "        env=lambda: dict(os.environ)),\n"
     "    sweep=SimpleNamespace(options=SimpleNamespace(\n"
     "        skip_permissions=False, era_contract=False)),\n"
-    "    arm=SimpleNamespace(marketplace_src=work, plugin='a-plugin'),\n"
+    "    arm=SimpleNamespace(marketplace_src=work, plugin='a-plugin',\n"
+    "        version=SimpleNamespace(trial=None)),\n"
     "    workdir=work, out_dir=work, log=work / 'run.log', timeout_minutes=1.0)\n"
     "with run_eval.ending_signals_unwind():\n"
     "    run_eval.run_agent(cell, term_grace_s=5.0)\n"
@@ -419,7 +420,11 @@ class AgentSessionEnd(unittest.TestCase):
             sweep=SimpleNamespace(
                 options=SimpleNamespace(skip_permissions=False, era_contract=False)
             ),
-            arm=SimpleNamespace(marketplace_src=self.work, plugin="a-plugin"),
+            arm=SimpleNamespace(
+                marketplace_src=self.work,
+                plugin="a-plugin",
+                version=SimpleNamespace(trial=None),
+            ),
             workdir=self.work,
             out_dir=self.work,
             log=self.work / "run.log",

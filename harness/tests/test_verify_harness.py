@@ -123,6 +123,20 @@ class QuickSuiteSkipProof(unittest.TestCase):
         self.assertIn("--check", calls[0])
         self.assertIn("git-invisible", out.getvalue())
 
+    def test_a_tracked_dev_page_or_run_is_named_and_a_released_one_is_not(self):
+        import subprocess as sp
+        import unittest.mock as mock
+
+        local = [
+            f"{SOME_DEV_RUN}/result.json",
+            SOME_DEV_VIEW,
+            "evals/results/TRIAL-a-trial-dev.md",
+        ]
+        released = ["evals/results/TREND.md", "evals/results/TRIAL-a-trial.md"]
+        listed = sp.CompletedProcess([], 0, stdout="\n".join(local + released))
+        with mock.patch.object(suites.subprocess, "run", return_value=listed):
+            self.assertEqual(suites._tracked_dev_runs(), local)
+
     def test_eval_suites_fail_on_drifted_dev_views(self):
         import subprocess as sp
         import unittest.mock as mock

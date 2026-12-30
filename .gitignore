@@ -23,6 +23,7 @@ evals/.runs/
 # via the local TREND-dev.md during release prep, never committed (evals/README.md)
 evals/results/runs/dev-*/
 evals/results/TREND-dev.md
+evals/results/TRIAL-*-dev.md
 
 # Operating-system metadata (macOS Finder, Windows Explorer); never committed,
 # never published by Pages.

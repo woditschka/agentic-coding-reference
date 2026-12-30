@@ -20,7 +20,9 @@
 "harness/tests" = 603
 # The limit rose from 90 with what the runner reads from git and a child
 # process: a dirty tree, the Vibe pin of a tag, and a run's captured output.
-"evals/tests" = 94
+# It rose from 94 with one slice run through the generalist trial's installed
+# plugin: only its engines and its closing hook together show the slice ends.
+"evals/tests" = 95
 # The limit rose from 356 with the tests of the host's PATH: the rule is shell
 # code that runs before python can start, so only a launch shows it.
 # It rose from 367 with a policy backup an installer run keeps.

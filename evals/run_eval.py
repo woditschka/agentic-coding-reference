@@ -18,6 +18,7 @@ confined agent turn), a JVM for the SUT's gradle build.
 
 import argparse
 import contextlib
+import dataclasses
 import datetime
 import fcntl
 import hashlib
@@ -57,6 +58,8 @@ from summarize import (
 )
 from timing_page import cost_tokens
 from timing_record import write_timing_record
+from trial import Trial
+from trial_registry import FOLDER_WORDS, TRIALS
 
 EVALS = Path(__file__).resolve().parent
 REPO = EVALS.parent
@@ -207,6 +210,13 @@ class VersionRef:
     label: str
     kind: str
     expected_version: str
+    # The trial built on this version; None is the version as released.
+    trial: Trial | None = None
+
+    @property
+    def arm_name(self) -> str:
+        """Name the arm in the sweep's output and the scratch tree: the label, with the trial where there is one."""
+        return self.label if self.trial is None else f"{self.label}-{self.trial.name}"
 
 
 def load_config() -> Config:
@@ -264,8 +274,11 @@ def _task_from_manifest(task_dir: Path, raw: dict[str, Any]) -> Task:
     )
     # A run on another tool carries the tool at the end of its folder's task
     # part, so a task named that way would read as another task's run.
-    if task.id.endswith(tuple(f"-{tool}" for tool in summarize.OTHER_TOOLS)):
-        raise RuntimeError(f"task {task.id}: a task id never ends in a tool's name")
+    marks = (*summarize.OTHER_TOOLS, *FOLDER_WORDS)
+    if task.id.endswith(tuple(f"-{mark}" for mark in marks)):
+        raise RuntimeError(
+            f"task {task.id}: a task id never ends in the name of a tool or a trial"
+        )
     if (task.kind == KIND_REFUSAL) != (not task.oracles):
         raise RuntimeError(
             f"task {task.id}: a refusal task carries no [[oracle]] table, "
@@ -432,6 +445,18 @@ def tree_dirty(repo: Path, scope: str) -> bool:
     return bool(status.stdout.strip())
 
 
+def sweep_arms(
+    versions: list[VersionRef], trial: Trial | None, *, with_team: bool
+) -> list[VersionRef]:
+    """Return the arms of a sweep: the versions, or the trial built on each, with the team beside it on request."""
+    if trial is None:
+        return versions
+    arms = [dataclasses.replace(version, trial=trial) for version in versions]
+    if not with_team:
+        return arms
+    return [arm for pair in zip(versions, arms, strict=True) for arm in pair]
+
+
 def resolve_version(spec: str) -> VersionRef:
     """Resolve a version spec: a tag label, or 'dev' as the working tree."""
     if spec != "dev":
@@ -536,7 +561,7 @@ def build_marketplace_source(version: VersionRef) -> Path:
     # Local, so no network and no unverifiable ref semantics; pruned of
     # evals/, so the source inside the agent's read surface can never leak
     # task prompts, oracles, or recorded patches.
-    src = SCRATCH / "marketplace-src" / version.label
+    src = SCRATCH / "marketplace-src" / version.arm_name
     if src.exists():
         shutil.rmtree(src)
     src.parent.mkdir(parents=True, exist_ok=True)
@@ -564,6 +589,8 @@ def build_marketplace_source(version: VersionRef) -> Path:
             f"version attestation failed: {version.label} expects marketplace version "
             f"{version.expected_version}, source carries {installed!r}"
         )
+    if version.trial is not None:
+        version.trial.apply(src)
     return src
 
 
@@ -802,6 +829,31 @@ def write_session_pins(session_root: Path, plugin_ids: tuple[str, ...]) -> None:
     )
 
 
+def install_path(listing_json: str, qualified: str) -> Path | None:
+    """Return the folder Claude Code reads the plugin from, or None when the listing names none."""
+    for entry in _plugin_entries(listing_json):
+        # A plugin of a local marketplace is read from its source folder, and
+        # the cached copy the install path names is not used.
+        path = entry.get("readFromFolder", entry.get("installPath"))
+        if entry["id"] == qualified and isinstance(path, str):
+            return Path(path)
+    return None
+
+
+def installed_differences(built: Path, installed: Path | None) -> list[str]:
+    """Return every file of the built plugin that the installed copy lacks or holds with other content."""
+    # Two arms of one sweep carry the same plugin name, so the run states which
+    # files its session read. Files the tool adds to a copy are its own.
+    if installed is None:
+        return ["no install path in the plugin listing"]
+    return [
+        path.relative_to(built).as_posix()
+        for path in sorted(p for p in built.rglob("*") if p.is_file())
+        if not (copy := installed / path.relative_to(built)).is_file()
+        or copy.read_bytes() != path.read_bytes()
+    ]
+
+
 def plugin_enabled(
     listing_json: str, qualified_plugin: str, expected_version: str
 ) -> bool:
@@ -881,6 +933,19 @@ class Arm:
     marketplace_src: Path
     plugin: str
 
+    @property
+    def plugin_dir(self) -> Path:
+        """Return the folder of the plugin this arm installs."""
+        return self.marketplace_src / "plugins" / self.plugin
+
+    @property
+    def plugin_version(self) -> str:
+        """Return the version the installed plugin must show: a trial's names its content."""
+        if self.version.trial is None:
+            return self.version.expected_version
+        manifest = self.plugin_dir / ".claude-plugin" / "plugin.json"
+        return str(json.loads(manifest.read_text(encoding="utf-8"))["version"])
+
 
 @dataclass(frozen=True, slots=True)
 class CellRun:
@@ -911,7 +976,7 @@ class CellRun:
     @property
     def transcripts_dir(self) -> Path:
         """Return the local, uncommitted transcript copy of this attempt."""
-        return SCRATCH / "transcripts" / self.arm.version.label / self.attempt
+        return SCRATCH / "transcripts" / self.arm.version.arm_name / self.attempt
 
     @property
     def gradle_home(self) -> Path:
@@ -957,7 +1022,7 @@ def _verify_installed(
         " ".join(listing_argv) + " (post-install)",
         listing_digest(listing.stdout.strip(), qualified) + stderr_note,
     )
-    expected = cell.arm.version.expected_version
+    expected = cell.arm.plugin_version
     if not plugin_enabled(listing.stdout.strip(), qualified, expected):
         raise RuntimeError(
             f"{qualified} is not enabled at {expected} in "
@@ -1015,7 +1080,10 @@ def arm_engine(arm: Arm) -> Path | None:
     # starts the engine on the host. A version from before the plugin held
     # its engine has the workspace's copy alone.
     root = arm.marketplace_src / "plugins" / arm.plugin / "_engine"
-    engine = root / engine_dir(root) / "handoff.py"
+    # A trial answers through a route of its own, in the router's form.
+    trial = arm.version.trial
+    name = "handoff.py" if trial is None else trial.engine
+    engine = root / engine_dir(root) / name
     return engine if engine.is_file() else None
 
 
@@ -1126,6 +1194,17 @@ def prep_harness(cell: CellRun) -> list[str]:
         executed.append(pin_note)
         log_to(cell.log, "operator plugin pins", pin_note)
     _register_and_install(cell, env, executed)
+    host_listing = sh(["claude", "plugin", "list", "--json"], env=env, timeout=120)
+    changed = installed_differences(
+        cell.arm.plugin_dir, install_path(host_listing.stdout.strip(), qualified)
+    )
+    if changed:
+        raise RuntimeError(
+            f"the installed {qualified} is not the plugin this arm built: "
+            f"{', '.join(changed[:5])} — the plugin listing names a folder with "
+            "other files"
+        )
+    executed.append("installed plugin: every file matches the arm's build")
     # The rules-file plugin stays enabled by design, so it is no leak.
     _verify_installed(cell, env, (*operator_plugins, *RULES_FILE_PLUGINS))
     _install_engine_sliver(cell, executed)
@@ -1513,6 +1592,7 @@ def pipeline_incomplete(
         summarize.review_state(_ledger_records(ledger)),
         implemented=summarize.implementation_evidence(result),
         route_decision=route if isinstance(route, str) else None,
+        planless=result.get("trial") is not None,
     )
 
 
@@ -2933,9 +3013,11 @@ def best_effort(result: dict[str, Any], log: Path, step: str) -> Guard:
 
 def _cell_run(sweep: Sweep, arm: Arm, task: Task) -> CellRun:
     """Fix one cell's rep, names, root model, and paths."""
-    rep = next_rep(arm.version.label, task.id)
+    trial = arm.version.trial
+    cell_name = task.id if trial is None else f"{task.id}-{trial.word}"
+    rep = next_rep(arm.version.label, cell_name)
     started_at = local_now()
-    run_name = f"{started_at.date().isoformat()}-{task.id}-r{rep}"
+    run_name = f"{started_at.date().isoformat()}-{cell_name}-r{rep}"
     attempt = attempt_name(run_name, started_at)
     root_model = sweep.options.model or sweep.cfg.model
     if sweep.options.era_contract and not sweep.options.model:
@@ -2944,12 +3026,12 @@ def _cell_run(sweep: Sweep, arm: Arm, task: Task) -> CellRun:
         root_model = era_root_model(arm.marketplace_src, arm.plugin)
     out_dir = RUNS_DIR / arm.version.label / run_name
     out_dir.mkdir(parents=True, exist_ok=True)
-    workdir = SCRATCH / "work" / arm.version.label / attempt
+    workdir = SCRATCH / "work" / arm.version.arm_name / attempt
     if workdir.exists():
         shutil.rmtree(workdir)
     config_dir: Path | None = None
     if sweep.mode_name == "host":
-        config_dir = SCRATCH / "config" / f"{arm.version.label}-{run_name}"
+        config_dir = SCRATCH / "config" / f"{arm.version.arm_name}-{run_name}"
         if config_dir.exists():
             shutil.rmtree(config_dir)
         config_dir.mkdir(parents=True)
@@ -2986,11 +3068,39 @@ def eval_definitions_dirty(repo: Path = REPO) -> bool:
     return tree_dirty(repo, "evals")
 
 
+def trial_commit(trial: Trial) -> tuple[str, bool]:
+    """Return the commit that last changed the trial's own files, and whether they differ from it."""
+    # The arm is the tag plus these files, so this commit names it whatever
+    # else was committed since. It is empty while no commit holds them.
+    log = ["git", "-C", str(REPO), "log", "-1", "--format=%h", "--"]
+    dirty = any(tree_dirty(REPO, path) for path in trial.sources)
+    return sh([*log, *trial.sources]).stdout.strip(), dirty
+
+
+def trial_fields(arm: Arm, trial: Trial, commit: str, *, dirty: bool) -> dict[str, Any]:
+    """Return the manifest fields of a trial arm: its tool, name, baseline tag, own commit and the plugin it ran."""
+    return {
+        "tool": summarize.TOOL_CLAUDE,
+        "trial": {
+            "name": trial.name,
+            "baseline": arm.version.label,
+            "sha": commit or None,
+            "dirty": dirty,
+            "plugin_version": arm.plugin_version,
+        },
+    }
+
+
 def _cell_manifest(cell: CellRun) -> dict[str, Any]:
     """Build the manifest of one cell before any step runs."""
     eval_dirty = eval_definitions_dirty()
     version, task, cfg = cell.arm.version, cell.task, cell.sweep.cfg
+    trial: dict[str, Any] = {}
+    if version.trial is not None:
+        commit, dirty = trial_commit(version.trial)
+        trial = trial_fields(cell.arm, version.trial, commit, dirty=dirty)
     return {
+        **trial,
         "schema": RESULT_SCHEMA,
         "run": cell.run_name,
         "version": {
@@ -3242,6 +3352,16 @@ def _apply_substrate_gates(
         )
 
 
+def _collect_trial_checks(cell: CellRun, result: dict[str, Any]) -> None:
+    """Record what the run shows of its trial's own conditions; the harness itself has none."""
+    trial = cell.arm.version.trial
+    transcripts = sorted(cell.transcripts_dir.glob("*.jsonl"))
+    if trial is None or not transcripts:
+        return
+    ledger = list(_ledger_records(cell.out_dir / "handoff.jsonl"))
+    result["trial_checks"] = trial.check(ledger, transcripts)
+
+
 def _collect(
     cell: CellRun,
     result: dict[str, Any],
@@ -3268,6 +3388,7 @@ def _collect(
     route, rule = guard(cell_route, cell.workdir, cell.arm) or (None, None)
     result["pipeline"]["route_decision"] = route
     result["pipeline"]["route_rule"] = rule
+    guard(_collect_trial_checks, cell, result)
     if costs is not None:
         result["agent"]["accounted"] = costs["total"]
         result["agent"]["models"] = costs["models"]
@@ -3394,7 +3515,7 @@ def _quarantine(cell: CellRun, result: dict[str, Any], leaks: list[str]) -> None
     # None of these folders may ever be committable, so they leave the tree
     # a blanket `git add` could publish.
     write_json(cell.out_dir / "result.json", result)
-    quarantine = SCRATCH / "quarantine" / cell.arm.version.label / cell.attempt
+    quarantine = SCRATCH / "quarantine" / cell.arm.version.arm_name / cell.attempt
     if quarantine.exists():
         shutil.rmtree(quarantine)
     quarantine.parent.mkdir(parents=True, exist_ok=True)
@@ -3431,9 +3552,12 @@ def remove_cell_trees(trees: CellTrees, *, keep_workspace: bool) -> None:
         shutil.rmtree(trees.config_dir, ignore_errors=True)
 
 
-def _result_record(run_name: str) -> dict[str, Any]:
+def _result_record(run_name: str, trial: Trial | None = None) -> dict[str, Any]:
     """Build the result record of one cell before any step runs."""
+    # The manifest holds the trial's coordinates; its name stands here too, so
+    # a result read alone is never taken for the harness's own.
     return {
+        **({} if trial is None else {"trial": trial.name}),
         "schema": RESULT_SCHEMA,
         # The bar version the run is read under, stamped at run time: a
         # recorded run keeps its reading when the bar moves.
@@ -3466,12 +3590,12 @@ def run_cell(sweep: Sweep, arm: Arm, task: Task, progress: str) -> dict[str, Any
     """Run one cell end to end and return its result record; a workspace left in place joins the sweep's list."""
     cell = _cell_run(sweep, arm, task)
     print(
-        f"[{progress} · {arm.version.label} · {task.id} · r{cell.rep}] "
+        f"[{progress} · {arm.version.arm_name} · {task.id} · r{cell.rep}] "
         f"workspace at {sweep.base_sha[:7]}"
     )
     manifest = _cell_manifest(cell)
     write_json(cell.out_dir / "manifest.json", manifest)
-    result = _result_record(cell.run_name)
+    result = _result_record(cell.run_name, arm.version.trial)
     sut_stamps: frozenset[str] = frozenset()
     session_live = False
     try:
@@ -4059,6 +4183,17 @@ def _parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
         help="harness tag (v0.2.0) or 'dev'; repeatable",
     )
     parser.add_argument(
+        "--trial",
+        choices=sorted(TRIALS),
+        help="run this trial, built on each --version, in the place of the "
+        "team; without a --version it is built on the trial's own baseline",
+    )
+    parser.add_argument(
+        "--with-team",
+        action="store_true",
+        help="with --trial: run the team of the same version beside the trial",
+    )
+    parser.add_argument(
         "--era-contract",
         action="store_true",
         help="replace the workspace rules file and scripts/layout.toml with "
@@ -4160,6 +4295,14 @@ def _parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     args = parser.parse_args()
     if args.reps < 1:
         parser.error("--reps must be at least 1")
+    if args.with_team and not args.trial:
+        parser.error("--with-team needs --trial")
+    if args.trial and (args.judge_runs or args.rejudge or args.era_contract):
+        # The judge verbs cover a version's every run, and an old version's own
+        # contract sets a root model the trial has no agent for.
+        parser.error("--trial starts runs: not with --judge-runs or --era-contract")
+    if args.trial and not args.version:
+        args.version = [TRIALS[args.trial].baseline]
     return parser, args
 
 
@@ -4243,12 +4386,12 @@ def _sweep(
             marketplace_src = build_marketplace_source(version)
             plugin = resolve_plugin(sweep.cfg.plugin, marketplace_src)
             installed.add(f"{plugin}@{EVAL_MARKETPLACE}")
-            arms[version.label] = Arm(version, marketplace_src, plugin)
+            arms[version.arm_name] = Arm(version, marketplace_src, plugin)
         for cell_no, (task_id, version) in enumerate(
             sweep_order(reps, task_ids, versions), start=1
         ):
             outcome = run_cell(
-                sweep, arms[version.label], tasks[task_id], f"{cell_no}/{cells}"
+                sweep, arms[version.arm_name], tasks[task_id], f"{cell_no}/{cells}"
             )
             if "error" in outcome:
                 infra_errors += 1
@@ -4381,7 +4524,8 @@ def _held_run(
         options=SweepOptions.from_args(args),
     )
     versions = [resolve_version(spec) for spec in args.version]
-    return _sweep(sweep, versions, task_ids, tasks)
+    arms = sweep_arms(versions, TRIALS.get(args.trial), with_team=args.with_team)
+    return _sweep(sweep, arms, task_ids, tasks)
 
 
 if __name__ == "__main__":

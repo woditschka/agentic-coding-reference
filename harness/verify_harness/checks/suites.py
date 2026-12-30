@@ -1,6 +1,7 @@
 """Run the sample, harness, tools, and eval suites, and hold the generated branches to their release."""
 
 import ast
+import fnmatch
 import re
 import subprocess
 import sys
@@ -643,7 +644,11 @@ def _quick_skip_proof(b: Battery) -> str | None:
 def _dev_artifacts() -> list[str]:
     """List the gitignored dev-run artifacts, the one input class git status cannot see."""
     results = ROOT / "evals" / "results"
-    candidates = [results / "TREND-dev.md", *sorted((results / "runs").glob("dev-*"))]
+    candidates = [
+        results / "TREND-dev.md",
+        *sorted(results.glob("TRIAL-*-dev.md")),
+        *sorted((results / "runs").glob("dev-*")),
+    ]
     return [path.relative_to(ROOT).as_posix() for path in candidates if path.exists()]
 
 
@@ -776,6 +781,7 @@ def _tracked_dev_runs() -> list[str]:
         for path in tracked.stdout.splitlines()
         if path.startswith("evals/results/runs/dev-")
         or path == "evals/results/TREND-dev.md"
+        or fnmatch.fnmatchcase(path, "evals/results/TRIAL-*-dev.md")
     ]
 
 

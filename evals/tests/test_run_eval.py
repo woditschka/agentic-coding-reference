@@ -174,7 +174,7 @@ class TaskLoader(unittest.TestCase):
             encoding="utf-8",
         )
 
-        with self.assertRaisesRegex(RuntimeError, "tool's name"):
+        with self.assertRaisesRegex(RuntimeError, "name of a tool"):
             load_tasks(tasks_dir)
 
     def test_the_committed_task_set_loads_clean(self) -> None:

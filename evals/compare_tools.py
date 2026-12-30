@@ -134,6 +134,8 @@ def read_record(version_dir: Path) -> Record:
             record.interrupted.append(path.parent)
             continue
         task, sut = manifest.get("task"), manifest.get("sut")
+        if summarize.manifest_trial(manifest) is not None:
+            continue
         tool = summarize.manifest_tool(manifest)
         if tool is None or not isinstance(task, dict):
             continue
