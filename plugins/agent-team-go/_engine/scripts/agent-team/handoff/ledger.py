@@ -4,7 +4,7 @@ A leaf over handoff.records and handoff.schema: the typed line, the latest-of qu
 cycle arithmetic the router decides on and the board displays.
 """
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Any, TypeAlias, TypeVar
@@ -118,12 +118,17 @@ def _roster_feedback_between(
     return window
 
 
-def cycle_start(records: Sequence[Entry]) -> int:
+def cycle_start(
+    records: Sequence[Entry], accepted: Collection[int] | None = None
+) -> int:
     """Return the line the slice's current review cycle counts from, or 0.
 
     A design-block that supersedes an earlier one starts a cycle; so does a
     prd-entry that opens a later slice of a split, whose review rounds are
-    its own and never inherit the earlier slice's dissent.
+    its own and never inherit the earlier slice's dissent. `accepted` holds
+    the lines of the split entries Gate 1 accepted: an entry the gate
+    bounced opens no slice. A reader without the gate passes None and
+    counts every entry.
     """
     by_line = {entry.no: entry for entry in records}
     start, seen_index = 0, 1
@@ -131,9 +136,12 @@ def cycle_start(records: Sequence[Entry]) -> int:
         if superseded_design_block(entry, by_line) is not None:
             start = entry.no
             continue
+        if accepted is not None and entry.no not in accepted:
+            continue
         index = _slice_index(entry.record)
-        if index is not None and index > seen_index:
-            # A new later slice opens; its fix-round repeat does not.
+        if index is not None and index == seen_index + 1:
+            # The next slice opens; its fix-round repeat does not, and an
+            # index that skips one is an entry Gate 1 bounces.
             start, seen_index = entry.no, index
     return start
 
@@ -189,14 +197,20 @@ def latest_of(
 
 
 def silent_starts(records: Sequence[Entry], after_line: int, author: object) -> int:
-    """Count the author's dispatch-starts after a line."""
-    return sum(
-        1
-        for entry in records
-        if entry.no > after_line
-        and isinstance(entry.record, DispatchStart)
-        and entry.record.author == author
-    )
+    """Count the author's dispatch-starts after a line that ended in no record of theirs.
+
+    A start that ended in a consultation-request was not silent: the request
+    resets the count.
+    """
+    starts = 0
+    for entry in records:
+        if entry.no <= after_line or entry.author != author:
+            continue
+        if isinstance(entry.record, DispatchStart):
+            starts += 1
+        elif isinstance(entry.record, ConsultationRequest):
+            starts = 0
+    return starts
 
 
 def failures_since(records: Sequence[Entry], line: int) -> int:
@@ -342,7 +356,9 @@ def pending_human_request(log: Sequence[Entry]) -> Entry | None:
     return next(iter(pending_human_requests(log)), None)
 
 
-def pending_human_requests(log: Sequence[Entry]) -> list[Entry]:
+def pending_human_requests(
+    log: Sequence[Entry], *, superseding: bool = True
+) -> list[Entry]:
     """Return every unanswered human-targeted consultation-request, earliest first.
 
     A request is answered by a later consultation-response on its slice that
@@ -350,7 +366,9 @@ def pending_human_requests(log: Sequence[Entry]) -> list[Entry]:
     of the same author: that author asked again and moved on. A response
     naming any other line leaves the request pending. It is superseded by a
     later request from the same author that targets a specialist, for the
-    same reason. Another agent's request supersedes nothing.
+    same reason. Another agent's request supersedes nothing. With
+    `superseding` off no request supersedes another: the result is every
+    question put to the human that no response closed.
     """
     pending: dict[str, list[Entry]] = {}
     by_line = {entry.no: entry for entry in log}
@@ -360,9 +378,9 @@ def pending_human_requests(log: Sequence[Entry]) -> list[Entry]:
             continue
         record = entry.record
         if isinstance(record, ConsultationRequest):
-            if _targets_human(record):
+            if targets_human(record.target):
                 pending.setdefault(req_id, []).append(entry)
-            else:
+            elif superseding:
                 pending[req_id] = [
                     held
                     for held in pending.get(req_id, [])
@@ -409,7 +427,7 @@ def answered_elsewhere(log: Sequence[Entry], question: Entry) -> Entry | None:
             named is not None
             and named.no != question.no
             and isinstance(named.record, ConsultationRequest)
-            and _targets_human(named.record)
+            and targets_human(named.record.target)
         ):
             closed = named
     return closed
@@ -434,14 +452,13 @@ def unmatched_human_replies(log: Sequence[Entry], question: Entry) -> list[Entry
             continue
         named = by_line.get(_named_request_line(by_line, entry) or 0)
         asked = named.record if named is not None else None
-        if not (isinstance(asked, ConsultationRequest) and _targets_human(asked)):
+        if not (isinstance(asked, ConsultationRequest) and targets_human(asked.target)):
             unmatched.append(entry)
     return unmatched
 
 
-def _targets_human(request: ConsultationRequest) -> bool:
-    """Return whether a request is put to the human, whatever the spelling of the target."""
-    target = request.target
+def targets_human(target: object) -> bool:
+    """Return whether a request's target names the human, whatever its spelling."""
     return isinstance(target, str) and target.strip().casefold() == HUMAN
 
 

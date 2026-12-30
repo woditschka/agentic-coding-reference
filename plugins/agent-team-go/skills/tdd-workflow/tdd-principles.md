@@ -1,6 +1,6 @@
 # Test-Driven Development Principles for Agentic Projects
 
-This document defines the TDD methodology for agentic projects — the development cycle that agents follow when building features. For how to write tests (structure, naming, assertions, data conventions), see [`testing-principles.md`](../../../docs/testing-principles.md).
+This document defines the TDD methodology for agentic projects — the development cycle that agents follow when building features. For how to write tests (structure, naming, assertions, data conventions), see `docs/testing-principles.md`.
 
 TDD here is the XP-rooted practice that uses the red-green-refactor cycle as **design discovery**, not as test-after with extra steps. Good interfaces, good structure, and good tests fall out together when the cycle runs tight enough to test a design hypothesis. The TDD cycle is the **inner loop** of the four-nested-loop pipeline; the middle, outer, and architectural loops, and the design-check mechanism that connects them, are defined in [`agentic-harness.md`](../handoff-routing/agentic-harness.md).
 
@@ -63,8 +63,8 @@ The Red and Green phases produce tests and code; the Refactor phase has one job 
 | Rule | Slug | What it means |
 |---|---|---|
 | **Legible cold** | `legible-cold` | Names are accurate. Structure reflects intent. Non-obvious decisions carry a why-comment or an ADR. Comments explain WHY, not WHAT — well-named identifiers cover the WHAT. Code is self-documenting first: a comment a better name would make redundant is a rename. The coverage trace (`handoff-append` § Build-Pass Coverage Trace) links a requirement or edge case to its tests; no comment cites it. A doc comment states purpose and never restates a signature; its scope follows the project's brief. A computation or condition repeated at sibling sites, in code or a template, is written once and referenced. A function reads at one level of abstraction and delegates one level down or sideways, never up (the Single Level of Abstraction Principle). |
-| **Tested as specification** | `tested-as-spec` | See [`testing-principles.md`](../../../docs/testing-principles.md) — test names read as a specification of the system; no tests of implementation detail — an interaction assertion whose outcome a behavioral assertion already covers is one; new tests construct through the type's entry point and the suite's named defaults; mocking follows the brief's § Mocking Policy and the double the slice's design record names per boundary; each rule is tested once, at the unit that owns it, with the layer above exercising one representative path, never the unit's case table. |
-| **Correct under stated conditions** | `correct` | Behaves correctly for every case in the spec, including listed failure modes. Boundaries validate inputs; internal code trusts its contracts. See [`testing-principles.md`](../../../docs/testing-principles.md) § Edge Case and Boundary Testing for the test side. |
+| **Tested as specification** | `tested-as-spec` | See `docs/testing-principles.md` — test names read as a specification of the system; no tests of implementation detail — an interaction assertion whose outcome a behavioral assertion already covers is one; new tests construct through the type's entry point and the suite's named defaults; mocking follows the brief's § Mocking Policy and the double the slice's design record names per boundary; each rule is tested once, at the unit that owns it, with the layer above exercising one representative path, never the unit's case table. |
+| **Correct under stated conditions** | `correct` | Behaves correctly for every case in the spec, including listed failure modes. Boundaries validate inputs; internal code trusts its contracts. See `docs/testing-principles.md` § Edge Case and Boundary Testing for the test side. |
 
 ## Operationally Honest
 
@@ -72,12 +72,12 @@ Code that passes tests can still fail in production. Two properties guard agains
 
 | Rule | Slug | What it means |
 |---|---|---|
-| **Operationally honest** | `operationally-honest` | Errors carry actionable context for the person debugging at 3am (see [`architecture-principles.md`](../../../docs/architecture-principles.md) § Domain Core). Resource use (memory, I/O, external calls, cost) fits the workload recorded in [`system-design.md`](../../../docs/system-design.md) § Scale and Load; § Fit for the Workload below says how the fit is chosen and judged. Rollback is possible — for breaking or stateful changes, a rollback note lives in the commit message body (a `Rollback:` footer) for simple cases, or in an ADR alongside the change for procedures that need standalone documentation. |
+| **Operationally honest** | `operationally-honest` | Errors carry actionable context for the person debugging at 3am (see `docs/architecture-principles.md` § Domain Core). Resource use (memory, I/O, external calls, cost) fits the workload recorded in `docs/system-design.md` § Scale and Load; § Fit for the Workload below says how the fit is chosen and judged. Rollback is possible — for breaking or stateful changes, a rollback note lives in the commit message body (a `Rollback:` footer) for simple cases, or in an ADR alongside the change for procedures that need standalone documentation. |
 | **Human-maintainable without the agent** | `human-maintainable` | If the agents were turned off tomorrow, the code would still be comfortable to own. No artifacts that only make sense to re-prompt: no comments addressed to future agents, no scaffolding that depends on the harness being present, no code shape that requires regenerating rather than editing. |
 
 ### Fit for the Workload
 
-Resource use fits the workload by design, never by luck. A structure chosen by habit fits the last problem, not this one. So the choice rests on three facts per path that scales with data. Which operations dominate: lookup, insert, ordering, deduplication, range query, or join. Which size is realistic. Which access pattern applies: private to one call or shared across threads, one writer or many. The structure or algorithm follows: its time and space complexity fits the operations at that size. A quadratic loop over a growing collection, or a linear scan where an index serves, is a misfit whatever its readability. The facts live in one place, [`system-design.md`](../../../docs/system-design.md) § Scale and Load, written by the design owner and read by implementer and reviewer alike. Bounded input takes the simplest readable form; "bounded" is a complete row. The free tier is the default on every path, row or no row: the right standard structure costs nothing and is always expected. The row governs only the choices that cost something, in clarity, a dependency, concurrency, or hand-written code.
+Resource use fits the workload by design, never by luck. A structure chosen by habit fits the last problem, not this one. So the choice rests on three facts per path that scales with data. Which operations dominate: lookup, insert, ordering, deduplication, range query, or join. Which size is realistic. Which access pattern applies: private to one call or shared across threads, one writer or many. The structure or algorithm follows: its time and space complexity fits the operations at that size. A quadratic loop over a growing collection, or a linear scan where an index serves, is a misfit whatever its readability. The facts live in one place, `docs/system-design.md` § Scale and Load, written by the design owner and read by implementer and reviewer alike. Bounded input takes the simplest readable form; "bounded" is a complete row. The free tier is the default on every path, row or no row: the right standard structure costs nothing and is always expected. The row governs only the choices that cost something, in clarity, a dependency, concurrency, or hand-written code.
 
 - **Work from the row.** The implementer selects against the row the design record cites, never against a private estimate, because the reviewer holds the row and two estimates are two bases. A path the design did not foresee is a design gap: a `consultation-request` through the Design Check Gate.
 - **Buy before build.** Standard library first, then the project's approved sources (§ Dependency Policy), then an ADR. A library's correctness has been paid for by its users; a hand-written structure's has not. Documented guarantees are the selection basis: hash map against ordered map, heap against sorted container, deque against list. The brief's necessity step holds the buy-or-build default. A hand-written structure or algorithm is a recorded exception: an ADR and a row in § Scale and Load, minimal in scope, with tests over its full case table. Security-sensitive code (cryptography, escaping, parsing of untrusted or standard formats) is never hand-written.
@@ -90,7 +90,7 @@ Resource use fits the workload by design, never by luck. A structure chosen by h
 
 Security is an emergent property of the design, not a layer added after the tests pass. The implementer reasons about how the change could be abused while shaping it, not only after.
 
-**Four non-negotiable laws** govern every change. They are harness-owned and not a project's to weaken; a project specializes *how* it meets them — its trust boundaries and stack high-bar defaults in [`security-principles.md`](../../../docs/security-principles.md) — never *whether*.
+**Four non-negotiable laws** govern every change. They are harness-owned and not a project's to weaken; a project specializes *how* it meets them — its trust boundaries and stack high-bar defaults in `docs/security-principles.md` — never *whether*.
 
 1. **Security as emergent property** — security is present from the first interface decision, not retrofitted. A change that needs a security retrofit was designed wrong.
 2. **Defense in depth** — no single control is the only protection. Validate at the entry point and again where the value is used; protect data in transit and at rest.
@@ -99,7 +99,7 @@ Security is an emergent property of the design, not a layer added after the test
 
 | Rule | Slug | What it means |
 |---|---|---|
-| **Secure by design** | `secure-by-design` | The four laws above hold. Input at a trust boundary is validated there; secrets never reach committed source, logs, errors, URLs, or process arguments; the change grants least privilege and fails secure. A failure leaves the system no more exposed than before. A request binds into a request-scoped object or through an allow-list, never a persisted type whole. Internal code past the boundary trusts its contracts. The project's trust-boundary map and stack high-bar defaults live in [`security-principles.md`](../../../docs/security-principles.md). |
+| **Secure by design** | `secure-by-design` | The four laws above hold. Input at a trust boundary is validated there; secrets never reach committed source, logs, errors, URLs, or process arguments; the change grants least privilege and fails secure. A failure leaves the system no more exposed than before. A request binds into a request-scoped object or through an allow-list, never a persisted type whole. Internal code past the boundary trusts its contracts. The project's trust-boundary map and stack high-bar defaults live in `docs/security-principles.md`. |
 
 A slice with no new input, boundary, secret, or privilege satisfies this clause trivially — the question is asked every cycle, not only on security features.
 
@@ -113,7 +113,7 @@ The self-review pass between the final gate's checks and `build-pass` (`tdd-work
 
 - Write exactly one test that fails.
 - The test must fail for the right reason — a missing method, wrong return value, or unhandled case. Not a compilation error in unrelated code.
-- The test follows [`testing-principles.md`](../../../docs/testing-principles.md).
+- The test follows `docs/testing-principles.md`.
 - Run the test and confirm it fails before proceeding. One that passes, or is awkward to write, is handled as `tdd-workflow` § TDD Cycle, step 3 states.
 
 ## Green Phase Rules
@@ -127,7 +127,7 @@ The self-review pass between the final gate's checks and `build-pass` (`tdd-work
 
 - Refactor only when all tests are green.
 - No new behavior during refactor. If the refactoring introduces a new code path, it needs its own Red-Green cycle.
-- Apply the testing vocabulary patterns from [`testing-principles.md`](../../../docs/testing-principles.md): extract named defaults, promote constants, merge repeats.
+- Apply the testing vocabulary patterns from `docs/testing-principles.md`: extract named defaults, promote constants, merge repeats.
 - Run all tests after each refactoring step.
 - State the outcome in one transcript line per cycle: what was cleaned up, or why nothing needed it (`tdd-workflow` § TDD Cycle, step 5). No file records it; no reviewer reads it.
 

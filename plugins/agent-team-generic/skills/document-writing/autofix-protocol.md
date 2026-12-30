@@ -10,13 +10,27 @@ A finding may carry `tag: "autofix"` on a design-doc path only when **every** co
 
 1. The finding's check category is one of: **writing-standards** (sentence length, prohibited words without data, vague adjectives, missing periods on bullet points) or **structural** (missing `<a id="...">` anchor for an existing REQ-ID, missing language tag on a code fence, em-dash vs hyphen in ADR refs, table column-count fix, broken intra-file link, a restated list count where the fix removes the count clause).
 2. The `fix` field is present and is a literal replacement string — not a description of what to change, not a sketch, not a TODO. Root applies it verbatim via Edit.
-3. The proposed change is bounded: ≤5 lines and ≤200 characters of file content.
+3. The proposed change is bounded: ≤5 lines and ≤200 characters of file content, measured from its first changed character to its last.
 4. The proposed change does NOT modify any `## ` heading line, any `<a id="..."></a>` anchor value, any REQ-ID reference, any provenance mark (`derive-briefs` forms), any content inside a fenced code block, or any markdown link target (link text is fixable).
 5. The finding names one file. The same defect in two files is two findings, each with its own `location` and `fix`. A finding that spans paths fails root's static check and redispatches the owner for a mechanical edit.
 
 Findings that fail any of these conditions on a design-doc path must use `tag: "blocked"` or `tag: "clarify"` with `clarify_target: "system-design-expert"`. Coherence, PRD-boundary, and project-specific coherence findings on design-doc paths are **never** autofix-eligible — regardless of how mechanical the fix appears, they exercise architectural judgement and route to system-design-expert.
 
-The conditions are also re-checked mechanically at gate time by `python3 scripts/agent-team/handoff.py audit-autofix` (the `code-quality-gate` skill's autofix audit) — if doc-reviewer mis-tags a finding, the gate fails closed.
+`python3 scripts/agent-team/handoff.py audit-autofix` (the `code-quality-gate` skill's autofix audit) re-checks part of the conditions mechanically at gate time. It checks the path, the category, the size, and that the applied text is the finding's `fix`. It fails a change that touches a `## ` heading line or a code-fence line, or that changes an anchor id, a REQ-ID or a link target. It reads the whole lines the fix sits in. Where the file does not hold the fix text exactly once, it reads the recorded text alone. Beside an open PRD fix, a Non-Goals row that differs from the last commit fails unless a `prd-entry` carries its scope override. A mis-tagged finding that breaks one of these checks fails the gate. A provenance mark and the content inside a code block are not checked there: the owning expert's audit judges them.
+
+## Autofix on a README and a Member's Design Docs
+
+`README.md` and, in a product workspace, a member's `README.md`, `docs/system-design.md` and `docs/adr/*.md` at the member's declared path, follow § Autofix on Design-Doc Paths. Root records the fix as a `design-doc-autofix`, and the system-design-expert audits it.
+
+A README takes one more category, **restatement**. A README restates what the design doc or a contract file already records, such as a module's role or a contract's fields. When the change under review made such a line stale, the fix copies the recorded fact into it, under conditions 2 to 5. A restatement is the one coherence finding that is eligible, and on a README alone.
+
+```text
+contract file   the call returns fields a, b and c
+README          says the call returns a and b; the fix adds c   <- restatement: the contract file records c
+README          names no limit; the fix adds "at most three"    <- no restatement: no document records a limit
+```
+
+The finding quotes the line of the design doc or contract file that records the fact. A fix that states something no document records is a decision: it is `blocked`, or `clarify` with `clarify_target: "system-design-expert"`. A member's module design takes no restatement, because its statements are design content.
 
 ## Autofix on the PRD Path
 

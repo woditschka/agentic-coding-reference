@@ -245,7 +245,7 @@ def done_when_bullets(prd: str, req_id: str) -> list[str]:
 
 
 def edge_cases_for(prd: str, req_id: str) -> tuple[str | None, list[EdgeCase]]:
-    """Return the heading and numbered edge cases of the first section naming the id, the anchor form preferred."""
+    """Return the heading of the first section naming the id, the anchor form preferred, and the edge cases listed from that naming on."""
     found = _edge_cases_of(prd, req_id)
     return found.group, found.cases
 
@@ -254,27 +254,42 @@ def _edge_cases_of(prd: str, req_id: str) -> _EdgeCases:
     anchor = re.compile(r'id="' + re.escape(req_id.lower()) + r'"')
     mention = re.compile(r"\b" + re.escape(req_id) + r"\b")
     sections = [section for section in _sections(prd) if section.heading]
-    index = next(
-        (i for i, section in enumerate(sections) if anchor.search(section.body)), None
-    )
-    if index is None:
-        index = next(
-            (i for i, section in enumerate(sections) if mention.search(section.body)),
-            None,
-        )
-    if index is None:
+    named = _first_naming(sections, anchor) or _first_naming(sections, mention)
+    if named is None:
         return _EdgeCases(None, [], labelled=False)
+    index, at = named
     group = sections[index]
     labelled = [
         section.body
         for section in _subsections(sections, index)
         if _EDGE_LABEL.match(section.heading)
     ]
-    cases = _numbered_cases(group.body)
+    # Groups may share one heading, each naming its requirements above its
+    # own list, so the list read is the first from the naming on. Position
+    # cannot tell a requirement added below its group's list from one of the
+    # next group. A requirement named below the last list shares the
+    # section's first.
+    below = group.body[group.body.rfind("\n", 0, at) + 1 :]
+    cases = _numbered_cases(below if _has_edge_label(below) else group.body)
     for body in labelled:
         cases.extend(_numbered_cases(body, opened=True))
-    in_body = any(_EDGE_LABEL.match(line) for line in group.body.splitlines())
+    in_body = _has_edge_label(group.body)
     return _EdgeCases(group.heading, cases, labelled=in_body or bool(labelled))
+
+
+def _first_naming(
+    sections: Sequence[_Section], name: re.Pattern[str]
+) -> tuple[int, int] | None:
+    """Return the index of the first section whose body the pattern matches, and where."""
+    for index, section in enumerate(sections):
+        found = name.search(section.body)
+        if found:
+            return index, found.start()
+    return None
+
+
+def _has_edge_label(text: str) -> bool:
+    return any(_EDGE_LABEL.match(line) for line in text.splitlines())
 
 
 def _subsections(sections: Sequence[_Section], index: int) -> Iterator[_Section]:
@@ -321,7 +336,7 @@ def test_files(sources: Sources) -> dict[str, Path]:
     """Return the files matching a test glob, keyed by the path spelled from the project.
 
     A member's files carry its declared path in front, the spelling a layout glob
-    reaching it uses. VCS, build, and dependency trees are never entered, and a
+    reaching it uses. A walk enters no VCS, build, or dependency tree, and a
     symlink is never followed.
     """
     matchers = [re.compile(translate(glob)) for glob in sources.test_globs]
@@ -339,15 +354,15 @@ def test_files(sources: Sources) -> dict[str, Path]:
 
 
 def _files_under(sources: Sources, directory: Path) -> Iterator[str]:
-    """Yield the relative path of every file under the directory that sits in no skipped tree.
+    """Yield the relative path of every file of the project under the directory.
 
     The sources' listing names the files where it can, so an ignored tree of
-    any size is never entered; where it cannot, the directory is walked.
+    any size is never entered, and a listed file counts whatever its folder
+    is called. Where there is no listing, the directory is walked past the
+    skipped trees.
     """
     listed = sources.listing(directory)
-    for relative in _walked(directory) if listed is None else listed:
-        if _SKIP_DIRS.isdisjoint(relative.split("/")[:-1]):
-            yield relative
+    yield from _walked(directory) if listed is None else listed
 
 
 def _walked(directory: Path) -> Iterator[str]:

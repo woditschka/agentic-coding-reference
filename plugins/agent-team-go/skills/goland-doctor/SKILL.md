@@ -91,7 +91,7 @@ GoLand MCP Oracle — Status
 
 ## Without Claude Code (human-only check)
 
-Anyone can sanity-check from the IDE directly, no agent needed:
+Anyone can check from the IDE directly, no agent needed:
 
 1. **Connected?** GoLand *Settings → Tools → MCP Server* shows the MCP server running.
 2. **Right project + loaded?** The Project view shows this repo, the **Go Modules** tool window lists this module, and **External Libraries** lists the resolved dependencies. If External Libraries is empty or the module is not listed, the project was opened as a plain folder — *Reload Project* (or reopen with Go modules enabled).

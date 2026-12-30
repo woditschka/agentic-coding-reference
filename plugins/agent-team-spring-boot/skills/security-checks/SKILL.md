@@ -14,7 +14,7 @@ metadata:
 
 ## Core Security Principles
 
-This review enforces four non-negotiable laws: security as an emergent property, defense in depth, least privilege, fail secure. They are harness-owned, defined in [`tdd-principles.md`](../tdd-workflow/tdd-principles.md) § Secure by Design. How this project meets them — its trust boundaries and the stack's high-bar defaults — lives in the project-owned [`docs/security-principles.md`](../../../docs/security-principles.md), the same brief the feature-implementer designs against. Read both before reviewing and enforce what they say, not remembered defaults. This skill holds the exhaustive checklist that turns the laws and defaults into specific, gradeable items.
+This review enforces four non-negotiable laws: security as an emergent property, defense in depth, least privilege, fail secure. They are harness-owned, defined in [`tdd-principles.md`](../tdd-workflow/tdd-principles.md) § Secure by Design. How this project meets them — its trust boundaries and the stack's high-bar defaults — lives in the project-owned `docs/security-principles.md`, the same brief the feature-implementer designs against. Read both before reviewing and enforce what they say, not remembered defaults. This skill holds the exhaustive checklist that turns the laws and defaults into specific, gradeable items.
 
 ## Security Checklist
 
@@ -123,7 +123,7 @@ Security as an emergent property (§ Core Security Principles) implies one way p
 
 ## IDE-Assisted Checks (optional)
 
-When an IDE semantic oracle is available, use it to complement (never replace) the sweep in § Detection Patterns: check the *resolved* dependency set for the Dependency Security checklist, and answer access-control / route-exposure questions by resolving security-relevant symbols and their references rather than text-matching config. The latter is required, not optional: when the oracle is connected, an access-control / route-exposure claim that turns on how a symbol or its references resolve (e.g. "this endpoint is the only unauthenticated caller", "the filter chain covers this route") **must cite the `search_symbol` / `get_symbol_info` call** that backs it (see `intellij-idea` § Cite the call that backs a claim) — without the oracle, cite the grep and label it the weaker basis. The resolved-dependency check stays an accelerator; a client without an oracle relies on Grep alone. Tool mechanics — and the Actuator alternative for the live bean/route graph — live in the `intellij-idea` skill.
+When an IDE semantic oracle is available, use it to complement (never replace) the sweep in § Detection Patterns: answer access-control / route-exposure questions by resolving security-relevant symbols and their references rather than text-matching config. This is required, not optional: when the oracle is connected, an access-control / route-exposure claim that turns on how a symbol or its references resolve (e.g. "this endpoint is the only unauthenticated caller", "the filter chain covers this route") **must cite the `search_symbol` / `get_symbol_info` call** that backs it (see `intellij-idea` § Cite the call that backs a claim) — without the oracle, cite the grep and label it the weaker basis. The Dependency Security checks read the resolved set from `./gradlew dependencies`; the resolved dependency graph is not granted to this role (`intellij-idea` role table). Tool mechanics — and the Actuator alternative for the live bean/route graph — live in the `intellij-idea` skill.
 
 ## Severity Classification
 
@@ -157,17 +157,15 @@ Reachability is rated from the attacker path — the input, the boundary it cros
 
 ## Detection Patterns
 
-Use Grep to search for dangerous code patterns during review:
+Use Grep to search for dangerous code patterns during review. Each pattern is a regular expression in the Grep tool's dialect; plain `grep` reads it with `-E`.
 
-| Pattern | What It Detects |
-|---|---|
-| `append\|concat\|format\|printf\|+.*html\|\.write(` in `src/main/java/` | Unescaped output |
-| `Runtime\|ProcessBuilder\|exec(` in `src/main/java/` | Shell execution |
-| `enableDefaultTyping\|activateDefaultTyping\|setDefaultTyping\|JsonTypeInfo\|WRAPPER_ARRAY` in `src/main/java/` | Unsafe Jackson config |
-| `Files\.\|FileWriter\|FileOutputStream\|BufferedWriter` in `src/main/java/` | File operations |
-| `followLinks\|NOFOLLOW` in `src/main/java/` | Symlink handling |
-| `/tmp/` in `src/main/java/` | System tmp usage (should use `.scratch/tmp/`) |
-| `@ModelAttribute\|@RequestBody\|setAllowedFields\|setDisallowedFields` in `src/main/java/` | Request binding targets and their field allow-lists |
+- `append|concat|format|printf|\+.*html|\.write\(` in `src/main/java/`: unescaped output
+- `Runtime|ProcessBuilder|exec\(` in `src/main/java/`: shell execution
+- `enableDefaultTyping|activateDefaultTyping|setDefaultTyping|JsonTypeInfo|WRAPPER_ARRAY` in `src/main/java/`: unsafe Jackson config
+- `Files\.|FileWriter|FileOutputStream|BufferedWriter` in `src/main/java/`: file operations
+- `followLinks|NOFOLLOW` in `src/main/java/`: symlink handling
+- `/tmp/` in `src/main/java/`: system tmp usage (should use `.scratch/tmp/`)
+- `@ModelAttribute|@RequestBody|setAllowedFields|setDisallowedFields` in `src/main/java/`: request binding targets and their field allow-lists
 
 ## Supply Chain Verification
 

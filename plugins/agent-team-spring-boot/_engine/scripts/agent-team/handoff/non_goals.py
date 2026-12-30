@@ -17,7 +17,11 @@ def ng_rows(text: str) -> dict[str, str]:
     for line in text.splitlines():
         match = NG_ROW_RE.match(line)
         if match:
-            rows[match.group(1)] = line.strip()
+            # Rows that share an id are kept together, so a reword of any one
+            # of them shows.
+            earlier = rows.get(match.group(1))
+            row = line.strip()
+            rows[match.group(1)] = row if earlier is None else f"{earlier}\n{row}"
     return rows
 
 
@@ -42,4 +46,14 @@ def non_goal_delta(repository: Repository) -> tuple[str, ...] | None:
     new_text = repository.worktree_prd_text()
     if new_text is None:
         return None
-    return changed_rows("\n".join(old_lines), new_text)
+    # A commit records the staged text, so a staged rewording counts even
+    # where the working file reads as HEAD does.
+    staged_text = repository.staged_prd_text()
+    if staged_text is None:
+        return None
+    old_text = "\n".join(old_lines)
+    return tuple(
+        sorted(
+            {*changed_rows(old_text, new_text), *changed_rows(old_text, staged_text)}
+        )
+    )

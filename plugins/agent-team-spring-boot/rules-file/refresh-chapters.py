@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """Refresh the harness-managed chapters of a consumer's AGENTS.md in place, and stamp the release date.
 
-    refresh-chapters.py <rules-file> <harness-root> [version-date] [--first-contact]
+    refresh-chapters.py <rules-file> <harness-root> [version-date]
 
 Each chapter of harness/rules-file/managed-chapters.md is found in the target
 by its `## ` heading outside code fences and HTML comments and replaced
 through the next such heading; every other chapter is the project's, and an
 absent heading is reported and left for init or the materialize migration.
 
---first-contact is given by a caller that meets the project for the first
-time. A rules file with no stamp line was then written by the project alone,
-so a chapter it holds under a managed heading is its own text: the chapter is
-kept directly after the harness chapter, under `## <title> (project)`, and a
-second report line names each kept heading. Where that heading is taken, the
-chapter is kept under `## <title> (project 2)`, or the next free number. A
-stamped file is refreshed as without the option. Source-only, never materialized as runtime; stdlib only.
+Every refresh stamps the file. A rules file with no stamp line was therefore
+written by the project alone, so a chapter it holds under a managed heading
+is its own text: the chapter is kept directly after the harness chapter,
+under `## <title> (project)`, and a second report line names each kept
+heading. Where that heading is taken, the chapter is kept under
+`## <title> (project 2)`, or the next free number. A stamped file keeps no
+chapter. Source-only, never materialized as runtime; stdlib only.
 """
 
 import os
@@ -23,8 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-USAGE = "usage: refresh-chapters.py <rules-file> <harness-root> [version-date] [--first-contact]"
-FIRST_CONTACT = "--first-contact"
+USAGE = "usage: refresh-chapters.py <rules-file> <harness-root> [version-date]"
 # The suffix of the heading a project's own chapter is kept under.
 PROJECT_SUFFIX = " (project)"
 ARG_COUNTS = (3, 4)
@@ -283,9 +282,7 @@ def _replace_managed(
     return lines, tally
 
 
-def _refresh(
-    rules_file: Path, root: Path, version_date: str, *, first_contact: bool
-) -> int:
+def _refresh(rules_file: Path, root: Path, version_date: str) -> int:
     src = root / "rules-file" / "managed-chapters.md"
     if not rules_file.is_file():
         raise RefreshError(f"no AGENTS.md at {rules_file}")
@@ -311,7 +308,7 @@ def _refresh(
     body = raw.removesuffix(newline)
     lines = body.split(newline) if raw else []
     # A stamp line says the harness wrote the managed chapters before.
-    keeping = first_contact and not any(STAMP_LINE.match(line) for line in lines)
+    keeping = not any(STAMP_LINE.match(line) for line in lines)
     _refuse_hidden_chapters(lines, titles)
     lines, tally = _replace_managed(lines, src_lines, titles, keeping=keeping)
     refreshed, absent = tally.refreshed, tally.absent
@@ -334,18 +331,10 @@ def _refresh(
     return 0
 
 
-def apply(
-    rules_file: str | Path,
-    root: str | Path,
-    version_date: str = "",
-    *,
-    first_contact: bool = False,
-) -> int:
+def apply(rules_file: str | Path, root: str | Path, version_date: str = "") -> int:
     """Refresh every managed chapter, stamp the date, print the report, and return the exit code."""
     try:
-        return _refresh(
-            Path(rules_file), Path(root), version_date, first_contact=first_contact
-        )
+        return _refresh(Path(rules_file), Path(root), version_date)
     except RefreshError as exc:
         print(f"refresh: {exc}", file=sys.stderr)
         return FAILURE_EXIT
@@ -353,12 +342,10 @@ def apply(
 
 def main(argv: list[str]) -> int:
     """Refresh from the command line and return the exit code."""
-    first_contact = FIRST_CONTACT in argv[1:]
-    argv = [arg for arg in argv if arg != FIRST_CONTACT]
     if len(argv) not in ARG_COUNTS:
         print(USAGE, file=sys.stderr)
         return USAGE_EXIT
-    return apply(*argv[1:], first_contact=first_contact)
+    return apply(*argv[1:])
 
 
 if __name__ == "__main__":

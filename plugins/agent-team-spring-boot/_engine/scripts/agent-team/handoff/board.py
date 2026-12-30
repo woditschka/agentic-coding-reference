@@ -15,6 +15,7 @@ from .records import (
     DESIGNER,
     GRADER,
     IMPLEMENTER,
+    OVERRIDE_RULE,
     PRODUCT,
     ROSTER_FLOOR,
     ROUTINE_IMPLEMENTER,
@@ -28,9 +29,11 @@ from .records import (
     Finding,
     GraderFeatures,
     GraderVerdict,
+    HumanDecision,
     PrdAutofix,
     PrdEntry,
     ReviewFeedback,
+    RouteDecision,
 )
 from .schema import sanitize
 from .timestamps import elapsed, seconds_of
@@ -51,7 +54,18 @@ _MIN_TIMED_ENTRIES = 2
 # session times itself from opener to closer.
 _TIMED_TYPES = (PrdEntry, DesignBlock, ReviewFeedback)
 _SESSION_CHILDREN = (BuildFailure, BuildPass, ConsultationRequest, ConsultationResponse)
-_DOC_AUTOFIXES = (DesignDocAutofix, PrdAutofix)
+# Records that fall inside a session's window and belong beside it.
+_HOISTED = (DesignDocAutofix, PrdAutofix, HumanDecision, RouteDecision)
+
+
+def _off_timeline(record: object) -> bool:
+    """Return whether the record is the engine's own trail and takes no row."""
+    # Every routing call records its dispatch, so a row for each would cut a
+    # session at every retry and consult. A halt and an override stay: a
+    # person acted on one and ordered the other.
+    if isinstance(record, RouteDecision):
+        return record.decision == "dispatch" and record.rule != OVERRIDE_RULE
+    return isinstance(record, GraderFeatures)
 
 
 # --- the model -----------------------------------------------------------------
@@ -216,13 +230,13 @@ def _timeline(
     slice_entries: Sequence[Entry], inputs: _TimelineInputs
 ) -> tuple[TimelineItem, ...]:
     """Walk one slice in append order: implement sessions consume their records, the rest is flat."""
+    slice_entries = [
+        entry for entry in slice_entries if not _off_timeline(entry.record)
+    ]
     items: list[TimelineItem] = []
     index = 0
     while index < len(slice_entries):
         entry = slice_entries[index]
-        if isinstance(entry.record, GraderFeatures):
-            index += 1
-            continue
         if (
             isinstance(entry.record, DispatchStart)
             and entry.record.author == IMPLEMENTER
@@ -306,7 +320,7 @@ def session_span(
                 siblings.append(entry)
             index += 1
             continue
-        if isinstance(record, _DOC_AUTOFIXES):
+        if isinstance(record, _HOISTED):
             siblings.append(entry)
             index += 1
             continue

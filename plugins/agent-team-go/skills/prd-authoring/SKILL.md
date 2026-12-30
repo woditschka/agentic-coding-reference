@@ -80,7 +80,15 @@ This keeps the PRD human-readable and agent-parseable at once. It retires the pe
 2. **Anchor.** At a requirement's first mention, place `<a id="req-xx-nnn"></a>` (lowercase, hyphenated) on its own line, so ADRs and system-design deep-link to `prd.md#req-xx-nnn`.
 3. **"Done when" acceptance.** After each capability group, a list whose every bullet opens with a requirement's `[REQ-ID]` and states one bounded outcome in plain given/when/then language. **The bullet is the contract** — the prose is context, the bullet is what "done" means and what the fresh-eyes reviewer judges against. Every REQ-ID must appear in at least one bullet (the doctor's `req-acceptance` check enforces this).
 4. **Links.** `**ADR:** [ADR: Title](adr/...)` for the decision trail; `**Design:** [system-design.md#section](system-design.md#section)` for mechanism. Each only when it exists.
-5. **Edge cases** (when the capability has them). A numbered `**Edge cases:**` list beside "Done when", one bounded case per item. The numbering is stable and citable: test comments reference it, the test-reviewer checks each number is proven by a test, and the system-design expert verifies the design accounts for each. This list is the "documented edge cases" every downstream stage names.
+5. **Edge cases** (when the capability has them). A numbered `**Edge cases:**` list beside "Done when", one bounded case per item. An edge case names a case that no "Done when" bullet states, because every bullet and every edge case is traced to a test or a reason. A case a bullet already states, such as the value at its limit or a refusal, is not listed again. An existing number is never removed. The numbering is stable and citable. The `build-pass` coverage trace names each number with its tests, and the test-reviewer checks that a test proves each. The system-design expert verifies the design accounts for each. This list is the "documented edge cases" every downstream stage names.
+
+An edge case that repeats its bullet, and one that adds a case:
+
+```text
+Done when    a value is accepted up to the limit, the limit included
+Edge cases   the value equals the limit    <- not listed: the bullet states it
+             the value arrives twice       <- listed: no bullet states it
+```
 
 ### Worked example
 
@@ -131,7 +139,7 @@ When a feature is approved, append one record to `.scratch/handoff.jsonl` descri
 
 **File:** `.scratch/handoff.jsonl` (append-only; one JSON object per line, terminated by `\n`).
 
-**Schema:** [`schemas/scratch/prd-entry.schema.json`](../../../schemas/scratch/prd-entry.schema.json). The routing gate (`handoff-routing` Gate 1) validates each record at the product-requirements-expert→system-design-expert transition; malformed records bounce back to you without consuming a system-design-expert dispatch.
+**Schema:** `schemas/scratch/prd-entry.schema.json`. The routing gate (`handoff-routing` Gate 1) validates each record at the product-requirements-expert→system-design-expert transition; malformed records bounce back to you without consuming a system-design-expert dispatch.
 
 **Required fields:**
 
@@ -143,7 +151,7 @@ When a feature is approved, append one record to `.scratch/handoff.jsonl` descri
 | `author` | `"product-requirements-expert"` | Pinned. |
 | `title` | string | Short requirement title. |
 | `summary` | string ≤ 400 chars | One- or two-sentence statement. No implementation details. |
-| `acceptance_criteria` | array of strings | The contract: the behaviors that define done, in plain prose. At least one, at most twelve. One criterion per behavior. Inputs that share one outcome and one setup are one criterion that states the rule. A different kind of outcome or a different setup is its own criterion. State the observable result, never a test, a function, or a file. The implementer derives its tests from these and from the group's edge cases, and traces each to its tests on the `build-pass`. |
+| `acceptance_criteria` | array of strings | The contract: the behaviors that define done, in plain prose. At least one, at most twelve. One criterion per behavior. Inputs that share one outcome and one setup are one criterion that states the rule. A different kind of outcome or a different setup is its own criterion. Where the request names existing behavior that must stay, one criterion names that behavior and says it stays; its cases are not listed again. State the observable result, never a test, a function, or a file. The implementer derives its tests from these and from the group's edge cases, and traces each to its tests on the `build-pass`. |
 | `file_targets` | array of strings | Paths likely to be touched. At least one. Best-effort; system-design-expert may revise. |
 
 **Optional fields:** `non_goals`, `dependencies` (other req_ids), `notes`, `scope_overrides` (required whenever the uncommitted `docs/prd.md` delta touches a Non-Goals row — see § Scope Overrides).
@@ -158,9 +166,9 @@ The first REQ id on a Non-Goals row is the declined one, and `scripts/agent-team
 |---|---|---|
 | `non_goal_id` | string `^NG-[0-9]+$` | The changed row's id. |
 | `owner_decision` | string | The owner's decision on this row, quoted verbatim from its source. Never a paraphrase, never your own rationale. |
-| `source` | `"intake:<line>"`, `"consultation:<line>"`, or `"dispatch"` | Where the owner said it: the slice's `intake-decision` line, a `consultation-response` line with `author: "human"` for this `req_id`, or — only while no intake record exists — the dispatch prompt. |
+| `source` | `"intake:<line>"`, `"consultation:<line>"`, or `"dispatch"` | Where the owner said it: the slice's `intake-decision` line, a `consultation-response` line with `author: "human"` for this `req_id`, or — only while the log holds no human intake record — the dispatch prompt. |
 
-Gate 1 runs the scope-lock check (`handoff-routing` skill, `route-spec.md` § Gate 1) over the uncommitted `docs/prd.md` delta against the last commit. Every changed or removed row needs a covering entry. An entry naming an unchanged row bounces as padding. For an `intake:<line>` source, the quote must appear verbatim in the cited record's `decisions` — the request is context, never override authority. For a `consultation:<line>` source, the quote must appear verbatim in the cited answer. A `dispatch` source bounces once a human `intake-decision` exists for the `req_id`. The delta persists until the slice commits: a later `prd-entry` in the same tree re-carries the covering entries. After the commit, a re-carried entry bounces as padding — drop it. *Adding* a new Non-Goals row needs no entry — recording newly declined scope is normal scoping work. No dispatch text to quote means the owner has not decided: append a `consultation-request` targeting `human` instead of the `prd-entry`.
+Gate 1 runs the scope-lock check (`handoff-routing` skill, `route-spec.md` § Gate 1) over the uncommitted `docs/prd.md` delta against the last commit. Every changed or removed row needs a covering entry. An entry naming an unchanged row bounces as padding. For an `intake:<line>` source, the quote must appear verbatim in the cited record's `decisions` — the request is context, never override authority. For a `consultation:<line>` source, the quote must appear verbatim in the cited answer. A `dispatch` source bounces once a human `intake-decision` exists anywhere on the log. A slice with no intake of its own then cites a human `consultation-response`. The delta persists until the slice commits: a later `prd-entry` in the same tree re-carries the covering entries. After the commit, a re-carried entry bounces as padding — drop it. *Adding* a new Non-Goals row needs no entry — recording newly declined scope is normal scoping work. The product expert's `prd-entry` covers the new row's non-goal ADR in the autofix audit. No dispatch text to quote means the owner has not decided: append a `consultation-request` targeting `human` instead of the `prd-entry`.
 
 **Append-only discipline:** Append records via `python3 scripts/agent-team/handoff.py append prd-entry` (heredoc form per the `handoff-append` skill). Never edit, reorder, or delete prior records. If a prior record has a mistake, append a new record that supersedes it.
 

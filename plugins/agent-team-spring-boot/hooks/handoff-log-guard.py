@@ -91,8 +91,8 @@ SANCTIONED_LINE_METACHARS = re.compile(r"[;&|>()$`]")
 # character inside a quoted segment is therefore never read as its own lexeme.
 # `<<<` is a here-string and opens no body. A quote pair spanning a newline is
 # no lexeme, so a multi-line quoted mention still denies: a recoverable false
-# positive, never a bypass. The shell reads a delimiter up to the end of its
-# word, so an operator is one only when a token end follows the delimiter.
+# positive. The shell reads a delimiter up to the end of its word, so an
+# operator is one only when a token end follows the delimiter.
 _LEXEMES = (
     r"\\."
     r"|(?<!<)<<(?P<dash>-?)(?P<quote>['\"]?)(?P<delim>[A-Za-z_][A-Za-z0-9_]*)(?P=quote)"
@@ -103,7 +103,34 @@ SHELL_LEXEME = re.compile(_LEXEMES)
 # The heredoc reading also stops at a comment: an unquoted `#` at the line
 # start, or after a blank or a command separator, runs to the end of the line.
 # The redirect scan still reads a comment, so a misread `#` hides nothing.
-HEREDOC_LEXEME = re.compile(_LEXEMES + r"|(?:^|(?<=[ \t;&|(]))#.*")
+# A quote the line leaves open starts a string that spans lines. The shell
+# reads no operator there, except inside a `$(` of a double-quoted string.
+HEREDOC_LEXEME = re.compile(
+    _LEXEMES + r"|(?:^|(?<=[ \t;&|(]))#.*" + r"|(?P<open>['\"])"
+)
+# A backslash before a line break joins the two lines, unless it is itself escaped.
+CONTINUED_LINE = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
+# A line that ends in an odd number of backslashes runs on in the next one.
+CONTINUED_END = re.compile(r"(?<!\\)(?:\\\\)*\\\Z")
+COMMAND_SUBSTITUTION = "$("
+
+
+def _runs_on(line: str) -> bool:
+    """Tell whether a backslash at the line's end joins the next line to it."""
+    # A backslash that ends a comment joins nothing: the shell runs the next line.
+    in_comment = any(
+        found.group().startswith("#") for found in HEREDOC_LEXEME.finditer(line)
+    )
+    return bool(CONTINUED_END.search(line)) and not in_comment
+
+
+def first_line_and_rest(command: str) -> tuple[list[str], str]:
+    """Split the command after its first line, given as the lines a backslash before a line break joins."""
+    lines = command.lstrip().split("\n")
+    last = 0
+    while last + 1 < len(lines) and _runs_on(lines[last]):
+        last += 1
+    return lines[: last + 1], "\n".join(lines[last + 1 :])
 
 
 def drop_quoted_heredoc_body(first: str, rest: str) -> str:
@@ -114,10 +141,19 @@ def drop_quoted_heredoc_body(first: str, rest: str) -> str:
     lines = rest.split("\n") if rest else []
     kept = []
     start = 0
+    string_start = None
     for marker in HEREDOC_LEXEME.finditer(first):
+        if marker.group("open"):
+            string_start = string_start or marker
+            continue
         delimiter = marker.group("delim")
         if delimiter is None:
             continue
+        if string_start and not (
+            string_start.group("open") == '"'
+            and COMMAND_SUBSTITUTION in first[string_start.end() : marker.start()]
+        ):
+            break
         indent = "\t" if marker.group("dash") else ""
         closer = next(
             (
@@ -147,8 +183,8 @@ def strip_quoted(line: str) -> str:
 
 def bash_command_denies(command: str) -> bool:
     """Report whether the command carries a raw redirect or tee onto the log."""
-    first, _, rest = command.partition("\n")
-    first = first.lstrip()
+    parts, rest = first_line_and_rest(command)
+    first = "".join(part[:-1] for part in parts[:-1]) + parts[-1]
     rest = drop_quoted_heredoc_body(first, rest)
     # A sanctioned handoff.py first line free of shell metacharacters is the
     # allow hook's jurisdiction and leaves the scan with its inert record
@@ -160,7 +196,13 @@ def bash_command_denies(command: str) -> bool:
         scan = rest
     else:
         scan = first + "\n" + rest if rest else first
-    return any(_line_writes_log(strip_quoted(line)) for line in scan.split("\n"))
+    # The later lines are joined after the heredoc bodies went: a quoted body
+    # keeps its line breaks, and a join there could hide the line that closes
+    # it. The lines count as written too: a comment does not run on, and
+    # joined to the next line it could hide a write there.
+    joined = CONTINUED_LINE.sub(r"\1", scan)
+    lines = parts + scan.split("\n") + joined.split("\n")
+    return any(_line_writes_log(strip_quoted(line)) for line in lines)
 
 
 def _line_writes_log(line: str) -> bool:

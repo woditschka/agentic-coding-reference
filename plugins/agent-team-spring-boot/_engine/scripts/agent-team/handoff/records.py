@@ -4,6 +4,7 @@
 A leaf beside handoff.schema that also holds the pipeline vocabulary every reader shares.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, NamedTuple, TypeAlias, TypeVar
@@ -30,6 +31,14 @@ SUBSTANTIVE = frozenset(
         "review-plan",
         "intake-decision",
     )
+)
+# A workspace member sits beside the umbrella: one step up, one folder.
+_MEMBER = r"\.\./(?!\.\.?/)[^/]+/"
+# The project's README and a member's: where the product's shape is restated.
+README_PATH_RE = re.compile(rf"^(?:{_MEMBER})?README\.md$")
+# A member's module design and module decisions.
+MEMBER_DESIGN_PATH_RE = re.compile(
+    rf"^{_MEMBER}docs/(?:system-design\.md|adr/[^/]+\.md)$"
 )
 IMPLEMENTER = "feature-implementer"
 # The checklist-tier variant claims IMPLEMENTER as its record author, so this

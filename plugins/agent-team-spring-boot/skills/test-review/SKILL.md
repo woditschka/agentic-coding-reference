@@ -15,7 +15,7 @@ metadata:
 
 ## Project Testing Policy (read from the brief)
 
-The policy values this review enforces are project-owned and live in [`docs/testing-principles.md`](../../../docs/testing-principles.md): the test pyramid ratios (§ Test Pyramid), the coverage measure (§ Coverage), the mocking policy (§ Mocking Policy), and the naming school (§ Test Naming). Every other section of the brief is binding too. Read the brief in full before reviewing and enforce what it says, not remembered defaults — the brief is the contract that survives harness upgrades. If the brief contradicts itself or the code under review reveals a gap in it, raise a `clarify` finding against the brief instead of silently substituting your own values.
+The policy values this review enforces are project-owned and live in `docs/testing-principles.md`: the test pyramid ratios (§ Test Pyramid), the coverage measure (§ Coverage), the mocking policy (§ Mocking Policy), and the naming school (§ Test Naming). Every other section of the brief is binding too. Read the brief in full before reviewing and enforce what it says, not remembered defaults — the brief is the contract that survives harness upgrades. If the brief contradicts itself or the code under review reveals a gap in it, raise a `clarify` finding against the brief instead of silently substituting your own values.
 
 ## Test Placement
 
@@ -25,6 +25,7 @@ The brief's pyramid section is a placement rule, not a ratio to eyeball. The des
 - [ ] A rule the design doc assigns to the boundary layer — request binding, normalization, response shaping — is correctly exercised at that layer. That its arithmetic could be extracted is never a finding by itself; the pyramid's question applies to rules the design assigns below the boundary.
 - [ ] When the design doc assigns a lower seam and the rule landed in a handler, controller, or adapter instead, the cause is placement, not testing. Raise the finding against the test location and name the placement cause; the code-quality-reviewer's Design Placement check owns the landing layer.
 - [ ] A production helper widened so a framework test can reach a rule the design assigns to the boundary is a `blocked` finding. The rule is tested where the design places it, never widened for the test.
+- [ ] A repeat and a gap are both findings (the brief's § The Cost of a Test). The finding on a repeat names the defect, the test that stays and the tests that go. It is `blocked`, severity `fixable`, because removing a test takes a look at the code. A test the change removes is read too: where no staying test fails for a defect it caught, the removal is a gap, `blocked` at the severity the gap earns
 - [ ] A breach of the brief's § Seams, § Coverage or § The Cost of a Test is a finding carrying `bar_clause: "tested-as-spec"`. A missing-test finding names the change it would catch. A rule reachable through no public seam is a placement cause, not a testing gap; name it and leave the landing layer to the code-quality-reviewer's Design Placement check.
 
 Judge placement against the components `docs/system-design.md` assigns first and `docs/testing-principles.md` § Test Pyramid second, never a remembered ratio. A brief sentence that reads unconditionally yields to the design doc's assignment; a conflict between the two briefs is a `clarify` to the system-design-expert. Every placement finding cites the assignment it enforces.
@@ -95,7 +96,7 @@ For input-parsing code, adversarial coverage is required. Bind a JVM fuzzer wher
 ## Test Organization
 
 ### Naming Conventions
-The naming school is the brief's (§ Test Naming); the machine floor is `test_name_pattern` in `scripts/layout.toml`. Test data lives in `test-data/` at the project root.
+The naming school is the brief's (§ Test Naming); the machine floor is `test_name_pattern` in `scripts/layout.toml`. Test data lives in `src/test/resources/`.
 
 ## Common Issues to Flag
 
@@ -108,7 +109,7 @@ The naming school is the brief's (§ Test Naming); the machine floor is `test_na
 
 ### [ESCALATE] Issues
 - No integration test for external service
-- A decision path of a public seam with no test, or a second test through the same equivalence class (the brief's § Coverage)
+- A decision path of a public seam with no test (the brief's § Coverage)
 - An acceptance criterion the trace's tests do not prove, a criterion carried by a reason where a test could prove it, or an edge-case reason that does not hold
 - No concurrent access testing for shared state
 

@@ -91,13 +91,36 @@ python3 -I -B "$here/upgrade_floor.py" check "$target" "$here/UPGRADE-FLOOR" $fr
 # channel stops here, before the first write, with the line to change.
 layout="$target/scripts/layout.toml"
 if [ -f "$layout" ]; then
-  # Scope to the [harness] table (first sed range), so a 'channel' key in a
-  # project-owned table cannot satisfy or confuse the check. Tolerate
-  # whitespace, single or double quotes, and a trailing comment; the trailing
-  # .* also keeps any bytes after the value out of the echo below.
-  declared="$(sed -n '/^\[harness\]/,/^\[/p' "$layout" \
-    | sed -n "s/^[[:space:]]*channel[[:space:]]*=[[:space:]]*[\"']\([a-z]*\)[\"'].*/\1/p" \
-    | head -n 1)"
+  # Read as TOML, so every spelling of the [harness] table and its key gives
+  # the value the engines read. A value that is no plain word prints as
+  # nothing, which keeps its bytes out of the echo below. A declared extension
+  # is a file of the project, and the copy would replace one at a path the
+  # plugin ships, so such an entry stops the install here as well.
+  if ! declared="$(python3 -I -B - "$layout" "$src" <<'PY'
+import os, sys, tomllib
+def printable(text):
+    return "".join(ch if ch.isprintable() else "?" for ch in text)
+def shipped(entry):
+    inside = isinstance(entry, str) and entry.strip("/.") and ".." not in entry.split("/")
+    return inside and not os.path.isabs(entry) and os.path.lexists(os.path.join(engines, entry))
+layout, engines = sys.argv[1:3]
+again = "then run /agent-team:materialize again."
+try:
+    with open(layout, "rb") as held:
+        harness = tomllib.load(held).get("harness")
+except (OSError, ValueError, RecursionError) as exc:
+    sys.exit(f"setup: {printable(layout)} could not be read as TOML ({printable(str(exc))}), so the channel it declares is not known and nothing was installed. Correct the file, {again}")
+harness = harness if isinstance(harness, dict) else {}
+channel, extensions = harness.get("channel"), harness.get("extensions")
+collide = [entry for entry in extensions if shipped(entry)] if isinstance(extensions, list) else []
+if channel == "marketplace" and collide:
+    sys.exit(f"setup: the plugin ships a file at {len(collide)} path(s) that {printable(layout)} lists under [harness] extensions, so nothing was installed: {printable(', '.join(collide))}. Move the files of the project to another name and change the entry, or remove the entry to take the files of the plugin, {again}")
+plain = isinstance(channel, str) and channel.isascii() and channel.isalpha()
+print(channel if plain else "")
+PY
+)"; then
+    exit 1
+  fi
   if [ "${declared:-}" != "marketplace" ]; then
     echo "setup: $layout declares channel = \"${declared:-<unset>}\", and this plugin installs the marketplace channel, so nothing was installed. To keep that channel, run /materialize from a clone of the reference. To move to the plugin, follow the channel switch in the adoption guide, then run /agent-team:materialize again." >&2
     exit 1
@@ -109,9 +132,9 @@ fi
 # cannot record the check and it drops out of the ledger unseen. The doctor
 # fails on it; this warning reaches the consumer at install time, before the
 # first slice runs without it. layout.toml is project-owned, so setup never
-# edits it. The check is advisory: a layout the parser rejects, or a python3
-# without tomllib, reports why and the install goes on; the doctor owns the
-# failure. python3 is already required by the chapter refresh below.
+# edits it. The check is advisory: a file it cannot read, the plugin's
+# manifest above all, reports why and the install goes on; the doctor owns
+# the failure. A layout that is no TOML stopped the install above.
 if [ -f "$layout" ] && [ -f "$src/scripts/agent-team/doctor-expectations.toml" ]; then
   if missing="$(python3 -I -B - "$layout" "$src/scripts/agent-team/doctor-expectations.toml" 2>&1 <<'PY'
 import sys, warnings
@@ -203,6 +226,26 @@ if [ -n "$preview" ]; then
   exit
 fi
 
+# Retired-path pruning — the removal half of the upgrade. The bundled
+# retired-paths.txt is the manifest of consumer-relative paths the
+# harness once produced and no longer does; prune-retired.py removes those
+# inside the engine-sliver namespaces this channel's installs own, and only
+# reports the rest for hand removal. Guards: a path the current _engine still
+# produces is never touched (reintroduction wins), a declared [harness]
+# extension is kept and reported, a path resolving outside the project via a
+# symlink is skipped, and an unparseable layout.toml prunes nothing. A pruner
+# failure warns and continues — cleanup must never abort an install. The
+# warning carries the command that prunes by hand, since a later run no longer
+# reads scripts/ as the former layout. For the same reason the prune runs
+# before the copy creates the engine directory: a copy that stops halfway
+# leaves no former engine for a later run to pass over.
+if [ -f "$here/prune-retired.py" ] && [ -f "$here/retired-paths.txt" ]; then
+  # shellcheck disable=SC2086  # the flag is one word or nothing
+  if ! python3 -I -B "$here/prune-retired.py" "$here" "$target" $former_layout; then
+    echo "setup: the files earlier releases left behind were not removed, as the error above says; the install goes on. Remove them by running python3 -I -B '$here/prune-retired.py' '$here' '$target' $former_layout" >&2
+  fi
+fi
+
 copied=0
 # The list is written first and read from an open handle. A loop that reads
 # from a process substitution leaves a child bash 3.2 never waits for, and the
@@ -227,24 +270,6 @@ while IFS= read -r -d '' f <&3; do
 done
 exec 3<&-
 
-# Retired-path pruning — the removal half of the upgrade. The bundled
-# retired-paths.txt is the manifest of consumer-relative paths the
-# harness once produced and no longer does; prune-retired.py removes those
-# inside the engine-sliver namespaces this channel's installs own, and only
-# reports the rest for hand removal. Guards: a path the current _engine still
-# produces is never touched (reintroduction wins), a declared [harness]
-# extension is kept and reported, a path resolving outside the project via a
-# symlink is skipped, and an unparseable layout.toml prunes nothing. A pruner
-# failure warns and continues — cleanup must never abort an install. The
-# warning carries the command that prunes by hand, since a later run no longer
-# reads scripts/ as the former layout.
-if [ -f "$here/prune-retired.py" ] && [ -f "$here/retired-paths.txt" ]; then
-  # shellcheck disable=SC2086  # the flag is one word or nothing
-  if ! python3 -I -B "$here/prune-retired.py" "$here" "$target" $former_layout; then
-    echo "setup: the files earlier releases left behind were not removed, as the error above says; the install goes on. Remove them by running python3 -I -B '$here/prune-retired.py' '$here' '$target' $former_layout" >&2
-  fi
-fi
-
 # Keep the engines untracked — the marketplace channel's doctor invariant. The
 # bundled refresh ensures every harness runtime path present: a fresh
 # install gains the whole block, and a plugin UPGRADE that added a runtime path
@@ -260,8 +285,8 @@ fi
 
 echo "harness engines installed: $copied file(s) into $target, listed in .gitignore so git does not track them"
 
-# The suites an earlier release installed. A plugin carries none, and
-# everything under scripts/agent-team/ is the harness's own, so they go.
+# The suites an earlier release installed. A plugin carries none, so they go
+# from every folder the plugin fills.
 engines="$target/scripts/agent-team"
 if [ -d "$engines" ] && [ ! -L "$engines" ]; then
   # The suite directory goes whole, its helpers and caches included: a link
@@ -271,7 +296,13 @@ if [ -d "$engines" ] && [ ! -L "$engines" ]; then
     find "$engines/tests" ! -type d -exec rm -f {} +
     find "$engines/tests" -depth -type d -exec rmdir {} +
   fi
-  find "$engines" -type f -name 'test_*.py' -exec rm -f {} +
+  # Only in the folders the plugin fills: a folder that is not the plugin's
+  # stays as it is, as the preview says.
+  (cd "$src/scripts/agent-team" && find . -type d -print0) |
+    while IFS= read -r -d '' dir; do
+      [ ! -d "$engines/$dir" ] ||
+        find "$engines/$dir" -maxdepth 1 -type f -name 'test_*.py' -exec rm -f {} +
+    done
   # The interpreter must see only the bytes this install laid down: a stale
   # __pycache__ artifact can stay import-valid across the mtime-preserving
   # copy. A linked cache is removed as the link, before the directories.
@@ -295,10 +326,7 @@ fi
 # materialize.py's rename on the copy channel. The plan above already refused
 # a project it cannot fold. The report is captured first, so a failure exits
 # through set -e and never hides behind the pipe.
-folded=0
 if [ -f "$migrate" ]; then
-  # A link at AGENTS.md is one the fold replaces with the legacy file.
-  { [ -f "$target/AGENTS.md" ] && [ ! -L "$target/AGENTS.md" ]; } || folded=1
   migrated="$(python3 -I -B "$migrate" "$target")"
   if [ -n "$migrated" ]; then
     printf '%s\n' "$migrated" | sed 's/^/rules file: /'
@@ -312,16 +340,11 @@ fi
 # channel. The bundled rules-file/ stays in the read-only plugin cache; only the
 # project's AGENTS.md is written, and only its managed chapters. A project with
 # no AGENTS.md yet is scaffolded by 'init' (below), which fills the chapters.
-# A project with no layout.toml was never scaffolded by the harness, and an
-# AGENTS.md that the fold above made was a legacy file until this run. A
-# chapter such an unstamped file holds under a managed heading is the
-# project's own text, and the refresh keeps it beside the harness chapter.
+# Every release stamps the file it refreshes. A chapter an unstamped file
+# holds under a managed heading is therefore the project's own text, and the
+# refresh keeps it beside the harness chapter.
 if [ -f "$target/AGENTS.md" ] && [ -f "$here/rules-file/refresh-chapters.py" ]; then
-  if [ -f "$layout" ] && [ "$folded" -eq 0 ]; then
-    ch="$(python3 -I -B "$here/rules-file/refresh-chapters.py" "$target/AGENTS.md" "$here")"
-  else
-    ch="$(python3 -I -B "$here/rules-file/refresh-chapters.py" "$target/AGENTS.md" "$here" --first-contact)"
-  fi
+  ch="$(python3 -I -B "$here/rules-file/refresh-chapters.py" "$target/AGENTS.md" "$here")"
   echo "managed chapters: $ch"
 fi
 

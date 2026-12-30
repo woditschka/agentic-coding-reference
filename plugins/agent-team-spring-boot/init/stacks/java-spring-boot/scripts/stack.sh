@@ -33,8 +33,16 @@ verb_check_format() { gradle checkJavaFormat; }
 # Every static check the build wires into `check`.
 verb_lint() { gradle check -x test; }
 
-# All tests, or the one named: BookTests, or BookTests.a_test.
-verb_test() { gradle test ${1:+--tests "$1"}; }
+# All tests, or the one named: BookTest, BookTest.aTest, or aTest alone.
+# Gradle matches a bare method name only behind a class wildcard.
+verb_test() {
+  local name="${1:-}"
+  case "$name" in
+    *.*) ;;
+    [[:lower:]]*) name="*.$name" ;;
+  esac
+  gradle test ${name:+--tests "$name"}
+}
 
 verb_build() { gradle build; }
 

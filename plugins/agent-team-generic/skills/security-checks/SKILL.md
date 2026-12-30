@@ -14,7 +14,7 @@ metadata:
 
 ## Core Security Principles
 
-This review enforces four non-negotiable laws: security as an emergent property, defense in depth, least privilege, fail secure. They are harness-owned, defined in [`tdd-principles.md`](../tdd-workflow/tdd-principles.md) § Secure by Design. How this project meets them — its trust boundaries and the stack's high-bar defaults — lives in the project-owned [`docs/security-principles.md`](../../../docs/security-principles.md), the same brief the feature-implementer designs against. Read both before reviewing and enforce what they say, not remembered defaults. This skill holds the language-agnostic checklist; the **Stack-specific checks** slots are where this project records the vulnerability classes and controls its technology imposes.
+This review enforces four non-negotiable laws: security as an emergent property, defense in depth, least privilege, fail secure. They are harness-owned, defined in [`tdd-principles.md`](../tdd-workflow/tdd-principles.md) § Secure by Design. How this project meets them — its trust boundaries and the stack's high-bar defaults — lives in the project-owned `docs/security-principles.md`, the same brief the feature-implementer designs against. Read both before reviewing and enforce what they say, not remembered defaults. This skill holds the language-agnostic checklist; the **Stack-specific checks** slots are where this project records the vulnerability classes and controls its technology imposes.
 
 ## Security Checklist
 
@@ -137,19 +137,17 @@ Reachability is rated from the attacker path — the input, the boundary it cros
 
 ## Detection Patterns
 
-Grep the production roots declared in `scripts/layout.toml` for the shapes below, in this stack's spelling. A hit is a candidate, never a verdict: read each in context and rate it per § Severity Classification.
+Grep the production roots declared in `scripts/layout.toml` for the shapes below, in this stack's spelling. A hit is a candidate, never a verdict: read each in context and rate it per § Severity Classification. Each pattern is a regular expression in the Grep tool's dialect; plain `grep` reads it with `-E`.
 
-| Pattern | What It Detects |
-|---|---|
-| `exec\|system\|spawn\|popen\|Runtime` | Process or shell execution — an argument that is not a literal carries injection risk |
-| `SELECT\|INSERT\|UPDATE\|DELETE` beside a concatenation or interpolation marker | Query assembled from strings instead of bound parameters |
-| `deserial\|unmarshal\|readObject\|pickle\|yaml.*load` | Untrusted input deserialized into arbitrary types |
-| `innerHTML\|raw\|unescape\|safe` | Escaping bypassed on the way to an output sink |
-| `token\|password\|secret\|api[_-]?key` | Hard-coded credentials (the starting set, not the list — § Credential and Sensitive Data Handling) |
-| `verify=False\|InsecureSkipVerify\|rejectUnauthorized\|trustAll` | Transport-security verification disabled |
-| `\.\./\|path.*join\|readFile\|openFile` | Path assembled from input — check for normalization and a containment test |
-| `random\|rand\(` | Non-cryptographic randomness in a security-relevant value |
-| `/tmp/` | System tmp usage (should use `.scratch/tmp/`) |
+- `exec|system|spawn|popen|Runtime`: process or shell execution — an argument that is not a literal carries injection risk
+- `SELECT|INSERT|UPDATE|DELETE` beside a concatenation or interpolation marker: query assembled from strings instead of bound parameters
+- `deserial|unmarshal|readObject|pickle|yaml.*load`: untrusted input deserialized into arbitrary types
+- `innerHTML|raw|unescape|safe`: escaping bypassed on the way to an output sink
+- `token|password|secret|api[_-]?key`: hard-coded credentials (the starting set, not the list — § Credential and Sensitive Data Handling)
+- `verify=False|InsecureSkipVerify|rejectUnauthorized|trustAll`: transport-security verification disabled
+- `\.\./|path.*join|readFile|openFile`: path assembled from input — check for normalization and a containment test
+- `random|rand\(`: non-cryptographic randomness in a security-relevant value
+- `/tmp/`: system tmp usage (should use `.scratch/tmp/`)
 
 - [ ] **Stack-specific checks:** {{FILL: this stack's dangerous-call spellings and their grep patterns}}
 

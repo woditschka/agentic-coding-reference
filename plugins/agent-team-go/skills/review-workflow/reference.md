@@ -4,7 +4,7 @@ Consulted on demand from the `review-workflow` skill — when a finding needs a 
 
 ## Quality-Bar Clause Mapping (`bar_clause` field)
 
-The nine clauses below are the conjunctive "done" definition for any change. The clauses themselves are defined in [`tdd-principles.md`](../tdd-workflow/tdd-principles.md) (§ Scope Discipline, § Code That Reads Cold, § Operationally Honest, § Secure by Design), with mechanics in [`docs/testing-principles.md`](../../../docs/testing-principles.md), [`docs/architecture-principles.md`](../../../docs/architecture-principles.md), and [`docs/security-principles.md`](../../../docs/security-principles.md). This file owns the *canonical slug list* — the schema enum on `review-feedback.bar_clause` references back to this table.
+The nine clauses below are the conjunctive "done" definition for any change. The clauses themselves are defined in [`tdd-principles.md`](../tdd-workflow/tdd-principles.md) (§ Scope Discipline, § Code That Reads Cold, § Operationally Honest, § Secure by Design), with mechanics in `docs/testing-principles.md`, `docs/architecture-principles.md`, and `docs/security-principles.md`. This file owns the *canonical slug list* — the schema enum on `review-feedback.bar_clause` references back to this table.
 
 When a finding violates one of these clauses, set the optional `bar_clause` field on the finding to the matching slug. The `change-grader`'s reviewer_hedging facet reads the flagged clauses as a hedge signal; reviewers and operators thereby get a shared frame for what part of the bar came under pressure.
 
@@ -30,6 +30,7 @@ Review feedback targets the artifact, not a fixed agent. A `truncation` finding 
 |---|---|---|
 | `docs/prd.md` | product-requirements-expert | Root applies `tag: "autofix"` per `handoff-routing` § Root-Applied Autofix on Doc Paths; all other tags route to product-requirements-expert |
 | `docs/system-design.md`, `docs/adr/*.md` | system-design-expert | Root applies `tag: "autofix"` per `handoff-routing` § Root-Applied Autofix on Doc Paths; all other tags route to system-design-expert |
+| `README.md`, and in a product workspace a member's `README.md`, `docs/system-design.md` and `docs/adr/*.md` (`../<member>/…`) | system-design-expert | Root applies `tag: "autofix"` per `handoff-routing` § Root-Applied Autofix on Doc Paths; all other tags route to system-design-expert |
 | `docs/architecture-principles.md` | system-design-expert, as the brief's steward | The steward proposes the wording to the owner by `consultation-request`; with the owner absent it records the proposal as an open point in its record's `notes`. A reviewer states a recorded open point in one clause and does not re-block on it |
 | `docs/ubiquitous-language.md` | product-requirements-expert, as the brief's steward | An entry for a term the change introduces is a direct write (`prd-authoring` § Ubiquitous Language Discipline); any other change follows the architecture brief's rule |
 | `docs/testing-principles.md`, `docs/security-principles.md` | feature-implementer records the open point in `.scratch/escalations.md` | The brief's owner is its reviewer, which edits it only as a consented diff after the run; the same one-clause rule applies on re-review |
@@ -41,13 +42,14 @@ Do not bundle doc fixes into a feature-implementer call. Do not send code fixes 
 
 ## Root-Applied Autofix Eligibility
 
-Root may apply `tag: "autofix"` findings on `docs/system-design.md`, `docs/adr/*.md`, and `docs/prd.md` directly, without redispatching the owning expert — the apply procedure, its bounds, and the audit records (`design-doc-autofix`, `prd-autofix`) live in the `handoff-routing` skill § Root-Applied Autofix on Doc Paths. What the reviewer owns is eligibility: the rules live in the `document-writing` skill's `autofix-protocol.md` — § Autofix on Design-Doc Paths and § Autofix on the PRD Path. Doc-reviewer never tags a finding `autofix` on these paths unless every condition there holds, and names one file per autofix finding. The quality bar lives in the `blocked` and `clarify` paths (with `clarify_target` naming the owning expert), which still route to the owning expert.
+Root may apply `tag: "autofix"` findings on `docs/system-design.md`, `docs/adr/*.md`, `docs/prd.md`, a README and a member's design docs directly, without redispatching the owning expert — the apply procedure, its bounds, and the audit records (`design-doc-autofix`, `prd-autofix`) live in the `handoff-routing` skill § Root-Applied Autofix on Doc Paths. What the reviewer owns is eligibility: the rules live in the `document-writing` skill's `autofix-protocol.md` — § Autofix on Design-Doc Paths, § Autofix on a README and a Member's Design Docs, and § Autofix on the PRD Path. Doc-reviewer never tags a finding `autofix` on these paths unless every condition there holds, and names one file per autofix finding. The quality bar lives in the `blocked` and `clarify` paths (with `clarify_target` naming the owning expert), which still route to the owning expert.
 
 ## Issue Classification
 
 | Checklist Category | Default Severity | Tag |
 |--------------------|-----------------|-----|
 | Cross-document coherence | Critical | `blocked` |
+| README line restating a recorded fact that the change made stale (§ Root-Applied Autofix Eligibility) | Fixable | `autofix` |
 | PRD boundary violations (source code, signatures, internal references) | Critical | `blocked` |
 | PRD carrying mechanism (flag/exit-code tables, output layouts) or per-requirement scaffolding (`Input`/`Output`/`Constraints`/`Depends On`) | Critical | `blocked` |
 | system-design.md mirroring source — field/parameter/key enumeration in a table OR in prose | Critical | `blocked` |

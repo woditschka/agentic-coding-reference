@@ -89,7 +89,7 @@ IntelliJ MCP Oracle — Status
 
 ## Without Claude Code (human-only check)
 
-Anyone can sanity-check from the IDE directly, no agent needed:
+Anyone can check from the IDE directly, no agent needed:
 
 1. **Connected?** IntelliJ *Settings → Tools* (AI Assistant / MCP) shows the MCP server running.
 2. **Right project + loaded?** The Project view shows this repo, the **Gradle** tool window lists this project, and **External Libraries** lists Spring/Jackson jars. If External Libraries is empty or the Gradle tool window is absent, the project was opened as a plain folder — *Reload All Gradle Projects* (or reopen `build.gradle` as a project).

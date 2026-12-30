@@ -197,6 +197,7 @@ Each document owns specific concerns. No overlap. Duplicated information drifts;
 | `docs/ubiquitous-language.md` (Language) | Canonical domain vocabulary, one-line definitions, avoid-list | `prd-authoring` skill — § Ubiquitous Language Discipline |
 | `docs/adr/*.md` (Decision) | Context, options with trade-offs, decision and rationale, consequences, implementation mapping | `adr-template` skill — § What an ADR Owns |
 | `docs/system-design.md` (Tactical) | Conventions, invariants, constants, structure, type summaries, state tables | § Abstraction Level, below |
+| `README.md` (Entry) | What the project is and how it is built and run; it restates recorded facts for a first reader | `autofix-protocol.md` — § Autofix on a README and a Member's Design Docs |
 
 **AGENTS.md (Meta Level)** owns the project overview, build and test commands, agent workflow and skills reference, commit conventions, and pointers to other docs. It does not own requirements (PRD), design rationale (ADRs), implementation details (system-design.md), or the writing standards (this skill).
 

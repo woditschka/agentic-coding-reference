@@ -37,7 +37,7 @@ The `materialize` skill runs the bundled `setup.sh` through the shell, behind on
 
 - `scripts/agent-team/`, `schemas/scratch/`, and `.claude/templates/`: the engines, copied from `_engine/`. A link at a copied path is replaced by the file.
 - The files earlier releases installed and this one no longer ships, as `retired-paths.txt` lists them: deleted inside `scripts/`, `schemas/scratch/` and `.claude/templates/`, and named for removal by hand elsewhere. A path the project declares as its own extension is kept.
-- `scripts/agent-team/tests/` and every `test_*.py` and bytecode folder under `scripts/agent-team/`: deleted. An earlier release installed suites there; the plugin carries none.
+- `scripts/agent-team/tests/`, every bytecode folder under `scripts/agent-team/`, and every `test_*.py` in the folders the plugin fills there: deleted. An earlier release installed suites there; the plugin carries none.
 - `.gitignore`: one managed block that keeps the engines untracked, with the agent tools' local files, Python bytecode and operating-system metadata.
 - `CLAUDE.md` or `.claude/CLAUDE.md`: renamed to `AGENTS.md` when it is the project's only rules file. A link between the two names is removed. A root `CLAUDE.md` that only imports `AGENTS.md` stays.
 - `AGENTS.md`: the harness-managed chapters, refreshed in place by heading. The other chapters stay untouched.

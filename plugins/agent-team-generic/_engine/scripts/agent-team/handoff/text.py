@@ -5,7 +5,9 @@ import re
 GIST_LIMIT = 75
 LOCATION_LIMIT = 38
 _SPACES = re.compile(r"\s+")
-_DIRECTORY = re.compile(r"^.*/")
+# The folders ahead of the first name: a later path, a section title and a
+# folder's own closing slash stay.
+_DIRECTORY = re.compile(r"^\S*/(?=[^\s/])")
 
 
 def gist(text: object, limit: int = GIST_LIMIT) -> str:
@@ -31,7 +33,7 @@ def plural(count: int, word: str) -> str:
 
 
 def short_location(location: object, limit: int = LOCATION_LIMIT) -> str:
-    """Return a finding location clipped to its file name and the limit."""
+    """Return a finding location without its leading folders, clipped to the limit."""
     if not isinstance(location, str):
         return ""
     clipped = location.split(" (")[0].strip()

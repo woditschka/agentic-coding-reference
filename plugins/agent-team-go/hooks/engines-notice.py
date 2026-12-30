@@ -215,7 +215,8 @@ def _differs_notice(project: Path, plugin_root: Path) -> str:
 
 def _comparison(plugin: Path) -> ModuleType:
     """Import the plugin's comparison module from its hooks folder, ahead of every other place on the import path."""
-    folder = plugin / PLUGIN_HOOK_FOLDER
+    # The import system spells a module's file from an absolute path entry.
+    folder = (plugin / PLUGIN_HOOK_FOLDER).resolve()
     # A module of the same name imported earlier, or found further down the
     # path, is not the plugin's: the one imported must come from its folder.
     sys.modules.pop(COMPARISON_MODULE, None)

@@ -223,11 +223,24 @@ def detect_stack(target: str | Path) -> str:
     )
 
 
+# Files an operating system's file browser leaves in a folder it showed.
+MACHINE_FILES = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
+
+
+def text_and_newline(path: Path) -> tuple[str, str]:
+    """Return a file's text without newline translation, and the line ending it uses."""
+    text = path.read_bytes().decode("utf-8")
+    return text, "\r\n" if "\r\n" in text else "\n"
+
+
 def runtime_files(root: Path) -> Iterator[str]:
-    """Yield the relative path of every regular runtime file under root, caches and symlinks excluded."""
+    """Yield the relative path of every regular runtime file under root, caches, machine files and symlinks excluded."""
     cache_dirs = {"__pycache__", ".mypy_cache", ".ruff_cache", ".pytest_cache"}
     for path in sorted(root.rglob("*")):
         if path.is_symlink() or not path.is_file() or path.suffix == ".pyc":
+            continue
+        # A file the operating system drops into a folder is no part of it.
+        if path.name in MACHINE_FILES:
             continue
         relpath = path.relative_to(root)
         if cache_dirs.intersection(relpath.parts):

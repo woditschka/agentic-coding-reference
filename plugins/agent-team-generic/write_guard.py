@@ -55,6 +55,10 @@ def _guard(dst: Path, *, follow: bool = True) -> Path:
     # itself, so a symlink is removed as a link and never dereferenced into a
     # target outside the scope.
     p = Path(dst)
+    if not follow and p.name == "..":
+        # The entry named is the folder above the resolved parent, which the
+        # comparison below would never see.
+        raise WriteOutsideScopeError(f"{p} ends in '..' and names no entry to act on")
     real = p.resolve() if follow else p.parent.resolve() / p.name
     roots = _scope.get()
     if not any(real == root or root in real.parents for root in roots):

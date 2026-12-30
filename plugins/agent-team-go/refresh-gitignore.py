@@ -9,8 +9,10 @@ metadata. Any other word ensures every line of the block, as the suites block
 needs on the copy channel. The
 marker-free analogue of the chapter refresh: ownership is exact match
 against the shipped block, so no sentinel and no recorded version enter the
-project file. A missing line is appended, and a project's own ignores and
-re-includes are never touched. One migration removes lines: releases up to
+project file. A missing line is appended, or placed above the project's first
+re-include of a path in the folder it ignores, and a project's own ignores and
+re-includes are never touched. The file keeps its line ending. One migration
+removes lines: releases up to
 v0.6.6 listed each file of scripts/agent-team/, and the one line for the
 folder takes their place, down to the project's first re-include of a path in
 that folder. Stdlib only.
@@ -41,6 +43,12 @@ ENGINE_LINE = f"{ENGINE_FOLDER}*"
 # The copy channel's line for the installed suites, which is no engine file's.
 SUITES_LINE = f"{ENGINE_FOLDER}tests/"
 ENGINE_REINCLUDE = re.compile(rf"!/?{re.escape(ENGINE_FOLDER)}").match
+# The form of a runtime line that leaves room for a re-include below it.
+FOLDER_SUFFIX = "/*"
+
+
+def _newline(text: str) -> str:
+    return "\r\n" if "\r\n" in text else "\n"
 
 
 def desired_lines(template_text: str, channel: str) -> list[str]:
@@ -56,9 +64,9 @@ def desired_lines(template_text: str, channel: str) -> list[str]:
 
 
 def with_one_engine_line(text: str) -> tuple[str, int]:
-    """Name the engine folder once, and return the new text with the number of lines that replaces."""
+    """Put the engine folder's line in place of the listed files, and return the new text with their number."""
     # Git lets the last match win, so a line below a project's own re-include
-    # stays as it is, and the folder's line goes above the re-include.
+    # stays as it is.
     lines = text.splitlines(keepends=True)
     bare = [line.rstrip() for line in lines]
     end = next((i for i, line in enumerate(bare) if ENGINE_REINCLUDE(line)), len(bare))
@@ -67,8 +75,8 @@ def with_one_engine_line(text: str) -> tuple[str, int]:
         for i, line in enumerate(bare[:end])
         if line.startswith(ENGINE_FOLDER) and line not in (ENGINE_LINE, SUITES_LINE)
     ]
-    if ENGINE_LINE not in bare and (listed or end < len(bare)):
-        lines.insert(listed[0] if listed else end, f"{ENGINE_LINE}\n")
+    if ENGINE_LINE not in bare and listed:
+        lines.insert(listed[0], ENGINE_LINE + _newline(text))
         listed = [i + 1 for i in listed]
     dropped = set(listed)
     return "".join(line for i, line in enumerate(lines) if i not in dropped), len(
@@ -79,21 +87,41 @@ def with_one_engine_line(text: str) -> tuple[str, int]:
 def refreshed_text(
     existing_text: str, template_text: str, channel: str
 ) -> tuple[str, int]:
-    """Return the target's new content and the number of lines appended."""
+    """Return the target's new content and the number of lines added."""
     existing = {line.rstrip() for line in existing_text.splitlines()}
     missing = [
         line for line in desired_lines(template_text, channel) if line not in existing
     ]
     if not missing:
         return existing_text, 0
-    out = existing_text
+    newline = _newline(existing_text)
+    lines = existing_text.splitlines(keepends=True)
     # A missing path must never merge onto an unterminated final line.
-    if out and not out.endswith("\n"):
-        out += "\n"
-    if MARKER not in out.lower():
-        out += HEADER
-    out += "\n".join(missing) + "\n"
-    return out, len(missing)
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += newline
+    appended = []
+    for line in missing:
+        above = _first_reinclude_below(lines, line)
+        if above is None:
+            appended.append(line)
+        else:
+            lines.insert(above, line + newline)
+    out = "".join(lines)
+    if appended and MARKER not in out.lower():
+        out += HEADER.replace("\n", newline)
+    return out + "".join(line + newline for line in appended), len(missing)
+
+
+def _first_reinclude_below(lines: list[str], line: str) -> int | None:
+    # Git lets the last match win, so a folder's line below a re-include of a
+    # path in that folder would ignore the path again.
+    if not line.endswith(FOLDER_SUFFIX):
+        return None
+    folder = line.removesuffix("*")
+    reincludes = (f"!{folder}", f"!/{folder}")
+    return next(
+        (i for i, held in enumerate(lines) if held.startswith(reincludes)), None
+    )
 
 
 def _stays_inside(path: Path, root: Path) -> bool:
@@ -125,7 +153,17 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return FAILURE_EXIT
-    existing = target.read_text(encoding="utf-8") if target.is_file() else ""
+    try:
+        # Read without newline translation, so the file keeps its line ending.
+        existing = target.read_bytes().decode("utf-8") if target.is_file() else ""
+    except UnicodeDecodeError:
+        print(
+            "refresh-gitignore: .gitignore is not UTF-8 text, so it was not "
+            "changed and the harness's ignore lines are not in it. Save the "
+            "file as UTF-8, then run the install again.",
+            file=sys.stderr,
+        )
+        return FAILURE_EXIT
     text = existing
     block = source.read_text(encoding="utf-8")
     replaced = 0
@@ -133,7 +171,7 @@ def main(argv: list[str]) -> int:
         text, replaced = with_one_engine_line(text)
     out, added = refreshed_text(text, block, channel)
     if out != existing or not target.is_file():
-        target.write_text(out, encoding="utf-8")
+        target.write_bytes(out.encode("utf-8"))
     print(f"gitignore: {added} path(s) added")
     if replaced:
         print(f"gitignore: {ENGINE_LINE} replaces {replaced} line(s)")

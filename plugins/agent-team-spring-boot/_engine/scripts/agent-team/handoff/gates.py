@@ -1,6 +1,6 @@
 """Hold the append-time gates: the refusals that keep a record off the ledger until its precondition holds.
 
-A leaf over handoff.ledger, handoff.records, handoff.autofix, and handoff.repository. Each gate
+A leaf over handoff.ledger, handoff.records, handoff.autofix, handoff.findings, and handoff.repository. Each gate
 returns the refusal naming the fix, or None when the record may land.
 """
 
@@ -8,6 +8,7 @@ import posixpath
 from collections.abc import Sequence
 
 from .autofix import uncovered_design_doc_paths
+from .findings import location_path
 from .ledger import STANDING_HALTS, Entry, halt_answer
 from .records import (
     DESIGNER,
@@ -109,10 +110,11 @@ def changes_prd(response: ConsultationResponse) -> bool:
 def _names_prd(path: str) -> bool:
     """Return whether a memory-update path names the PRD, however it is spelled.
 
-    The anchor is dropped, the separators and dot segments are folded, and
-    the case is ignored: a file system that folds case opens the same file.
+    A line, an anchor, a remark and backticks are dropped, the separators
+    and dot segments are folded, and the case is ignored: a file system
+    that folds case opens the same file.
     """
-    file = path.split("#", 1)[0].strip().replace("\\", "/")
+    file = location_path(path).replace("\\", "/")
     return posixpath.normpath(file).casefold() == PRD_PATH.casefold()
 
 

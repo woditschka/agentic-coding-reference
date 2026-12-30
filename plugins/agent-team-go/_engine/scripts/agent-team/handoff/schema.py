@@ -74,11 +74,12 @@ TYPE_CHECKS: dict[str, Callable[[object], bool]] = {
 }
 
 # Ledger strings are agent-authored and render in the reader's terminal, so
-# no control, direction, or invisible-formatting character survives; the
-# joiners stay because emoji sequences and several scripts spell with them.
-_BREAK_RE = re.compile(r"[\t\n\r\v\f]+")
+# no control or direction character survives, nor a zero-width space or a
+# byte-order mark; the joiners stay because emoji sequences and several
+# scripts spell with them.
+_BREAK_RE = re.compile(r"[\t\n\r\v\f\x85\u2028\u2029]+")
 _CONTROL_RE = re.compile(
-    r"[\x00-\x1f\x7f-\x9f\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]"
+    r"[\x00-\x1f\x7f-\x9f\u061c\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]"
 )
 
 
@@ -267,7 +268,13 @@ def load_schema(
             f"(known types: {_known_types(schemas_dir)})."
         )
     path = Path(schemas_dir) / f"{record_type}.schema.json"
-    if not path.is_file():
+    try:
+        found = path.is_file()
+    except OSError:
+        # An interpreter before 3.14 raises for a name the file system
+        # refuses, such as one past its length limit.
+        found = False
+    if not found:
         raise SchemaError(
             f"no schema for record type '{named}' in {sanitize(schemas_dir)}"
             f" (known types: {_known_types(schemas_dir)})"
@@ -381,7 +388,7 @@ def read_layout(layout_path: str) -> dict[str, Any]:
         return {}
     try:
         return tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         raise SchemaError(f"{layout_path} exists but cannot be parsed: {exc}") from exc
 
 
