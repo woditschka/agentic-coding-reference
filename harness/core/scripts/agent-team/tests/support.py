@@ -323,6 +323,8 @@ def a_routed_ledger(test: unittest.TestCase) -> Ledger:
 
 
 A_READABLE_BASELINE = Baseline(True, None)
+# The fake's staged PRD when a test names none: the committed text.
+AS_COMMITTED = object()
 
 
 @dataclasses.dataclass
@@ -334,6 +336,10 @@ class FakeRepository:
     baseline: Baseline = A_READABLE_BASELINE
     prd_lines: list[str] | None = dataclasses.field(default_factory=list)
     prd_text: str | None = ""
+    texts: dict[str, str] = dataclasses.field(default_factory=dict)
+    committed: frozenset[str] = frozenset()
+    staged_text: str | None | object = AS_COMMITTED
+    members: frozenset[str] | None = frozenset()
 
     def state(self):
         return self.repo_state
@@ -344,11 +350,25 @@ class FakeRepository:
     def worktree_prd_text(self):
         return self.prd_text
 
+    def worktree_text(self, file):
+        return self.texts.get(file)
+
+    def committed_at_head(self, file):
+        return file in self.committed
+
+    def staged_prd_text(self):
+        if self.staged_text is not AS_COMMITTED:
+            return self.staged_text
+        return None if self.prd_lines is None else "\n".join(self.prd_lines)
+
     def dirty_design_doc_paths(self):
         return None if self.dirty is None else list(self.dirty)
 
     def design_docs_baseline(self):
         return self.baseline
+
+    def member_folders(self):
+        return self.members
 
 
 class FakeGate:

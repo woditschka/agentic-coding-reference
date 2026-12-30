@@ -2,6 +2,7 @@
 """The byte contract: strict parsing, the schema subset, layout sourcing, and canonical form."""
 
 import datetime
+import errno
 import json
 import tempfile
 import unittest
@@ -53,6 +54,7 @@ RETRY_MIN = TEST_SCHEMA["properties"]["retry"]["minimum"]
 RETRY_MAX = TEST_SCHEMA["properties"]["retry"]["maximum"]
 NESTING_PAST_THE_INTERPRETER_LIMIT = 1_000_000
 AN_OVERSIZED_NOTE = "x" * 1_000_000
+A_LAYOUT_OUTSIDE_UTF8 = b"# caf\xe9\n"
 
 
 class StrictParsing(unittest.TestCase):
@@ -466,6 +468,9 @@ def a_schema_folder(test: unittest.TestCase) -> Path:
     return schemas
 
 
+A_NAME_PAST_THE_FILE_NAME_LIMIT = "a" * 300
+
+
 class SchemaLoading(unittest.TestCase):
     def setUp(self):
         self.schemas = a_schema_folder(self)
@@ -482,6 +487,16 @@ class SchemaLoading(unittest.TestCase):
 
         self.assertIn("no schema for record type 'nope'", str(caught.exception))
         self.assertIn("known types: test-rec", str(caught.exception))
+
+    def test_a_type_name_the_file_system_refuses_is_a_missing_type(self):
+        refusal = OSError(errno.ENAMETOOLONG, "File name too long")
+        with (
+            unittest.mock.patch.object(Path, "is_file", side_effect=refusal),
+            self.assertRaises(SchemaError) as caught,
+        ):
+            self.load(A_NAME_PAST_THE_FILE_NAME_LIMIT)
+
+        self.assertIn("no schema for record type", str(caught.exception))
 
     def test_a_missing_type_is_named_without_control_characters(self):
         with self.assertRaises(SchemaError) as caught:
@@ -671,6 +686,12 @@ class LayoutReading(unittest.TestCase):
 
         self.assertIn("cannot be parsed", str(caught.exception))
 
+    def test_a_layout_outside_utf8_is_a_schema_error(self):
+        self.layout.write_bytes(A_LAYOUT_OUTSIDE_UTF8)
+
+        with self.assertRaises(SchemaError):
+            read_layout(str(self.layout))
+
 
 class CanonicalForm(unittest.TestCase):
     def canonical(self, record, schema=TEST_SCHEMA):
@@ -758,7 +779,7 @@ class RealSchemas(unittest.TestCase):
 class Sanitizing(unittest.TestCase):
     def test_hidden_and_direction_control_characters_are_dropped(self):
         self.assertEqual(
-            sanitize("a\u202eb\u200bc\u2066d\ufeffe\x1b[31mf"), "abcde[31mf"
+            sanitize("a\u202eb\u200bc\u2066d\ufeffe\x1b[31mf\u061cg"), "abcde[31mfg"
         )
 
     def test_joiners_are_content_and_stay(self):
@@ -767,7 +788,7 @@ class Sanitizing(unittest.TestCase):
         )
 
     def test_line_breaks_fold_to_one_space(self):
-        self.assertEqual(sanitize("a\r\nb\tc"), "a b c")
+        self.assertEqual(sanitize("a\r\nb\tc\u2028d\u2029e\x85f"), "a b c d e f")
 
 
 class Clock(unittest.TestCase):

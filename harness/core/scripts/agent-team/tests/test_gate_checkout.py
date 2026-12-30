@@ -16,6 +16,7 @@ REHEARSAL = {
     "GIT_COMMITTER_NAME": "rehearsal",
     "GIT_COMMITTER_EMAIL": "rehearsal@invalid",
 }
+GIT_ON_A_FOLDER_IT_STILL_RECORDS = "registered worktree"
 HOOK = "#!/bin/sh\ntouch ../hook-ran\n"
 
 
@@ -124,6 +125,15 @@ class RehearsedCommit(unittest.TestCase):
         done = self.remove()
         self.assertEqual(done.returncode, 1)
         self.assertTrue(self.folder.exists())
+
+    def test_a_failed_git_command_is_reported_in_git_s_words(self):
+        self.add()
+        shutil.rmtree(self.folder)
+
+        done = self.add()
+
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(GIT_ON_A_FOLDER_IT_STILL_RECORDS, done.stderr)
 
     def test_a_folder_that_holds_another_worktree_is_never_removed(self):
         self.add()

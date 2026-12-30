@@ -15,7 +15,7 @@ that moves the floor. Stdlib only.
 import re
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -75,8 +75,12 @@ def _entry_problem(entry: str) -> str | None:
     parts = Path(entry).parts
     if Path(entry).is_absolute() or ".." in parts:
         return f"absolute or traversing path {entry!r}"
-    if not parts or "." in parts:
+    if not parts:
         return f"project-root entry {entry!r}"
+    # A path is matched as text, so another spelling of it matches nothing.
+    plain = PurePosixPath(entry).as_posix()
+    if entry.removesuffix("/") != plain:
+        return f"{entry!r} is not the plain form of its path, {plain!r}"
     if "#" in entry or any(ch.isspace() for ch in entry):
         return f"embedded '#' or whitespace in {entry!r} (comments are whole-line only)"
     return None

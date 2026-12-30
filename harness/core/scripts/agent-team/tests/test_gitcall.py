@@ -19,8 +19,11 @@ LATIN1_BYTES = b"caf\xe9\n"
 A_MEMBER_PREFIX = "../product-api/"
 AN_UNKNOWN_COMMIT = "0" * 40
 AN_OPTION_VALUE = "--output="
+A_NON_ASCII_SUBJECT = "Pr\u00fcfung"
+A_SUBJECT_WITH_A_SEPARATOR = "one\x1ftwo"
+TWO_HUNKS = 2
 # Each names which repository, index, object store or configuration git
-# reads, or rewrites a diff.
+# reads, rewrites a diff, or changes how git reads a pathspec.
 REDIRECTING = (
     "GIT_EXTERNAL_DIFF",
     "GIT_DIFF_OPTS",
@@ -36,6 +39,10 @@ REDIRECTING = (
     "GIT_CONFIG_KEY_0",
     "GIT_CONFIG_VALUE_0",
     "GIT_CONFIG_PARAMETERS",
+    "GIT_LITERAL_PATHSPECS",
+    "GIT_GLOB_PATHSPECS",
+    "GIT_NOGLOB_PATHSPECS",
+    "GIT_ICASE_PATHSPECS",
 )
 # Each isolates or describes the caller's git without naming another
 # repository: a suite's scratch configuration, an author, a search ceiling.
@@ -75,6 +82,48 @@ def _git_version() -> tuple[int, int]:
     return int(major), int(minor)
 
 
+A_SUBMODULE = "inner"
+
+
+def commit_empty(repository: Path, subject: str) -> None:
+    """Make an empty commit in a repository outside the fixture."""
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repository),
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            subject,
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def add_a_submodule(test: unittest.TestCase, repo: Repo) -> Path:
+    """Stage a submodule with one commit in the repository and return its checkout."""
+    origin = a_folder(test)
+    subprocess.run(["git", "-C", str(origin), "init", "-q", "-b", "main"], check=True)
+    commit_empty(origin, "inner")
+    repo.git(
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        "-q",
+        str(origin),
+        A_SUBMODULE,
+    )
+    return repo.path / A_SUBMODULE
+
+
 class GitEnvironment(unittest.TestCase):
     def test_the_variables_that_redirect_a_diff_are_dropped(self):
         environment = git_environment(
@@ -95,6 +144,11 @@ class GitEnvironment(unittest.TestCase):
         environment = git_environment({"GIT_NO_LAZY_FETCH": "0"})
 
         self.assertEqual(environment["GIT_NO_LAZY_FETCH"], "1")
+
+    def test_a_read_takes_no_optional_lock_whatever_the_caller_sets(self):
+        environment = git_environment({"GIT_OPTIONAL_LOCKS": "1"})
+
+        self.assertEqual(environment["GIT_OPTIONAL_LOCKS"], "0")
 
 
 class OutputLines(unittest.TestCase):
@@ -160,6 +214,24 @@ class Operations(unittest.TestCase):
         self.assertIn("not a git repository", raised.exception.stderr)
         self.assertTrue(str(raised.exception).startswith("git log failed: "))
 
+    def test_a_commit_message_outside_utf8_is_read_with_the_byte_replaced(self):
+        self.repo.git("config", "i18n.logOutputEncoding", "ISO-8859-1")
+        self.repo.commit(A_NON_ASCII_SUBJECT, "--allow-empty")
+
+        self.assertIn(
+            A_NON_ASCII_SUBJECT.replace("\u00fc", "\ufffd"),
+            gitcall.commit_messages(),
+        )
+
+    def test_only_a_depth_limited_clone_is_shallow(self):
+        clone = a_folder(self) / "clone"
+        self.repo.git(
+            "clone", "-q", "--depth", "1", self.repo.path.as_uri(), str(clone)
+        )
+
+        self.assertTrue(gitcall.is_shallow(clone))
+        self.assertFalse(gitcall.is_shallow())
+
     def test_the_prefix_is_the_folder_below_the_top(self):
         self.assertEqual(gitcall.path_prefix(), "")
         os.chdir(self.repo.path / "vendor")
@@ -213,6 +285,37 @@ class Operations(unittest.TestCase):
         self.assertFalse(gitcall.committed_at_head("absent.txt"))
         self.assertEqual(gitcall.lines_at_head("keep.txt"), ["b"])
         self.assertIsNone(gitcall.lines_at_head("absent.txt"))
+
+    def test_a_path_is_listed_under_each_spelling_the_index_or_head_stores(self):
+        self.repo.git("mv", "keep.txt", "Keep.TXT")
+
+        self.assertEqual(
+            gitcall.stored_spellings("KEEP.txt", with_head=False), ["Keep.TXT"]
+        )
+        self.assertEqual(
+            gitcall.stored_spellings("KEEP.txt", with_head=True),
+            ["Keep.TXT", "keep.txt"],
+        )
+        self.assertEqual(gitcall.stored_spellings("absent.txt", with_head=True), [])
+
+    def test_the_staged_text_and_paths_against_head(self):
+        self.repo.write("keep.txt", "staged\n")
+        self.repo.git("add", "keep.txt")
+        self.repo.write("keep.txt", "b\n")
+
+        self.assertEqual(gitcall.text_in_index("keep.txt"), "staged\n")
+        self.assertIsNone(gitcall.text_in_index("absent.txt"))
+        self.assertEqual(gitcall.paths_staged_since_head(["keep.txt"]), ["keep.txt"])
+
+    def test_a_renamed_path_is_listed_under_both_names(self):
+        self.repo.git("mv", "keep.txt", "moved.txt")
+
+        self.assertEqual(
+            gitcall.paths_staged_since_head(["."]), ["keep.txt", "moved.txt"]
+        )
+        self.assertEqual(
+            gitcall.paths_changed_since_head(["."]), ["keep.txt", "moved.txt"]
+        )
 
     def test_the_working_paths_against_head(self):
         self.repo.write("keep.txt", "c\n")
@@ -453,6 +556,8 @@ class Operations(unittest.TestCase):
             ("diff.dstPrefix", "zz/"),
             ("diff.noprefix", "true"),
             ("diff.mnemonicPrefix", "true"),
+            ("color.ui", "always"),
+            ("color.diff", "always"),
         ):
             with self.subTest(key=key):
                 self.repo.git("config", key, value)
@@ -462,6 +567,47 @@ class Operations(unittest.TestCase):
                     gitcall.patch(span, prefix="", zero_context=False), plain
                 )
 
+    def test_two_distant_changes_are_two_hunks_under_a_setting_that_joins_them(self):
+        self.repo.write("lines.txt", "".join(f"{n}\n" for n in range(8)))
+        self.repo.commit("eight lines")
+        self.repo.write(
+            "lines.txt", "".join(f"{n}\n" for n in ("0", "B", 2, 3, 4, 5, "G", 7))
+        )
+        self.repo.commit("change the second and the seventh")
+        self.repo.git("config", "diff.interHunkContext", "10")
+        span = Comparison("HEAD~1", "HEAD", ["lines.txt"])
+
+        hunks = gitcall.patch(span, prefix="", zero_context=True).count("\n@@ ")
+
+        self.assertEqual(hunks, TWO_HUNKS)
+
+    def test_an_untracked_file_is_an_uncommitted_change_under_a_setting_that_hides_it(
+        self,
+    ):
+        self.repo.git("config", "status.showUntrackedFiles", "no")
+        self.repo.write("notes.txt", "x\n")
+
+        self.assertTrue(gitcall.has_uncommitted_changes())
+
+    def test_a_subject_that_holds_the_field_separator_stays_one_logged_commit(self):
+        head = self.repo.commit(A_SUBJECT_WITH_A_SEPARATOR, "--allow-empty")
+
+        (logged,) = gitcall.range_log(self.head, head)
+
+        self.assertEqual(logged.subject, A_SUBJECT_WITH_A_SEPARATOR)
+
+    def test_tree_of_working_copy_keeps_an_executable_s_mode_where_git_ignores_modes(
+        self,
+    ):
+        self.repo.write("run.sh", "#!/bin/sh\n")
+        (self.repo.path / "run.sh").chmod(0o755)
+        self.repo.commit("an executable")
+        self.repo.git("config", "core.fileMode", "false")
+
+        tree = gitcall.tree_of_working_copy(a_folder(self) / "index")
+
+        self.assertEqual(gitcall.changed_paths("HEAD", tree), [])
+
     def test_tree_of_working_copy_leaves_the_real_index_alone(self):
         self.repo.write("new.txt", "x\n")
         index = a_folder(self) / "index"
@@ -470,6 +616,31 @@ class Operations(unittest.TestCase):
 
         self.assertIn("new.txt", self.repo.git("ls-tree", "--name-only", tree))
         self.assertEqual(self.repo.git("status", "--porcelain"), "?? new.txt")
+
+    def test_tree_of_working_copy_holds_the_tracked_files_an_ignore_rule_matches(self):
+        self.repo.write("kept.bin", "old\n")
+        self.repo.write("gone.bin", "old\n")
+        self.repo.commit("two files")
+        self.repo.write(".gitignore", "*.bin\n")
+        self.repo.commit("ignore them")
+        self.repo.write("kept.bin", "edited\n")
+        (self.repo.path / "gone.bin").unlink()
+        self.repo.write("gone.bin/now-a-folder.txt", "x\n")
+
+        tree = gitcall.tree_of_working_copy(a_folder(self) / "index")
+
+        self.assertEqual(self.repo.git("show", f"{tree}:kept.bin"), "edited")
+        self.assertEqual(self.repo.git("ls-tree", "--name-only", tree, "gone.bin"), "")
+
+    def test_a_moved_submodule_is_a_change_under_a_setting_that_ignores_them(self):
+        inner = add_a_submodule(self, self.repo)
+        self.repo.commit("add a submodule")
+        self.repo.git("config", "diff.ignoreSubmodules", "all")
+        commit_empty(inner, "moved")
+
+        tree = gitcall.tree_of_working_copy(a_folder(self) / "index")
+
+        self.assertEqual(gitcall.changed_paths("HEAD", tree), [A_SUBMODULE])
 
     def test_a_git_dir_variable_never_redirects_the_root(self):
         other = a_folder(self)
@@ -907,33 +1078,7 @@ class RewindUnpublishedCommits(unittest.TestCase):
         self.assertEqual(self.repo.read("sub"), "a file\n")
 
     def test_an_untracked_file_inside_a_submodule_is_no_tracked_change(self):
-        inner = a_folder(self)
-        for args in (
-            ("init", "-q", "-b", "main"),
-            (
-                "-c",
-                "user.email=t@example.invalid",
-                "-c",
-                "user.name=t",
-                "commit",
-                "-q",
-                "--allow-empty",
-                "-m",
-                "inner",
-            ),
-        ):
-            subprocess.run(
-                ["git", "-C", str(inner), *args], check=True, capture_output=True
-            )
-        self.repo.git(
-            "-c",
-            "protocol.file.allow=always",
-            "submodule",
-            "add",
-            "-q",
-            str(inner),
-            "inner",
-        )
+        add_a_submodule(self, self.repo)
         self.head = self.repo.commit("add a submodule")
         self.repo.write("inner/build.out", "junk\n")
 

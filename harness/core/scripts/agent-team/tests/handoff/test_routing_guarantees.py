@@ -10,6 +10,7 @@ from tests.handoff.test_routing import (
     AUTOFIX,
     ESCALATE,
     FULL_ROSTER,
+    OTHER_REQ_ID,
     OTHER_REVIEWERS,
     TRUNCATION,
     a_planned_entry,
@@ -23,8 +24,12 @@ from tests.handoff.test_routing import (
     approved,
     dissent,
 )
-from tests.support import a_slice_record, route
+from tests.support import A_SLICE, a_slice_record, route
 
+UNFINISHED = "unfinished_requirements"
+UNANSWERED = "unanswered_human_requests"
+OWNER_ABSENT = "owner_absent_intakes"
+A_CHANGED_NON_GOAL = "NG-5"
 SOME_ERRORS = ["acceptance_criteria: fewer than minItems 1"]
 SPLIT_PAIRS = 1000
 JUDGEMENTS_PER_ENTRY = 4
@@ -109,6 +114,70 @@ class RequirementGateAfterTheDesign(unittest.TestCase):
 
         self.assertEqual(decision.rule, "prd-gate-failed")
 
+    def test_a_changed_non_goal_no_override_names_bounces_behind_a_consultation(self):
+        ledger = [
+            an_intake(),
+            a_prd(),
+            a_request(author=DESIGNER, target=PRODUCT),
+            a_prd(),
+            a_response(author=PRODUCT, in_response_to=3),
+        ]
+
+        decision = route(*ledger, delta=(A_CHANGED_NON_GOAL,))
+
+        self.assertEqual(decision.rule, "prd-gate-failed")
+        self.assertIn(A_CHANGED_NON_GOAL, " ".join(decision.context["errors"]))
+
+    def test_a_bounce_behind_an_answer_to_the_product_expert_names_the_answer(self):
+        # The expert that owes the entry asked for the decision it lacks: a
+        # bounce without the answer sends it to ask again.
+        ledger = [
+            an_intake(),
+            a_prd(),
+            a_start(PRODUCT),
+            a_request(author=PRODUCT, target=HUMAN),
+            a_response(author=HUMAN, in_response_to=4),
+        ]
+        the_answer = len(ledger)
+
+        decision = route(*ledger, delta=(A_CHANGED_NON_GOAL,))
+
+        self.assertEqual(decision.rule, "prd-gate-failed")
+        self.assertEqual(decision.next, (PRODUCT,))
+        self.assertEqual(decision.context["answer"], the_answer)
+
+    def test_a_changed_non_goal_the_entry_overrides_passes_behind_a_design(self):
+        override = {"non_goal_id": A_CHANGED_NON_GOAL}
+        ledger = [
+            an_intake(),
+            a_prd(scope_overrides=[override]),
+            a_design(),
+            *a_reviewed_build(),
+        ]
+
+        decision = route(*ledger, delta=(A_CHANGED_NON_GOAL,))
+
+        self.assertEqual(decision.rule, "grade")
+
+    def test_a_changed_non_goal_another_slices_entry_overrides_passes(self):
+        override = {"non_goal_id": A_CHANGED_NON_GOAL}
+        ledger = [
+            an_intake(),
+            a_prd(),
+            a_design(),
+            *a_reviewed_build(),
+            a_prd(req_id=OTHER_REQ_ID, scope_overrides=[override]),
+        ]
+
+        decision = route(*ledger, req_id=A_SLICE, delta=(A_CHANGED_NON_GOAL,))
+
+        self.assertEqual(decision.rule, "grade")
+
+    def test_an_unreadable_prd_baseline_bounces_no_entry_behind_a_design(self):
+        ledger = [an_intake(), a_prd(), a_design(), *a_reviewed_build()]
+
+        self.assertEqual(route(*ledger, delta=None).rule, "grade")
+
     def test_a_passing_entry_behind_a_design_changes_nothing(self):
         ledger = [an_intake(), a_prd(), a_design(), *a_reviewed_build()]
 
@@ -118,6 +187,57 @@ class RequirementGateAfterTheDesign(unittest.TestCase):
         ledger = [an_intake(), a_prd(), a_prd(), a_design(), *a_reviewed_build()]
 
         self.assertEqual(route(*ledger, gate=LineGate(2)).rule, "grade")
+
+
+def a_finished_slice(**fields):
+    records = [an_intake(), a_prd(), a_design(), *a_reviewed_build(), a_verdict()]
+    return [{**record, **fields} for record in records]
+
+
+class WhatACompletedFeaturesLedgerStillOwes(unittest.TestCase):
+    """A completed feature names the other requirements in flight and the questions the human has not answered."""
+
+    def test_a_ledger_of_one_finished_requirement_names_none(self):
+        decision = route(*a_finished_slice())
+
+        self.assertEqual(decision.rule, "feature-complete")
+        self.assertNotIn(UNFINISHED, decision.context)
+        self.assertNotIn(UNANSWERED, decision.context)
+        self.assertNotIn(OWNER_ABSENT, decision.context)
+
+    def test_a_requirement_still_in_flight_is_named(self):
+        ledger = [a_prd(req_id=OTHER_REQ_ID), *a_finished_slice()]
+
+        decision = route(*ledger)
+
+        self.assertEqual(decision.rule, "feature-complete")
+        self.assertEqual(decision.context[UNFINISHED], [OTHER_REQ_ID])
+
+    def test_another_finished_requirement_is_not_named(self):
+        ledger = [*a_finished_slice(req_id=OTHER_REQ_ID), *a_finished_slice()]
+
+        self.assertNotIn(UNFINISHED, route(*ledger).context)
+
+    def test_a_question_the_absent_owner_never_answered_is_named(self):
+        asked = a_request(author=IMPLEMENTER, target=HUMAN)
+        asked_on = a_request(author=IMPLEMENTER, target=DESIGNER)
+        intake = an_intake(owner_present=False)
+        ledger = [intake, asked, asked_on, *a_finished_slice()[1:]]
+        its_line = 2
+
+        decision = route(*ledger)
+
+        self.assertEqual(decision.rule, "feature-complete")
+        self.assertEqual(decision.context[UNANSWERED], [its_line])
+
+    def test_a_slice_run_without_its_owner_names_its_intake(self):
+        ledger = [an_intake(owner_present=False), *a_finished_slice()[1:]]
+        the_intake = 1
+
+        decision = route(*ledger)
+
+        self.assertEqual(decision.rule, "feature-complete")
+        self.assertEqual(decision.context[OWNER_ABSENT], [the_intake])
 
 
 class ReintakeDuringReview(unittest.TestCase):

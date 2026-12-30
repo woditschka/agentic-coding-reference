@@ -12,6 +12,7 @@ from handoff import (
 from tests.support import FakeRepository
 
 A_ROW = "| NG-4 | Deleting a record | Stated reason |"
+A_ROW_REPEATING_THE_ID = "| NG-4 | Exporting a record | Stated reason |"
 ANOTHER_ROW = "| NG-5 | Changing a record | Stated reason |"
 A_HEADER = "| ID | Non-Goal | Rationale |"
 
@@ -42,6 +43,13 @@ class ChangedRows(unittest.TestCase):
             changed_rows(A_ROW, A_ROW.replace("Deleting", "Cancelling")), ("NG-4",)
         )
 
+    def test_a_reworded_row_is_changed_where_a_second_row_repeats_its_id(self):
+        table = f"{A_ROW}\n{A_ROW_REPEATING_THE_ID}"
+
+        self.assertEqual(
+            changed_rows(table, table.replace("Deleting", "Cancelling")), ("NG-4",)
+        )
+
     def test_a_removed_row_is_changed(self):
         self.assertEqual(changed_rows(f"{A_ROW}\n{ANOTHER_ROW}", A_ROW), ("NG-5",))
 
@@ -67,6 +75,19 @@ class NonGoalDelta(unittest.TestCase):
 
     def test_an_unreadable_worktree_prd_fails_closed(self):
         self.assertIsNone(non_goal_delta(FakeRepository(prd_text=None)))
+
+    def test_an_unreadable_staged_prd_fails_closed(self):
+        self.assertIsNone(non_goal_delta(FakeRepository(staged_text=None)))
+
+    def test_a_row_reworded_in_the_staged_text_alone_is_changed(self):
+        committed = f"{A_HEADER}\n{A_ROW}\n{ANOTHER_ROW}"
+        repository = FakeRepository(
+            prd_lines=committed.split("\n"),
+            prd_text=committed,
+            staged_text=committed.replace("Deleting", "Cancelling"),
+        )
+
+        self.assertEqual(non_goal_delta(repository), ("NG-4",))
 
     def test_the_delta_compares_head_against_the_worktree(self):
         repository = FakeRepository(

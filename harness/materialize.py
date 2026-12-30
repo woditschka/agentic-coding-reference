@@ -37,7 +37,7 @@ import subprocess
 import tomllib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import ModuleType
 from typing import Protocol
 
@@ -67,6 +67,7 @@ from registry import (  # noqa: E402
     shown,
     shown_line,
     shown_path,
+    text_and_newline,
     unsafe_extension_path,
 )
 from retired_paths import covered, read_manifest  # noqa: E402
@@ -88,6 +89,9 @@ HARNESS_ANCHOR_KEY = re.compile(r"^[ \t]*(channel|spec_version)[ \t]*=")
 EXTENSIONS_LINE = re.compile(r"^extensions = \[.*\]$")
 VERB_ARGS = 2
 DIAGNOSTIC_LINES = 5
+SUITES_DIR = f"{ENGINE_DIR}/tests/"
+FORMER_ROUTER = "scripts/handoff.py"
+LEDGER_PATH = ".scratch/handoff.jsonl"
 RETIRED_NOTE = "  [retired — harness/retired-paths.txt]"
 
 # Extras paths come from the target's filesystem, so a control character is
@@ -208,6 +212,9 @@ def excluded_prefixes(tools: list[str], channel: str) -> list[str]:
     ]
     if channel == "marketplace":
         prefixes.extend(marketplace_excludes())
+        # The plugin lists the engines alone, and its checks refuse an engine
+        # folder that holds a file the list does not name.
+        prefixes.append(SUITES_DIR)
     return prefixes
 
 
@@ -427,16 +434,31 @@ def _scanned_dirs() -> list[str]:
 def _extra_line(rel: str, retired: list[str]) -> str:
     # A path the retired-paths manifest covers is a known orphan the skill
     # removes without archaeology; an unannotated extra keeps the judgment path.
-    note = RETIRED_NOTE if covered(rel, retired) else ""
+    note = RETIRED_NOTE if covered(_as_shipped(rel), retired) else ""
     return f"{_printable(rel)}{note}"
+
+
+def _as_shipped(rel: str) -> str:
+    # The manifest names a skill by its path in the harness tree.
+    home = f"{skills_tree.rule().SHARED_SKILLS}/"
+    if not rel.startswith(home):
+        return rel
+    return f"{skills_tree.rule().CLAUDE_SKILLS}/{rel[len(home) :]}"
 
 
 def on_former_layout(target: Path) -> bool:
     """Return whether the project still keeps the harness engines in scripts/ itself."""
-    # Read before an install: until the engine directory exists, scripts/ is
-    # the namespace an older install wrote its engines into. Afterwards every
-    # file beside the engine directory is the project's, whatever its name.
-    return not (target / ENGINE_DIR).is_dir()
+    # The former router marks such an install, and every released router
+    # names the ledger path. Without it every file in scripts/ is the
+    # project's, whatever its name. An install that stopped after its copy
+    # still holds the router, so the engine directory decides nothing.
+    router = target / FORMER_ROUTER
+    try:
+        return router.is_file() and LEDGER_PATH in router.read_text(
+            encoding="utf-8", errors="replace"
+        )
+    except OSError:
+        return False
 
 
 def scan_present(target: Path, dirs: list[str], *, former_layout: bool) -> set[str]:
@@ -454,16 +476,27 @@ def scan_present(target: Path, dirs: list[str], *, former_layout: bool) -> set[s
         if entry.endswith("/") and (target / entry).is_dir():
             present.update(f"{entry}{rel}" for rel in runtime_files(target / entry))
     # A file the manifest retires by name is an older install's leftover,
-    # wherever it sits. Beside the engine directory that holds only on the
-    # install that creates the directory: later, a file there is the
-    # project's, and a retired name on it is a coincidence.
+    # wherever it sits. In scripts/ that holds only while the former router
+    # is there: without it a file there is the project's, and a retired
+    # name on it is a coincidence.
     for entry in read_manifest():
         if entry.endswith("/") or not (target / entry).is_file():
             continue
         if entry.startswith("scripts/") and not former_layout:
             continue
+        # Claude Code's copy repeats the home, whose scan names the file.
+        if _is_copy_of_home(target, entry):
+            continue
         present.add(entry)
     return present
+
+
+def _is_copy_of_home(target: Path, entry: str) -> bool:
+    rules = skills_tree.rule()
+    return (
+        entry.startswith(f"{rules.CLAUDE_SKILLS}/")
+        and (target / rules.SHARED_SKILLS).is_dir()
+    )
 
 
 def run_refresh(script: Path, *args: str | Path) -> str:
@@ -497,6 +530,9 @@ def verify_runtime(target: Path, suites: list[str]) -> int:
     # is an immutable artifact. Only the installed modules run, never the
     # target's whole tests tree, so a project-authored test never runs as a
     # suite.
+    if not suites:
+        print("verify: this channel installs no test suite, so none ran")
+        return 0
     _purge_bytecode(target)
     script_suites = [r for r in suites if not r.startswith(HOOK_SUITE_DIRS)]
     hook_suites = [r for r in suites if r.startswith(HOOK_SUITE_DIRS)]
@@ -594,11 +630,14 @@ def restamp_spec_version(target: Path) -> str:
     layout = target / "scripts" / "layout.toml"
     try:
         spec = str(tomllib.loads(manifest.read_text(encoding="utf-8"))["spec_version"])
-        text = layout.read_text(encoding="utf-8")
-    except (OSError, tomllib.TOMLDecodeError, KeyError):
+        text, _ = text_and_newline(layout)
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, KeyError):
         return "spec_version: layout.toml or installed manifest unreadable — left for /init"
     new_text, count = re.subn(
-        r'(?m)^spec_version = ".*?"$', f'spec_version = "{spec}"', text, count=1
+        r'(?m)^spec_version = ".*?"(?=\r?$)',
+        f'spec_version = "{spec}"',
+        text,
+        count=1,
     )
     if count == 0:
         return "spec_version: no declaration in layout.toml — left for /init"
@@ -652,7 +691,7 @@ def move_former_paths(target: Path) -> str:
         for rel, moves in plans:
             path = target / rel
             try:
-                text = path.read_text(encoding="utf-8")
+                text, _ = text_and_newline(path)
             except (OSError, UnicodeDecodeError):
                 continue
             new_text = text
@@ -729,8 +768,7 @@ def record_tools(target: Path, *, show: bool) -> int:
             f"record-tools: tools already declared ({', '.join(declared)}) — unchanged"
         )
         return 0
-    # Read without newline translation, so the file keeps its line ending.
-    text = layout.read_bytes().decode("utf-8")
+    text, newline = text_and_newline(layout)
     if not isinstance(tomllib.loads(text).get("harness"), dict):
         print("record-tools: no [harness] table in layout.toml — left for /init")
         return 0
@@ -753,7 +791,7 @@ def record_tools(target: Path, *, show: bool) -> int:
             "tool created counts too, so correct the list before accepting it"
         )
         return 0
-    new_text = _with_line(lines, position, line, "\r\n" if "\r\n" in text else "\n")
+    new_text = _with_line(lines, position, line, newline)
     # The edited text is parsed before it lands, so a layout the insertion
     # would break stays as the project wrote it.
     try:
@@ -785,8 +823,7 @@ def record_suites(target: Path, mode: str, *, show: bool) -> int:
     if declared is not None:
         print(f"record-suites: suites already declared ({declared}) — unchanged")
         return 0
-    # Read without newline translation, so the file keeps its line ending.
-    text = layout.read_bytes().decode("utf-8")
+    text, newline = text_and_newline(layout)
     line = f'suites = "{mode}"'
     by_hand = f"Add `{line}` to its [harness] table by hand."
     lines = text.splitlines(keepends=True)
@@ -797,7 +834,7 @@ def record_suites(target: Path, mode: str, *, show: bool) -> int:
     if show:
         print(f"record-suites would add to {shown_path(layout)} [harness]: {line}")
         return 0
-    new_text = _with_line(lines, position, line, "\r\n" if "\r\n" in text else "\n")
+    new_text = _with_line(lines, position, line, newline)
     # The edited text is parsed before it lands, so a layout the insertion
     # would break stays as the project wrote it.
     try:
@@ -845,8 +882,7 @@ def _tools_line_position(lines: list[str]) -> int | None:
 
 
 def _declare_extension(layout: Path, ext_path: str) -> list[str]:
-    # Read without newline translation, so the file keeps its line endings.
-    text = layout.read_bytes().decode("utf-8")
+    text, _ = text_and_newline(layout)
     declared = _declared_extensions(text)
     # Whatever form the array is written in, a path it holds is recorded.
     if declared is not None and ext_path in declared:
@@ -915,11 +951,11 @@ def _reinclude(target: Path, ext_path: str) -> bool:
     # a file path would not re-include it.
     gitignore = target / ".gitignore"
     line = f"!{ext_path}/" if (target / ext_path).is_dir() else f"!{ext_path}"
-    text = gitignore.read_text(encoding="utf-8") if gitignore.is_file() else ""
+    text, newline = text_and_newline(gitignore) if gitignore.is_file() else ("", "\n")
     if line in text.splitlines():
         return False
     write_guard.write_text(
-        gitignore, text.rstrip("\n") + "\n" + line + "\n", encoding="utf-8"
+        gitignore, text.rstrip("\r\n") + newline + line + newline, encoding="utf-8"
     )
     return True
 
@@ -1011,11 +1047,38 @@ def resolve_install(request: Request) -> Install:
         _harness_layout(target).suites,
     )
     # Every destination of the copy, before the first one is written.
-    _refuse_escaping_paths(
-        target,
-        (rel for rel, _ in _install_pairs(plan.stack, plan.prefixes)),
-    )
+    produced = sorted({rel for rel, _ in _install_pairs(plan.stack, plan.prefixes)})
+    _refuse_escaping_paths(target, produced)
+    _refuse_shipped_extensions(_harness_layout(target).extensions, produced)
     return plan
+
+
+def _refuse_shipped_extensions(extensions: Iterable[str], produced: list[str]) -> None:
+    # A declared extension is the project's own file, and the copy would
+    # replace it with the harness's.
+    # An entry is compared as the file system reads it: without `.` segments
+    # and doubled slashes, and in any letter case.
+    shipped = [f"{_as_shipped(rel)}/".casefold() for rel in produced]
+    collide = [
+        entry
+        for entry in extensions
+        if any(
+            rel.startswith(
+                f"{_as_shipped(PurePosixPath(entry).as_posix())}/".casefold()
+            )
+            for rel in shipped
+        )
+    ]
+    if collide:
+        raise MaterializeError(
+            FAILURE_EXIT,
+            f"materialize: this release ships a file at {len(collide)} path(s) "
+            f"scripts/layout.toml lists under [harness] extensions, so nothing "
+            f"was installed: {', '.join(_printable(entry) for entry in collide)}. "
+            "Move the project's own files to another name and change the "
+            "entry, or remove the entry to take the harness's files. Then run "
+            "materialize again.",
+        )
 
 
 def materialize(request: Request) -> int:
@@ -1050,7 +1113,7 @@ def materialize(request: Request) -> int:
     migrate_rules_file(plan.target, migration)
     for line in planned:
         print(f"rules file: {line}")
-    _refresh_managed_chapters(plan.target, folded=migration.rename is not None)
+    _refresh_managed_chapters(plan.target)
     _refresh_project_files(plan)
     _report_extras(plan, installed, former_layout=former_layout)
     if request.verify and verify_runtime(plan.target, _installed_suites(installed)):
@@ -1126,7 +1189,7 @@ def _refuse_escaping_paths(target: Path, rels: Iterable[str]) -> None:
             )
 
 
-def _refresh_managed_chapters(target: Path, *, folded: bool) -> None:
+def _refresh_managed_chapters(target: Path) -> None:
     # AGENTS.md is the project's, but its managed chapters are harness
     # doctrine identified by heading; only those are rewritten from the single
     # source, and a missing heading is reported, never silently added.
@@ -1141,15 +1204,10 @@ def _refresh_managed_chapters(target: Path, *, folded: bool) -> None:
             "installed. Restore the file in the clone of the reference, then "
             "run materialize again.",
         )
-    # A legacy file folded in this run meets the refresh for the first time.
     # Every release an upgrade starts from stamps the file it refreshes, so
-    # the refresh keeps a chapter of the project's own only in an unstamped one.
-    first_contact = ["--first-contact"] if folded else []
+    # the refresh keeps the chapters of an unstamped file as the project's own.
     status = run_refresh(
-        HERE / "rules-file" / "refresh-chapters.py",
-        target / RULES_FILE,
-        HERE,
-        *first_contact,
+        HERE / "rules-file" / "refresh-chapters.py", target / RULES_FILE, HERE
     )
     for line in status.splitlines():
         print(f"managed chapters: {line}")

@@ -39,7 +39,7 @@ The build skeleton is the developer's own choice of toolchain; init scaffolds th
 
 ## What init lays down (all project-owned, all committed)
 
-Init overlays `harness/init/core/` then `harness/init/stacks/<stack>/` (stack wins on overlap), materializes the `docs/` roster from the doctor templates, and appends the `.gitignore` runtime block. Every write is gap-filling: a file that already exists in the target is left untouched, with one exception. A `.claude/settings.json` that holds a project-scope plugin install's entries alone gains the skeleton's keys beside them.
+Init overlays `harness/init/core/` then `harness/init/stacks/<stack>/` (stack wins on overlap), materializes the `docs/` roster from the doctor templates, and appends the `.gitignore` runtime block. Every write is gap-filling: a file that already exists in the target is kept, with these additions. A layout without the `[harness]` table gains it. A `.gitignore` gains the runtime block's missing sections. A rules file new to the harness gains the release date and the managed chapters. A `.claude/settings.json` that holds a project-scope plugin install's entries alone gains the skeleton's keys beside them.
 
 | Source | Target | Filled with |
 |---|---|---|
@@ -81,7 +81,7 @@ The channel is **resolved, not asked** — that question was friction on every o
 5. **Greenfield** (no runtime present at all) → **copy** (the default — self-contained and version-controlled).
 6. **Conflicting signals** (some runtime tracked, some ignored) → ask the user, default copy.
 
-Init passes the resolved channel to `init.py`, which injects the `[harness]` table only when absent — append-only, no existing key touched. This is the one exception to "never modify an existing project file": keys the doctor requires, added without altering the project's own rules.
+Init passes the resolved channel to `init.py`, which injects the `[harness]` table only when absent — append-only, no existing key touched. It is one of those additions to an existing project file: keys the doctor requires, added without altering the project's own rules.
 
 **Switching channel is manual** (it is rare, and auto-flipping a project's git layout is surprising). `/materialize` respects the declared channel and never changes it. The switching procedures — in each direction — are owned by the Adoption Guide § Distribution channels; this skill only resolves the channel at scaffold time.
 

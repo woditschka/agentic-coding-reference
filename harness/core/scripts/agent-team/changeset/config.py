@@ -18,7 +18,7 @@ def load_exclude_globs(scripts_dir: Path) -> tuple[str, ...]:
     try:
         with path.open("rb") as handle:
             raw = tomllib.load(handle)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
         raise ChangeSetError(f"{path.name}: {exc}") from exc
     globs = raw.get("exclude_globs", [])
     if not isinstance(globs, list) or not all(is_glob(g) for g in globs):

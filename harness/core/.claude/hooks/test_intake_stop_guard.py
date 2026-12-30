@@ -47,11 +47,15 @@ RECORDED_AT = datetime.fromisoformat(RECORDED)
 WITHIN_THE_STALL_WINDOW = timedelta(minutes=9, seconds=59)
 PAST_THE_STALL_WINDOW = timedelta(minutes=10, seconds=1)
 KEPT_SESSIONS = 20
+UNICODE_LINE_SEPARATORS = ("\u2028", "\u2029", "\x85")
 A_DISPATCH = {
     "decision": "dispatch",
     "next": ["tdd-implementer", "code-reviewer"],
     "rule": "build-pass-review",
 }
+
+
+A_PROJECT_DIR = "/a/project"
 
 
 class _Proc:
@@ -163,6 +167,15 @@ class Nudges(unittest.TestCase):
             proj.stop()
             proj.append_record()
             self.assertEqual(proj.stop()[0], BLOCK)
+
+    def test_a_record_that_holds_a_unicode_line_separator_still_blocks(self):
+        for separator in UNICODE_LINE_SEPARATORS:
+            with self.subTest(separator=separator), _Project() as proj:
+                record = {**A_RECORD, "notes": f"one{separator}two"}
+                proj.ledger.write_text(
+                    json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8"
+                )
+                self.assertEqual(proj.stop()[0], BLOCK)
 
     def test_a_continuation_after_a_stop_hook_blocks_at_a_grown_ledger(self):
         with _Project() as proj:
@@ -381,18 +394,15 @@ class RouterStart(unittest.TestCase):
     def test_the_engine_starts_isolated_and_writes_no_bytecode(self):
         # -I keeps the PYTHON* variables and the user's site folder out of the
         # engine; the engine puts its own folder on the import path itself.
-        started = []
+        script = Path("scripts/agent-team/handoff.py")
 
-        def runner(argv, **_kwargs):
-            started.append(argv)
-            return _Proc(0, json.dumps(A_DISPATCH))
+        with mock.patch.object(subprocess, "run") as run:
+            hook.run_router(script, A_PROJECT_DIR)
 
-        with _Project() as proj:
-            proj.stop(runner)
-            script = proj.root / "scripts" / "agent-team" / "handoff.py"
-            self.assertEqual(
-                started, [[sys.executable, "-I", "-B", str(script), "route"]]
-            )
+        self.assertEqual(
+            run.call_args.args, ([sys.executable, "-I", "-B", str(script), "route"],)
+        )
+        self.assertEqual(run.call_args.kwargs["cwd"], A_PROJECT_DIR)
 
 
 class RouterOutput(unittest.TestCase):
@@ -476,11 +486,11 @@ class SilentAgentReplay(unittest.TestCase):
         ceiling = 10
         nudged_positions = []
         for _ in range(ceiling):
-            code, _, _ = self.proj.stop(subprocess.run)
+            code, _, _ = self.proj.stop(hook.run_router)
             if code != BLOCK:
                 break
             nudged_positions.append(len(self.proj.ledger.read_text().splitlines()))
-            self.assertEqual(self.proj.stop(subprocess.run), ALLOW)
+            self.assertEqual(self.proj.stop(hook.run_router), ALLOW)
             self.route("--record")
         else:
             self.fail(f"the guard still blocked after {ceiling} turns")

@@ -89,7 +89,7 @@ You may ONLY write to these locations:
 - `.scratch/handoff.jsonl` — append-only `build-failure`, `build-pass`, and `consultation-request` records, via `python3 scripts/agent-team/handoff.py append` only (`handoff-append` skill). Never modify or delete prior records.
 - `.scratch/escalations.md` — escalated items
 
-Do NOT modify any files under `docs/`. Documentation updates belong to the `system-design-expert` and `product-requirements-expert` agents; a mid-slice need for one is a `consultation-request`.
+Do NOT modify `README.md` or any files under `docs/`. Documentation updates belong to the `system-design-expert` and `product-requirements-expert` agents; a mid-slice need for one is a `consultation-request`.
 
 ## Build-Failure Handling
 

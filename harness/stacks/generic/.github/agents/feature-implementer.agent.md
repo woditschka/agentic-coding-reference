@@ -3,9 +3,9 @@ name: Feature Implementer
 description: Implement features following Test-Driven Development (TDD) and Domain-Driven Design (DDD) practices. Reads current feature scope, derives its tests from the acceptance criteria, writes tests first, then implements code to pass those tests.
 tools:
   - read
-  - editFiles
+  - edit
   - search
-  - runTerminalCommand
+  - execute
 model: ['Claude Opus 5.6 (copilot)', 'Claude Opus 5.5 (copilot)']
 toolCallBudget: 40
 ---
@@ -83,7 +83,7 @@ You may ONLY write to these locations:
 - `.scratch/handoff.jsonl` — append-only `build-failure`, `build-pass`, and `consultation-request` records, via `python3 scripts/agent-team/handoff.py append` only (`handoff-append` skill). Never modify or delete prior records.
 - `.scratch/escalations.md` — escalated items
 
-Do NOT modify any files under `docs/`. Documentation updates belong to the `system-design-expert` and `product-requirements-expert` agents; a mid-slice need for one is a `consultation-request`.
+Do NOT modify `README.md` or any files under `docs/`. Documentation updates belong to the `system-design-expert` and `product-requirements-expert` agents; a mid-slice need for one is a `consultation-request`.
 
 ## Build-Failure Handling
 

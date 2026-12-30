@@ -4,7 +4,7 @@ description: Review test quality, coverage, and adherence to the testing pyramid
 tools:
   - read
   - search
-  - runTerminalCommand
+  - execute
   - goland/get_file_problems
   - goland/get_symbol_info
   - goland/search_symbol

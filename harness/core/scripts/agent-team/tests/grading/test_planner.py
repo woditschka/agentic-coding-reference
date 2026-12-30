@@ -31,6 +31,7 @@ RETIRED_REVIEWER = "retired-extra-reviewer"
 SOME_TREE = "tree1"
 SOME_BASE = "base0"
 SOME_PREV_TREE = "t0"
+THE_CHECKPOINT_TAG = "truncation"
 ANOTHER_PREV_TREE = "t1"
 SOME_LINE = 1
 SIZE_THRESHOLD = 80
@@ -154,6 +155,13 @@ def derive(features, *, delta=None, tree_files=None, **inputs):
     """Run the ladder with fakes for the injected git reads."""
     readers = GitReaders(lambda _prev, _cur: delta, lambda _base, _tree: tree_files)
     return derive_plan(plan_inputs(features, **inputs), readers)
+
+
+def derive_probed(features, **inputs):
+    """Run the ladder for a project whose security probe ran and hit nothing more than the features name."""
+    probed = {"security_surface_paths": [], **features}
+    review = a_review_config(security_surface=(A_PROBE,))
+    return derive(probed, review=review, **inputs)
 
 
 class SurfaceRoster(unittest.TestCase):
@@ -644,7 +652,7 @@ class FixCycle(unittest.TestCase):
             open_findings=(),
         )
 
-        plan = derive(
+        plan = derive_probed(
             features_of([A_PROD_FILE, A_DOC], prod_lines=SOME_LINES),
             context=context,
             delta=a_delta([A_PROD_FILE, A_DOC], ["prod", "docs"]),
@@ -722,7 +730,7 @@ class FixCycle(unittest.TestCase):
             ),
         )
 
-        plan = derive(
+        plan = derive_probed(
             features_of([A_PROD_FILE, A_DOC], prod_lines=SOME_LINES),
             context=context,
             delta=a_delta([A_PROD_FILE, A_DOC], ["prod", "docs"]),
@@ -815,7 +823,7 @@ class FixCycle(unittest.TestCase):
             "design_revisions": A_DESIGN_REVISION,
         }
 
-        plan = derive(
+        plan = derive_probed(
             features_of(
                 [A_PROD_FILE], prod_lines=MANY_LINES, module_count=A_SECOND_MODULE
             ),
@@ -828,6 +836,35 @@ class FixCycle(unittest.TestCase):
             (plan.risk, plan.scope, plan.roster),
             ("low", "fix-delta", (CODE_REVIEWER, TEST_REVIEWER)),
         )
+
+    def test_a_review_that_stopped_at_its_checkpoint_reads_the_whole_change_next(
+        self,
+    ):
+        stopped = replace(
+            a_fix_context(),
+            open_findings=(replace(a_finding(), tag=THE_CHECKPOINT_TAG),),
+        )
+        for label, context, delta, risk in (
+            ("a contained fix", stopped, a_delta([], []), "low"),
+            (
+                "an oversize delta",
+                stopped,
+                a_delta([A_CONFIG_FILE], ["config"], lines=MANY_LINES),
+                "high",
+            ),
+            (
+                "a dissenter outside the roster",
+                replace(stopped, dissenters=(RETIRED_REVIEWER,)),
+                a_delta([], []),
+                "high",
+            ),
+        ):
+            with self.subTest(label):
+                plan = derive(
+                    features_of([A_CONFIG_FILE]), context=context, delta=delta
+                )
+
+                self.assertEqual((plan.risk, plan.scope), (risk, "full-diff"))
 
     def test_an_oversize_delta_takes_the_full_roster_over_the_delta(self):
         context = replace(
@@ -900,7 +937,7 @@ class FixCycle(unittest.TestCase):
     def test_a_prior_critical_in_the_harness_runtime_reads_cold(self):
         context = replace(
             a_fix_context(),
-            reviewed_files=(A_RUNTIME_FILE,),
+            reviewed_files=(A_RUNTIME_FILE, A_DOC),
             dissenters=(DOC_REVIEWER,),
             open_findings=(
                 replace(
@@ -912,12 +949,26 @@ class FixCycle(unittest.TestCase):
         )
 
         plan = derive(
-            features_of([A_RUNTIME_FILE]),
+            features_of([A_RUNTIME_FILE, A_DOC]),
             context=context,
-            delta=a_delta([A_RUNTIME_FILE], ["docs"]),
+            delta=a_delta([A_DOC], ["docs"]),
         )
 
         self.assertEqual((plan.risk, plan.triggers), ("high", ("prior-critical",)))
+
+    def test_a_fix_to_a_harness_file_the_slice_already_touched_reads_cold(self):
+        context = replace(
+            a_fix_context(), reviewed_files=(A_RUNTIME_FILE,), open_findings=()
+        )
+
+        plan = derive(
+            features_of([A_RUNTIME_FILE]),
+            context=context,
+            delta=a_delta([A_RUNTIME_FILE], ["docs"]),
+            runtime_paths=A_RUNTIME_ROSTER,
+        )
+
+        self.assertEqual((plan.risk, plan.triggers), ("high", ("delta-runtime-tree",)))
 
     def test_a_critical_the_security_reviewer_raised_reads_cold_on_any_surface(self):
         context = replace(
@@ -1079,6 +1130,20 @@ class FixCycle(unittest.TestCase):
         self.assertEqual((plan.risk, plan.scope), ("low", "fix-delta"))
         self.assertEqual(plan.roster, (CODE_REVIEWER, TEST_REVIEWER, SECURITY_REVIEWER))
 
+    def test_a_production_delta_no_probe_read_brings_the_security_reviewer(self):
+        context = replace(
+            a_fix_context(), reviewed_files=(A_PROD_FILE,), open_findings=()
+        )
+
+        plan = derive(
+            features_of([A_PROD_FILE], security_surface_paths=[]),
+            review=a_review_config(security_surface=()),
+            context=context,
+            delta=a_delta([A_PROD_FILE], ["prod"]),
+        )
+
+        self.assertIn(SECURITY_REVIEWER, plan.roster)
+
     def test_a_delta_off_the_probe_hits_leaves_the_security_reviewer_out(self):
         context = replace(
             a_fix_context(),
@@ -1091,7 +1156,9 @@ class FixCycle(unittest.TestCase):
             security_surface_paths=[A_SURFACE_FILE],
         )
 
-        plan = derive(features, context=context, delta=a_delta([A_PROD_FILE], ["prod"]))
+        plan = derive_probed(
+            features, context=context, delta=a_delta([A_PROD_FILE], ["prod"])
+        )
 
         self.assertEqual(
             (plan.risk, plan.scope, plan.roster),
@@ -1119,7 +1186,7 @@ class FixCycle(unittest.TestCase):
             open_findings=(replace(a_finding(), location=located(A_PROD_FILE)),),
         )
 
-        plan = derive(
+        plan = derive_probed(
             features_of([A_PROD_FILE], prod_lines=SOME_LINES),
             context=context,
             delta=a_delta([A_PROD_FILE], ["prod"]),
@@ -1411,6 +1478,11 @@ class CycleStart(unittest.TestCase):
 
     def test_the_first_slice_of_a_split_starts_at_zero(self):
         self.assertEqual(cycle_start([a_prd_entry(1, index=1), a_build_pass(2)]), 0)
+
+    def test_an_entry_whose_index_skips_a_slice_starts_nothing(self):
+        records = [a_prd_entry(1, index=1), a_prd_entry(4, index=3), a_build_pass(5)]
+
+        self.assertEqual(cycle_start(records), 0)
 
     def test_the_entry_that_opens_a_later_slice_starts_the_cycle_at_its_line(self):
         records = [a_prd_entry(1, index=1), a_prd_entry(4, index=2), a_build_pass(5)]

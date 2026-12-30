@@ -4,8 +4,8 @@ description: Review code for readability and maintainability following Google Go
 tools:
   - read
   - search
-  - runTerminalCommand
-  - fetch
+  - execute
+  - web
   - goland/get_file_problems
   - goland/get_symbol_info
   - goland/search_symbol

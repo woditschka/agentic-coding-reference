@@ -66,6 +66,7 @@ from registry import (  # noqa: E402
     shown,
     shown_line,
     shown_path,
+    text_and_newline,
 )
 
 # Where the engines sit beside this file: a clone of the reference, a plugin.
@@ -76,6 +77,8 @@ USAGE = (
     "[harness-version] [tools-csv] [channel]"
 )
 REQUIRED_ARGS = 5
+# The most tracked files one message names.
+NAMED_PATHS = 5
 MAX_ARGS = 8
 DEFAULT_CHANNEL = "copy"
 DEFAULT_TOOLS_CSV = "claude"
@@ -438,13 +441,12 @@ def scaffold(plan: Plan) -> Tally:
     tally = Tally()
     # A layout file means the harness was here before this run.
     upgrading = plan.layout.is_file() and (plan.target / RULES_FILE).is_file()
-    rules_existed = (plan.target / RULES_FILE).is_file()
     with write_guard.write_scope(plan.target):
         _overlay_skeletons(plan, tally)
         # On an upgrade the first line of the rules file says which release the
         # project holds. The installer reads it before it refreshes the file.
         if not upgrading:
-            kept = _refresh_chapters(plan.target, first_contact=rules_existed)
+            kept = _refresh_chapters(plan.target)
             if kept:
                 # Said here, not with the summary: a later step that stops
                 # the run must not leave the kept chapters unnamed.
@@ -543,7 +545,7 @@ def _drop_hook_matchers(settings_path: Path) -> None:
     write_guard.write_text(settings_path, json.dumps(settings, indent=2) + "\n")
 
 
-def _refresh_chapters(target: Path, *, first_contact: bool) -> str:
+def _refresh_chapters(target: Path) -> str:
     """Fill the managed chapters of the rules file and return the headings of the chapters it kept."""
     # The skeleton ships each managed heading with an empty body; the single
     # source fills them, and materialize refreshes them on every upgrade.
@@ -555,9 +557,6 @@ def _refresh_chapters(target: Path, *, first_contact: bool) -> str:
             str(HERE / "rules-file" / "refresh-chapters.py"),
             str(target / RULES_FILE),
             str(HERE),
-            # A rules file older than this run is the project's own: a chapter
-            # it wrote under a managed heading is kept beside the harness one.
-            *(["--first-contact"] if first_contact else []),
         ],
         capture_output=True,
         text=True,
@@ -582,14 +581,16 @@ def _inject_harness_table(plan: Plan, tally: Tally) -> None:
         return
     if has_harness_table(plan.layout):
         return
-    layout_text = plan.layout.read_text(encoding="utf-8")
-    layout_text += (
+    layout_text, newline = text_and_newline(plan.layout)
+    table = (
         "\n# Harness identity (added by init): distribution channel + "
         "harness-project API revision.\n"
         f'[harness]\nchannel = "{plan.channel}"\nspec_version = "{_skeleton_spec_version(plan)}"\n'
         f"tools = {plan.toml_array}\nextensions = []\n"
     )
-    write_guard.write_text(plan.layout, layout_text, encoding="utf-8")
+    write_guard.write_text(
+        plan.layout, layout_text + table.replace("\n", newline), encoding="utf-8"
+    )
     tally.harness_injected = 1
 
 
@@ -668,11 +669,13 @@ def _append_gitignore(plan: Plan, tally: Tally) -> None:
     # Manifest and marketplace deliver the runtime out-of-band, so it is never
     # committed; copy commits it, so only the sections above it are ignored.
     gitignore = plan.target / ".gitignore"
-    text = gitignore.read_text(encoding="utf-8") if gitignore.is_file() else ""
+    text, newline = text_and_newline(gitignore) if gitignore.is_file() else ("", "\n")
     addition = _gitignore_addition(plan.channel, text)
     if addition is None:
         return
-    write_guard.write_text(gitignore, text + addition, encoding="utf-8")
+    write_guard.write_text(
+        gitignore, text + addition.replace("\n", newline), encoding="utf-8"
+    )
     tally.appended = 1
 
 
@@ -704,7 +707,7 @@ def _missing_sections(sections: str, text: str) -> str | None:
 
 
 def tracked_runtime_note(plan: Plan) -> str:
-    """Print the untrack hint for a migrating repository and return the summary's note."""
+    """Name the tracked files of the runtime folders, with the ways out, and return the summary's note."""
     # A new .gitignore does not untrack what is already committed. Git is
     # never run against the user's repository beyond the read; the report
     # carries the exact command.
@@ -718,11 +721,24 @@ def tracked_runtime_note(plan: Plan) -> str:
     tracked = _gitcall().tracked_files([*runtime_paths, *excludes], plan.target)
     if not tracked:
         return ""
+    note = f", {len(tracked)} tracked-runtime-file(s)-need-untracking"
+    named = ", ".join(shown(path) for path in tracked[:NAMED_PATHS])
+    unnamed = len(tracked) - NAMED_PATHS
+    more = f", and {unnamed} more" if unnamed > 0 else ""
     report(
-        f"init: git tracks {len(tracked)} harness runtime file(s), which the "
-        f"{plan.channel} channel keeps out of git; init left them tracked. "
-        "Untrack them with this command:"
+        f"init: git tracks {len(tracked)} file(s) in the folders of the harness "
+        f"runtime, which the {plan.channel} channel keeps out of git; init "
+        f"left them tracked: {named}{more}. "
+        "Remove each file of the harness from git's index and keep the file, "
+        "or list the project's own in [harness] extensions of "
+        "scripts/layout.toml."
     )
+    # Only a tracked engine shows that git holds the harness's files. Without
+    # one every tracked file may be the project's own, and a command over the
+    # folders would stage its deletion.
+    if not any(path.startswith(f"{ENGINE_DIR}/") for path in tracked):
+        return note
+    report("Where every one of them is the harness's, this command removes them:")
     # --ignore-unmatch: a partial-tool project lacks some runtime paths, and
     # git rm fails atomically on the first non-matching pathspec.
     # The line is pasted into a shell, and a folder name or a declared
@@ -736,7 +752,7 @@ def tracked_runtime_note(plan: Plan) -> str:
         # characters, and a command built from that would name another folder.
         report(f"  git {command}")
         report("Run it from inside the project folder.")
-    return f", {len(tracked)} tracked-runtime-file(s)-need-untracking"
+    return note
 
 
 def _runtime_paths(block: Path) -> list[str]:

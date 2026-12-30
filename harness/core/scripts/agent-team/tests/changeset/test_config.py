@@ -8,6 +8,8 @@ from changeset.config import ChangeSetError, load_exclude_globs
 
 from tests.support import SOME_GLOBS
 
+A_LAYOUT_OUTSIDE_UTF8 = b"# caf\xe9\n"
+
 
 def load_from_text(text):
     with tempfile.TemporaryDirectory() as tmp:
@@ -38,6 +40,11 @@ class ExcludeGlobs(unittest.TestCase):
 
     def test_a_missing_layout_is_a_broken_install(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ChangeSetError):
+            load_exclude_globs(Path(tmp))
+
+    def test_a_layout_outside_utf8_is_a_broken_install(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ChangeSetError):
+            (Path(tmp) / "layout.toml").write_bytes(A_LAYOUT_OUTSIDE_UTF8)
             load_exclude_globs(Path(tmp))
 
     def test_an_unparsable_layout_is_a_broken_install(self):

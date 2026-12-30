@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The doctor's checks, each driven over a materialized project tree."""
 
+import codecs
 import contextlib
 import hashlib
 import io
@@ -20,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import doctor
 
-from tests.folders import a_folder
+from tests.folders import a_folder, work_in
 
 SCRIPTS = Path(__file__).resolve().parent.parent
 MANIFEST = SCRIPTS / "doctor-expectations.toml"
@@ -255,6 +256,11 @@ class HarnessTable:
 
 
 A_COPY_PROJECT = HarnessTable()
+A_PROJECT_HOOK = "project-guard.sh"
+A_BYTE_THAT_IS_NOT_UTF_8 = b"\xe9"
+A_MARKETPLACE_PROJECT_WITH_ITS_OWN_HOOK = HarnessTable(
+    channel="marketplace", extensions=(f"{HOOK_DIR}/{A_PROJECT_HOOK}",)
+)
 
 
 def materialize(root, harness=A_COPY_PROJECT, *, write_bodies=True):
@@ -545,6 +551,15 @@ class RequirementIds(unittest.TestCase):
         )
         assert_check_passes(self, self.project, "req-acceptance")
 
+    def test_a_declined_id_on_a_non_goals_row_needs_no_acceptance_bullet(self):
+        self.project.edit(
+            "docs/prd.md",
+            "## Open Questions",
+            "| NG-1 | Bulk export (was `[REQ-AB-009]`) | out of scope |\n\n"
+            "## Open Questions",
+        )
+        assert_check_passes(self, self.project, "req-acceptance")
+
     def test_an_id_inside_a_code_fence_is_not_an_orphan(self):
         self.project.edit(
             "docs/prd.md",
@@ -614,6 +629,22 @@ class HandbookBoundary(unittest.TestCase):
             "See agentic-harness.md for the loop model.\n\n## Open Questions",
         )
         assert_failure_mentions(self, self.project, "agentic-harness.md")
+
+    def test_a_handbook_name_at_the_end_of_a_sentence_is_a_reference(self):
+        self.project.edit(
+            "docs/prd.md",
+            "## Open Questions",
+            "The terms are in agentic-harness.md.\n\n## Open Questions",
+        )
+        assert_failure_mentions(self, self.project, "agentic-harness.md")
+
+    def test_a_file_of_the_project_whose_name_ends_in_a_handbook_name_passes(self):
+        self.project.edit(
+            "docs/prd.md",
+            "## Open Questions",
+            "See api-glossary.md for the terms.\n\n## Open Questions",
+        )
+        assert_check_passes(self, self.project, "handbook-refs")
 
     def test_a_handbook_doc_copied_into_docs_fails(self):
         self.project.write("docs/tdd-principles.md", "# stale\n")
@@ -714,6 +745,26 @@ class HookRegistration(unittest.TestCase):
             matcher_for(HOOK).replace("${CLAUDE_PROJECT_DIR}/", ""),
         )
         self.assertEqual(self.project.failures(), [])
+
+    def test_a_registered_file_that_exists_passes_whatever_its_name_or_folder(self):
+        registered = ("guard.mjs", "guard", "project/guard.py")
+        for name in registered:
+            with self.subTest(name=name):
+                project = a_project(self)
+                project.write(f"{HOOK_DIR}/{name}", "// a hook\n")
+                project.write_settings("settings.json", matcher_for(name))
+
+                self.assertNotIn(doctor.FAIL, project.statuses("hook-registration"))
+
+    def test_a_registered_script_missing_from_a_folder_that_exists_fails(self):
+        self.project.write(f"{HOOK_DIR}/project/other.py", "# another hook\n")
+        self.project.write_settings("settings.json", matcher_for("project/guard.py"))
+
+        assert_a_failure_mentions(
+            self,
+            self.project.rows("hook-registration"),
+            f"register {HOOK_DIR}/project/guard.py, and that script does not exist",
+        )
 
     def test_an_unregistered_shell_hook_fails(self):
         self.write_hook(SHELL_HOOK)
@@ -1341,6 +1392,18 @@ class VersionSkew(unittest.TestCase):
         self.assertNotIn(self.PLUGIN_IS_BEHIND, skew[0].detail)
         self.assertEqual([r for r in results if r.status == doctor.FAIL], [])
 
+    def test_a_stamp_below_a_byte_order_mark_is_compared(self):
+        rules = self.project.root / "AGENTS.md"
+        rules.write_bytes(codecs.BOM_UTF8 + rules.read_bytes())
+
+        results = self.project.results(
+            plugin_version_date=self.version_date(NEWER_PLUGIN_DATE)
+        )
+
+        self.assertEqual(
+            [r.status for r in results if r.check == "version-skew"], [doctor.WARN]
+        )
+
     def test_an_older_plugin_warns_to_update_the_plugin_first(self):
         results = self.project.results(
             plugin_version_date=self.version_date(self.OLDER_PLUGIN_DATE)
@@ -1457,6 +1520,11 @@ class MarketplaceTree(unittest.TestCase):
 
         self.assertEqual(self.project.statuses("hook-registration"), [doctor.FAIL])
 
+    def test_a_hidden_file_in_a_runtime_folder_is_no_runtime(self):
+        self.project.write(".claude/skills/.DS_Store", "x")
+
+        self.assertNotIn(doctor.FAIL, set(self.project.statuses("channel")))
+
     def test_a_declared_extension_on_disk_stays_healthy(self):
         project = a_project(
             self,
@@ -1466,6 +1534,29 @@ class MarketplaceTree(unittest.TestCase):
         )
         project.write(".claude/skills/my-skill/SKILL.md", "# mine\n")
         self.assertNotIn(doctor.FAIL, set(project.statuses("channel")))
+
+    def test_a_registered_hook_the_layout_declares_passes(self):
+        project = a_project(self, A_MARKETPLACE_PROJECT_WITH_ITS_OWN_HOOK)
+        project.write(f"{HOOK_DIR}/{A_PROJECT_HOOK}", "#!/bin/sh\n")
+        project.write_settings("settings.json", matcher_for(A_PROJECT_HOOK))
+
+        self.assertEqual(project.statuses("hook-registration"), [doctor.PASS])
+
+    def test_a_registered_hook_the_layout_declares_and_the_project_lacks_fails(self):
+        project = a_project(self, A_MARKETPLACE_PROJECT_WITH_ITS_OWN_HOOK)
+        project.write_settings("settings.json", matcher_for(A_PROJECT_HOOK))
+
+        assert_a_failure_mentions(
+            self, project.rows("hook-registration"), "that script does not exist"
+        )
+
+    def test_hooks_without_a_settings_file_are_not_all_to_remove(self):
+        project = a_project(self, A_MARKETPLACE_PROJECT_WITH_ITS_OWN_HOOK)
+        project.write(f"{HOOK_DIR}/{A_PROJECT_HOOK}", "#!/bin/sh\n")
+
+        assert_a_failure_mentions(
+            self, project.rows("hook-registration"), "Register the project's own"
+        )
 
     def test_a_leftover_hook_matcher_fails(self):
         self.project.write_settings("settings.json", matcher_for(HOOK))
@@ -1565,6 +1656,15 @@ class EngineCopies(unittest.TestCase):
         (self.project.root / "scripts/agent-team/.DS_Store").unlink()
         self.project.write("scripts/agent-team/.DS_Store/inner.py", "x")
         self.assertIn("scripts/agent-team/.DS_Store/.", self.engine_rows()[0].detail)
+
+    def test_a_plugin_named_by_a_relative_path_is_compared(self):
+        work_in(self, self.project.root)
+
+        results = self.project.results(plugin_version_date=Path("plugin/VERSION-DATE"))
+
+        self.assertEqual(
+            [r.status for r in results if r.check == "engine-copies"], [doctor.PASS]
+        )
 
     def test_the_project_s_own_copy_of_the_comparison_is_never_loaded(self):
         # A project file beside its hooks cannot answer for the plugin.
@@ -1762,6 +1862,33 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("absent.toml could not be used", err)
         self.assertIn(f"so no check ran. {doctor.RUN_MATERIALIZE}", err)
+
+    def test_a_file_that_is_not_utf_8_draws_one_failing_row_that_names_it(self):
+        project = a_project(self)
+        brief = project.root / "docs/prd.md"
+        brief.write_bytes(brief.read_bytes() + A_BYTE_THAT_IS_NOT_UTF_8)
+        out = io.StringIO()
+
+        with contextlib.redirect_stdout(out):
+            code = doctor.main(
+                [
+                    "check",
+                    "--project-root",
+                    str(project.root),
+                    "--manifest",
+                    str(MANIFEST),
+                ]
+            )
+
+        self.assertEqual(code, 1)
+        self.assertIn(f"FAIL encoding: {brief} is not UTF-8 text", out.getvalue())
+
+    def test_a_layout_that_is_not_utf_8_reads_as_unparseable(self):
+        project = a_project(self)
+        layout = project.root / "scripts/layout.toml"
+        layout.write_bytes(layout.read_bytes() + A_BYTE_THAT_IS_NOT_UTF_8)
+
+        assert_failure_mentions(self, project, "scripts/layout.toml is not valid TOML")
 
     def test_an_error_inside_the_checks_reports_one_line(self):
         with unittest.mock.patch.object(
@@ -2271,6 +2398,14 @@ class SkillsTree(unittest.TestCase):
                     self, self.project, f"{link} is a symbolic link"
                 )
                 self.assertEqual(self.project.statuses("skills-tree"), [doctor.FAIL])
+
+    def test_a_link_below_a_skills_folder_fails_under_its_own_path(self):
+        self.use_tools("codex")
+        self.hold(SHARED_SKILLS)
+        link = f"{SHARED_SKILLS}/a-linked-note.md"
+        (self.project.root / link).symlink_to(self.project.root / "AGENTS.md")
+
+        assert_failure_mentions(self, self.project, f"{link}: a symbolic link below")
 
     def test_the_marketplace_channel_is_skipped(self):
         project = a_project(

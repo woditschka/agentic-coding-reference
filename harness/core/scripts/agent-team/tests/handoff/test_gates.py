@@ -175,6 +175,15 @@ class ChangesPrd(unittest.TestCase):
             with self.subTest(path=spelled):
                 self.assertTrue(self.changes(spelled))
 
+    def test_a_line_a_remark_or_backticks_after_the_prd_path_still_count(self):
+        for spelled in (
+            "docs/prd.md:42",
+            "docs/prd.md (Non-Goals)",
+            "`docs/prd.md`",
+        ):
+            with self.subTest(path=spelled):
+                self.assertTrue(self.changes(spelled))
+
     def test_a_sibling_file_does_not_count(self):
         self.assertFalse(self.changes("docs/prd.md.bak"))
 

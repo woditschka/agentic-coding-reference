@@ -11,6 +11,7 @@ value, a project rule, a project matcher, and the rest of the file are never
 rewritten or removed. Stdlib only.
 """
 
+import codecs
 import json
 import re
 import sys
@@ -77,7 +78,7 @@ def _read_target(path: Path) -> Settings | None:
     # The target is the project's: every shape is tolerated, and a skip is a
     # message with a zero exit, never a traceback mid-materialize.
     try:
-        target = json.loads(path.read_text(encoding="utf-8"))
+        target = json.loads(path.read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
         return {}
     except (ValueError, RecursionError):
@@ -88,6 +89,15 @@ def _read_target(path: Path) -> Settings | None:
         print("settings: skipped (target settings.json is not a JSON object)")
         return None
     return target
+
+
+def _encoding(path: Path) -> str:
+    # A byte-order mark an editor wrote stays the file's first bytes.
+    try:
+        marked = path.read_bytes().startswith(codecs.BOM_UTF8)
+    except OSError:
+        marked = False
+    return "utf-8-sig" if marked else "utf-8"
 
 
 def _ensure_env(target: Settings, template: Settings) -> list[str]:
@@ -244,7 +254,9 @@ def main(argv: list[str]) -> int:
         + _ensure_hooks(target, template, root)
     )
     if changed:
-        target_path.write_text(_serialized(target) + "\n", encoding="utf-8")
+        target_path.write_text(
+            _serialized(target) + "\n", encoding=_encoding(target_path)
+        )
     print("settings: " + (", ".join(changed) if changed else "no change"))
     return 0
 

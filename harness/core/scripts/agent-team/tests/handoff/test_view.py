@@ -8,6 +8,7 @@ from handoff import (
     FACET_WIDTH,
     IMPLEMENTER,
     NO_RECORDS_EXIT,
+    REVIEW_ROUND_CAP,
     ROSTER_FLOOR,
     ROUTINE_IMPLEMENTER,
     BoardOptions,
@@ -631,6 +632,15 @@ class TerminalHeaderAndGrade(unittest.TestCase):
         self.assertNotIn("✔", perf_lane[0])
 
 
+class LadderRound(unittest.TestCase):
+    def test_a_pass_after_dissent_names_its_round_in_both_renderings(self):
+        for view in (text_view, markdown_view):
+            with self.subTest(view=view.__name__):
+                out = view(*view_fixture())
+
+                self.assertIn(f"ladder round 2 of {REVIEW_ROUND_CAP + 1}", out)
+
+
 class SliceSelection(unittest.TestCase):
     def test_no_req_id_renders_every_slice_oldest_first_with_its_own_box(self):
         out = text_view(*two_slices())
@@ -855,7 +865,7 @@ class MarkdownBoard(unittest.TestCase):
 
         self.assertIn("### REQ-DEMO-001 — Rate-limit the API\n", out)
         self.assertIn(
-            "3 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**\n",
+            "3 review rounds · 2 build-passes · **1 build-failure** · grade **SKIM**",
             out,
         )
         self.assertNotIn("**3 review rounds", out)
@@ -956,6 +966,20 @@ class MarkdownBoard(unittest.TestCase):
 
         self.assertIn(
             "- ✚ **prd-autofix** `docs/prd.md` · writing-standards · (claude)\n", out
+        )
+
+    def test_a_halt_row_names_its_decision_and_rule(self):
+        halt = vrec(
+            "route-decision",
+            "route-engine",
+            at(8),
+            decision="blocked",
+            rule="owner-absent-repeat",
+        )
+
+        self.assertIn("route blocked  owner-absent-repeat", text_view(halt))
+        self.assertIn(
+            "- • route blocked `owner-absent-repeat` · (", markdown_view(halt)
         )
 
     def test_a_fix_anchor_bolds_the_kind_and_the_fixer(self):

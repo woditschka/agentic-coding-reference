@@ -28,12 +28,12 @@ from types import ModuleType
 from typing import Protocol
 
 import write_guard
-from registry import runtime_files
+from registry import runtime_files, text_and_newline
 from retired_paths import covered, read_manifest
 
 HERE = Path(__file__).resolve().parent
 RULE_MODULE = HERE / "core" / "scripts" / "agent-team" / "project.py"
-EXTENSIONS_LINE = re.compile(r"^extensions = \[(.*)\]$", re.MULTILINE)
+EXTENSIONS_LINE = re.compile(r"^extensions = \[(.*)\](?=\r?$)", re.MULTILINE)
 # The folders an install builds in and swaps by rename, each a sibling of the
 # folder it becomes or replaces: the carried files of the one move, the new
 # copy, and the copy being replaced. A run that was stopped leaves one behind,
@@ -381,7 +381,7 @@ def carried_extensions(target: Path, plan: Settle) -> list[str]:
     renamed.update(_moved_by_hand(target, plan.home, declared))
     if not renamed:
         return []
-    text = layout.read_text(encoding="utf-8")
+    text, _ = text_and_newline(layout)
     match = EXTENSIONS_LINE.search(text)
     one_line = [] if match is None else _one_line_entries(match.group(1))
     reincluded = _rename_reincludes(target / ".gitignore", renamed)
@@ -440,7 +440,7 @@ def _rename_reincludes(gitignore: Path, renamed: dict[str, str]) -> list[str]:
     by_path = {old.rstrip("/"): new.rstrip("/") for old, new in renamed.items()}
     # Split at the line feed alone, as git reads the file: a separator inside
     # a line stays in it.
-    text = gitignore.read_text(encoding="utf-8")
+    text, _ = text_and_newline(gitignore)
     lines = text.removesuffix("\n").split("\n")
     out = []
     left = []
