@@ -20527,6 +20527,55 @@
    "task_kind": "feature",
    "version": "v0.8.0",
    "wall_seconds": 1870.2
+  },
+  {
+   "agent_spend_usd": 10.3063,
+   "bar": 2,
+   "cleared": true,
+   "delivery_wall_seconds": 1901.5,
+   "gate_verbs": [
+    "autofix-audit",
+    "build",
+    "check-dependencies",
+    "check-format",
+    "contracts-sync",
+    "conventions-map",
+    "handoff-log",
+    "lint",
+    "test"
+   ],
+   "judge_facet_medians": {
+    "design_fit": 3.0,
+    "doc_fit": 2.75,
+    "doc_writing": 3.5,
+    "maintainability": 3.25,
+    "test_quality": 3.75
+   },
+   "known_defects": {
+    "owner-mass-assignment": false
+   },
+   "model_pin": "claude-opus-5-6",
+   "models": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+   ],
+   "rep": 1,
+   "run_folder": "runs/v0.8.1/2026-12-30-visit-edit-r1",
+   "scope": {
+    "files": 10,
+    "outside_triage": [
+     "src/test/java/org/springframework/samples/petclinic/owner/OwnerFixtures.java",
+     "src/test/java/org/springframework/samples/petclinic/owner/RegisteredCleanup.java"
+    ],
+    "outside_triage_count": 2,
+    "tests_delivered": 0,
+    "tests_required": 0
+   },
+   "spend_known": true,
+   "task": "visit-edit",
+   "task_kind": "feature",
+   "version": "v0.8.1",
+   "wall_seconds": 1943.9
   }
  ],
  "spec_version": "0.4.0",
@@ -20564,6 +20613,7 @@
   "v0.6.2",
   "v0.6.5",
   "v0.7.1",
-  "v0.8.0"
+  "v0.8.0",
+  "v0.8.1"
  ]
 }

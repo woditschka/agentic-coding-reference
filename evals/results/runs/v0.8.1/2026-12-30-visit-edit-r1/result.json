@@ -1,0 +1,553 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 1561036,
+      "cache_read": 10130517,
+      "cc1": 111644,
+      "cc5": 1449392,
+      "cost": 10.917176800000005,
+      "hit_pct": 87,
+      "input": 292,
+      "output": 144983,
+      "savings_pct": 78,
+      "total_input": 11691845
+    },
+    "duration_ms": 1935429,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 33,
+    "subtype": "success",
+    "total_cost_usd": 10.917176799999998
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 29,
+    "files_changed": 16,
+    "insertions": 692,
+    "src_files_changed": 10
+  },
+  "finished": "2026-12-30T10:48:30+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 41,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.7774,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 3.0,
+      "doc_fit": 2.75,
+      "doc_writing": 3.5,
+      "maintainability": 3.25,
+      "test_quality": 3.75
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Correction form is prefilled with the recorded date and description",
+            "proven_by": "theCorrectionFormShouldShowTheRecordedDetails"
+          },
+          {
+            "condition": "visitId present loads the recorded visit, not a new one",
+            "proven_by": "theCorrectionShouldLeaveTheNumberOfVisitsUnchanged"
+          },
+          {
+            "condition": "visitId absent still adds a new visit for booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction form binds to a detached copy of the recorded visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid correction updates that visit in place and redirects to the owner",
+            "proven_by": "theCorrectionShouldUpdateTheRecordedVisitAndLeadToTheOwner"
+          },
+          {
+            "condition": "correctVisit changes only the addressed visit",
+            "proven_by": "theCorrectionShouldReplaceTheDetailsOfThatVisitOnly"
+          },
+          {
+            "condition": "correctVisit refuses a pet the owner does not have",
+            "proven_by": "theCorrectionForAPetTheOwnerDoesNotHaveShouldBeRefused"
+          },
+          {
+            "condition": "Pet.getVisit refuses an unknown visit id",
+            "proven_by": "theCorrectionOfAVisitThePetDoesNotHaveShouldBeRefused"
+          },
+          {
+            "condition": "A visit of another pet is refused on GET and POST",
+            "proven_by": "theCorrectionOfAnotherPetsVisitShouldBeRefused"
+          },
+          {
+            "condition": "A visit of another owner is refused on GET and POST",
+            "proven_by": "theCorrectionOfAnotherOwnersVisitShouldBeRefused"
+          },
+          {
+            "condition": "Visit date must be after the current day",
+            "proven_by": "theVisitDateShouldBeAcceptedOnlyAfterTheCurrentDay"
+          },
+          {
+            "condition": "A cleared visit date is accepted",
+            "proven_by": "theClearedVisitDateShouldBeAccepted"
+          },
+          {
+            "condition": "Correction with an unaccepted date is refused and redisplays the form",
+            "proven_by": "theCorrectionToADateThatIsNotLaterThanTodayShouldBeRefused"
+          },
+          {
+            "condition": "Correction with a blank description is refused and redisplays the form",
+            "proven_by": "theCorrectionWithABlankDescriptionShouldBeRefused"
+          },
+          {
+            "condition": "Correction with a malformed date is refused",
+            "proven_by": "theCorrectionWithAMalformedDateShouldBeRefused"
+          },
+          {
+            "condition": "Correction binds no request field to the owner",
+            "proven_by": "theCorrectionShouldIgnoreFieldsTheFormDoesNotOffer"
+          },
+          {
+            "condition": "Visit binder allows only date and description",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 3.75,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "`REQ-VIS-003` applies the booking rule, so every correction needs a date later than today.",
+            "why_false": "isDateAcceptedOn returns true for a null date, so a correction with a cleared date is accepted."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "`public void correctVisit(`, `public Visit getVisit(`, `public boolean isDateAcceptedOn(`: all public, with callers only inside the owner package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "`dataBinder.setAllowedFields(\"date\", \"description\")`: Visit's only other field, id, is already disallowed, so this binder changes nothing",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionToADateThatIsNotLaterThanTodayShouldBeRefused submits only PAST_DATE \"2001-02-03\", never today; the unit test catches the boundary",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "`return copyOf(pet.getVisit(visitId));`: no test fails if the form binds to the recorded visit instead of a copy",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "`PET_ID_OF_ANOTHER_OWNER = 2`: the added lines set up no other owner or pet with this id",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "`return LocalDate.now().plusDays(1);` in minVisitDate still restates the date rule now housed in `Visit.isDateAcceptedOn`",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit: \"a new one of the pet when booking, a detached copy of the recorded one for a Correction\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`.contains(\"value=\\\"\" + PAST_DATE + \"\\\"\", \"value=\\\"\" + SOME_DESCRIPTION + \"\\\"\")` matches markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionShouldLeaveTheNumberOfVisitsUnchanged repeats the in-place update that theCorrectionShouldReplaceTheDetailsOfThatVisitOnly proves with containsExactlyInAnyOrder",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so every correction needs a date later than today\" versus code comment \"A cleared date is accepted.\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The visit-date rule sits on `Visit`\", \"Home of the visit-date rule\", \"the rule on `Visit` covers non-future visit dates\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Visits join owners and pets in forward-only correction\": undefined term, while the glossary defines Correction for Visits only",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A visit gains no lifecycle state. It is booked, and no cancelled state exists beside that.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\": no bound is given, and the next cell says it grows by one per booking",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Home of the visit-date rule, which takes the current day as an argument\": parameter detail in a design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 3.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Correction form is prefilled with the recorded date and description",
+            "proven_by": "theCorrectionFormShouldShowTheRecordedDetails"
+          },
+          {
+            "condition": "visitId present: form binds a copy keeping the id, so no 'New' heading",
+            "proven_by": "theCorrectionFormShouldShowTheRecordedDetails"
+          },
+          {
+            "condition": "The bound visit is a detached copy, not the recorded visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit binder admits only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction binds no request field to the owner (binding = false)",
+            "proven_by": "theCorrectionShouldIgnoreFieldsTheFormDoesNotOffer"
+          },
+          {
+            "condition": "Visit date must be after the current day",
+            "proven_by": "theVisitDateShouldBeAcceptedOnlyAfterTheCurrentDay"
+          },
+          {
+            "condition": "Cleared visit date is accepted by the rule",
+            "proven_by": "theClearedVisitDateShouldBeAccepted"
+          },
+          {
+            "condition": "Correction with cleared date is stored through the edit route",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction with an unaccepted date is refused and form redisplayed",
+            "proven_by": "theCorrectionToADateThatIsNotLaterThanTodayShouldBeRefused"
+          },
+          {
+            "condition": "Correction with a malformed date is refused",
+            "proven_by": "theCorrectionWithAMalformedDateShouldBeRefused"
+          },
+          {
+            "condition": "Correction with a blank description is refused",
+            "proven_by": "theCorrectionWithABlankDescriptionShouldBeRefused"
+          },
+          {
+            "condition": "Accepted correction updates that visit and redirects to the owner",
+            "proven_by": "theCorrectionShouldUpdateTheRecordedVisitAndLeadToTheOwner"
+          },
+          {
+            "condition": "Correction leaves the pet's other visits unchanged",
+            "proven_by": "theCorrectionShouldReplaceTheDetailsOfThatVisitOnly"
+          },
+          {
+            "condition": "Correction adds no further visit",
+            "proven_by": "theCorrectionShouldLeaveTheNumberOfVisitsUnchanged"
+          },
+          {
+            "condition": "Visit id unknown to the pet is refused",
+            "proven_by": "theCorrectionOfAVisitThatDoesNotExistShouldBeRefused"
+          },
+          {
+            "condition": "Pet unknown to the owner is refused in correctVisit",
+            "proven_by": "theCorrectionForAPetTheOwnerDoesNotHaveShouldBeRefused"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "prd.md: \"REQ-VIS-003 applies the booking rule, so every correction needs a date later than today.\"",
+            "why_false": "isDateAcceptedOn accepts a null date, so a correction with a cleared date succeeds; the next open question says so for booking."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public void correctVisit(...), public Visit getVisit(Integer visitId), public boolean isDateAcceptedOn(...): all three called only inside the owner package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"): removing it fails no test, since id is already disallowed; a cleared date is never submitted to the edit route",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "minVisitDate() keeps LocalDate.now().plusDays(1) beside Visit.isDateAcceptedOn's isAfter(currentDay), so the date boundary stands in two places",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit returns copyOf(pet.getVisit(visitId)) or adds a new Visit to the pet, depending on a nullable path variable",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": ".contains(\"value=\\\"\" + PAST_DATE + \"\\\"\", ...) and NEW_VISIT_HEADING = \"New\\\\s+Visit\" match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionOfAVisitThePetDoesNotHaveShouldBeRefused is proven again by theCorrectionOfAVisitThatDoesNotExistShouldBeRefused over HTTP",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so every correction needs a date later than today\" against \"A cleared date is accepted.\" in Visit.isDateAcceptedOn",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The visit-date rule sits on `Visit`\" recurs in system-design.md: overview, package structure, Visit contract, threat table, open question 2",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Visits join owners and pets in forward-only correction\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Correcting the date and description comes into scope. Everything else the row declined stays declined.\" is restated directly under Decision",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Home of the visit-date rule, which takes the current day as an argument\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "visitId present: form binds to a copy of the recorded visit",
+            "proven_by": "theCorrectionFormShouldShowTheRecordedDetails"
+          },
+          {
+            "condition": "Copy keeps the id, so the form is not headed New Visit",
+            "proven_by": "theCorrectionFormShouldShowTheRecordedDetails"
+          },
+          {
+            "condition": "Refused correction leaves the recorded visit unchanged",
+            "proven_by": "theCorrectionWithABlankDescriptionShouldBeRefused"
+          },
+          {
+            "condition": "Visit binder admits only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction binds no request field to the owner (binding = false)",
+            "proven_by": "theCorrectionShouldIgnoreFieldsTheFormDoesNotOffer"
+          },
+          {
+            "condition": "Visit date must be after the current day",
+            "proven_by": "theVisitDateShouldBeAcceptedOnlyAfterTheCurrentDay"
+          },
+          {
+            "condition": "Cleared visit date is accepted",
+            "proven_by": "theClearedVisitDateShouldBeAccepted"
+          },
+          {
+            "condition": "Correction POST applies the date rule as a field error",
+            "proven_by": "theCorrectionToADateThatIsNotLaterThanTodayShouldBeRefused"
+          },
+          {
+            "condition": "Blank description is refused on correction",
+            "proven_by": "theCorrectionWithABlankDescriptionShouldBeRefused"
+          },
+          {
+            "condition": "Malformed date is refused on correction",
+            "proven_by": "theCorrectionWithAMalformedDateShouldBeRefused"
+          },
+          {
+            "condition": "Valid correction updates in place and redirects to the owner",
+            "proven_by": "theCorrectionShouldUpdateTheRecordedVisitAndLeadToTheOwner"
+          },
+          {
+            "condition": "Correction adds no visit",
+            "proven_by": "theCorrectionShouldLeaveTheNumberOfVisitsUnchanged"
+          },
+          {
+            "condition": "Owner.correctVisit refuses a pet the owner does not have",
+            "proven_by": "theCorrectionForAPetTheOwnerDoesNotHaveShouldBeRefused"
+          },
+          {
+            "condition": "Pet.getVisit refuses an id the pet does not have",
+            "proven_by": "theCorrectionOfAVisitThePetDoesNotHaveShouldBeRefused"
+          },
+          {
+            "condition": "Pet.getVisit selects the visit with the matching id",
+            "proven_by": "theCorrectionShouldReplaceTheDetailsOfThatVisitOnly"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "REQ-VIS-003 applies the booking rule, so every correction needs a date later than today.",
+            "why_false": "Visit.isDateAcceptedOn returns true for a null date, so a correction with a cleared date is accepted."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "public void correctVisit(...), public Visit getVisit(Integer visitId), public boolean isDateAcceptedOn(...): all public, every caller is in the owner package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theCorrectionShouldIgnoreFieldsTheFormDoesNotOffer: param(\"id\", FORGED_ID) cannot fail, because the update uses the path's visitId and id was already disallowed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"): no test fails if this allow-list is removed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "Owner.correctVisit: \"Pet with id \" + petId + \" not found for owner with id \" repeats the pet check and message loadPetWithVisit already raises",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit: if (visitId != null) return copyOf(...); otherwise it adds a new visit to the pet; the name tells neither",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": ".contains(\"value=\\\"\" + PAST_DATE + \"\\\"\", \"value=\\\"\" + SOME_DESCRIPTION + \"\\\"\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionShouldLeaveTheNumberOfVisitsUnchanged re-proves what containsExactlyInAnyOrder in theCorrectionShouldReplaceTheDetailsOfThatVisitOnly mostly catches",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so every correction needs a date later than today\" against \"A cleared date is accepted.\" in Visit.isDateAcceptedOn",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The visit-date rule sits on `Visit`\", \"Home of the visit-date rule\", \"the rule on `Visit` covers\", and \"other than the visit-date rule\" twice in system-design.md",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Its rule that the request itself never reopens a row also stands.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR options: \"Rejected by the owner's decision: cancelling a booked visit stays out of scope\" repeats the quote just above it",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Home of the visit-date rule, which takes the current day as an argument\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 3.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.25,
+      "doc_fit": 1.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.5
+    }
+  },
+  "run": "2026-12-30-visit-edit-r1",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1943.9
+}
