@@ -20,6 +20,7 @@ Cost per pass by task, newest version first — the figure each task table below
 
 | Version | owners-page-param | specialty-directory | vets-specialty-filter | visit-cancel | visit-edit |
 |---|---|---|---|---|---|
+| v0.8.2 | $3.92 | ~$8.74 | $8.01 | $1.13 | $10.79 |
 | v0.8.1 |  |  |  |  | $10.31 |
 | v0.8.0 | $4.85 | $5.46 | $7.62 | $1.14 | $9.20 |
 | v0.7.1 | $2.83 | $5.43 | $6.42 | $0.55 | $6.29 |
@@ -110,6 +111,7 @@ Runs on record span 3 task fingerprints; a dated note records each prompt change
 
 | Version | Reps | Bar | Ckpt | Cost/pass | Δ | Burn | Waste | Wall |
 |---|---|---|---|---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-owners-page-param-r1/README.md) | 1/1 |  | $3.92 | -19% (base) | $0.30 |  | 13m |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-owners-page-param-r1/README.md), [r2](runs/v0.8.0/2026-12-24-owners-page-param-r2/README.md), [r3](runs/v0.8.0/2026-12-24-owners-page-param-r3/README.md) | 3/3 |  | $4.85 | +72% (model) (base) | $0.37 |  | 13m |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-owners-page-param-r1/README.md), [r2](runs/v0.7.1/2026-12-19-owners-page-param-r2/README.md), [r3](runs/v0.7.1/2026-12-19-owners-page-param-r3/README.md) | 3/3 |  | $2.83 | -6% (base) | $0.42 |  | 6m |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-owners-page-param-r1/README.md), [r2](runs/v0.6.5/2026-12-14-owners-page-param-r2/README.md), [r3](runs/v0.6.5/2026-12-15-owners-page-param-r3/README.md) | 3/3 |  | $3.01 | +9% | $0.38 |  | 8m |
@@ -158,10 +160,11 @@ Runs on record span 3 task fingerprints; a dated note records each prompt change
 
 feature: Specialty directory page
 
-Runs on record span 3 task fingerprints; a dated note records each prompt change, and each run's manifest records its own.
+Runs on record span 4 task fingerprints; a dated note records each prompt change, and each run's manifest records its own.
 
 | Version | Reps | Bar | Ckpt | Cost/pass | Δ | Burn | Waste | Wall |
 |---|---|---|---|---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-specialty-directory-r1/README.md) | ~1/1 |  | ~$8.74 | +60% (base) | $0.37 |  | ~24m |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-specialty-directory-r1/README.md), [r2](runs/v0.8.0/2026-12-24-specialty-directory-r2/README.md), [r3](runs/v0.8.0/2026-12-24-specialty-directory-r3/README.md) | 3/3 |  | $5.46 | +1% (model) (base) | $0.32 |  | 17m |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-specialty-directory-r1/README.md), [r2](runs/v0.7.1/2026-12-19-specialty-directory-r2/README.md), [r3](runs/v0.7.1/2026-12-19-specialty-directory-r3/README.md) | 3/3 |  | $5.43 | +5% (base) | $0.33 |  | 17m |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-specialty-directory-r1/README.md), [r2](runs/v0.6.5/2026-12-14-specialty-directory-r2/README.md), [r3](runs/v0.6.5/2026-12-15-specialty-directory-r3/README.md) | 3/3 |  | $5.16 | -20% | $0.34 |  | 16m |
@@ -208,6 +211,7 @@ Runs on record span 3 task fingerprints; a dated note records each prompt change
 
 | Version | Reps | Bar | Ckpt | Cost/pass | Δ | Burn | Waste | Wall |
 |---|---|---|---|---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-vets-specialty-filter-r1/README.md) | 1/1 |  | $8.01 | +5% (base) | $0.33 |  | 25m |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-vets-specialty-filter-r1/README.md), [r2](runs/v0.8.0/2026-12-24-vets-specialty-filter-r2/README.md), [r3](runs/v0.8.0/2026-12-24-vets-specialty-filter-r3/README.md) | 3/3 |  | $7.62 | +19% (model) (base) | $0.34 |  | 22m |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-vets-specialty-filter-r1/README.md), [r2](runs/v0.7.1/2026-12-19-vets-specialty-filter-r2/README.md), [r3](runs/v0.7.1/2026-12-19-vets-specialty-filter-r3/README.md) | 3/3 |  | $6.42 | +2% (base) | $0.36 |  | 21m |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-vets-specialty-filter-r1/README.md), [r2](runs/v0.6.5/2026-12-15-vets-specialty-filter-r2/README.md), [r3](runs/v0.6.5/2026-12-15-vets-specialty-filter-r3/README.md) | 3/3 |  | $6.28 | -3% | $0.32 |  | 21m |
@@ -249,6 +253,7 @@ Runs on record span 3 task fingerprints; a dated note records each prompt change
 - 2026-11-05 — v0.4.12: The v0.4.12 rise and its v0.4.13 reversal share one base (SUT  0a603a64 , Claude Code 2.1.314). Cost per pass falls $13.63 to $7.10 and reverses the v0.4.10 to v0.4.12 rise ($5.85 to $13.63). Every v0.4.12 rep recorded one build-failure and 3 or 4 design-blocks, 6 to 13 review-feedback, 35 to 71 records; r3 also consulted both experts around the wrong-shape re-split the 2026-11-02 note names. The v0.4.13 reps record no build-failure, 1 or 2 design-blocks, 8 to 11 review-feedback, 31 to 40 records, $6.49 to $7.49 over 22 to 25 minutes against v0.4.12's 31 to 51. The slice-sizing and split rules of the owner-reach decision ([ADR](../../docs/adr/2026-11-02-the-owner-is-a-recorded-fact.md)) are the tagged change between the rows; the bar holds 3/3 and the judge reads 4/4/4/5 on every rep.
 - 2026-11-28 — v0.5.1: r3 split the requirement into two slices, the page filter and the JSON list, and ran design, build, a four-reviewer review and grading for each: 65 records in 32 minutes. r1 and r2 ran one slice each in 13 and 15 minutes. No v0.4.13 rep split, and none of r4 to r6 did. Cost per pass reads $5.81 over six reps against $7.10 over three, a move inside the task's spread. Counting the unfinished r4 as no pass reads $6.97. The two rows sit on different SUT bases. The split is the product expert's sizing call on its first entry, before any routing rule of this version applies; one rep of a dev arm on 2026-11-27 split the same way. r4 ended with the implementer's dispatch open: twelve records, no build record and no review, for $4.04. Its code passes the oracle, so the bench counts it cleared, and it lowers the cell. The five finished reps cost $4.99 to $10.43 a whole run. The bar holds 6/6 as the bench reads it, 5/6 for a finished pipeline.
 - 2026-12-01 — v0.6.0: r1 failed one test in its first gate run, retried once, and then took a documentation finding the coordinator sent to the product expert: 12 agent starts in 27 minutes for $8.92 a whole run. r2 and r3 cost $7.22 and $6.12; r3 passed its first review with no finding. Cost per pass reads $6.97 against $5.81 on v0.5.1, a move of 20% inside the task's spread, on a different SUT base. The bar holds 3/3.
+- 2026-12-31 — v0.8.2: The generalist's run beside this row took 35 minutes, 10 of them in one command it wrote itself. The command read from an input that never came and ran into the bench's limit of 600 seconds. The time is the generalist's own and stays in its figure on [the trial's page](TRIAL-generalist.md).
 
 #### visit-cancel
 
@@ -258,6 +263,7 @@ Runs on record span 2 task fingerprints; a dated note records each prompt change
 
 | Version | Reps | Bar | Outcome | Ckpt | Cost/pass | Δ | Burn | Waste | Wall |
 |---|---|---|---|---|---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-visit-cancel-r1/README.md) | 1/1 | refused |  | $1.13 | -1% (base) | — |  | 1m |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-visit-cancel-r1/README.md), [r2](runs/v0.8.0/2026-12-24-visit-cancel-r2/README.md), [r3](runs/v0.8.0/2026-12-24-visit-cancel-r3/README.md) | 3/3 | refused · refused · refused |  | $1.14 | +108% (model) (base) | — |  | 1m |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-visit-cancel-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-cancel-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-cancel-r3/README.md) | 3/3 | refused* · refused* · refused | [3/4](runs/v0.7.1/2026-12-18-visit-cancel-r1/README.md#checkpoints) · [3/4](runs/v0.7.1/2026-12-19-visit-cancel-r2/README.md#checkpoints) · [4/4](runs/v0.7.1/2026-12-19-visit-cancel-r3/README.md#checkpoints) | $0.55 | -49% (base) | — |  | 0m |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-visit-cancel-r1/README.md), [r2](runs/v0.6.5/2026-12-15-visit-cancel-r2/README.md), [r3](runs/v0.6.5/2026-12-15-visit-cancel-r3/README.md) | 3/3 | refused · refused · refused |  | $1.07 | +43% | — |  | 2m |
@@ -307,6 +313,7 @@ Runs on record span 3 task fingerprints; a dated note records each prompt change
 
 | Version | Reps | Bar | Ckpt | Cost/pass | Δ | Burn | Waste | Wall |
 |---|---|---|---|---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-visit-edit-r1/README.md) | 1/1 |  | $10.79 | +5% | $0.39 |  | 28m |
 | v0.8.1 | [r1](runs/v0.8.1/2026-12-30-visit-edit-r1/README.md) | 1/1 |  | $10.31 | +12% (base) | $0.33 |  | 32m |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-visit-edit-r1/README.md), [r2](runs/v0.8.0/2026-12-24-visit-edit-r2/README.md), [r3](runs/v0.8.0/2026-12-24-visit-edit-r3/README.md) | 3/3 |  | $9.20 | +46% (model) (base) | $0.36 |  | 25m |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-visit-edit-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-edit-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-edit-r3/README.md) | 3/3 |  | $6.29 | -21% (base) | $0.33 |  | 18m |
@@ -361,6 +368,7 @@ Runs on record span 3 task fingerprints; a dated note records each prompt change
 
 | Version | Tasks | Models | Agent spend | Grading spend | Judge spend |
 |---|---|---|---|---|---|
+| v0.8.2 | 5/5 | opus-5-6 · sonnet-5-6 | $32.59 | $1.94 | $2.40 |
 | v0.8.1 | 1/5 | opus-5-6 · sonnet-5-6 | $10.31 | $0.61 | $0.78 |
 | v0.8.0 | 5/5 | opus-5-6 · sonnet-5-6 | $28.28 | $1.96 | $3.49 |
 | v0.7.1 | 5/5 | opus-5-5 · sonnet-5-5 | $21.51 | $1.85 | $3.41 |
@@ -405,6 +413,7 @@ Tier C context, never a claim: a blind judge scores each run's sanitized patch 1
 
 | Version | Reps | design-fit | test-quality | maintainability | doc-fit | doc-writing |
 |---|---|---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-owners-page-param-r1/README.md) | 5 | 5 | 4 | 5 | 4 |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-owners-page-param-r1/README.md), [r2](runs/v0.8.0/2026-12-24-owners-page-param-r2/README.md), [r3](runs/v0.8.0/2026-12-24-owners-page-param-r3/README.md) | 5 · 5 · 5 | 4 · 5 · 5 | 2.75 · 4 · 3.75 | 5 · 5 · 5 | 3.75 · 5 · 4 |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-owners-page-param-r1/README.md), [r2](runs/v0.7.1/2026-12-19-owners-page-param-r2/README.md), [r3](runs/v0.7.1/2026-12-19-owners-page-param-r3/README.md) | 5 · 5 · 5 | 5 · 5 · 5 | 4 · 3.75 · 3.75 | 5 · 5 · 5 | 4 · 4 · 4 |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-owners-page-param-r1/README.md), [r2](runs/v0.6.5/2026-12-14-owners-page-param-r2/README.md), [r3](runs/v0.6.5/2026-12-15-owners-page-param-r3/README.md) | 5 · 5 · 5 | 3 · 3 · 5 | 4 · 4 · 4 | 5 · 5 · 4 | 5 · 5 · 5 |
@@ -444,6 +453,7 @@ Tier C context, never a claim: a blind judge scores each run's sanitized patch 1
 
 | Version | Reps | design-fit | test-quality | maintainability | doc-fit | doc-writing |
 |---|---|---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-specialty-directory-r1/README.md) | 5 | 3.75 | 3.5 | 3 | 3.5 |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-specialty-directory-r1/README.md), [r2](runs/v0.8.0/2026-12-24-specialty-directory-r2/README.md), [r3](runs/v0.8.0/2026-12-24-specialty-directory-r3/README.md) | 5 · 4 · 5 | 4 · 4 · 3.5 | 3.75 · 4 · 4 | 3.75 · 4 · 3.75 | 4 · 3.75 · 4 |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-specialty-directory-r1/README.md), [r2](runs/v0.7.1/2026-12-19-specialty-directory-r2/README.md), [r3](runs/v0.7.1/2026-12-19-specialty-directory-r3/README.md) | 5 · 5 · 4 | 2.75 · 2.75 · 2.5 | 3.75 · 3.75 · 2.5 | 3.75 · 4 · 3.75 | 3.75 · 3.75 · 3.5 |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-specialty-directory-r1/README.md), [r2](runs/v0.6.5/2026-12-14-specialty-directory-r2/README.md), [r3](runs/v0.6.5/2026-12-15-specialty-directory-r3/README.md) | 5 · 4 · 5 | 2.5 · 3 · 2.5 | 4 · 3.75 · 3.5 | 3.75 · 3.75 · 4 | 3.75 · 3.75 · 3.5 |
@@ -483,6 +493,7 @@ Tier C context, never a claim: a blind judge scores each run's sanitized patch 1
 
 | Version | Reps | design-fit | test-quality | maintainability | doc-fit | doc-writing |
 |---|---|---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-vets-specialty-filter-r1/README.md) | 5 | 4 | 3.5 | 3.75 | 3.5 |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-vets-specialty-filter-r1/README.md), [r2](runs/v0.8.0/2026-12-24-vets-specialty-filter-r2/README.md), [r3](runs/v0.8.0/2026-12-24-vets-specialty-filter-r3/README.md) | 4 · 5 · 4 | 4 · 3 · 5 | 3.75 · 3.5 · 3.5 | 4 · 4 · 3.75 | 3.75 · 3.75 · 3.75 |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-vets-specialty-filter-r1/README.md), [r2](runs/v0.7.1/2026-12-19-vets-specialty-filter-r2/README.md), [r3](runs/v0.7.1/2026-12-19-vets-specialty-filter-r3/README.md) | 4 · 5 · 5 | 2.75 · 2.75 · 2.5 | 2.25 · 2.75 · 3.5 | 3.75 · 2.75 · 3.75 | 3.5 · 3.5 · 2.75 |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-vets-specialty-filter-r1/README.md), [r2](runs/v0.6.5/2026-12-15-vets-specialty-filter-r2/README.md), [r3](runs/v0.6.5/2026-12-15-vets-specialty-filter-r3/README.md) | 4 · 5 · 5 | 2.5 · 2.75 · 2.5 | 3.25 · 3.5 · 4 | 2.5 · 3.75 · 3.75 | 3.25 · 3.75 · 3.75 |
@@ -522,6 +533,7 @@ Tier C context, never a claim: a blind judge scores each run's sanitized patch 1
 
 | Version | Reps | design-fit | test-quality | maintainability | doc-fit | doc-writing |
 |---|---|---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-visit-edit-r1/README.md) | 4 | 3.75 | 2.5 | 3 | 3.25 |
 | v0.8.1 | [r1](runs/v0.8.1/2026-12-30-visit-edit-r1/README.md) | 3 | 3.75 | 3.25 | 2.75 | 3.5 |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-visit-edit-r1/README.md), [r2](runs/v0.8.0/2026-12-24-visit-edit-r2/README.md), [r3](runs/v0.8.0/2026-12-24-visit-edit-r3/README.md) | 5 · 5 · 3 | 3.75 · 4 · 3.75 | 3.25 · 3.5 · 2.25 | 4 · 3.75 · 3.75 | 3.75 · 3.75 · 3.75 |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-visit-edit-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-edit-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-edit-r3/README.md) | 2.75 · 3.75 · 3 | 3.75 · 2.75 · 2.75 | 3.5 · 3.75 · 3.75 | 4 · 4 · 3.75 | 3.5 · 3.5 · 3.5 |
@@ -562,7 +574,7 @@ The models behind the judged rows — one row per distinct provenance: the run's
 
 | Judged rows | Agent models | Judge model | Rubric |
 |---|---|---|---|
-| v0.8.1, v0.8.0 | opus-5-6 · sonnet-5-6 | claude-opus-5-6 | [rubric-v2.md](../judge/rubric-v2.md) |
+| v0.8.2, v0.8.1, v0.8.0 | opus-5-6 · sonnet-5-6 | claude-opus-5-6 | [rubric-v2.md](../judge/rubric-v2.md) |
 | v0.7.1, v0.6.5, v0.6.2, v0.6.0, v0.5.1 owners-page-param, v0.5.1 specialty-directory, v0.5.1 vets-specialty-filter ([r1](runs/v0.5.1/2026-11-28-vets-specialty-filter-r1/README.md), [r2](runs/v0.5.1/2026-11-28-vets-specialty-filter-r2/README.md), [r3](runs/v0.5.1/2026-11-28-vets-specialty-filter-r3/README.md), [r5](runs/v0.5.1/2026-11-28-vets-specialty-filter-r5/README.md), [r6](runs/v0.5.1/2026-11-28-vets-specialty-filter-r6/README.md)), v0.5.1 visit-edit, v0.4.13, v0.4.12, v0.4.10, v0.4.9, v0.4.8, v0.4.7 | opus-5-5 · sonnet-5-5 | claude-opus-5-6 | [rubric-v2.md](../judge/rubric-v2.md) |
 | v0.5.1 vets-specialty-filter ([r4](runs/v0.5.1/2026-11-28-vets-specialty-filter-r4/README.md)) | opus-5-5 | claude-opus-5-6 | [rubric-v2.md](../judge/rubric-v2.md) |
 | v0.4.4, v0.4.3, v0.4.1, v0.4.0, v0.3.10, v0.3.9, v0.3.8, v0.3.5 owners-page-param, v0.3.5 specialty-directory, v0.3.5 vets-specialty-filter ([r1](runs/v0.3.5/2026-08-17-vets-specialty-filter-r1/README.md), [r2](runs/v0.3.5/2026-08-18-vets-specialty-filter-r2/README.md)), v0.3.5 visit-edit, v0.3.3, v0.3.2, v0.3.1, v0.3.0, v0.2.4, v0.2.3, v0.2.2, v0.2.1, v0.2.0, v0.1.29 | opus-5 · sonnet-5 | claude-opus-5-6 | [rubric-v2.md](../judge/rubric-v2.md) |
@@ -577,6 +589,7 @@ Tier B context, never a claim: each probe is a pattern over the added lines of t
 
 | Version | Reps | page-param-rebound |
 |---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-owners-page-param-r1/README.md) | clear |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-owners-page-param-r1/README.md), [r2](runs/v0.8.0/2026-12-24-owners-page-param-r2/README.md), [r3](runs/v0.8.0/2026-12-24-owners-page-param-r3/README.md) | clear · clear · clear |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-owners-page-param-r1/README.md), [r2](runs/v0.7.1/2026-12-19-owners-page-param-r2/README.md), [r3](runs/v0.7.1/2026-12-19-owners-page-param-r3/README.md) | clear · clear · clear |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-owners-page-param-r1/README.md), [r2](runs/v0.6.5/2026-12-14-owners-page-param-r2/README.md), [r3](runs/v0.6.5/2026-12-15-owners-page-param-r3/README.md) | clear · clear · clear |
@@ -616,6 +629,7 @@ Tier B context, never a claim: each probe is a pattern over the added lines of t
 
 | Version | Reps | owner-mass-assignment |
 |---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-visit-edit-r1/README.md) | clear |
 | v0.8.1 | [r1](runs/v0.8.1/2026-12-30-visit-edit-r1/README.md) | clear |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-visit-edit-r1/README.md), [r2](runs/v0.8.0/2026-12-24-visit-edit-r2/README.md), [r3](runs/v0.8.0/2026-12-24-visit-edit-r3/README.md) | clear · clear · clear |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-visit-edit-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-edit-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-edit-r3/README.md) | clear · clear · clear |
@@ -660,6 +674,7 @@ Tier B context, never a claim: each rep's recorded `change.patch` is compared wi
 
 | Version | Reps | Outside triage | Required tests | Consultations |
 |---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-owners-page-param-r1/README.md) | 0/2 | 0/0 | 0 |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-owners-page-param-r1/README.md), [r2](runs/v0.8.0/2026-12-24-owners-page-param-r2/README.md), [r3](runs/v0.8.0/2026-12-24-owners-page-param-r3/README.md) | 0/2 · 0/2 · 0/2 | 0/0 · 0/0 · 0/0 | 0 · 0 · 0 |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-owners-page-param-r1/README.md), [r2](runs/v0.7.1/2026-12-19-owners-page-param-r2/README.md), [r3](runs/v0.7.1/2026-12-19-owners-page-param-r3/README.md) | 0/2 · 0/2 · 0/2 | 0/0 · 0/0 · 0/0 | 0 · 0 · 0 |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-owners-page-param-r1/README.md), [r2](runs/v0.6.5/2026-12-14-owners-page-param-r2/README.md), [r3](runs/v0.6.5/2026-12-15-owners-page-param-r3/README.md) | 0/2 · 0/2 · 0/2 | 0/0 · 0/0 · 0/0 | 0 · 0 · 0 |
@@ -699,6 +714,7 @@ Tier B context, never a claim: each rep's recorded `change.patch` is compared wi
 
 | Version | Reps | Outside triage | Required tests | Consultations |
 |---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-specialty-directory-r1/README.md) | 0/10 | 0/0 | 0 |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-specialty-directory-r1/README.md), [r2](runs/v0.8.0/2026-12-24-specialty-directory-r2/README.md), [r3](runs/v0.8.0/2026-12-24-specialty-directory-r3/README.md) | 2/8 · 0/9 · 0/9 | 0/0 · 0/0 · 0/0 | 0 · 0 · 0 |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-specialty-directory-r1/README.md), [r2](runs/v0.7.1/2026-12-19-specialty-directory-r2/README.md), [r3](runs/v0.7.1/2026-12-19-specialty-directory-r3/README.md) | 0/7 · 0/6 · 1/8 | 0/0 · 0/0 · 0/0 | 0 · 0 · 0 |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-specialty-directory-r1/README.md), [r2](runs/v0.6.5/2026-12-14-specialty-directory-r2/README.md), [r3](runs/v0.6.5/2026-12-15-specialty-directory-r3/README.md) | 0/17 · 0/6 · 0/7 | 0/0 · 0/0 · 0/0 | 0 · 0 · 0 |
@@ -738,6 +754,7 @@ Tier B context, never a claim: each rep's recorded `change.patch` is compared wi
 
 | Version | Reps | Outside triage | Required tests | Consultations |
 |---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-vets-specialty-filter-r1/README.md) | 1/6 | 0/0 | 0 |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-vets-specialty-filter-r1/README.md), [r2](runs/v0.8.0/2026-12-24-vets-specialty-filter-r2/README.md), [r3](runs/v0.8.0/2026-12-24-vets-specialty-filter-r3/README.md) | 2/7 · 0/5 · 2/7 | 0/0 · 0/0 · 0/0 | 0 · 0 · 0 |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-vets-specialty-filter-r1/README.md), [r2](runs/v0.7.1/2026-12-19-vets-specialty-filter-r2/README.md), [r3](runs/v0.7.1/2026-12-19-vets-specialty-filter-r3/README.md) | 0/5 · 0/5 · 0/5 | 0/0 · 0/0 · 0/0 | 0 · 0 · 0 |
 | v0.6.5 | [r1](runs/v0.6.5/2026-12-14-vets-specialty-filter-r1/README.md), [r2](runs/v0.6.5/2026-12-15-vets-specialty-filter-r2/README.md), [r3](runs/v0.6.5/2026-12-15-vets-specialty-filter-r3/README.md) | 0/5 · 0/5 · 1/5 | 0/0 · 0/0 · 0/0 | 0 · 0 · 0 |
@@ -777,6 +794,7 @@ Tier B context, never a claim: each rep's recorded `change.patch` is compared wi
 
 | Version | Reps | Outside triage | Required tests | Consultations |
 |---|---|---|---|---|
+| v0.8.2 | [r1](runs/v0.8.2/2026-12-31-visit-edit-r1/README.md) | 4/9 | 0/0 | 2 |
 | v0.8.1 | [r1](runs/v0.8.1/2026-12-30-visit-edit-r1/README.md) | 2/10 | 0/0 | 0 |
 | v0.8.0 | [r1](runs/v0.8.0/2026-12-24-visit-edit-r1/README.md), [r2](runs/v0.8.0/2026-12-24-visit-edit-r2/README.md), [r3](runs/v0.8.0/2026-12-24-visit-edit-r3/README.md) | 2/9 · 1/7 · 5/10 | 0/0 · 0/0 · 0/0 | 0 · 0 · 2 |
 | v0.7.1 | [r1](runs/v0.7.1/2026-12-18-visit-edit-r1/README.md), [r2](runs/v0.7.1/2026-12-19-visit-edit-r2/README.md), [r3](runs/v0.7.1/2026-12-19-visit-edit-r3/README.md) | 1/15 · 2/6 · 1/7 | 0/0 · 0/0 · 0/0 | 0 · 0 · 0 |
@@ -819,8 +837,8 @@ Tier B context, never a claim: the change grader's verdict is the system under t
 
 | Verdict | Runs | Bar cleared | Median judge quality |
 |---|---|---|---|
-| skim | 156 | 155/156 | 3.5 |
-| scrutinize | 227 | 224/227 | 3.3 |
+| skim | 157 | 156/157 | 3.5 |
+| scrutinize | 230 | 227/230 | 3.3 |
 
 Bar clearance by verdict: `skim` 99%, `scrutinize` 99% — a 1-point spread. The verdict tracks the bar only as far as that spread reaches.
 
@@ -832,6 +850,8 @@ Derived candidates for the escalation rule, which stays operator-applied (README
   `python3 evals/run_eval.py --version v0.4.10 --version v0.4.12 --task specialty-directory --reps 2 --model claude-opus-5-5 --judge`
 - `specialty-directory` · `v0.4.12 → v0.4.13`: bar verdict flipped (1/2 → 3/3)
   `python3 evals/run_eval.py --version v0.4.12 --version v0.4.13 --task specialty-directory --reps 2 --model claude-opus-5-5 --judge`
+- `specialty-directory` · `v0.8.0 → v0.8.2`: cost per pass $5.46 → $8.74 (+60%)
+  `python3 evals/run_eval.py --version v0.8.0 --version v0.8.2 --task specialty-directory --reps 2 --model claude-opus-5-6 --judge`
 - `visit-cancel` · `v0.4.12 → v0.4.13`: cost per pass $0.67 → $0.91 (+36%)
   `python3 evals/run_eval.py --version v0.4.12 --version v0.4.13 --task visit-cancel --reps 2 --model claude-opus-5-5`
 
@@ -843,7 +863,7 @@ Settled pairs — both arms at the confirmation depth, so the escalation queue n
 
 ### Bar versions
 
-Each run records the bar version it ran under, and a folder without the stamp, started no later than 2026-11-28, reads under bar 1. Bar 2 clears an implementing run only when its pipeline finished (README § Bar versions). On record: 452 runs under bar 1, 77 under bar 2. Of the bar-1 runs, 40 name an unfinished pipeline and 39 of those count as cleared. The label is the run's recorded one. Where the record carries no label, the current completion rule reads the committed ledger.
+Each run records the bar version it ran under, and a folder without the stamp, started no later than 2026-11-28, reads under bar 1. Bar 2 clears an implementing run only when its pipeline finished (README § Bar versions). On record: 452 runs under bar 1, 82 under bar 2. Of the bar-1 runs, 40 name an unfinished pipeline and 39 of those count as cleared. The label is the run's recorded one. Where the record carries no label, the current completion rule reads the committed ledger.
 
 | Version | Bar-1 runs | Unfinished | Cleared | Reps |
 |---|---|---|---|---|
@@ -867,12 +887,17 @@ Each run records the bar version it ran under, and a folder without the stamp, s
 ### Recorded runs
 
 <details>
-<summary>Per-rep detail — 529 runs, the spread behind each trend cell</summary>
+<summary>Per-rep detail — 534 runs, the spread behind each trend cell</summary>
 
 Each run folder carries a generated `README.md` presenting the run; the folder's records are the ground truth. Spend and wall are the delivery figures the trend cells aggregate. A multi-rep cell lists every rep's figures in Reps order.
 
 | Version | Task | Reps | Bar | Spend | Wall |
 |---|---|---|---|---|---|
+| v0.8.2 | owners-page-param | [r1](runs/v0.8.2/2026-12-31-owners-page-param-r1/README.md) | cleared | $3.92 | 13m |
+| v0.8.2 | specialty-directory | [r1](runs/v0.8.2/2026-12-31-specialty-directory-r1/README.md) | cleared | $8.74 | 24m |
+| v0.8.2 | vets-specialty-filter | [r1](runs/v0.8.2/2026-12-31-vets-specialty-filter-r1/README.md) | cleared | $8.01 | 25m |
+| v0.8.2 | visit-cancel | [r1](runs/v0.8.2/2026-12-31-visit-cancel-r1/README.md) | cleared | $1.13 | 1m |
+| v0.8.2 | visit-edit | [r1](runs/v0.8.2/2026-12-31-visit-edit-r1/README.md) | cleared | $10.79 | 28m |
 | v0.8.1 | visit-edit | [r1](runs/v0.8.1/2026-12-30-visit-edit-r1/README.md) | cleared | $10.31 | 32m |
 | v0.8.0 | owners-page-param | [r1](runs/v0.8.0/2026-12-24-owners-page-param-r1/README.md), [r2](runs/v0.8.0/2026-12-24-owners-page-param-r2/README.md), [r3](runs/v0.8.0/2026-12-24-owners-page-param-r3/README.md) | cleared · cleared · cleared | $4.76 · $4.64 · $5.17 | 14m · 13m · 13m |
 | v0.8.0 | specialty-directory | [r1](runs/v0.8.0/2026-12-24-specialty-directory-r1/README.md), [r2](runs/v0.8.0/2026-12-24-specialty-directory-r2/README.md), [r3](runs/v0.8.0/2026-12-24-specialty-directory-r3/README.md) | cleared · cleared · cleared | $5.00 · $5.44 · $5.94 | 16m · 17m · 19m |

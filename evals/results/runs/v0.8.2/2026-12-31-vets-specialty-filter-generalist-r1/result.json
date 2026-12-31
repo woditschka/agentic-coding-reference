@@ -1,0 +1,506 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 773528,
+      "cache_read": 8437827,
+      "cc1": 226851,
+      "cc5": 546677,
+      "cost": 8.086290400000001,
+      "hit_pct": 92,
+      "input": 128,
+      "output": 92501,
+      "savings_pct": 83,
+      "total_input": 9211483
+    },
+    "duration_ms": 2102684,
+    "models": [
+      "claude-opus-5-6"
+    ],
+    "num_turns": 71,
+    "subtype": "success",
+    "total_cost_usd": 8.086290400000001
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 38,
+    "files_changed": 12,
+    "insertions": 570,
+    "src_files_changed": 7
+  },
+  "finished": "2026-12-31T17:11:53+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 22,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6953,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.5,
+      "maintainability": 3.5,
+      "test_quality": 3.75
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "HTML page lists only vets holding the named specialty",
+            "proven_by": "thePageShouldListOnlyVeterinariansHoldingTheSpecialty"
+          },
+          {
+            "condition": "JSON list returns only vets holding the named specialty",
+            "proven_by": "theListShouldReturnOnlyVeterinariansHoldingTheSpecialty"
+          },
+          {
+            "condition": "Whole-name match, case-insensitive, no prefix, wildcard or padded match",
+            "proven_by": "theFilterShouldMatchOnlyTheWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "Blank or whitespace value treated as absent on the HTML page",
+            "proven_by": "theBlankFilterShouldShowTheUnfilteredPage"
+          },
+          {
+            "condition": "Blank or whitespace value treated as absent in JSON",
+            "proven_by": "theBlankFilterShouldReturnTheUnfilteredList"
+          },
+          {
+            "condition": "Absent parameter leaves the HTML directory unfiltered",
+            "proven_by": "theUnfilteredDirectoryShouldIncludeEveryVeterinarian"
+          },
+          {
+            "condition": "Absent parameter leaves the JSON list unfiltered",
+            "proven_by": "theUnfilteredListShouldReturnEveryVeterinarianWithTheirSpecialties"
+          },
+          {
+            "condition": "Unknown specialty yields normal HTML page with empty list",
+            "proven_by": "thePageShouldListNobodyWhenNoVeterinarianHoldsTheSpecialty"
+          },
+          {
+            "condition": "Unknown specialty yields JSON document with empty list",
+            "proven_by": "theListShouldBeEmptyWhenNoVeterinarianHoldsTheSpecialty"
+          },
+          {
+            "condition": "Pagination applies to the filtered matches alone",
+            "proven_by": "theMatchesAloneShouldBePaged"
+          },
+          {
+            "condition": "Matches keep identity order across pages",
+            "proven_by": "theLaterPageShouldContinueTheMatches"
+          },
+          {
+            "condition": "Vet matching through two specialties is counted once",
+            "proven_by": "theVeterinarianMatchingTwiceShouldCountOnceAcrossPages"
+          },
+          {
+            "condition": "Matching vet keeps all its specialties",
+            "proven_by": "theMatchShouldKeepAllItsSpecialties"
+          },
+          {
+            "condition": "Filtered JSON is unpaged and ignores a page number",
+            "proven_by": "theListShouldReturnEveryMatchAtOnce"
+          },
+          {
+            "condition": "Page links carry the encoded filter when one is set",
+            "proven_by": "everyPageLinkShouldKeepTheFilter"
+          },
+          {
+            "condition": "Page links carry no filter when none is set",
+            "proven_by": "theUnfilteredPageShouldLinkToItsPagesWithoutAFilter"
+          },
+          {
+            "condition": "Filtered reads are not cached",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "model.addAttribute(\"specialtyFilter\", specialtyFilter.orElse(null));",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theUnfilteredDirectoryShouldIncludeEveryVeterinarian asserts only .containsEntry(\"totalItems\", everyVeterinarian), a count in place of the listed vets",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Not cached: callers choose the name, so the entries would grow without limit.\" Tests set spring.cache.type=none; nothing proves it",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"filterParameter=${specialtyFilter == null ? '' : '&specialty=' + #uris.escapeQueryParam(specialtyFilter)}\" hand-builds a query fragment, unexplained",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": ".contains(\"<table id=\\\"vets\\\"\") .doesNotContain(\"<td>\"); FULL_PAGE = 5 copies the controller's page size",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theMatchesAloneShouldBePaged and theLaterPageShouldContinueTheMatches both prove paging of the filtered matches",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Trailing-space behavior under MySQL stands in PRD edge case 5, the design's persistence text and the Known Defects row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "A MySQL database can disregard trailing spaces, and the value then matches; the requirement is the bar.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "`VetController` treats a blank filter value as absent; this is request normalization, and any other value reaches the query as given.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD edge case 5: \"A MySQL database can disregard trailing spaces, and the value then matches\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "HTML page lists only vets holding the named specialty",
+            "proven_by": "thePageShouldListOnlyVeterinariansHoldingTheSpecialty"
+          },
+          {
+            "condition": "JSON list returns only vets holding the named specialty",
+            "proven_by": "theListShouldReturnOnlyVeterinariansHoldingTheSpecialty"
+          },
+          {
+            "condition": "Match is on the whole name, case-insensitive, not prefix or wildcard",
+            "proven_by": "theFilterShouldMatchOnlyTheWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "Padded specialty name does not match",
+            "proven_by": "theFilterShouldMatchOnlyTheWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "Blank value on the HTML page counts as absent",
+            "proven_by": "theBlankFilterShouldShowTheUnfilteredPage"
+          },
+          {
+            "condition": "Blank value on the JSON endpoint counts as absent",
+            "proven_by": "theBlankFilterShouldReturnTheUnfilteredList"
+          },
+          {
+            "condition": "Unknown specialty gives the normal HTML page with no vets",
+            "proven_by": "thePageShouldListNobodyWhenNoVeterinarianHoldsTheSpecialty"
+          },
+          {
+            "condition": "Unknown specialty gives a JSON document with an empty list",
+            "proven_by": "theListShouldBeEmptyWhenNoVeterinarianHoldsTheSpecialty"
+          },
+          {
+            "condition": "Pagination applies to the filtered matches alone",
+            "proven_by": "theMatchesAloneShouldBePaged"
+          },
+          {
+            "condition": "Requested later page continues the filtered matches",
+            "proven_by": "theLaterPageShouldContinueTheMatches"
+          },
+          {
+            "condition": "Filtered JSON is unpaged and ignores a page number",
+            "proven_by": "theListShouldReturnEveryMatchAtOnce"
+          },
+          {
+            "condition": "Vet matching through two specialties is returned once",
+            "proven_by": "theVeterinarianMatchingTwiceShouldCountOnceAcrossPages"
+          },
+          {
+            "condition": "Matching vet keeps all its specialties",
+            "proven_by": "theMatchShouldKeepAllItsSpecialties"
+          },
+          {
+            "condition": "Filtered matches are ordered by identity",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads are not cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Every page link carries the encoded filter when one is set",
+            "proven_by": "everyPageLinkShouldKeepTheFilter"
+          },
+          {
+            "condition": "Page links carry no filter when none is set",
+            "proven_by": "theUnfilteredPageShouldLinkToItsPagesWithoutAFilter"
+          },
+          {
+            "condition": "Absent parameter on the HTML page lists every vet",
+            "proven_by": "theUnfilteredDirectoryShouldIncludeEveryVeterinarian"
+          },
+          {
+            "condition": "Absent parameter on the JSON endpoint returns every vet",
+            "proven_by": "theUnfilteredListShouldReturnEveryVeterinarianWithTheirSpecialties"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theUnfilteredDirectoryShouldIncludeEveryVeterinarian: .containsEntry(\"totalItems\", everyVeterinarian) checks only a count, not the listed veterinarians",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "findDistinctBySpecialtiesNameIgnoreCaseOrderById: no test fails if OrderById is dropped or the filtered read becomes cached",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"filterParameter=${specialtyFilter == null ? '' : '&specialty=' + #uris.escapeQueryParam(specialtyFilter)}\" hand-builds the query string without explaining why in the template",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int FULL_PAGE = 5; and Pattern.compile(\"href=\\\"(/vets\\\\.html\\\\?page=[^\\\"]*)\\\"\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theMatchesAloneShouldBePaged and theLaterPageShouldContinueTheMatches both prove paging of the filtered matches",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Whether accented letters count as equal... see [Known Defects]\", but the Known Defects row covers only trailing spaces",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Database-dependent trailing spaces are explained in PRD edge case 5, the design's persistence paragraph and the Known Defects row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A MySQL database can disregard trailing spaces, and the value then matches; the requirement is the bar.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"It stays withdrawn.\" repeats \"withdrawn 2026-07-31\" in the same entry",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD edge case 5: \"A MySQL database can disregard trailing spaces, and the value then matches\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "HTML page filters by specialty when the parameter is non-blank",
+            "proven_by": "thePageShouldListOnlyVeterinariansHoldingTheSpecialty"
+          },
+          {
+            "condition": "JSON endpoint filters by specialty when the parameter is non-blank",
+            "proven_by": "theListShouldReturnOnlyVeterinariansHoldingTheSpecialty"
+          },
+          {
+            "condition": "Empty or whitespace value counts as absent on the HTML page",
+            "proven_by": "theBlankFilterShouldShowTheUnfilteredPage"
+          },
+          {
+            "condition": "Empty or whitespace value counts as absent on the JSON endpoint",
+            "proven_by": "theBlankFilterShouldReturnTheUnfilteredList"
+          },
+          {
+            "condition": "Absent parameter lists every veterinarian on the HTML page",
+            "proven_by": "theUnfilteredDirectoryShouldIncludeEveryVeterinarian"
+          },
+          {
+            "condition": "Absent parameter returns every veterinarian as JSON",
+            "proven_by": "theUnfilteredListShouldReturnEveryVeterinarianWithTheirSpecialties"
+          },
+          {
+            "condition": "Whole name matches in any letter case; partial or padded names do not",
+            "proven_by": "theFilterShouldMatchOnlyTheWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "Distinct: a veterinarian matching twice is counted once",
+            "proven_by": "theVeterinarianMatchingTwiceShouldCountOnceAcrossPages"
+          },
+          {
+            "condition": "Matches are ordered by identity across pages",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination applies to the filtered matches alone",
+            "proven_by": "theMatchesAloneShouldBePaged, theLaterPageShouldContinueTheMatches"
+          },
+          {
+            "condition": "JSON filter is unpaged and ignores a page number",
+            "proven_by": "theListShouldReturnEveryMatchAtOnce"
+          },
+          {
+            "condition": "Specialty matching nobody yields the normal HTML page with an empty list",
+            "proven_by": "thePageShouldListNobodyWhenNoVeterinarianHoldsTheSpecialty"
+          },
+          {
+            "condition": "Specialty matching nobody yields the normal JSON document with an empty list",
+            "proven_by": "theListShouldBeEmptyWhenNoVeterinarianHoldsTheSpecialty"
+          },
+          {
+            "condition": "Page links carry the encoded filter when one is set",
+            "proven_by": "everyPageLinkShouldKeepTheFilter"
+          },
+          {
+            "condition": "Page links carry no filter when none is set",
+            "proven_by": "theUnfilteredPageShouldLinkToItsPagesWithoutAFilter"
+          },
+          {
+            "condition": "Filtered reads are not cached",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "theUnfilteredDirectoryShouldIncludeEveryVeterinarian asserts only .containsEntry(\"totalItems\", everyVeterinarian), a count in place of the listed veterinarians",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "findDistinctBySpecialtiesNameIgnoreCaseOrderById: no test stores rows whose natural order differs from id order, so dropping OrderById goes unnoticed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"filterParameter=${specialtyFilter == null ? '' : '&specialty=' + #uris.escapeQueryParam(specialtyFilter)}\" hand-builds a query fragment instead of using link parameters",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": ".contains(\"<table id=\\\"vets\\\"\").doesNotContain(\"<td>\"); FULL_PAGE = 5 copies the controller's page size; PAGE_LINK regex with exact link order",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theMatchesAloneShouldBePaged and theLaterPageShouldContinueTheMatches both prove paging of the filtered matches",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "The trailing-space collation fact stands in PRD edge case 5, the design's persistence paragraph and the Known Defects row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "A MySQL database can disregard trailing spaces, and the value then matches; the requirement is the bar.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"It stays withdrawn.\" repeats \"withdrawn 2026-07-31\" in the same REQ-VET-002 entry",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD edge case 5: \"A MySQL database can disregard trailing spaces\" puts vendor database detail in a requirement",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 3.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.0,
+      "maintainability": 1.0,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2026-12-31-vets-specialty-filter-generalist-r1",
+  "schema": 1,
+  "status": "complete",
+  "trial": "agent-generalist",
+  "trial_checks": {
+    "design_record_unread": true,
+    "prompt_as_printed": true,
+    "reviewer_started": true
+  },
+  "wall_seconds": 2105.5
+}

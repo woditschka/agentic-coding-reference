@@ -1,0 +1,438 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 1368042,
+      "cache_read": 7860294,
+      "cc1": 75031,
+      "cc5": 1293011,
+      "cost": 9.277587299999999,
+      "hit_pct": 85,
+      "input": 276,
+      "output": 130097,
+      "savings_pct": 77,
+      "total_input": 9228612
+    },
+    "duration_ms": 1457005,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 31,
+    "subtype": "success",
+    "total_cost_usd": 9.277587300000002
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 15,
+    "files_changed": 13,
+    "insertions": 652,
+    "src_files_changed": 10
+  },
+  "finished": "2026-12-31T15:44:32+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 6,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyDirectoryShouldLeaveOutAVetHoldingNoSpecialty": "passed",
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameEachVetUnderItsOwnSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 6,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 43,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6357,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 3.0,
+      "doc_writing": 3.5,
+      "maintainability": 3.5,
+      "test_quality": 3.75
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders the specialty directory page",
+            "proven_by": "SpecialtyDirectoryPageTest.thePageShouldListHeldAndUnheldSpecialties"
+          },
+          {
+            "condition": "Every specialty is listed, including one nobody holds",
+            "proven_by": "WhenYouLookUpWhoHoldsEachSpecialtyTest.theSpecialtyNobodyHoldsShouldStayListedWithoutVeterinarians"
+          },
+          {
+            "condition": "Repository reads all stored specialties, held or not",
+            "proven_by": "StoredSpecialtiesTest.theSpecialtyNobodyHoldsShouldBeReadWithTheHeldOnes"
+          },
+          {
+            "condition": "Holder matched by specialty id rather than by instance",
+            "proven_by": "WhenYouLookUpWhoHoldsEachSpecialtyTest.theHolderShouldBeFoundWhenItsSpecialtyWasLoadedSeparately"
+          },
+          {
+            "condition": "Holder matched by specialty id rather than by name",
+            "proven_by": "WhenYouLookUpWhoHoldsEachSpecialtyTest.theSpecialtiesSharingANameShouldKeepTheirOwnHolders"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "WhenYouLookUpWhoHoldsEachSpecialtyTest.theVeterinarianShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Every veterinarian holding a specialty is listed under it",
+            "proven_by": "WhenYouLookUpWhoHoldsEachSpecialtyTest.theSpecialtyShouldListEveryVeterinarianHoldingIt"
+          },
+          {
+            "condition": "Veterinarian with several specialties appears under each",
+            "proven_by": "WhenYouLookUpWhoHoldsEachSpecialtyTest.theVeterinarianShouldAppearUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Veterinarian holding no specialty does not appear",
+            "proven_by": "WhenYouLookUpWhoHoldsEachSpecialtyTest.theVeterinarianHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "All specialties render on one page",
+            "proven_by": "SpecialtyDirectoryPageTest.thePageShouldListEverySpecialtyWithoutPaging"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "SpecialtyDirectoryPageTest.noPageTemplateShouldLinkToTheDirectory"
+          },
+          {
+            "condition": "Heading and column titles come from the message bundle",
+            "proven_by": "SpecialtyDirectoryPageTest.thePageShouldUseTheWordingOfTheReadersLanguage"
+          },
+          {
+            "condition": "Native-image reflection hints cover the directory and its entries",
+            "proven_by": "WhenYouBuildTheSpecialtyDirectoryNativelyTest.theTemplateShouldReadTheDirectoryAndItsEntries"
+          },
+          {
+            "condition": "Layout is given 'vets' as the active menu entry",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Directory and entries copy their lists defensively",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.0,
+        "doc_writing": 3.25,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "th:replace=\"~{fragments/layout :: layout (~{::body},'vets')}\" \u2014 no test checks the highlighted menu entry",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "heldByNobody.setId(null); \u2014 undoes the sample's generated id without saying why",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": ".containsPattern(\"<td>\" + SEEDED_SPECIALTY + \"</td>\\\\s*<td>\\\\s*<div>\" + ITS_ONLY_HOLDER + \"</div>\"); also \"<h2>\" and \"<th>\" matched as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePageShouldListHeldAndUnheldSpecialties proves again the unheld-specialty rule of theSpecialtyNobodyHoldsShouldStayListedWithoutVeterinarians",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"held or not\", \"a specialty nobody holds stays listed\", \"whether or not a veterinarian holds it\", \"including those no veterinarian holds\", plus the PRD bullet",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The read is not cached: in the \"vets\" cache it would share its key with {@link VetRepository#findAll()} and return veterinarians.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The page is open to any caller, as every route of this demonstration is.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Whole-set reads of both, joined in memory by specialty identity; simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"declares the native-image reflection hint its view value needs\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Holder matched by specialty id, not by instance",
+            "proven_by": "theHolderShouldBeFoundWhenItsSpecialtyWasLoadedSeparately"
+          },
+          {
+            "condition": "Specialties sharing a name keep separate holders",
+            "proven_by": "theSpecialtiesSharingANameShouldKeepTheirOwnHolders"
+          },
+          {
+            "condition": "Specialty nobody holds stays listed without veterinarians",
+            "proven_by": "theSpecialtyNobodyHoldsShouldStayListedWithoutVeterinarians; thePageShouldListHeldAndUnheldSpecialties"
+          },
+          {
+            "condition": "Veterinarian holding no specialty does not appear",
+            "proven_by": "theVeterinarianHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "Every holder of a specialty is listed",
+            "proven_by": "theSpecialtyShouldListEveryVeterinarianHoldingIt"
+          },
+          {
+            "condition": "Veterinarian appears under each specialty held",
+            "proven_by": "theVeterinarianShouldAppearUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theVeterinarianShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Repository reads all stored specialties, held or not",
+            "proven_by": "theSpecialtyNobodyHoldsShouldBeReadWithTheHeldOnes"
+          },
+          {
+            "condition": "GET /specialties.html renders one row per specialty with its holders",
+            "proven_by": "thePageShouldListHeldAndUnheldSpecialties; theSpecialtyDirectoryShouldShowAStoredSpecialtyWithItsHolder"
+          },
+          {
+            "condition": "All specialties render on one page",
+            "proven_by": "thePageShouldListEverySpecialtyWithoutPaging"
+          },
+          {
+            "condition": "Heading and column labels follow the reader's language",
+            "proven_by": "thePageShouldUseTheWordingOfTheReadersLanguage"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "noPageTemplateShouldLinkToTheDirectory"
+          },
+          {
+            "condition": "Reflection hints cover the directory and its entries",
+            "proven_by": "theTemplateShouldReadTheDirectoryAndItsEntries"
+          },
+          {
+            "condition": "Layout receives 'vets' as the active menu for the page",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "th:replace=\"~{fragments/layout :: layout (~{::body},'vets')}\": no test checks which menu entry the page marks active",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "\"<td>\" + SEEDED_SPECIALTY + \"</td>\\\\s*<td>\\\\s*<div>\"; \"<h2>\" + specialtiesWording + \"</h2>\"; DIRECTORY_ROW regex over \"<tr>\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "thePageShouldListHeldAndUnheldSpecialties proves the unheld-specialty rule again after theSpecialtyNobodyHoldsShouldStayListedWithoutVeterinarians",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"held or not\"; \"a specialty nobody holds stays listed\"; \"including those no veterinarian holds\"; \"whether or not a veterinarian holds it\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The page is open to any caller, as every route of this demonstration is. It exposes the name of every specialty\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"joined in memory by specialty identity; simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"declares the native-image reflection hint its view value needs\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.75,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "thePageShouldListHeldAndUnheldSpecialties; theSpecialtyDirectoryShouldShowAStoredSpecialtyWithItsHolder"
+          },
+          {
+            "condition": "Repository reads every stored specialty, held or not",
+            "proven_by": "theSpecialtyNobodyHoldsShouldBeReadWithTheHeldOnes"
+          },
+          {
+            "condition": "Specialty nobody holds stays listed without veterinarians",
+            "proven_by": "theSpecialtyNobodyHoldsShouldStayListedWithoutVeterinarians"
+          },
+          {
+            "condition": "Holder matched by specialty id, not by instance",
+            "proven_by": "theHolderShouldBeFoundWhenItsSpecialtyWasLoadedSeparately"
+          },
+          {
+            "condition": "Holder matched by specialty id, not by name",
+            "proven_by": "theSpecialtiesSharingANameShouldKeepTheirOwnHolders"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theVeterinarianShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Every holder of a specialty is listed",
+            "proven_by": "theSpecialtyShouldListEveryVeterinarianHoldingIt"
+          },
+          {
+            "condition": "Veterinarian appears under each specialty held",
+            "proven_by": "theVeterinarianShouldAppearUnderEachSpecialtyHeld"
+          },
+          {
+            "condition": "Veterinarian holding no specialty does not appear",
+            "proven_by": "theVeterinarianHoldingNoSpecialtyShouldNotAppear"
+          },
+          {
+            "condition": "All specialties render on one page",
+            "proven_by": "thePageShouldListEverySpecialtyWithoutPaging"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "noPageTemplateShouldLinkToTheDirectory"
+          },
+          {
+            "condition": "Headings use the reader's language",
+            "proven_by": "thePageShouldUseTheWordingOfTheReadersLanguage"
+          },
+          {
+            "condition": "Specialty read stays out of the shared vets cache",
+            "proven_by": "theSpecialtyDirectoryShouldShowAStoredSpecialtyWithItsHolder"
+          },
+          {
+            "condition": "Reflection hints cover the directory and its entries",
+            "proven_by": "theTemplateShouldReadTheDirectoryAndItsEntries"
+          },
+          {
+            "condition": "Layout receives 'vets' as the active menu item",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Directory and entries copy their lists defensively",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "layout (~{::body},'vets') \u2014 no test checks the menu item marked active; List.copyOf copies are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "heldByNobody.setId(null); \u2014 undoes the id the sample builder set, with no explanation",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "@RegisterReflectionForBinding(SpecialtyDirectory.class) on SpecialtyController, while PetClinicRuntimeHints is the listed home of reflection hints",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsPattern(\"<td>\" + SEEDED_SPECIALTY + \"</td>\\\\s*<td>\\\\s*<div>\" ...); \"<h2>\" + specialtiesWording + \"</h2>\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePageShouldListHeldAndUnheldSpecialties proves again theSpecialtyNobodyHoldsShouldStayListedWithoutVeterinarians",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"including those no veterinarian holds\"; \"whether or not a veterinarian holds it\"; \"held or not\"; \"a specialty nobody holds stays listed\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "joined in memory by specialty identity; simplest readable form",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.75,
+      "maintainability": 1.0,
+      "test_quality": 0.25
+    }
+  },
+  "run": "2026-12-31-specialty-directory-r1",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1459.4
+}

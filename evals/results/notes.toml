@@ -952,3 +952,14 @@ rubric v2, three readings each. The rubric rates named defects and adds
 the doc-writing facet. Judge scores quoted in earlier notes are on the
 replaced scale and do not compare with the tables; each run page names
 them. The Judge spend column holds the new judgment's cost."""
+
+[[note]]
+date = 2026-12-31
+task = "vets-specialty-filter"
+version = "v0.8.2"
+text = """
+The generalist's run beside this row took 35 minutes, 10 of them in one
+command it wrote itself. The command read from an input that never came
+and ran into the bench's limit of 600 seconds. The time is the
+generalist's own and stays in its figure on
+[the trial's page](TRIAL-generalist.md)."""

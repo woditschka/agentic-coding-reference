@@ -1,0 +1,353 @@
+{
+  "models": [
+    "claude-opus-5-6"
+  ],
+  "per_agent": [
+    {
+      "agent_type": "(parent)",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "totals": {
+        "cache_creation": 202395,
+        "cache_read": 4315332,
+        "cc1": 202395,
+        "cc5": 0,
+        "cost": 3.2384623999999995,
+        "hit_pct": 96,
+        "input": 54,
+        "output": 37801,
+        "savings_pct": 86,
+        "total_input": 4517781
+      },
+      "wall_seconds": 1024.7
+    },
+    {
+      "agent_type": "agent-team:generalist-reviewer",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "totals": {
+        "cache_creation": 129005,
+        "cache_read": 525592,
+        "cc1": 0,
+        "cc5": 129005,
+        "cost": 0.9911394,
+        "hit_pct": 80,
+        "input": 14,
+        "output": 12047,
+        "savings_pct": 71,
+        "total_input": 654611
+      },
+      "wall_seconds": 122.6
+    },
+    {
+      "agent_type": "agent-team:generalist-reviewer",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "totals": {
+        "cache_creation": 122888,
+        "cache_read": 496111,
+        "cc1": 0,
+        "cc5": 122888,
+        "cost": 0.8851782,
+        "hit_pct": 80,
+        "input": 14,
+        "output": 8573,
+        "savings_pct": 71,
+        "total_input": 619013
+      },
+      "wall_seconds": 87.7
+    },
+    {
+      "agent_type": "agent-team:generalist-reviewer",
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "totals": {
+        "cache_creation": 112449,
+        "cache_read": 469892,
+        "cc1": 0,
+        "cc5": 112449,
+        "cost": 0.7811194000000001,
+        "hit_pct": 81,
+        "input": 14,
+        "output": 6242,
+        "savings_pct": 72,
+        "total_input": 582355
+      },
+      "wall_seconds": 70.9
+    }
+  ],
+  "per_stage": [
+    {
+      "author": "human",
+      "closes": "intake-decision",
+      "totals": {
+        "cache_creation": 0,
+        "cache_read": 0,
+        "cc1": 0,
+        "cc5": 0,
+        "cost": 0.0,
+        "hit_pct": 0,
+        "input": 0,
+        "output": 0,
+        "savings_pct": null,
+        "total_input": 0
+      },
+      "wall_seconds": 0.0
+    },
+    {
+      "author": "generalist",
+      "closes": "prd-entry",
+      "totals": {
+        "cache_creation": 138923,
+        "cache_read": 300589,
+        "cc1": 138923,
+        "cc5": 0,
+        "cost": 1.4330697999999997,
+        "hit_pct": 68,
+        "input": 12,
+        "output": 13076,
+        "savings_pct": 33,
+        "total_input": 439524
+      },
+      "wall_seconds": 103.2
+    },
+    {
+      "author": "generalist",
+      "closes": "design-block",
+      "totals": {
+        "cache_creation": 0,
+        "cache_read": 0,
+        "cc1": 0,
+        "cc5": 0,
+        "cost": 0.0,
+        "hit_pct": 0,
+        "input": 0,
+        "output": 0,
+        "savings_pct": null,
+        "total_input": 0
+      },
+      "wall_seconds": 0.1
+    },
+    {
+      "author": "generalist",
+      "closes": "design-block",
+      "totals": {
+        "cache_creation": 27548,
+        "cache_read": 818769,
+        "cc1": 27548,
+        "cc5": 0,
+        "cost": 0.6655178,
+        "hit_pct": 97,
+        "input": 10,
+        "output": 14067,
+        "savings_pct": 89,
+        "total_input": 846327
+      },
+      "wall_seconds": 257.9
+    },
+    {
+      "author": "generalist",
+      "closes": "build-pass",
+      "totals": {
+        "cache_creation": 10434,
+        "cache_read": 364182,
+        "cc1": 10434,
+        "cc5": 0,
+        "cost": 0.18728440000000002,
+        "hit_pct": 97,
+        "input": 4,
+        "output": 1548,
+        "savings_pct": 90,
+        "total_input": 374620
+      },
+      "wall_seconds": 75.2
+    },
+    {
+      "author": "generalist-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 37238,
+        "cache_read": 188916,
+        "cc1": 978,
+        "cc5": 36260,
+        "cost": 0.2446832,
+        "hit_pct": 84,
+        "input": 4,
+        "output": 888,
+        "savings_pct": 75,
+        "total_input": 226158
+      },
+      "wall_seconds": 5.6
+    },
+    {
+      "author": "generalist-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 89618,
+        "cache_read": 399714,
+        "cc1": 0,
+        "cc5": 89618,
+        "cost": 0.7559728,
+        "hit_pct": 82,
+        "input": 10,
+        "output": 11395,
+        "savings_pct": 73,
+        "total_input": 489342
+      },
+      "wall_seconds": 121.3
+    },
+    {
+      "author": "generalist",
+      "closes": "design-block",
+      "totals": {
+        "cache_creation": 13173,
+        "cache_read": 896172,
+        "cc1": 10046,
+        "cc5": 3127,
+        "cost": 0.3552774,
+        "hit_pct": 99,
+        "input": 10,
+        "output": 4000,
+        "savings_pct": 92,
+        "total_input": 909355
+      },
+      "wall_seconds": 68.0
+    },
+    {
+      "author": "generalist",
+      "closes": "build-pass",
+      "totals": {
+        "cache_creation": 7960,
+        "cache_read": 608294,
+        "cc1": 7960,
+        "cc5": 0,
+        "cost": 0.2298228,
+        "hit_pct": 99,
+        "input": 6,
+        "output": 2223,
+        "savings_pct": 92,
+        "total_input": 616260
+      },
+      "wall_seconds": 160.5
+    },
+    {
+      "author": "generalist-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 32529,
+        "cache_read": 212616,
+        "cc1": 971,
+        "cc5": 31558,
+        "cost": 0.21681720000000002,
+        "hit_pct": 87,
+        "input": 4,
+        "output": 436,
+        "savings_pct": 79,
+        "total_input": 245149
+      },
+      "wall_seconds": 5.3
+    },
+    {
+      "author": "generalist-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 88944,
+        "cache_read": 366177,
+        "cc1": 0,
+        "cc5": 88944,
+        "cost": 0.6857354,
+        "hit_pct": 80,
+        "input": 10,
+        "output": 8387,
+        "savings_pct": 72,
+        "total_input": 455131
+      },
+      "wall_seconds": 86.2
+    },
+    {
+      "author": "generalist",
+      "closes": "build-pass",
+      "totals": {
+        "cache_creation": 4895,
+        "cache_read": 543502,
+        "cc1": 2509,
+        "cc5": 2386,
+        "cost": 0.1657264,
+        "hit_pct": 99,
+        "input": 6,
+        "output": 1250,
+        "savings_pct": 94,
+        "total_input": 548403
+      },
+      "wall_seconds": 54.2
+    },
+    {
+      "author": "generalist-reviewer",
+      "closes": "dispatch-start",
+      "totals": {
+        "cache_creation": 33291,
+        "cache_read": 216096,
+        "cc1": 1691,
+        "cc5": 31600,
+        "cost": 0.2242432,
+        "hit_pct": 87,
+        "input": 4,
+        "output": 474,
+        "savings_pct": 78,
+        "total_input": 249391
+      },
+      "wall_seconds": 6.5
+    },
+    {
+      "author": "generalist-reviewer",
+      "closes": "review-feedback",
+      "totals": {
+        "cache_creation": 79086,
+        "cache_read": 349774,
+        "cc1": 0,
+        "cc5": 79086,
+        "cost": 0.5866848,
+        "hit_pct": 82,
+        "input": 10,
+        "output": 6063,
+        "savings_pct": 73,
+        "total_input": 428870
+      },
+      "wall_seconds": 68.9
+    },
+    {
+      "author": null,
+      "closes": null,
+      "totals": {
+        "cache_creation": 3098,
+        "cache_read": 542126,
+        "cc1": 1335,
+        "cc5": 1763,
+        "cost": 0.1450642,
+        "hit_pct": 99,
+        "input": 6,
+        "output": 856,
+        "savings_pct": 94,
+        "total_input": 545230
+      },
+      "wall_seconds": 11.9
+    }
+  ],
+  "total": {
+    "cache_creation": 566737,
+    "cache_read": 5806927,
+    "cc1": 202395,
+    "cc5": 364342,
+    "cost": 5.8958994,
+    "hit_pct": 91,
+    "input": 96,
+    "output": 64663,
+    "savings_pct": 82,
+    "total_input": 6373760
+  },
+  "windows": {}
+}
