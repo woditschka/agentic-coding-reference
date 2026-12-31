@@ -8,6 +8,8 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-31
+
 - Nothing changes for a project: agents, skills, hooks and engines are those of 0.8.1. The release gives the reference's trial of one generalist agent against the team a tagged version to measure. The trial is part of no install.
 
 **To upgrade:** a project on 0.8.1 gains nothing from it. An older one runs `/materialize`, or `/agent-team:materialize` after the plugin update.
