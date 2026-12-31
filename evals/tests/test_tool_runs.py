@@ -301,12 +301,15 @@ class Result(unittest.TestCase):
         self.assertEqual((result["status"], result["outcome"]), ("timeout", "cut"))
 
     def test_a_session_the_tools_own_cap_ended_is_cut(self) -> None:
-        result = self.bench.closed(
-            a_session(status="error", exit=3, stop_reason="deadline")
-        )
+        for cap in ("deadline", "price_limit", "token_limit", "turn_limit"):
+            with self.subTest(cap=cap):
+                session = a_session(status="error", exit=3, stop_reason=cap)
+                result = a_recording_bench(self).closed(session)
 
-        self.assertEqual((result["status"], result["outcome"]), ("timeout", "cut"))
-        self.assertEqual(result["session"]["stop_reason"], "deadline")
+                self.assertEqual(
+                    (result["status"], result["outcome"]), ("timeout", "cut")
+                )
+                self.assertEqual(result["session"]["stop_reason"], cap)
 
     def test_a_session_that_broke_is_an_error_and_open(self) -> None:
         self.bench.route = ("dispatch", "truncation-continue")
@@ -600,6 +603,9 @@ class VibeStopReason(unittest.TestCase):
             self.reason("vibe-dev: egress\nStopped: deadline\n"), "deadline"
         )
 
+    def test_a_cap_named_with_an_underscore_is_read(self) -> None:
+        self.assertEqual(self.reason("Stopped: turn_limit\n"), "turn_limit")
+
     def test_a_session_that_ended_on_its_own_names_none(self) -> None:
         self.assertIsNone(self.reason("vibe-dev: egress: 13 allow-list entries\n"))
 
@@ -698,7 +704,7 @@ class RunnerStage:
             self.runner.module.run_task(
                 task,
                 self.runner.caps,
-                self.runner.module.ROOT_MODEL,
+                run_vibe.Setup(self.runner.module.ROOT_MODEL),
                 Destination(Path(folder), self.recording),
             )
             self.install = mocks["install_harness"]
@@ -839,6 +845,21 @@ class RunnerRecording(unittest.TestCase):
 
                 steps = [call[0] for call in order.method_calls]
                 self.assertEqual(steps, ["restore", "tests"])
+
+    def test_the_route_is_asked_only_of_a_session_that_stopped(self) -> None:
+        owed = {"decision": "dispatch", "rule": "review-owed"}
+        for runner in RUNNERS:
+            for stopped, expected in ((True, owed), (False, None)):
+                with self.subTest(runner=runner.name, stopped=stopped):
+                    recording = RunnerStage(self, runner).run(
+                        a_task(),
+                        {**A_COMPLETED_SESSION, "stopped": stopped},
+                        trial_route=mock.Mock(return_value=owed),
+                    )
+
+                    self.assertEqual(
+                        recording.close.call_args.args[0]["route"], expected
+                    )
 
     def test_a_held_out_test_that_breaks_still_closes_the_recording(self) -> None:
         for runner in RUNNERS:

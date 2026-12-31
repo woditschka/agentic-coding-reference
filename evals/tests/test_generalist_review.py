@@ -51,6 +51,24 @@ class IndependentReview(unittest.TestCase):
         sessions = the_generalists(prompts=(hinted,)), the_reviewers(opening=hinted)
         self.assertEqual(missed(*sessions), ["prompt_as_printed"])
 
+    def test_a_verdict_on_a_build_no_reviewer_was_started_for_is_named(self):
+        records = (*A_REVIEWED_LEDGER, A_BUILD, A_START, A_REVIEW)
+        sessions = the_generalists(), the_reviewers()
+        self.assertEqual(missed(*sessions, records=records), ["prompt_as_printed"])
+
+    def test_a_prompt_printed_as_plain_text_was_printed(self):
+        plain = the_generalists(answers=A_PROMPT)
+        self.assertEqual(missed(plain, the_reviewers()), [])
+
+    def test_a_nested_sentence_of_the_design_record_is_named(self):
+        risk = {"risk": f"{A_DESIGN} It may lock the table."}
+        record = {**A_DESIGN_RECORD, "risks": [risk]}
+        reader = the_reviewers(answers=json.dumps(risk))
+        records = (record, *A_REVIEWED_LEDGER[1:])
+        self.assertEqual(
+            missed(the_generalists(), reader, records=records), ["design_record_unread"]
+        )
+
     def test_a_design_record_in_the_reviewers_reading_is_named(self):
         reader = the_reviewers(answers=json.dumps(A_DESIGN_RECORD))
         self.assertEqual(missed(the_generalists(), reader), ["design_record_unread"])

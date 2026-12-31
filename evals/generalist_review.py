@@ -1,7 +1,7 @@
 """Read from a finished run's sessions whether the generalist's review was independent."""
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -38,7 +38,8 @@ def review_checks(
     if not any(_is_by_reviewer(record, "review-feedback") for record in records):
         return None
     return {
-        "prompt_as_printed": _prompts_were_printed(sessions),
+        "prompt_as_printed": _prompts_were_printed(sessions)
+        and _last_build_was_sent(records, sessions),
         "design_record_unread": _design_stayed_unread(records, sessions),
         "reviewer_started": _started_before_judging(records),
     }
@@ -55,6 +56,17 @@ def _prompts_were_printed(sessions: Sequence[Session]) -> bool:
     return bool(prompts) and resumed and all(_is_quoted(p, answers) for p in prompts)
 
 
+def _last_build_was_sent(
+    records: Sequence[Mapping[str, object]], sessions: Sequence[Session]
+) -> bool:
+    """Tell whether a reviewer was started for the last build, so a verdict on it has a reader behind it."""
+    builds = [no for no, r in enumerate(records, 1) if r.get("type") == "build-pass"]
+    if not builds:
+        return False
+    named = f"The build: line {builds[-1]}."
+    return any(named in prompt.split("\n") for prompt in _sent_prompts(sessions))
+
+
 def _design_stayed_unread(
     records: Sequence[Mapping[str, object]], sessions: Sequence[Session]
 ) -> bool:
@@ -65,12 +77,26 @@ def _design_stayed_unread(
         value
         for record in records
         if record.get("type") == "design-block"
-        for value in record.values()
-        if isinstance(value, str) and len(value) >= MIN_QUOTE_CHARS
+        for value in _strings(record)
+        # A path or an id stands in many places; a sentence is the author's.
+        if len(value) >= MIN_QUOTE_CHARS and " " in value
     ]
     return bool(reviews) and not any(
         _is_quoted(text, answers) for text in design for answers in reviews
     )
+
+
+def _strings(value: object) -> Iterator[str]:
+    """Yield every string a record holds, at any depth, save a reference to a document's section."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, Mapping):
+        for key, held in value.items():
+            if key != "ref":
+                yield from _strings(held)
+    elif isinstance(value, list):
+        for held in value:
+            yield from _strings(held)
 
 
 def _sent_prompts(sessions: Iterable[Session]) -> set[str]:
@@ -91,9 +117,9 @@ def _started_before_judging(records: Sequence[Mapping[str, object]]) -> bool:
 
 
 def _is_quoted(text: str, answers: str) -> bool:
-    """Tell whether the answers hold the text as a JSON string holds it, escaped to ASCII or not."""
-    forms = (json.dumps(text), json.dumps(text, ensure_ascii=False))
-    return any(form[1:-1] in answers for form in forms)
+    """Tell whether the answers hold the text, plain or as a JSON string holds it."""
+    escaped = (json.dumps(text)[1:-1], json.dumps(text, ensure_ascii=False)[1:-1])
+    return any(form in answers for form in (text, *escaped))
 
 
 def read_session(transcript: Path) -> Session:

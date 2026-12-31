@@ -25,9 +25,15 @@ class Trial:
     engine: str
     # Changes a built marketplace into the trial's, in place.
     apply: Callable[[Path], object]
+    # Changes a project that holds the harness as files into the trial's, its
+    # agents on the model named, and returns a name for the content.
+    apply_to_project: Callable[[Path, str | None], str]
     # What a run's ledger and session transcripts show of the trial's own
     # conditions, each held or not; None where the run says nothing of them.
     check: Callable[[Records, Sequence[Path]], dict[str, bool] | None]
+    # The rules under which its engine stops for the owner. It records no halt,
+    # so its answer names the cause where the team's names the standing halt.
+    owner_halts: frozenset[str]
     # How the page words each condition that did not hold.
     misses: Mapping[str, str]
     # The page's opening paragraphs, and its note under the money table.

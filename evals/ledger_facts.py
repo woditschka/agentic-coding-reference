@@ -20,6 +20,7 @@ UNCONVERGED = "review cycle unconverged: "
 UNREPORTED_REVIEW = "planned review unreported: "
 LATE_IMPLEMENTATION = "implementation after the last review"
 ROUTER_OWES_DISPATCH = "router still names a dispatch"
+ROUTE_UNFINISHED = "review route stops before the end"
 ROUTE_DISPATCH = "dispatch"
 IMPLEMENTER_ROLE = "feature-implementer"
 

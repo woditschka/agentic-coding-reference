@@ -34,7 +34,7 @@ cache write is priced at the 30-minute rate, which is an assumption.
 
 Usage:
   run_codex.py --task owners-page-param [--version v0.6.5]
-               [--time-limit-minutes 60] [--model gpt-6.3-astra]
+               [--time-limit-minutes 120] [--model gpt-6.3-astra]
 
 The root session runs the pinned model unless --model names another; each
 agent runs the model its own file pins.
@@ -79,12 +79,17 @@ from run_eval import (
 )
 from run_vibe import (
     Deadline,
+    Setup,
+    add_trial_option,
     install_harness,
+    install_trial,
     json_lines,
+    named_trial,
     oversized,
     read_ledger,
     run_session,
     session_prompt,
+    trial_route,
 )
 from timing_page import cost_tokens
 from tool_runs import (
@@ -561,11 +566,12 @@ def record_timing(
 def run_task(
     task: Task,
     caps: Caps,
-    model: str,
+    setup: Setup,
     destination: Destination,
 ) -> dict[str, Any]:
     """Run one task on Codex and return the result record; a recording is given the run folder's parts as they arise."""
     cfg = load_config()
+    model, trial = setup
     out_dir, recording = destination.out_dir, destination.recording
     workdir, log = out_dir / "work", out_dir / "run.log"
     make_workspace(cfg, resolve_base(cfg, offline=True), workdir)
@@ -577,6 +583,7 @@ def run_task(
         TOOLS,
         source=harness_source(recording.version) if recording else REPO,
     )
+    trial_record = install_trial(trial, workdir, log, model)
     # The baseline comes first, as in a bench cell: the router records a slice
     # start only when HEAD was committed no later than the intake record.
     baseline = commit_baseline(workdir)
@@ -588,10 +595,11 @@ def run_task(
         "caps": asdict(caps),
         "model": model,
         "baseline": baseline,
+        "trial": trial_record,
     }
     result.update(
         run_session(
-            codex_argv(session_prompt(task.prompt), model),
+            codex_argv(session_prompt(task.prompt, trial), model),
             workdir,
             out_dir,
             Deadline(caps.time_limit_minutes * 60),
@@ -606,6 +614,8 @@ def run_task(
     # A file past the bound is not read. Its reading is absent, never the
     # empty reading a quiet session would give.
     result["ledger"] = None if oversized(ledger) else asdict(read_ledger(ledger))
+    # A session that was not stopped may still write its workspace.
+    result["route"] = trial_route(trial, workdir) if result["stopped"] else None
     result["session"] = None if oversized(stream) else asdict(read_session(stream))
     root_id = root_thread_id(stream)
     # A session that was not stopped may still write its thread files.
@@ -653,10 +663,11 @@ def _parse_args() -> argparse.Namespace:
         help="a tagged harness version: install it and record the run folder"
         " (default: the working tree's harness, kept local)",
     )
-    parser.add_argument("--time-limit-minutes", type=int, default=60)
+    parser.add_argument("--time-limit-minutes", type=int, default=120)
     parser.add_argument(
         "--model", default=ROOT_MODEL, help=f"the root session's model ({ROOT_MODEL})"
     )
+    add_trial_option(parser)
     return parser.parse_args()
 
 
@@ -674,6 +685,7 @@ def main() -> int:
 def _run(args: argparse.Namespace, task: Task) -> int:
     """Run the task with the bench held, and print where the result lives."""
     caps = Caps(args.time_limit_minutes)
+    trial = named_trial(args)
     recording = None
     if args.version:
         # Before the scratch folder exists: a refused version leaves nothing.
@@ -690,7 +702,9 @@ def _run(args: argparse.Namespace, task: Task) -> int:
     out_dir.mkdir(parents=True)
     print(f"run_codex: {out_dir}", flush=True)
     try:
-        result = run_task(task, caps, args.model, Destination(out_dir, recording))
+        result = run_task(
+            task, caps, Setup(args.model, trial), Destination(out_dir, recording)
+        )
     except Exception as error:
         # A folder with a manifest and no result reads as a run in flight,
         # which a run the operator interrupted stays.

@@ -230,7 +230,7 @@ def _cleared_count(runs: Iterable[Run]) -> int:
 def _missed_part(r: Run) -> str:
     """Name the part of the bar that a run which did not clear missed."""
     if r.status != STATUS_COMPLETE:
-        return "time limit" if r.status == STATUS_TIMEOUT else "session broke"
+        return "cut at a limit" if r.status == STATUS_TIMEOUT else "session broke"
     if r.unfinished:
         return "reviews open"
     if r.task_kind == KIND_REFUSAL and r.src_files_changed is None:

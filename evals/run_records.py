@@ -87,6 +87,10 @@ RULE_FEATURE_COMPLETE = "feature-complete"
 RULE_HALT_STANDING = "halt-standing"
 # The other designed pause: a recorded question waits for the owner's answer.
 RULE_HUMAN_CONSULTATION = "human-consultation"
+# Where a run waits for the owner, in the team's words and in each trial's.
+OWNER_HALTS = frozenset({RULE_HALT_STANDING, RULE_HUMAN_CONSULTATION}).union(
+    *(trial.owner_halts for trial in TRIALS.values())
+)
 
 # The result.json schema stamp the runner writes and this reader expects.
 RESULT_SCHEMA = 1
@@ -566,7 +570,7 @@ def run_outcome(status: str, route_rule: str | None) -> str | None:
         return OUTCOME_OPEN
     if route_rule == RULE_FEATURE_COMPLETE:
         return OUTCOME_FINISHED
-    if route_rule in (RULE_HALT_STANDING, RULE_HUMAN_CONSULTATION):
+    if route_rule in OWNER_HALTS:
         return OUTCOME_PAUSED
     return OUTCOME_OPEN
 

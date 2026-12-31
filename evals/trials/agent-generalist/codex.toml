@@ -1,0 +1,6 @@
+# The head of the reviewer's definition on Codex CLI. The body is
+# generalist-reviewer.md's, which generalist_trial.py puts under it.
+name = "generalist-reviewer"
+description = "Review a finished build in a fresh context, over its requirement, documents, code, tests and security. Started only with the prompt review_route.py prints."
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"

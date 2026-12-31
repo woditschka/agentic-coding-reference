@@ -238,6 +238,11 @@ class HowARunEnded(unittest.TestCase):
         self.assertEqual(run_outcome("complete", "halt-standing"), "paused")
         self.assertEqual(run_outcome("complete", "human-consultation"), "paused")
 
+    def test_a_trials_stop_for_the_owner_is_paused(self) -> None:
+        for rule in ("reviewer-escalation", "review-rounds-spent"):
+            with self.subTest(rule=rule):
+                self.assertEqual(run_outcome("complete", rule), "paused")
+
     def test_a_block_that_is_no_standing_halt_is_not_paused(self) -> None:
         for rule in ("consultation-invalid", "layout-invalid", "missing-req-id"):
             with self.subTest(rule=rule):
@@ -1223,10 +1228,10 @@ class TaskTable(unittest.TestCase):
 
         self.assertEqual(rows["Codex CLI"]["Tests"], "1.0")
 
-    def test_a_run_its_time_limit_ended_is_named_so(self) -> None:
+    def test_a_run_a_limit_ended_is_named_so(self) -> None:
         row = self.row(a_run("codex", status="timeout", oracle_ok=None))
 
-        self.assertEqual(row["Clear"], "0/1<br>r1: time limit")
+        self.assertEqual(row["Clear"], "0/1<br>r1: cut at a limit")
 
     def test_a_run_without_a_ledger_shows_no_review_figure(self) -> None:
         row = self.row(a_run("codex", sent_back=None, review_findings=None))

@@ -1,6 +1,7 @@
 # What the agent-generalist trial leaves out of the packaged harness, and what
-# it swaps. evals/generalist_trial.py applies it to the built plugin
-# and stops on an entry the plugin does not hold.
+# it swaps. evals/generalist_trial.py applies it to the built plugin, or to a project
+# that holds the harness as files, and stops on an entry it does not find.
+# A path is the plugin's; the module knows where a project keeps that file.
 #
 # An entry here removes how the team is organized: who hands what to whom. It
 # never removes a rule of the work itself. A checklist, a format or a
@@ -16,6 +17,21 @@ drop_skills = [
     "handoff-routing",
     "new-feature",
     "next",
+]
+
+# The team's agents.
+drop_agents = [
+    "change-grader",
+    "code-quality-reviewer",
+    "doc-reviewer",
+    "feature-implementer",
+    "feature-implementer-routine",
+    "pipeline-coordinator",
+    "product-requirements-expert",
+    "review-planner",
+    "security-reviewer",
+    "system-design-expert",
+    "test-reviewer",
 ]
 
 # Files of a kept skill that hold nothing else either.
@@ -102,3 +118,9 @@ file = "skills/handoff-append/SKILL.md"
 why = "the reviewer loads this skill and leaves the author's design record unread"
 old = "Reading the whole log for context is fine."
 new = "The generalist may read the whole log; the reviewer reads the lines its prompt names."
+
+[[replace]]
+file = "_engine/scripts/agent-team/doctor-expectations.toml"
+why = "the doctor and Codex CLI's patch guard read the reviewers here"
+old = 'floor = ["code-quality-reviewer", "test-reviewer", "security-reviewer", "doc-reviewer"]'
+new = 'floor = ["generalist-reviewer"]'

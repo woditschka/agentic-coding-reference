@@ -36,7 +36,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
@@ -977,7 +977,7 @@ class CellRun:
     @property
     def transcripts_dir(self) -> Path:
         """Return the local, uncommitted transcript copy of this attempt."""
-        return SCRATCH / "transcripts" / self.arm.version.arm_name / self.attempt
+        return SCRATCH / "transcripts" / self.arm.version.label / self.attempt
 
     @property
     def gradle_home(self) -> Path:
@@ -1588,13 +1588,23 @@ def pipeline_incomplete(
     if not ledger.is_file():
         return NO_PIPELINE_RECORD
     pipeline = result.get("pipeline")
-    route = pipeline.get("route_decision") if isinstance(pipeline, dict) else None
-    return ledger_facts.unfinished_label(
+    answered = pipeline if isinstance(pipeline, dict) else {}
+    route, rule = answered.get("route_decision"), answered.get("route_rule")
+    on_trial = result.get("trial") is not None
+    label = ledger_facts.unfinished_label(
         ledger_facts.review_state(_ledger_records(ledger)),
         implemented=ledger_facts.implementation_evidence(result),
         route_decision=route if isinstance(route, str) else None,
-        planless=result.get("trial") is not None,
+        planless=on_trial,
     )
+    if (
+        label is None
+        and on_trial
+        and rule not in (None, run_records.RULE_FEATURE_COMPLETE)
+    ):
+        # An approval can still ask the owner something, and the route waits.
+        return ledger_facts.ROUTE_UNFINISHED
+    return label
 
 
 @dataclass(frozen=True, slots=True)
@@ -3078,6 +3088,18 @@ def trial_commit(trial: Trial) -> tuple[str, bool]:
     return sh([*log, *trial.sources]).stdout.strip(), dirty
 
 
+def refuse_uncommitted_trial(arms: Iterable[VersionRef]) -> None:
+    """Refuse a recorded run of a trial whose files no commit holds: nobody could run it again."""
+    for arm in arms:
+        if arm.trial is None or arm.kind != "tag":
+            continue
+        if trial_commit(arm.trial)[1]:
+            raise RuntimeError(
+                f"{arm.trial.name} has uncommitted files: commit them before a run"
+                f" on {arm.label}, or run it with --version dev"
+            )
+
+
 def trial_fields(arm: Arm, trial: Trial, commit: str, *, dirty: bool) -> dict[str, Any]:
     """Return the manifest fields of a trial arm: its tool, name, baseline tag, own commit and the plugin it ran."""
     return {
@@ -3516,7 +3538,9 @@ def _quarantine(cell: CellRun, result: dict[str, Any], leaks: list[str]) -> None
     # None of these folders may ever be committable, so they leave the tree
     # a blanket `git add` could publish.
     write_json(cell.out_dir / "result.json", result)
-    quarantine = SCRATCH / "quarantine" / cell.arm.version.arm_name / cell.attempt
+    # The attempt's name carries the trial's word; the parent folder is the
+    # version, which the rescue and the recost read back.
+    quarantine = SCRATCH / "quarantine" / cell.arm.version.label / cell.attempt
     if quarantine.exists():
         shutil.rmtree(quarantine)
     quarantine.parent.mkdir(parents=True, exist_ok=True)
@@ -4526,6 +4550,7 @@ def _held_run(
     )
     versions = [resolve_version(spec) for spec in args.version]
     arms = sweep_arms(versions, TRIALS.get(args.trial), with_team=args.with_team)
+    refuse_uncommitted_trial(arms)
     return _sweep(sweep, arms, task_ids, tasks)
 
 

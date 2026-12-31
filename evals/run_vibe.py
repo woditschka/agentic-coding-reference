@@ -26,9 +26,9 @@ a run folder beside the Claude Code runs of the version (tool_runs.py), for
 the tools page.
 
 Usage:
-  run_vibe.py --task owners-page-param [--version v0.6.5] [--max-turns 250]
+  run_vibe.py --task owners-page-param [--version v0.6.5] [--max-turns 1000]
               [--max-price 20] [--time-limit-minutes 120]
-              [--model mistral-5-flash]
+              [--model mistral-5-flash] [--trial agent-generalist]
 
 Stdlib-only. Host tools required: git, vibe-dev, a JVM for the fixture's
 gradle build.
@@ -72,6 +72,7 @@ from run_eval import (
     one_run_at_a_time,
     resolve_base,
     restore_build_entrypoints,
+    route_answer,
     run_oracle,
     seed_intake,
     sh,
@@ -88,6 +89,8 @@ from tool_runs import (
     open_recording,
     tagged_version,
 )
+from trial import Trial
+from trial_registry import TRIALS
 from vibe_sessions import vibe_reading
 from vibe_watch import JournalWatch
 
@@ -110,8 +113,12 @@ RUN_RECORD = "vibe-run.json"
 # A feature run needs more than 75 minutes on this tool: two of five were cut
 # at that limit on 2026-12-13 and 2026-12-14.
 TIME_LIMIT_MINUTES = 120
+# A backstop against a loop: the price and the time limit end a long session
+# first. One agent that does every part itself used 250 turns in 44 minutes on
+# 2026-12-31, so the time limit falls near 700.
+MAX_TURNS = 1000
 # Vibe names the cap that ended a session in a line of this form on stderr.
-STOP_LINE = re.compile(r"^Stopped: ([a-z][a-z -]{0,40})\r?$", re.MULTILINE)
+STOP_LINE = re.compile(r"^Stopped: ([a-z][a-z _-]{0,40})\r?$", re.MULTILINE)
 STOP_TAIL_BYTES = 4096
 
 # vibe-dev keeps each project's Vibe home on the host, and Vibe keeps one
@@ -155,6 +162,8 @@ SETUP_TIMEOUT_S = 600
 RUNTIME_IGNORE_BLOCK = Path("harness") / "init" / "core" / "gitignore-runtime.txt"
 RUNTIME_SECTION = "# harness runtime"
 ENGINE_FOLDER = "scripts/agent-team/"
+# The trial's engines as installed, beside the workspace.
+TRIAL_ENGINES = "engines"
 
 # The bench's entry text opens with how the plugin channel installs the
 # harness. A copy-channel workspace carries the runtime in the project, so
@@ -175,9 +184,65 @@ def vibe_entry_prompt(rules_file: str) -> str:
     return VIBE_ENTRY_HEAD.format(rules_file=rules_file) + BENCH_ROUTING
 
 
-def session_prompt(task_prompt: str) -> str:
+def session_prompt(task_prompt: str, trial: Trial | None = None) -> str:
     """Return the first user message of the session: the entry text, then the frozen prompt."""
-    return f"{vibe_entry_prompt(RULES_FILE)}\n\n{task_prompt}"
+    # The routing sentences send the session to the team's coordinator, which
+    # a trial does not have: its own rules file says how it works.
+    entry = (
+        vibe_entry_prompt(RULES_FILE)
+        if trial is None
+        else VIBE_ENTRY_HEAD.format(rules_file=RULES_FILE)
+    )
+    return f"{entry}\n\n{task_prompt}"
+
+
+class Setup(NamedTuple):
+    """What a session runs: the root model, and the trial in the team's place."""
+
+    model: str
+    trial: Trial | None = None
+
+
+def add_trial_option(parser: argparse.ArgumentParser) -> None:
+    """Offer a trial in the team's place."""
+    parser.add_argument(
+        "--trial",
+        choices=sorted(TRIALS),
+        help="run this trial on the working tree's harness in the team's place;"
+        " the run stays local, so not with --version",
+    )
+
+
+def named_trial(args: argparse.Namespace) -> Trial | None:
+    """Return the trial the command line names; one to be recorded is refused."""
+    if args.trial and args.version:
+        raise RuntimeError(
+            "a trial on this tool stays local: leave --version or --trial out"
+        )
+    return TRIALS[args.trial] if args.trial else None
+
+
+def install_trial(
+    trial: Trial | None, workdir: Path, log: Path, model: str
+) -> dict[str, str] | None:
+    """Change the installed harness into the trial's, on the root's model, and return what the run records of it."""
+    if trial is None:
+        return None
+    build = trial.apply_to_project(workdir, model)
+    # The session can change the engines in its workspace. The copy taken here
+    # answers for the review afterwards.
+    shutil.copytree(workdir / ENGINE_FOLDER, log.parent / TRIAL_ENGINES)
+    log_to(log, "trial", f"{trial.name}, built as {build}")
+    return {"name": trial.name, "build": build}
+
+
+def trial_route(trial: Trial | None, workdir: Path) -> dict[str, str | None] | None:
+    """Return where the trial's review stands after the session, None for the harness itself."""
+    if trial is None:
+        return None
+    engine = workdir.parent / TRIAL_ENGINES / trial.engine
+    decision, rule = route_answer(workdir, engine)
+    return {"decision": decision, "rule": rule}
 
 
 def declare_copy_with_tools(layout_text: str, tools: tuple[str, ...]) -> str:
@@ -628,11 +693,12 @@ def record_timing(recording: Recording, usage: Usage | None, stream: Path) -> No
 def run_task(
     task: Task,
     caps: Caps,
-    model: str,
+    setup: Setup,
     destination: Destination,
 ) -> dict[str, Any]:
     """Run one task on Vibe and return the result record; a recording is given the run folder's parts as they arise."""
     cfg = load_config()
+    model, trial = setup
     out_dir, recording = destination.out_dir, destination.recording
     workdir, log = out_dir / "work", out_dir / "run.log"
     make_workspace(cfg, resolve_base(cfg, offline=True), workdir)
@@ -641,6 +707,7 @@ def run_task(
     install_harness(
         workdir, log, source=harness_source(recording.version) if recording else REPO
     )
+    trial_record = install_trial(trial, workdir, log, model)
     # The baseline comes first, as in a bench cell: the router records a slice
     # start only when HEAD was committed no later than the intake record.
     baseline = commit_baseline(workdir)
@@ -652,13 +719,14 @@ def run_task(
         "caps": asdict(caps),
         "model": model,
         "baseline": baseline,
+        "trial": trial_record,
     }
     stream = out_dir / "session.jsonl"
     watched_requests = out_dir / WATCHED_REQUESTS
     with JournalWatch(lambda: running_store(stream), watched_requests):
         result.update(
             run_session(
-                vibe_argv(session_prompt(task.prompt), caps, model),
+                vibe_argv(session_prompt(task.prompt, trial), caps, model),
                 workdir,
                 out_dir,
                 Deadline(caps.time_limit_minutes * 60 + KILL_GRACE_S),
@@ -679,6 +747,8 @@ def run_task(
     # A file past the bound is not read. Its reading is absent, never the
     # empty reading a quiet session would give.
     result["ledger"] = None if oversized(ledger) else asdict(read_ledger(ledger))
+    # A session that was not stopped may still write its workspace.
+    result["route"] = trial_route(trial, workdir) if result["stopped"] else None
     result["session"] = None if oversized(stream) else asdict(read_session(stream))
     root_id = root_session_id(stream)
     # A session that was not stopped may still write its store.
@@ -722,12 +792,13 @@ def _parse_args() -> argparse.Namespace:
         help="a tagged harness version: install it and record the run folder"
         " (default: the working tree's harness, kept local)",
     )
-    parser.add_argument("--max-turns", type=int, default=250)
+    parser.add_argument("--max-turns", type=int, default=MAX_TURNS)
     parser.add_argument("--max-price", type=float, default=20.0)
     parser.add_argument("--time-limit-minutes", type=int, default=TIME_LIMIT_MINUTES)
     parser.add_argument(
         "--model", default=ROOT_MODEL, help=f"the root session's model ({ROOT_MODEL})"
     )
+    add_trial_option(parser)
     return parser.parse_args()
 
 
@@ -745,6 +816,7 @@ def main() -> int:
 def _run(args: argparse.Namespace, task: Task) -> int:
     """Run the task with the bench held, and print where the result lives."""
     caps = Caps(args.max_turns, args.max_price, args.time_limit_minutes)
+    trial = named_trial(args)
     recording = None
     if args.version:
         # Before the scratch folder exists: a refused version leaves nothing.
@@ -761,7 +833,9 @@ def _run(args: argparse.Namespace, task: Task) -> int:
     out_dir.mkdir(parents=True)
     print(f"run_vibe: {out_dir}", flush=True)
     try:
-        result = run_task(task, caps, args.model, Destination(out_dir, recording))
+        result = run_task(
+            task, caps, Setup(args.model, trial), Destination(out_dir, recording)
+        )
     except Exception as error:
         # A folder with a manifest and no result reads as a run in flight,
         # which a run the operator interrupted stays.

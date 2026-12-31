@@ -1,0 +1,6 @@
+# The head of the reviewer's definition on Mistral Vibe. The body is
+# generalist-reviewer.md's, which generalist_trial.py puts under it.
+description = "Review a finished build in a fresh context, over its requirement, documents, code, tests and security. Started only with the prompt review_route.py prints."
+agent_type = "subagent"
+active_model = "mistral-5-flash"
+enabled_tools = ["read_file", "write_file", "bash"]

@@ -81,7 +81,7 @@ SESSION_STATUS = {
 STATUS_ERROR = "agent-error"
 # The stop reasons that name a cap of the tool. Another reason is recorded
 # and leaves the run an error.
-CAPS = frozenset({"deadline"})
+CAPS = frozenset({"deadline", "price_limit", "token_limit", "turn_limit"})
 # The routing engine within a harness source, the copy the session cannot reach.
 ENGINE = Path("harness") / "core" / "scripts" / "agent-team" / "handoff.py"
 # A model name comes from the tool's own store, which the session can write,

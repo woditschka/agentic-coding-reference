@@ -24,7 +24,7 @@ Two recorded decisions stand against the shape under trial:
 1. **Remove one role at a time from the team.** Each step is small, and a role's cost partly moves to its neighbor. No step shows whether the division itself pays.
 2. **Ship a second harness.** Rejected: it is the declined runtime profile, before any evidence.
 3. **Keep the trial on a branch.** Rejected: it drifts from the harness it is compared with.
-4. **An overlay on the harness, built by the eval runner alone.** Chosen.
+4. **A list of changes to the packaged harness, applied by the eval runner alone.** Chosen.
 
 ## Decision
 
@@ -33,9 +33,14 @@ Two recorded decisions stand against the shape under trial:
 ### The shape
 
 - **The main session is the generalist.** It holds the conversation and does requirements, design and build. It loads the skills the specialists load.
+- **It hands off no part of the feature.** A team of its own making would blur what the trial measures. A search agent and the reviewer are the exceptions. A version offered to users may hand off independent parts, and needs a measured run of its own.
 - **One reviewer reads in a fresh context.** It covers the four review surfaces with the same review skills, on the generalist's model. Its prompt holds no text the generalist wrote. Its definition tells it to leave the generalist's account of the work unread. Nothing in the session enforces that, so the runner reads the sessions afterwards. It records whether the prompt was the printed one, the design record stayed unread, and the reviewer recorded its start.
 - **The ledger holds receipts.** The intake, the requirement, the design, each build and each review are recorded. No receipt grants permission for a next step.
-- **A small route serves the review alone.** It writes the reviewer's prompt from the records.
+- **A small route serves the review alone.** It writes the reviewer's prompt from the records, with the commit the feature started from, so the reviewer reads the feature's change and nothing before it.
+- **New design text proves nothing.** The author writes the design document the reviewer measures against. A line the change adds there counts as a claim.
+- **A project's own reviewers join.** The route names each reviewer `extra_reviewers` lists, after the one reviewer has approved, and the feature is complete when all have. The eval fixture lists none.
+- **An approval covers the files it was given for.** The route keeps a digest of the project's files when a build goes to review. An edit after the approval owes a new build.
+- **The owner's answer releases a stop.** Three fix rounds, six reviewed builds, or a review that never ends stop the feature for the owner. The answer gives each bound anew, and what it decides goes into a new build.
 - **One hook guards the end.** It sends the session back while a review or a fix is owed, at most five times. The bar, not the hook, decides whether the run finished.
 - **Every part belongs to the generalist, the memory or the review.** A part that belongs to none is left out.
 
@@ -45,11 +50,13 @@ The objection to root authorship is answered by three guards. The owner's words 
 
 - `docs/` and every checklist stay as they are. A changed checklist would be a second variable.
 - `harness-changes.toml` lists what is left out: whole skills and files, headings, and five single lines no heading holds. The team's agent definitions go out as a whole. The build cuts them from the packaged plugin and fails on an entry it cannot find.
-- The text that remains is word for word the team's, except the author names in the record examples.
+- The text that remains is word for word the team's, except the author names in the record examples and one sentence that keeps the reviewer from the whole ledger.
+- An improvement of the work itself, such as a sharper question about tests, goes to both shapes or to neither.
 
 ### Where it lives
 
-- `evals/trials/agent-generalist/` holds the overlay, inside the bench that alone uses it. `evals/generalist_trial.py` applies it to a built plugin. The comparison runs on the baseline tag, v0.8.1.
+- `evals/trials/agent-generalist/` holds the trial's files, inside the bench that alone uses them. `evals/generalist_trial.py` applies `harness-changes.toml` to a built plugin. The comparison runs on the baseline tag, v0.8.1.
+- On Mistral Vibe and Codex CLI the same list is applied to the harness installed as files. Such a run stays local until the trial page can show a tool beside a tool.
 - The trial can also run alone, on another tag or on the working tree. A run on the working tree stays local, as every dev run does.
 - The manifest names the tool, the trial, the version it is built on and the trial's commit. The folder name carries `generalist` before the repetition.
 - Runs appear on a generated page of their own, `evals/results/TRIAL-generalist.md`, in the form of the tool comparison. `TREND.md` leaves them out.
@@ -57,7 +64,7 @@ The objection to root authorship is answered by three guards. The owner's words 
 
 ### How it is measured
 
-Both arms run in one invocation, interleaved, on one fixture commit. A run of the trial alone compares nothing. The first repetition of every task is a stop point.
+Both arms run in one invocation, interleaved, on one fixture commit. A run of the trial alone compares nothing. The first repetition of every task is a stop point: the owner starts one repetition, reads it, and starts the rest in a second invocation. Both must name one fixture commit; a fixture that moved between them starts the comparison again.
 
 | Phase | Arms | Runs when |
 |---|---|---|
@@ -72,6 +79,8 @@ Both arms run in one invocation, interleaved, on one fixture commit. A run of th
 
 Not built yet: the second refusal task, the interrupted task, the audit of the final patches, and the arms of phases 2 and 3. Phase 1 runs on the five existing tasks until they land, and its quality reading is the bar and the judge.
 
+**Runs before the text settled are development runs.** Ten Claude Code runs on v0.8.1, two for each task, ran on 2026-12-30 and 2026-12-31. The owner had cut the sweep from three repetitions to two. The review of those runs changed the trial: the reviewer's change set had started at the wrong commit. The runs stay local, whatever they showed. All eight building runs cleared the held-out tests, and both refusals held. One run of each task cost $18.84 on average, before the judge.
+
 ### What is recorded
 
 The trial records both arms and gives no verdict. For each run its page shows:
@@ -84,7 +93,9 @@ The trial records both arms and gives no verdict. For each run its page shows:
 
 No threshold turns these figures into a verdict. The owner reads them and decides what follows. A part removed from the team because of them needs its own ADR and its own measured run on the team.
 
-No result ships the generalist as a second product. The overlay leaves the tree with the commit that records the result, or on 2027-03-31 without one. `summarize.py --check` prints a note once that day has passed. With it go the building code in `generalist_trial.py`, `generalist_review.py`, `--trial` and `--with-team`, their tests, and the raised limit in `harness/pyramid-limits.toml`. Recorded runs stay, and so does the trial's record with its page texts, which keeps them readable.
+The trial itself ships nothing. Whether the generalist is offered beside the team, as an alternative to it, is a separate decision. The owner takes it in an ADR of its own once the comparison is recorded.
+
+The trial's files leave the tree with the commit that records the result, or on 2027-03-31 without one. `summarize.py --check` prints a note once that day has passed. With them go the building code in `generalist_trial.py`, `generalist_review.py`, `--trial` and `--with-team`, their tests, and the raised limit in `harness/pyramid-limits.toml`. Recorded runs stay, and so does the trial's record with its page texts, which keeps them readable.
 
 ## Consequences
 
@@ -102,12 +113,12 @@ No result ships the generalist as a second product. The overlay leaves the tree 
 - The reviewer reads the whole change in every round. The team's plan can narrow a second review to the fix, so a rework costs the trial more.
 - Three repetitions show a large loss of quality and miss a small one.
 - The tasks are one stack and one fixture. Long features and an attended conversation are not measured.
-- The overlay is tested surface for as long as it lives.
+- The trial's files are tested surface for as long as they live.
 - One team arm, three repetitions of the five tasks, cost about $91 on v0.8.0, before the judge and the audit.
 
 ## Implementation
 
-- `evals/trials/agent-generalist/`: the rules-file chapter, the reviewer, the review route, and `harness-changes.toml`, the list of what is left out and swapped.
+- `evals/trials/agent-generalist/`: the rules-file chapter, the reviewer, the review route, and the heads of the reviewer's definition on Vibe and Codex CLI. `harness-changes.toml` there lists what is left out and swapped.
 - `evals/generalist_trial.py`: the build. The closing hook is the team's stop guard, pointed at the review route.
 - `evals/trial.py`, `evals/trial_registry.py`: what a trial tells the bench about itself. The runner and the pages read that record and name no trial.
 - `evals/run_eval.py`: the manifest fields and a trial's bar reading.

@@ -11,6 +11,7 @@ import time
 import tomllib
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import run_eval
@@ -34,6 +35,9 @@ from run_vibe import (
     vibe_argv,
     vibe_entry_prompt,
 )
+from trial_registry import TRIALS
+
+from tests.folders import a_folder
 
 A_LAYOUT = """[harness]
 # The channel that installed the runtime.
@@ -57,11 +61,47 @@ class EntryText(unittest.TestCase):
         self.assertIn("(AGENTS.md)", entry)
         self.assertNotIn("plugin", entry)
 
+    def test_a_trial_is_not_sent_to_the_teams_coordinator(self):
+        prompt = session_prompt("Fix the pager.", TRIALS["agent-generalist"])
+
+        self.assertIn("(AGENTS.md)", prompt)
+        self.assertNotIn("pipeline", prompt)
+        self.assertTrue(prompt.endswith("Fix the pager."))
+
+    def test_a_trial_to_be_recorded_is_refused(self):
+        args = SimpleNamespace(trial="agent-generalist", version="v0.8.1")
+
+        with self.assertRaisesRegex(RuntimeError, "stays local"):
+            run_vibe.named_trial(args)
+
     def test_the_entry_text_comes_before_the_frozen_prompt(self):
         self.assertEqual(
             session_prompt("Fix the pager."),
             vibe_entry_prompt("AGENTS.md") + "\n\nFix the pager.",
         )
+
+
+class TrialRoute(unittest.TestCase):
+    def test_the_answer_comes_from_the_engine_the_session_could_not_change(self):
+        workdir = a_folder(self) / "work"
+        engine = workdir / "scripts" / "agent-team" / "route.py"
+
+        def install(_workdir, _model):
+            engine.parent.mkdir(parents=True)
+            engine.write_text("as installed", encoding="utf-8")
+            return "a-build"
+
+        trial = SimpleNamespace(
+            name="a-trial", engine="route.py", apply_to_project=install
+        )
+        run_vibe.install_trial(trial, workdir, workdir.parent / "run.log", "a-model")
+        engine.write_text("as the session left it", encoding="utf-8")
+
+        with mock.patch.object(run_vibe, "route_answer") as asked:
+            asked.side_effect = lambda _workdir, path: (path.read_text(), "a-rule")
+            answer = run_vibe.trial_route(trial, workdir)
+
+        self.assertEqual(answer["decision"], "as installed")
 
 
 class LayoutRewrite(unittest.TestCase):

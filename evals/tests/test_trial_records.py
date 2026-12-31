@@ -5,10 +5,10 @@ import io
 import json
 import sys
 import unittest
-from contextlib import redirect_stderr
+from contextlib import nullcontext, redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import DEFAULT, Mock, patch
 
 import compare_tools
 import generalist_trial
@@ -81,6 +81,24 @@ class TrialArm(unittest.TestCase):
         team = run_eval.VersionRef(BASELINE, "tag", "0.8.1")
         self.assertNotEqual(team.arm_name, THE_TRIAL_ARM.arm_name)
 
+    def test_a_trials_transcripts_and_quarantine_lie_under_its_version(self):
+        # The recost and the rescue find both by the version's label.
+        scratch = a_folder(self)
+        out_dir = scratch / "out"
+        out_dir.mkdir()
+        cell = Mock(
+            spec=run_eval.CellRun,
+            arm=run_eval.Arm(THE_TRIAL_ARM, scratch, "a-plugin"),
+            attempt="a-run-generalist-r1-T000000",
+            out_dir=out_dir,
+        )
+        with patch.object(run_eval, "SCRATCH", scratch), redirect_stdout(io.StringIO()):
+            saved = run_eval.CellRun.transcripts_dir.fget(cell)
+            run_eval._quarantine(cell, {"status": "complete"}, ["a leak"])
+        self.assertEqual(saved, scratch / "transcripts" / BASELINE / cell.attempt)
+        held = scratch / "quarantine" / BASELINE / cell.attempt
+        self.assertTrue((held / "result.json").is_file())
+
     def test_the_manifest_names_the_trial_its_baseline_its_commit_and_its_plugin(self):
         source = a_folder(self)
         manifest = source / "plugins" / "a-plugin" / ".claude-plugin" / "plugin.json"
@@ -100,6 +118,44 @@ class TrialArm(unittest.TestCase):
                 },
             },
         )
+
+    def test_a_recorded_run_of_an_uncommitted_trial_is_refused(self):
+        dev = run_eval.VersionRef("dev-1", "dev", "0.8.1", trial=THE_TRIAL)
+        for dirty, arm, refused in (
+            (True, THE_TRIAL_ARM, True),
+            (False, THE_TRIAL_ARM, False),
+            (True, dev, False),
+        ):
+            with (
+                self.subTest(dirty=dirty, arm=arm.label),
+                patch.object(run_eval, "trial_commit", return_value=("a", dirty)),
+                self.assertRaises(RuntimeError) if refused else nullcontext(),
+            ):
+                run_eval.refuse_uncommitted_trial([arm])
+
+    def test_a_sweep_asks_for_committed_trial_files_before_its_first_cell(self):
+        args = SimpleNamespace(
+            offline=True,
+            oracle_check=False,
+            version=[BASELINE],
+            trial=TRIAL,
+            with_team=False,
+        )
+        with (
+            patch.multiple(
+                run_eval,
+                resolve_base=DEFAULT,
+                load_accounting=DEFAULT,
+                Sweep=DEFAULT,
+                SweepOptions=DEFAULT,
+                _exec_mode_name=DEFAULT,
+                _sweep=DEFAULT,
+                trial_commit=Mock(return_value=("a", True)),
+            ) as replaced,
+            self.assertRaisesRegex(RuntimeError, "uncommitted files"),
+        ):
+            run_eval._held_run(args, None, {}, [])
+        replaced["_sweep"].assert_not_called()
 
     def test_a_trial_arm_is_routed_by_the_trials_own_engine(self):
         source = a_folder(self)
@@ -408,7 +464,7 @@ class TrialDevPage(unittest.TestCase):
 class TrialBar(unittest.TestCase):
     """A trial records no review plan, and owes the approval of its last build all the same."""
 
-    def label(self, *types, trial=TRIAL, route="blocked"):
+    def label(self, *types, trial=TRIAL, route="blocked", rule=None):
         out = a_folder(self)
         records = [
             {"type": kind, "req_id": "REQ-A-001", "author": "generalist-reviewer"}
@@ -420,7 +476,7 @@ class TrialBar(unittest.TestCase):
         )
         result = {
             "status": "complete",
-            "pipeline": {"route_decision": route},
+            "pipeline": {"route_decision": route, "route_rule": rule},
             **({"trial": trial} if trial else {}),
         }
         return run_eval.pipeline_incomplete(Path(out), "feature", result)
@@ -436,6 +492,16 @@ class TrialBar(unittest.TestCase):
         self.assertEqual(
             self.label("build-pass", "review-feedback", route="dispatch"),
             ledger_facts.ROUTER_OWES_DISPATCH,
+        )
+
+    def test_an_approval_that_waits_for_the_owner_does_not(self):
+        approved = ("build-pass", "review-feedback")
+        self.assertEqual(
+            self.label(*approved, route="blocked", rule="reviewer-escalation"),
+            ledger_facts.ROUTE_UNFINISHED,
+        )
+        self.assertIsNone(
+            self.label(*approved, route="blocked", rule="feature-complete")
         )
 
     def test_a_ledger_of_the_harness_keeps_its_reading(self):

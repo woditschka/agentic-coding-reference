@@ -190,7 +190,7 @@ A test is marked after repeated runs beside the others pass. A test that fails o
 | `evals/compare_tools.py` | Run one tagged version on every tool through the runners, only the cells still missing, then the judge and the pages; commits nothing |
 | `evals/overview_facts.py` | Print the counts behind the tools page's overview texts, and refuse a recorded text with a figure that occurs nowhere in them |
 | `evals/trial.py`, `evals/trial_registry.py` | Hold what a trial, another shape of the harness, tells the bench about itself, and list the trials; the runner and the pages name none |
-| `evals/generalist_trial.py`, `evals/generalist_review.py` | The `agent-generalist` trial: turn a built plugin into the trial's, and read from a run's sessions whether its review was independent |
+| `evals/generalist_trial.py`, `evals/generalist_review.py` | The `agent-generalist` trial: turn a built plugin, or a project that holds the harness as files, into the trial's, and read from a run's sessions whether its review was independent |
 | `evals/trials/agent-generalist/review_route.py` | Run in the workspace of a trial run: name who is next in the review, and write the reviewer's prompt |
 | `evals/render_figure.py`, `evals/refresh_trend.py` | Redraw the dated trend figure from the trend data; the two-step refresh |
 | `tools/harness-stats/accounting.py` | The canonical usage-accounting module and pricing table |
@@ -275,7 +275,7 @@ Every input the harness's Python reads is bounded, and no path is hot: the cost 
 | Data set or path | Realistic size | Growth | Access pattern | Form |
 |---|---|---|---|---|
 | One slice's handoff ledger (`.scratch/handoff.jsonl`) | Tens of records; the largest recorded eval ledger holds 108 lines | Per dispatch, bounded by the slice's retry and review caps | One appending process at a time; every reader loads the whole file | Read whole into a list of records; routing scans it once per call |
-| The recorded eval corpus (`evals/results/runs/`) | 586 committed ledgers, 15,330 lines in total | Per committed run | Read-only by the replay and summarize scripts | Loaded folder by folder; never indexed |
+| The recorded eval corpus (`evals/results/runs/`) | 587 committed ledgers, 15,371 lines in total | Per committed run | Read-only by the replay and summarize scripts | Loaded folder by folder; never indexed |
 | A fuzz run (`fuzz-handoff.py`, `fuzz-grading.py`) | 250 ledgers of up to 14 lines, and 25 projects of up to 10 records, by default | Per invocation, by flag | Generated and discarded in one process | Plain lists; the differential comparison is a per-ledger equality |
 | A change set (`scripts/agent-team/changeset.py`) | The working tree's diff against the slice's starting commit: tens of files | Per slice | One reader | Read once through the git gateway; classified by a single pass over the paths |
 

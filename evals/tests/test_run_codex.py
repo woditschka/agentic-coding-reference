@@ -26,7 +26,7 @@ from run_codex import (
     root_thread_id,
     run_task,
 )
-from run_vibe import declare_copy_with_tools
+from run_vibe import Setup, declare_copy_with_tools
 from tool_runs import Destination
 
 from tests.folders import a_folder
@@ -607,7 +607,9 @@ class HeldOutOracles(unittest.TestCase):
                 run_oracle=mock.Mock(return_value={"oracle_passed": True}),
             ),
         ):
-            return run_task(task, Caps(60), ROOT_MODEL, Destination(Path(folder)))
+            return run_task(
+                task, Caps(60), Setup(ROOT_MODEL), Destination(Path(folder))
+            )
 
     def test_a_session_that_was_stopped_has_its_held_out_test_run(self):
         result = self.run_with({"status": "timeout", "stopped": True})
