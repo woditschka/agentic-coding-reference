@@ -8,6 +8,10 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- Nothing changes for a project: agents, skills, hooks and engines are those of 0.8.1. The release gives the reference's trial of one generalist agent against the team a tagged version to measure. The trial is part of no install.
+
+**To upgrade:** a project on 0.8.1 gains nothing from it. An older one runs `/materialize`, or `/agent-team:materialize` after the plugin update.
+
 ## [0.8.1] - 2026-12-30
 
 - A tracker connector in `scripts/backlog.sh` runs under `pipefail`: a command that fails ahead of a pipe fails `/next`, where the board came back empty. A filter that may match nothing, such as `grep`, ends in `|| true`, and `awk 'NR<=50'` takes the place of `head -50`.
