@@ -8,6 +8,10 @@ A release upgrades a project from v0.2.0 or later; an older install is offered a
 
 ## [Unreleased]
 
+- Text in a `claude-vm` session can be selected with the mouse and copied with Cmd+C. Clicks inside Claude do nothing in return; the wheel still scrolls. `/install-claude-vm`, then `claude-vm update`, brings the change.
+
+**To upgrade:** run `/materialize`, or `/agent-team:materialize` after the plugin update. From a clone of the reference, `/install-claude-vm` updates `claude-vm`.
+
 ## [0.8.2] - 2026-12-31
 
 - Nothing changes for a project: agents, skills, hooks and engines are those of 0.8.1. The release gives the reference's trial of one generalist agent against the team a tagged version to measure. The trial is part of no install.

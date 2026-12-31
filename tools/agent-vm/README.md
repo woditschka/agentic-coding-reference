@@ -82,6 +82,8 @@ Two folders are refused: one that holds the personal git settings, such as a dot
 
 `--on <machine>`, or a name behind a command, picks another machine of `hosts.toml`.
 
+**Selection stays with the terminal.** A drag selects text as in any other window, and Cmd+C copies it. The VM sets `CLAUDE_CODE_DISABLE_MOUSE_CLICKS=1` for this, so clicks inside Claude do nothing, while the wheel still scrolls. Without it, Claude Code takes the drag and sends the text in a form macOS Terminal does not accept. No session has confirmed the effect.
+
 ## Configuration
 
 Two files under `~/.config/claude-vm/` are the only place to edit. An unknown entry is refused by name.

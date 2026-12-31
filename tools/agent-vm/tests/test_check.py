@@ -6,6 +6,7 @@ from unittest import mock
 
 import check
 
+from tests import TOOL
 from tests.marks import parallel_safe
 
 suite_mark = parallel_safe
@@ -148,6 +149,15 @@ class SessionInfluence(unittest.TestCase):
         with halted:
             self.assertFalse(check.check_capabilities().passed)
             self.assertFalse(check.check_boot_ties()[-1].passed)
+
+
+class SessionVariables(unittest.TestCase):
+    def test_the_one_line_sshd_reads_leaves_selection_to_the_terminal(self):
+        # sshd takes the first SetEnv of a block and ignores a second one.
+        text = (TOOL / "guest" / "sshd-dev.conf").read_text("utf-8")
+        lines = [ln.split() for ln in text.splitlines() if "SetEnv" in ln]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("CLAUDE_CODE_DISABLE_MOUSE_CLICKS=1", lines[0])
 
 
 class Refusal(unittest.TestCase):
