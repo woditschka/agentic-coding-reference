@@ -11,8 +11,8 @@ from typing import Any
 from unittest import mock
 
 import record_timing
-import timing_page
-from timing_events import TokenTotals
+from pages import timing_page
+from sessions.timing_events import TokenTotals
 
 VERSION = "v9.9.9"
 RUN = "2026-12-19-visit-edit-r1"

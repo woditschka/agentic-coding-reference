@@ -5,13 +5,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import bench_paths
-import costs_figure
-from costs_figure import MonthCosts, render_costs
-from costs_page import costs_paths, costs_views
-from development_costs import load_development_costs
-from operator_notes import NotesError
-from trial_figure import round_ticks
+from pages import costs_figure
+from pages.costs_figure import MonthCosts, render_costs
+from pages.costs_page import costs_paths, costs_views
+from pages.trial_figure import round_ticks
+from records import bench_paths
+from records.development_costs import load_development_costs
+from records.operator_notes import NotesError
 
 from tests.test_trial_overview import scored
 

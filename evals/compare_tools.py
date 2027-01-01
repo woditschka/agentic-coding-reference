@@ -24,8 +24,9 @@ from pathlib import Path
 from types import FrameType
 from typing import NamedTuple
 
-import run_records
-import tools_page
+from pages import tools_page
+from records import run_records
+from records.run_records import KIND_REFUSAL, TOOL_CLAUDE, TOOL_TITLES, Run
 from run_eval import (
     BENCH_LOCK,
     REPO,
@@ -36,7 +37,6 @@ from run_eval import (
     resolve_base,
     sh,
 )
-from run_records import KIND_REFUSAL, TOOL_CLAUDE, TOOL_TITLES, Run
 from tool_runs import tagged_version
 
 EVALS = Path(__file__).resolve().parent

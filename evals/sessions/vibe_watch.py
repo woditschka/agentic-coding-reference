@@ -14,8 +14,8 @@ from pathlib import Path
 from types import TracebackType
 from typing import BinaryIO, Self
 
-from session_records import open_regular, parsed, plain_directory
-from vibe_sessions import JournalScan, journal_files
+from sessions.session_records import open_regular, parsed, plain_directory
+from sessions.vibe_sessions import JournalScan, journal_files
 
 POLL_SECONDS = 1.0
 READ_BYTES = 1 << 20

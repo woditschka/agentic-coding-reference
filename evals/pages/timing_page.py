@@ -5,10 +5,16 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from session_records import count, mapping, open_regular
-from timing_events import TOOL_CLASSES, TokenTotals
-from timing_histogram import Histogram, bucket_index, stored_histogram, upper_bound
-from timing_record import record_errors
+from sessions.session_records import count, mapping, open_regular
+from sessions.timing_events import TOOL_CLASSES, TokenTotals
+from sessions.timing_record import record_errors
+
+from pages.timing_histogram import (
+    Histogram,
+    bucket_index,
+    stored_histogram,
+    upper_bound,
+)
 
 SECONDS_PER_MINUTE = 60
 # A duration below this many seconds is shown with its tenths.

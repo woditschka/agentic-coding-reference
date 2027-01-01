@@ -3,11 +3,8 @@
 import re
 import unittest
 
-import generalist_trial
-import trial_page
-from judge_verdict import FACET_QUESTIONS
-from run_records import JUDGE_FACETS
-from trial_figure import (
+from pages import trial_page
+from pages.trial_figure import (
     INK,
     MODEL_COLORS,
     can_be_drawn,
@@ -17,7 +14,10 @@ from trial_figure import (
     render_shapes,
     render_tasks,
 )
-from trial_overview import overview_lines, setups_of
+from pages.trial_overview import overview_lines, setups_of
+from records.judge_verdict import FACET_QUESTIONS
+from records.run_records import JUDGE_FACETS
+from trials import generalist_trial
 
 from tests.test_summarize import SOME_TASK, a_refusal_run, a_run
 

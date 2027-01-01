@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from json_values import finite, json_list, str_or_none
-from page_text import MAX_LABEL_CHARS, wall_text
+from pages.page_text import MAX_LABEL_CHARS, wall_text
+
+from records.json_values import finite, json_list, str_or_none
 
 # The label of a bar-2 run that recorded no ledger, or no completion fact.
 NO_PIPELINE_RECORD = "no pipeline record"

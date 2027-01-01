@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-import bench_paths
-from escalations import (
+from records import bench_paths
+from records.escalations import (
     ESCALATION_CONFIRMED_REPS,
     ambiguous_versions,
     escalation_section,
@@ -20,27 +20,15 @@ from escalations import (
     spend_bound,
     unit_cost,
 )
-from ledger_facts import GRADE_ORDER
-from operator_notes import (
+from records.ledger_facts import GRADE_ORDER
+from records.operator_notes import (
     Note,
     ToolNote,
     note_text,
     validate_notes,
     validate_tool_notes,
 )
-from page_text import (
-    BRANCH_SAFE,
-    DOT_SEGMENT,
-    LINK_SAFE,
-    MAX_LISTED_PATHS,
-    REPO_SLUG,
-    SYNTHETIC_MODEL,
-    html_safe,
-    models_label,
-    scrub,
-)
-from run_page import rep_link
-from run_records import (
+from records.run_records import (
     BAR_1_LAST_DAY,
     BAR_FINISHED_PIPELINE,
     COST_GAP_MARK,
@@ -52,9 +40,22 @@ from run_records import (
     claude_runs,
     version_key,
 )
-from run_scope import ScopeFacts
-from spend_noise import noise_bullet
-from tools_views import tools_views
+from records.run_scope import ScopeFacts
+from records.spend_noise import noise_bullet
+
+from pages.page_text import (
+    BRANCH_SAFE,
+    DOT_SEGMENT,
+    LINK_SAFE,
+    MAX_LISTED_PATHS,
+    REPO_SLUG,
+    SYNTHETIC_MODEL,
+    html_safe,
+    models_label,
+    scrub,
+)
+from pages.run_page import rep_link
+from pages.tools_views import tools_views
 
 DEV_NOTE = (
     "Local pre-release comparison: the dev rows beside the tagged series."

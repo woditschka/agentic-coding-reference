@@ -13,16 +13,15 @@ from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
-import bench_paths
 import run_codex
 import run_eval
-import run_records
 import run_vibe
 import tool_runs
-from generalist_trial import THE_TRIAL
+from records import bench_paths, run_records
 from run_eval import VersionRef
-from timing_events import Reading, Reports, SessionSpan, Sources, TokenTotals
+from sessions.timing_events import Reading, Reports, SessionSpan, Sources, TokenTotals
 from tool_runs import Conditions, Destination, Spend, Tool
+from trials.generalist_trial import THE_TRIAL
 
 from tests.folders import a_folder
 

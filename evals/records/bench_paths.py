@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-EVALS = Path(__file__).resolve().parent
+EVALS = Path(__file__).resolve().parents[1]
 RUNS_DIR = EVALS / "results" / "runs"
 TASKS_DIR = EVALS / "tasks"
 JUDGE_DIR = EVALS / "judge"

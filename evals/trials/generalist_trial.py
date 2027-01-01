@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Turn an installed or packaged harness into the agent-generalist trial's, and stop on an entry it does not hold.
 
-Usage: evals/generalist_trial.py <marketplace-dir>
-       evals/generalist_trial.py --project <project-dir>
+Usage, from evals/: python3 -m trials.generalist_trial <marketplace-dir>
+                    python3 -m trials.generalist_trial --project <project-dir>
 """
 
 import datetime
@@ -17,21 +17,21 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from generalist_review import check_run
-from trial import Trial
+from trials.generalist_review import check_run
+from trials.trial import Trial
 
 NAME = "agent-generalist"
 # The version its ADR compares it on, and the one it is built on when none is named.
 BASELINE_TAG = "v0.8.2"
 # What the trial adds to the tag and how its runs are read, as repository paths.
 SOURCES = (
-    "evals/generalist_review.py",
-    "evals/generalist_trial.py",
+    "evals/trials/generalist_review.py",
+    "evals/trials/generalist_trial.py",
     "evals/trials/agent-generalist",
 )
 # The engine that answers in the team router's place.
 ROUTE = "review_route.py"
-TRIAL_DIR = Path(__file__).resolve().parent / "trials" / "agent-generalist"
+TRIAL_DIR = Path(__file__).resolve().parent / "agent-generalist"
 USAGE = "usage: generalist_trial.py <marketplace-dir> | --project <project-dir>"
 PROJECT_FLAG = "--project"
 USAGE_EXIT = 2

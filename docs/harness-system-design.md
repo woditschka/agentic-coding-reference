@@ -180,21 +180,21 @@ A test is marked after repeated runs beside the others pass. A test that fails o
 |---|---|
 | `evals/run_eval.py` | Run version × task × repetition cells against the fixed system under test; persist one run folder per cell |
 | `evals/summarize.py` | Regenerate every derived view from the run folders and the operator notes; `--check` fails on drift |
-| `evals/bench_paths.py`, `evals/json_values.py`, `evals/page_text.py` | The bottom layer of the views: where the bench keeps its files, typed reads out of decoded JSON, and the text pieces the pages share, each inert in a terminal |
-| `evals/ledger_facts.py`, `evals/run_scope.py`, `evals/run_records.py`, `evals/operator_notes.py`, `evals/development_costs.py` | The records layer: a ledger's facts, what a change touched beside its triage, the run folders loaded, refused and held to their bar, the dated notes, and the development costs kept by hand. No page is imported here |
-| `evals/trend_page.py`, `evals/escalations.py`, `evals/spend_noise.py` | Render the trend page and its data, with the moves more reps would settle and the spread chance alone gives |
-| `evals/run_page.py`, `evals/tools_page.py`, `evals/trial_page.py` | Render one run's page, the comparison of the tools, and a trial beside the team with a full report per version |
-| `evals/tools_views.py`, `evals/tools_figure.py` | Assemble the tools page and a full report per version; draw every tool on each task, the criteria, and the defects behind the quality |
-| `evals/costs_page.py`, `evals/costs_figure.py` | Add up what every tagged run and its grading used at list price, per month, root model and version, and what developing the harness used, as tables and figures |
-| `evals/version_trend.py` | Set the versions beside each other, for the tools page and a trial's: the averages over the tasks every version has run, as a table and a figure |
-| `evals/trial_overview.py`, `evals/trial_figure.py` | Read each model and shape of a trial against the stated rule, and draw every setup overall, each shape's quality, cost and time per task, the criteria and the defects behind the quality, and every measure from simple to complex tasks |
-| `evals/judge_verdict.py` | Turn the blind judge's defect ratings into a score per facet, and refuse an incomplete answer |
-| `evals/java_patch.py` | Read a recorded Java patch by pattern: files, methods, request mappings, added tests and the counts of the fixture's testing rules |
+| `evals/records/bench_paths.py`, `evals/records/json_values.py`, `evals/pages/page_text.py` | The bottom layer of the views: where the bench keeps its files, typed reads out of decoded JSON, and the text pieces the pages share, each inert in a terminal |
+| `evals/records/ledger_facts.py`, `evals/records/run_scope.py`, `evals/records/run_records.py`, `evals/records/operator_notes.py`, `evals/records/development_costs.py` | The records layer: a ledger's facts, what a change touched beside its triage, the run folders loaded, refused and held to their bar, the dated notes, and the development costs kept by hand. No page is imported here |
+| `evals/pages/trend_page.py`, `evals/records/escalations.py`, `evals/records/spend_noise.py` | Render the trend page and its data, with the moves more reps would settle and the spread chance alone gives |
+| `evals/pages/run_page.py`, `evals/pages/tools_page.py`, `evals/pages/trial_page.py` | Render one run's page, the comparison of the tools, and a trial beside the team with a full report per version |
+| `evals/pages/tools_views.py`, `evals/pages/tools_figure.py` | Assemble the tools page and a full report per version; draw every tool on each task, the criteria, and the defects behind the quality |
+| `evals/pages/costs_page.py`, `evals/pages/costs_figure.py` | Add up what every tagged run and its grading used at list price, per month, root model and version, and what developing the harness used, as tables and figures |
+| `evals/pages/version_trend.py` | Set the versions beside each other, for the tools page and a trial's: the averages over the tasks every version has run, as a table and a figure |
+| `evals/pages/trial_overview.py`, `evals/pages/trial_figure.py` | Read each model and shape of a trial against the stated rule, and draw every setup overall, each shape's quality, cost and time per task, the criteria and the defects behind the quality, and every measure from simple to complex tasks |
+| `evals/records/judge_verdict.py` | Turn the blind judge's defect ratings into a score per facet, and refuse an incomplete answer |
+| `evals/records/java_patch.py` | Read a recorded Java patch by pattern: files, methods, request mappings, added tests and the counts of the fixture's testing rules |
 | `evals/progress.py` | Report a sweep while it runs: each cell on the bench's bar beside a recorded version, and what its ledger shows; writes nothing |
 | `evals/compare_tools.py` | Run one tagged version on every tool through the runners, only the cells still missing, then the judge and the pages; commits nothing |
 | `evals/overview_facts.py` | Print the counts behind the tools page's overview texts, and refuse a recorded text with a figure that occurs nowhere in them |
-| `evals/trial.py`, `evals/trial_registry.py` | Hold what a trial, another shape of the harness, tells the bench about itself, and list the trials; the runner and the pages name none |
-| `evals/generalist_trial.py`, `evals/generalist_review.py` | The `agent-generalist` trial: turn a built plugin, or a project that holds the harness as files, into the trial's, and read from a run's sessions whether its review was independent |
+| `evals/trials/trial.py`, `evals/trials/trial_registry.py` | Hold what a trial, another shape of the harness, tells the bench about itself, and list the trials; the runner and the pages name none |
+| `evals/trials/generalist_trial.py`, `evals/trials/generalist_review.py` | The `agent-generalist` trial: turn a built plugin, or a project that holds the harness as files, into the trial's, and read from a run's sessions whether its review was independent |
 | `evals/trials/agent-generalist/review_route.py` | Run in the workspace of a trial run: name who is next in the review, and write the reviewer's prompt |
 | `evals/render_figure.py`, `evals/refresh_trend.py` | Redraw the dated trend figure from the trend data; the two-step refresh |
 | `tools/harness-stats/accounting.py` | The canonical usage-accounting module and pricing table |

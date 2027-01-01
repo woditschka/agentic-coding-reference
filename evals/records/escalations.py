@@ -5,9 +5,10 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from operator_notes import Note
-from page_text import scrub
-from run_records import KIND_REFUSAL, Run, version_key
+from pages.page_text import scrub
+
+from records.operator_notes import Note
+from records.run_records import KIND_REFUSAL, Run, version_key
 
 # The escalation rule's confirmation depth: the default single rep plus the
 # two re-runs the rule adds. A pair whose cells both reach this depth is

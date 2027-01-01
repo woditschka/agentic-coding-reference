@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from run_records import JUDGE_FACETS
+from records.run_records import JUDGE_FACETS
 
 HERE = Path(__file__).resolve().parent
 TREND_DATA = HERE / "results" / "trend-data.json"

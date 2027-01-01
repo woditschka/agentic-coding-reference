@@ -9,9 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from json_values import finite
-from page_text import scrub
-from run_records import DEV_LABEL_PREFIX, Run, version_key
+from pages.page_text import scrub
+
+from records.json_values import finite
+from records.run_records import DEV_LABEL_PREFIX, Run, version_key
 
 # One (task, version, pin, delivery spend) reading of a rep with a known spend.
 SpendReading = tuple[str, str, str, float]

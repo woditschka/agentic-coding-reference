@@ -3,7 +3,7 @@
 import re
 from collections.abc import Iterable
 
-from json_values import finite
+from records.json_values import finite
 
 # The completion label is derived from the agent-authored ledger, so its
 # rendered length is bounded like the other ledger-derived texts.

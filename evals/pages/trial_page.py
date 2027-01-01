@@ -5,19 +5,9 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-import bench_paths
-from json_values import finite, json_list, json_table
-from page_text import (
-    ABSENT,
-    SECONDS_PER_MINUTE,
-    UNRECORDED,
-    code_cell,
-    scrub,
-    table_row,
-    table_rule,
-)
-from run_page import RunFolder
-from run_records import (
+from records import bench_paths
+from records.json_values import finite, json_list, json_table
+from records.run_records import (
     ARM_TITLES,
     DEV_LABEL_PREFIX,
     TEAM_SIDE,
@@ -26,7 +16,20 @@ from run_records import (
     Run,
     version_key,
 )
-from tools_page import (
+from trials.trial import Trial
+from trials.trial_registry import TRIALS
+
+from pages.page_text import (
+    ABSENT,
+    SECONDS_PER_MINUTE,
+    UNRECORDED,
+    code_cell,
+    scrub,
+    table_row,
+    table_rule,
+)
+from pages.run_page import RunFolder
+from pages.tools_page import (
     BuiltRun,
     below_the_results,
     building_runs,
@@ -42,9 +45,8 @@ from tools_page import (
     tool_conditions,
     tools_task_lines,
 )
-from tools_views import recorded_tools_views
-from trial import Trial
-from trial_figure import (
+from pages.tools_views import recorded_tools_views
+from pages.trial_figure import (
     can_be_drawn,
     render_findings,
     render_overall,
@@ -52,7 +54,7 @@ from trial_figure import (
     render_shapes,
     render_tasks,
 )
-from trial_overview import (
+from pages.trial_overview import (
     Setup,
     against_team,
     difference_cell,
@@ -60,8 +62,7 @@ from trial_overview import (
     setups_of,
     state_lines,
 )
-from trial_registry import TRIALS
-from version_trend import (
+from pages.version_trend import (
     TREND_HEADING,
     VersionSetups,
     render_version_trend,

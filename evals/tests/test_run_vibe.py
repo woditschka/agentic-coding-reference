@@ -35,7 +35,7 @@ from run_vibe import (
     vibe_argv,
     vibe_entry_prompt,
 )
-from trial_registry import TRIALS
+from trials.trial_registry import TRIALS
 
 from tests.folders import a_folder
 

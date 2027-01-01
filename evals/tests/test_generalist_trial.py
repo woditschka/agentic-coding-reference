@@ -18,8 +18,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-import generalist_trial
-from generalist_trial import (
+from trials import generalist_trial
+from trials.generalist_trial import (
     HarnessChangeError,
     swapped,
     with_example_authors,

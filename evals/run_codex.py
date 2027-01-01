@@ -57,7 +57,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from codex_sessions import codex_reading
+from pages.timing_page import cost_tokens
 from run_eval import (
     EGRESS_FILE,
     REPO,
@@ -92,7 +92,7 @@ from run_vibe import (
     trial_record,
     trial_route,
 )
-from timing_page import cost_tokens
+from sessions.codex_sessions import codex_reading
 from tool_runs import (
     Conditions,
     Destination,

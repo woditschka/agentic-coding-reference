@@ -13,30 +13,30 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-import bench_paths
-from costs_page import costs_paths, costs_views
-from development_costs import load_development_costs
-from operator_notes import NotesError, load_notes, load_tool_notes
-from page_text import scrub
-from run_page import (
+from pages.costs_page import costs_paths, costs_views
+from pages.page_text import scrub
+from pages.run_page import (
     TIMING_RECORD,
     RunFolder,
     load_run_folders,
     recorded_patches,
     render_run_pages,
 )
-from run_records import (
+from pages.timing_page import record_problems
+from pages.trend_page import trend_views
+from pages.trial_page import optional_pages, recorded_stage_costs, trial_views
+from records import bench_paths
+from records.development_costs import load_development_costs
+from records.operator_notes import NotesError, load_notes, load_tool_notes
+from records.run_records import (
     Run,
     claude_runs,
     scan_every_run,
     unfinished_cell,
     version_key,
 )
-from spend_noise import noise_report
-from timing_page import record_problems
-from trend_page import trend_views
-from trial_page import optional_pages, recorded_stage_costs, trial_views
-from trial_registry import TRIALS
+from records.spend_noise import noise_report
+from trials.trial_registry import TRIALS
 
 FIGURE_SOURCE = bench_paths.EVALS.parent / "docs" / "images" / "eval-trend.drawio"
 

@@ -4,8 +4,8 @@ import dataclasses
 import time
 import unittest
 
-import java_patch
-from java_patch import (
+from records import java_patch
+from records.java_patch import (
     MAX_LINE_CHARS,
     FileChange,
     Function,

@@ -3,10 +3,11 @@
 from collections.abc import Callable, Iterable, Sequence
 from typing import NamedTuple
 
-from page_text import ABSENT, scrub
-from run_records import KIND_REFUSAL, TEAM_SIDE, TOOL_TITLES, Run
-from tools_page import time_cell
-from trial_figure import (
+from records.run_records import KIND_REFUSAL, TEAM_SIDE, TOOL_TITLES, Run
+
+from pages.page_text import ABSENT, scrub
+from pages.tools_page import time_cell
+from pages.trial_figure import (
     AVERAGE_ROOM,
     BEST,
     CHARACTER,
@@ -28,7 +29,7 @@ from trial_figure import (
     run_dots,
     tool_names,
 )
-from trial_overview import (
+from pages.trial_overview import (
     FACET_NAMES,
     SCORE_FLOOR,
     Reading,

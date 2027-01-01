@@ -1,7 +1,7 @@
 """List the trials the bench knows, by name."""
 
-import generalist_trial
-from trial import Trial
+from trials import generalist_trial
+from trials.trial import Trial
 
 TRIALS: dict[str, Trial] = {
     trial.name: trial for trial in (generalist_trial.THE_TRIAL,)

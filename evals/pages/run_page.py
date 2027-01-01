@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-import bench_paths
-from json_values import (
+from records import bench_paths
+from records.json_values import (
     bool_or_none,
     finite,
     int_or_none,
@@ -20,34 +20,14 @@ from json_values import (
     json_table,
     str_or_none,
 )
-from ledger_facts import (
+from records.ledger_facts import (
     MAX_LEDGER_BYTES,
     GradingShare,
     grading_figures,
     ledger_grader_verdict,
     ledger_records,
 )
-from page_text import (
-    CELL_UNSAFE,
-    CODE_INDENT,
-    EMBED_MAX_LINES,
-    FENCE_MIN_BACKTICKS,
-    FENCE_UNSAFE,
-    GREEN,
-    LINK_SAFE,
-    MAX_LISTED_PATHS,
-    RED,
-    SECONDS_PER_MINUTE,
-    code_cell,
-    diff_fence,
-    html_safe,
-    models_label,
-    quote_safe,
-    scrub,
-    wall_text,
-    yes_no_mark,
-)
-from run_records import (
+from records.run_records import (
     BAR_FINISHED_PIPELINE,
     COST_GAP_MARK,
     JUDGE_FACETS,
@@ -67,8 +47,29 @@ from run_records import (
     read_json,
     run_stalled,
 )
-from run_scope import ScopeFacts, defect_hits, load_defect_probes
-from timing_page import stored_record, timing_section
+from records.run_scope import ScopeFacts, defect_hits, load_defect_probes
+
+from pages.page_text import (
+    CELL_UNSAFE,
+    CODE_INDENT,
+    EMBED_MAX_LINES,
+    FENCE_MIN_BACKTICKS,
+    FENCE_UNSAFE,
+    GREEN,
+    LINK_SAFE,
+    MAX_LISTED_PATHS,
+    RED,
+    SECONDS_PER_MINUTE,
+    code_cell,
+    diff_fence,
+    html_safe,
+    models_label,
+    quote_safe,
+    scrub,
+    wall_text,
+    yes_no_mark,
+)
+from pages.timing_page import stored_record, timing_section
 
 
 def _run_defect_lines(manifest: dict[str, object], patch: str | None) -> list[str]:

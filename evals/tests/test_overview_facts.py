@@ -8,10 +8,10 @@ from typing import Any, cast
 from unittest import mock
 
 import overview_facts
-import tools_page
 from overview_facts import tool_facts, unsupported_figures
-from run_records import Run
-from tools_page import BuiltRun
+from pages import tools_page
+from pages.tools_page import BuiltRun
+from records.run_records import Run
 
 A_CLASS = "src/main/java/a/widget/WidgetRepository.java"
 A_GLOSSARY = "docs/ubiquitous-language.md"

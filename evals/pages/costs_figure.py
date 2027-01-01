@@ -4,10 +4,11 @@ import itertools
 from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
-from development_costs import FAMILIES, family_of
-from page_text import scrub
-from run_records import TOOL_TITLES
-from trial_figure import (
+from records.development_costs import FAMILIES, family_of
+from records.run_records import TOOL_TITLES
+
+from pages.page_text import scrub
+from pages.trial_figure import (
     AMOUNT,
     GRID,
     INK,

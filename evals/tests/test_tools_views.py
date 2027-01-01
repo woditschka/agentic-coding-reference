@@ -3,10 +3,10 @@
 import itertools
 import unittest
 
-import bench_paths
-import version_trend
-from tools_views import tools_views, version_page_path
-from trial_figure import MODEL_COLORS
+from pages import version_trend
+from pages.tools_views import tools_views, version_page_path
+from pages.trial_figure import MODEL_COLORS
+from records import bench_paths
 
 from tests.test_trial_overview import scored
 

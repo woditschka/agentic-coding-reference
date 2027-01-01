@@ -15,19 +15,18 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-import codex_sessions
 import run_codex
-import run_records
 import run_vibe
-import vibe_sessions
-from claude_sessions import claude_reading
-from codex_sessions import codex_reading
+from pages.timing_page import cost_tokens, record_problems, stored_record
+from records import run_records
 from run_eval import RUNS_DIR, SCRATCH
-from session_records import json_file, mapping
-from timing_events import Reading
-from timing_page import cost_tokens, record_problems, stored_record
-from timing_record import RECORD_FILE, reading_tokens, write_timing_record
-from vibe_sessions import vibe_reading
+from sessions import codex_sessions, vibe_sessions
+from sessions.claude_sessions import claude_reading
+from sessions.codex_sessions import codex_reading
+from sessions.session_records import json_file, mapping
+from sessions.timing_events import Reading
+from sessions.timing_record import RECORD_FILE, reading_tokens, write_timing_record
+from sessions.vibe_sessions import vibe_reading
 
 PROGRAM = "record_timing.py"
 COSTS_FILE = "agent-costs.json"

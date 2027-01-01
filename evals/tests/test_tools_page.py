@@ -13,24 +13,24 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-import bench_paths
-import ledger_facts
-import operator_notes
-import page_text
-import run_page
-import run_records
-import run_scope
 import summarize
-from operator_notes import NotesError, ToolNote, load_tool_notes, validate_tool_notes
-from run_records import TOOL_TITLES, Run, run_outcome
-from tools_page import (
+from pages import page_text, run_page
+from pages.tools_page import (
     PRINCIPLES_HEADING,
     built_runs,
     patch_changes,
     render_version_page,
 )
-from tools_views import tools_views, version_page_path
-from trend_page import trend_views
+from pages.tools_views import tools_views, version_page_path
+from pages.trend_page import trend_views
+from records import bench_paths, ledger_facts, operator_notes, run_records, run_scope
+from records.operator_notes import (
+    NotesError,
+    ToolNote,
+    load_tool_notes,
+    validate_tool_notes,
+)
+from records.run_records import TOOL_TITLES, Run, run_outcome
 
 from tests.folders import a_folder
 

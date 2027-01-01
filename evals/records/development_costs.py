@@ -5,8 +5,8 @@ import re
 import tomllib
 from collections.abc import Mapping
 
-import bench_paths
-from operator_notes import NotesError
+from records import bench_paths
+from records.operator_notes import NotesError
 
 _A_MONTH = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])\Z")
 # The order the page names the families in.

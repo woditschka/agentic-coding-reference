@@ -12,7 +12,7 @@ from typing import Any
 from unittest import mock
 
 import run_eval
-from judge_verdict import FACET_QUESTIONS, INVENTORIES
+from records.judge_verdict import FACET_QUESTIONS, INVENTORIES
 from run_eval import (
     EVALS,
     JUDGE_FACETS,

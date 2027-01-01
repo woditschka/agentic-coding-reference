@@ -3,7 +3,8 @@
 import unittest
 from typing import Any
 
-from timing_events import (
+from pages.timing_page import ABSENT, HEADING, SHAPE_SCALE, SHAPE_TICKS, timing_section
+from sessions.timing_events import (
     Reading,
     Reports,
     Request,
@@ -12,8 +13,7 @@ from timing_events import (
     TokenTotals,
     ToolCall,
 )
-from timing_page import ABSENT, HEADING, SHAPE_SCALE, SHAPE_TICKS, timing_section
-from timing_record import timing_record
+from sessions.timing_record import timing_record
 
 START = 1_800_000_000.0
 SOURCES = Sources(seconds="chunks", tokens="summary", requests="journal")

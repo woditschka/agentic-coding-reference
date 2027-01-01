@@ -7,8 +7,8 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-import bench_paths
-from json_values import json_list
+from records import bench_paths
+from records.json_values import json_list
 
 
 @dataclass(frozen=True)

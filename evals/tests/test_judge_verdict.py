@@ -3,7 +3,7 @@
 import unittest
 from typing import Any
 
-from judge_verdict import FACET_QUESTIONS, facet_score, sample_from_verdict
+from records.judge_verdict import FACET_QUESTIONS, facet_score, sample_from_verdict
 
 SOME_EVIDENCE = "no test sends a blank date"
 

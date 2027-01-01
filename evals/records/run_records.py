@@ -9,8 +9,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-import bench_paths
-from json_values import (
+from pages.page_text import MAX_LABEL_CHARS, scrub
+from trials.trial_registry import TRIALS
+
+from records import bench_paths
+from records.json_values import (
     bool_or_none,
     finite,
     int_or_none,
@@ -18,8 +21,8 @@ from json_values import (
     json_table,
     str_or_none,
 )
-from judge_verdict import FACET_QUESTIONS
-from ledger_facts import (
+from records.judge_verdict import FACET_QUESTIONS
+from records.ledger_facts import (
     NO_PIPELINE_RECORD,
     GradingShare,
     gate_verbs_run,
@@ -31,8 +34,7 @@ from ledger_facts import (
     review_state,
     unfinished_label,
 )
-from page_text import MAX_LABEL_CHARS, scrub
-from run_scope import (
+from records.run_scope import (
     MAX_PATCH_BYTES,
     DefectProbe,
     ScopeFacts,
@@ -40,7 +42,6 @@ from run_scope import (
     load_defect_probes,
     scope_facts,
 )
-from trial_registry import TRIALS
 
 # The share of the self-reported cost a transcript accounting may sit away
 # from it and still describe the same run. The recost verb matches a

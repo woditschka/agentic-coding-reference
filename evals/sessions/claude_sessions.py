@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from session_records import clock_seconds, count, mapping, object_lines, word
-from timing_events import (
+from sessions.session_records import clock_seconds, count, mapping, object_lines, word
+from sessions.timing_events import (
     PARENT,
     Event,
     Reading,

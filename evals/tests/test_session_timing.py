@@ -10,14 +10,12 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-import session_records
-import vibe_sessions
-import vibe_watch
-from claude_sessions import claude_reading
-from codex_sessions import codex_reading
-from timing_events import PARENT, UNNAMED, Request, SessionSpan, ToolCall
-from vibe_sessions import WatchedRequest, vibe_reading
-from vibe_watch import JournalWatch
+from sessions import session_records, vibe_sessions, vibe_watch
+from sessions.claude_sessions import claude_reading
+from sessions.codex_sessions import codex_reading
+from sessions.timing_events import PARENT, UNNAMED, Request, SessionSpan, ToolCall
+from sessions.vibe_sessions import WatchedRequest, vibe_reading
+from sessions.vibe_watch import JournalWatch
 
 from tests.folders import a_folder
 

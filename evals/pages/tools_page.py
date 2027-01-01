@@ -6,10 +6,22 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-import java_patch
-from java_patch import AddedTest, FileChange, RuleCounts
-from operator_notes import ToolNote, note_text
-from page_text import (
+from records import java_patch
+from records.java_patch import AddedTest, FileChange, RuleCounts
+from records.operator_notes import ToolNote, note_text
+from records.run_records import (
+    ARM_TITLES,
+    JUDGE_FACETS,
+    KIND_REFUSAL,
+    STATUS_COMPLETE,
+    STATUS_TIMEOUT,
+    TOOL_CLAUDE,
+    Run,
+    version_key,
+)
+from records.run_scope import MAX_PATCH_BYTES, added_lines_by_file, patch_files
+
+from pages.page_text import (
     ABSENT,
     EMBED_MAX_CHARS,
     EMBED_MAX_LINES,
@@ -26,18 +38,7 @@ from page_text import (
     table_row,
     table_rule,
 )
-from run_page import rep_link
-from run_records import (
-    ARM_TITLES,
-    JUDGE_FACETS,
-    KIND_REFUSAL,
-    STATUS_COMPLETE,
-    STATUS_TIMEOUT,
-    TOOL_CLAUDE,
-    Run,
-    version_key,
-)
-from run_scope import MAX_PATCH_BYTES, added_lines_by_file, patch_files
+from pages.run_page import rep_link
 
 TOOLS_TITLE = "# Harness Runs by Tool"
 TOOLS_INTRO = (

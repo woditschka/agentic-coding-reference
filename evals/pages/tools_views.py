@@ -3,11 +3,12 @@
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-import bench_paths
-from operator_notes import ToolNote
-from run_records import TEAM_SIDE, Run, version_key
-from tools_figure import tools_drawings
-from tools_page import (
+from records import bench_paths
+from records.operator_notes import ToolNote
+from records.run_records import TEAM_SIDE, Run, version_key
+
+from pages.tools_figure import tools_drawings
+from pages.tools_page import (
     TOOLS_INTRO,
     TOOLS_READING,
     TOOLS_READING_HEADING,
@@ -18,8 +19,8 @@ from tools_page import (
     render_version_page,
     version_opening,
 )
-from trial_overview import Setup, setups_of
-from version_trend import (
+from pages.trial_overview import Setup, setups_of
+from pages.version_trend import (
     TREND_HEADING,
     VersionSetups,
     render_version_trend,

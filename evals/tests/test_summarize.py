@@ -13,33 +13,10 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, ClassVar
 
-import bench_paths
-import ledger_facts
-import page_text
-import run_page
-import run_records
-import run_scope
-import spend_noise
 import summarize
-import trend_page
-from escalations import (
-    escalation_candidates,
-    escalation_report,
-    escalation_section,
-    pin_note,
-    provisional_cells,
-    settled_moves_check,
-    settled_moves_section,
-)
-from ledger_facts import (
-    MAX_LEDGER_BYTES,
-    grading_figures,
-    ledger_grader_verdict,
-    ledger_records,
-)
-from operator_notes import Note, NotesError, load_notes, validate_notes
-from page_text import models_label, scrub, wall_text
-from run_page import (
+from pages import page_text, run_page, trend_page
+from pages.page_text import models_label, scrub, wall_text
+from pages.run_page import (
     RunFolder,
     _models_cell,
     approved_lines,
@@ -47,18 +24,7 @@ from run_page import (
     render_pipeline,
     reviewer_approvals,
 )
-from run_records import (
-    JUDGE_FACETS,
-    KIND_REFUSAL,
-    LadderFacts,
-    Outcome,
-    Run,
-    _judge_median,
-    checkpoint_ladder,
-    run_stalled,
-    version_key,
-)
-from trend_page import (
+from pages.trend_page import (
     bar_cell,
     bar_versions_section,
     burn_cell,
@@ -80,6 +46,34 @@ from trend_page import (
     unmeasured_note,
     wall_cell,
     waste_cell,
+)
+from records import bench_paths, ledger_facts, run_records, run_scope, spend_noise
+from records.escalations import (
+    escalation_candidates,
+    escalation_report,
+    escalation_section,
+    pin_note,
+    provisional_cells,
+    settled_moves_check,
+    settled_moves_section,
+)
+from records.ledger_facts import (
+    MAX_LEDGER_BYTES,
+    grading_figures,
+    ledger_grader_verdict,
+    ledger_records,
+)
+from records.operator_notes import Note, NotesError, load_notes, validate_notes
+from records.run_records import (
+    JUDGE_FACETS,
+    KIND_REFUSAL,
+    LadderFacts,
+    Outcome,
+    Run,
+    _judge_median,
+    checkpoint_ladder,
+    run_stalled,
+    version_key,
 )
 
 from tests.support import DEEPLY_NESTED_JSON, SOME_MODEL, UNMEASURED_VERSION

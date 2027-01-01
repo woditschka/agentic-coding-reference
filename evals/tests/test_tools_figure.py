@@ -3,7 +3,7 @@
 import re
 import unittest
 
-from tools_figure import tools_drawings
+from pages.tools_figure import tools_drawings
 
 from tests.test_trial_overview import a_refusal_run, scored
 

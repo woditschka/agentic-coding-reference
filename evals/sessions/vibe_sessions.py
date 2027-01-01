@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from session_records import (
+from sessions.session_records import (
     MILLISECONDS,
     clock_milliseconds,
     count,
@@ -28,7 +28,7 @@ from session_records import (
     plain_directory,
     word,
 )
-from timing_events import (
+from sessions.timing_events import (
     PARENT,
     Event,
     Reading,

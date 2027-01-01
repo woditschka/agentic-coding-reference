@@ -6,9 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import timing_histogram
-import timing_record
-from timing_events import (
+from pages import timing_histogram
+from pages.timing_histogram import Sample, histogram_of, stored_histogram
+from sessions import timing_record
+from sessions.timing_events import (
     PARENT,
     Reading,
     Reports,
@@ -18,7 +19,6 @@ from timing_events import (
     TokenTotals,
     ToolCall,
 )
-from timing_histogram import Sample, histogram_of, stored_histogram
 
 FOUR_SECONDS = 4.0
 BUCKET_ENDING_AT_FOUR = 3

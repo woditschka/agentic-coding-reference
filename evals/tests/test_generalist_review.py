@@ -4,7 +4,7 @@ import dataclasses
 import json
 import unittest
 
-from generalist_review import REVIEWER, Session, read_session, review_checks
+from trials.generalist_review import REVIEWER, Session, read_session, review_checks
 
 from tests.folders import a_folder
 

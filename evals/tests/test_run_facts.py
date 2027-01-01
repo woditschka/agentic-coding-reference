@@ -11,9 +11,8 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 from unittest import mock
 
-import bench_paths
 import run_eval
-import run_records
+from records import bench_paths, run_records
 from run_eval import (
     EVALS,
     MAX_LEDGER_BYTES,

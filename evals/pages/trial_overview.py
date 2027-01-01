@@ -6,14 +6,7 @@ from dataclasses import dataclass
 from statistics import mean, variance
 from typing import NamedTuple
 
-from page_text import (
-    ABSENT,
-    SECONDS_PER_MINUTE,
-    code_cell,
-    table_row,
-    table_rule,
-)
-from run_records import (
+from records.run_records import (
     ARM_TITLES,
     JUDGE_FACETS,
     KIND_REFUSAL,
@@ -22,7 +15,15 @@ from run_records import (
     TOOL_TITLES,
     Run,
 )
-from tools_page import list_price, missed_part, one_judge, time_cell
+
+from pages.page_text import (
+    ABSENT,
+    SECONDS_PER_MINUTE,
+    code_cell,
+    table_row,
+    table_rule,
+)
+from pages.tools_page import list_price, missed_part, one_judge, time_cell
 
 OVERALL_HEADING = "### Every setup overall"
 QUALITY_HEADING = "### The aspects of quality"

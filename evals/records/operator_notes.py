@@ -5,9 +5,10 @@ import re
 import tomllib
 from dataclasses import dataclass
 
-import bench_paths
-from page_text import scrub
-from run_records import TOOL_CLAUDE, TOOL_TITLES, Run
+from pages.page_text import scrub
+
+from records import bench_paths
+from records.run_records import TOOL_CLAUDE, TOOL_TITLES, Run
 
 _NOTE_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
 _NOTE_KEYS = frozenset({"date", "text", "task", "version", "model"})

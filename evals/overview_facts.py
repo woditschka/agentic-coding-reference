@@ -16,13 +16,11 @@ import statistics
 import sys
 from collections.abc import Iterable, Sequence
 
-import bench_paths
-import operator_notes
-import run_records
-import tools_page
+from pages import tools_page
+from pages.tools_page import BuiltRun
+from records import bench_paths, operator_notes, run_records
+from records.run_records import KIND_REFUSAL, TOOL_TITLES, Run
 from run_eval import sanitize_text
-from run_records import KIND_REFUSAL, TOOL_TITLES, Run
-from tools_page import BuiltRun
 
 BRIEFS = {
     "requirements": "prd.md",

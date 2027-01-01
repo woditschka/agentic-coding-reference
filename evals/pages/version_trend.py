@@ -5,10 +5,11 @@ from collections.abc import Callable, Mapping, Sequence
 from itertools import cycle
 from typing import NamedTuple
 
-from page_text import ABSENT, code_cell, scrub, table_row, table_rule
-from run_records import ARM_TITLES, KIND_REFUSAL, TEAM_SIDE, TOOL_TITLES
-from tools_page import time_cell
-from trial_figure import (
+from records.run_records import ARM_TITLES, KIND_REFUSAL, TEAM_SIDE, TOOL_TITLES
+
+from pages.page_text import ABSENT, code_cell, scrub, table_row, table_rule
+from pages.tools_page import time_cell
+from pages.trial_figure import (
     GRID,
     INK,
     LEAST_WIDTH,
@@ -23,7 +24,7 @@ from trial_figure import (
     figure_text,
     round_ticks,
 )
-from trial_overview import (
+from pages.trial_overview import (
     Average,
     Setup,
     average,

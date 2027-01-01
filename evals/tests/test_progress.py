@@ -11,10 +11,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 
-import bench_paths
 import progress
-import run_records
 from progress import Sweep, ledger_notes, recorded_range, rep_of, report, running_cell
+from records import bench_paths, run_records
 
 from tests.folders import a_folder
 

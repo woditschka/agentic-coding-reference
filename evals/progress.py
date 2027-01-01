@@ -17,10 +17,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from json_values import finite
-from ledger_facts import review_counts
-from run_records import KIND_REFUSAL, OTHER_TOOLS, Run, bar_version, completion_label
-from trial_registry import FOLDER_WORDS, TRIALS
+from records.json_values import finite
+from records.ledger_facts import review_counts
+from records.run_records import (
+    KIND_REFUSAL,
+    OTHER_TOOLS,
+    Run,
+    bar_version,
+    completion_label,
+)
+from trials.trial_registry import FOLDER_WORDS, TRIALS
 
 EVALS = Path(__file__).resolve().parent
 RUNS = EVALS / "results" / "runs"

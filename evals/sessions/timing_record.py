@@ -15,7 +15,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from timing_events import (
+from pages.timing_histogram import Sample, histogram_of, relation_errors
+
+from sessions.timing_events import (
     TOOL_CLASSES,
     Reading,
     Request,
@@ -25,11 +27,10 @@ from timing_events import (
     ToolClass,
     covered,
 )
-from timing_histogram import Sample, histogram_of, relation_errors
 
 MARKER = "agent-team/run-timing/v1"
 RECORD_FILE = "timing.json"
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1]
 SCHEMA_FILE = HERE / "run-timing.schema.json"
 SCHEMA_CHECKER = (
     HERE.parent

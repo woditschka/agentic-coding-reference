@@ -23,8 +23,13 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-import ledger_facts
-import run_records
+from records import ledger_facts, run_records
+from records.run_records import (
+    BAR_VERSION,
+    ENTRY_OF_THE_TEAM,
+    RESULT_SCHEMA,
+    TAG_KIND,
+)
 from run_eval import (
     QUARANTINED_STATUSES,
     REPO,
@@ -62,15 +67,9 @@ from run_eval import (
     trial_commit,
     write_json,
 )
-from run_records import (
-    BAR_VERSION,
-    ENTRY_OF_THE_TEAM,
-    RESULT_SCHEMA,
-    TAG_KIND,
-)
-from timing_events import Reading, TokenTotals
-from timing_record import write_timing_record
-from trial import Trial
+from sessions.timing_events import Reading, TokenTotals
+from sessions.timing_record import write_timing_record
+from trials.trial import Trial
 
 SOURCES = SCRATCH / "harness-src"
 QUARANTINE = SCRATCH / "quarantine"

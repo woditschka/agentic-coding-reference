@@ -5,11 +5,12 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-import bench_paths
-from costs_figure import MonthCosts, render_costs, render_development
-from development_costs import FAMILIES, DevelopmentCosts, family_of
-from page_text import ABSENT, code_cell, count_of, scrub, table_row, table_rule
-from run_records import DEV_LABEL_PREFIX, TOOL_TITLES, Run, version_key
+from records import bench_paths
+from records.development_costs import FAMILIES, DevelopmentCosts, family_of
+from records.run_records import DEV_LABEL_PREFIX, TOOL_TITLES, Run, version_key
+
+from pages.costs_figure import MonthCosts, render_costs, render_development
+from pages.page_text import ABSENT, code_cell, count_of, scrub, table_row, table_rule
 
 SECONDS_PER_HOUR = 3600
 _A_MONTH = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])-")

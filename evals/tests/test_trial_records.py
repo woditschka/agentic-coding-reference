@@ -11,14 +11,13 @@ from types import SimpleNamespace
 from unittest.mock import DEFAULT, Mock, patch
 
 import compare_tools
-import generalist_trial
-import ledger_facts
 import progress
 import run_eval
-import run_records
 import summarize
 import tool_runs
-import trial_page
+from pages import trial_page
+from records import ledger_facts, run_records
+from trials import generalist_trial
 
 from tests.folders import a_folder
 from tests.test_summarize import a_placed_manifest, a_run, patch_runs_dir

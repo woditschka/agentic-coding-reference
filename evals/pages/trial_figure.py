@@ -6,11 +6,12 @@ from html import escape
 from itertools import cycle
 from typing import NamedTuple
 
-from judge_verdict import FACET_QUESTIONS
-from page_text import ABSENT, scrub
-from run_records import ARM_TITLES, KIND_REFUSAL, TEAM_SIDE, TOOL_TITLES
-from tools_page import time_cell
-from trial_overview import (
+from records.judge_verdict import FACET_QUESTIONS
+from records.run_records import ARM_TITLES, KIND_REFUSAL, TEAM_SIDE, TOOL_TITLES
+
+from pages.page_text import ABSENT, scrub
+from pages.tools_page import time_cell
+from pages.trial_overview import (
     FACET_NAMES,
     LEAST_RUNS,
     SCORE_FLOOR,
