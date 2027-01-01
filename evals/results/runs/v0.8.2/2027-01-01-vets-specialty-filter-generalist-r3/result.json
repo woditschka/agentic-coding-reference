@@ -1,0 +1,446 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 487883,
+      "cache_read": 3690190,
+      "cc1": 198700,
+      "cc5": 289183,
+      "cost": 4.9693369999999994,
+      "hit_pct": 88,
+      "input": 66,
+      "output": 59776,
+      "savings_pct": 77,
+      "total_input": 4178139
+    },
+    "duration_ms": 1000462,
+    "models": [
+      "claude-opus-5-6"
+    ],
+    "num_turns": 50,
+    "subtype": "success",
+    "total_cost_usd": 4.969336999999998
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 37,
+    "files_changed": 12,
+    "insertions": 510,
+    "src_files_changed": 6
+  },
+  "finished": "2027-01-01T00:04:05+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 10,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6672,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4.0,
+      "doc_fit": 2.75,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 3.75
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "HTML page with a filter lists and counts only vets holding the specialty",
+            "proven_by": "thePageShouldListAndCountOnlyTheVetsHoldingTheSpecialty"
+          },
+          {
+            "condition": "JSON list with a filter returns every matching vet and no other",
+            "proven_by": "theListShouldCarryEveryVetHoldingTheSpecialtyAndNoOther"
+          },
+          {
+            "condition": "JSON list without a filter returns every vet",
+            "proven_by": "theListShouldCarryEveryVetWithoutAFilter"
+          },
+          {
+            "condition": "Empty or whitespace-only value behaves as no filter on both routes",
+            "proven_by": "aBlankFilterShouldGiveTheSameResultAsNoFilter"
+          },
+          {
+            "condition": "Whole specialty name matches, letter case ignored, partial names refused",
+            "proven_by": "theVetShouldBeFoundOnlyByTheWholeSpecialtyNameInAnyLetterCase"
+          },
+          {
+            "condition": "Unmatched specialty gives a normal empty page",
+            "proven_by": "thePageShouldBeEmptyWhenNoVetMatches"
+          },
+          {
+            "condition": "Unmatched specialty gives a normal empty JSON list",
+            "proven_by": "theListShouldBeEmptyWhenNoVetMatches"
+          },
+          {
+            "condition": "A vet matching through two specialties is returned once",
+            "proven_by": "theVetShouldBeListedOnceWhenTwoSpecialtyNamesDifferOnlyInLetterCase"
+          },
+          {
+            "condition": "Filtered results are ordered by id across pages",
+            "proven_by": "theVetsShouldKeepOneOrderAcrossPages (weak: insertion order equals id order)"
+          },
+          {
+            "condition": "Page links carry the encoded filter when one is active",
+            "proven_by": "thePageLinksShouldCarryTheFilter"
+          },
+          {
+            "condition": "Page links carry only the page without a filter",
+            "proven_by": "thePageLinksShouldCarryOnlyThePageWithoutAFilter"
+          },
+          {
+            "condition": "The read by specialty name is not cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Controller passes a non-blank value with surrounding spaces on unchanged",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "A specialty filter with leading or trailing spaces is compared as given, so it does not match the name without them.",
+            "why_false": "The next sentence and the system design say trailing spaces can be disregarded under MySQL, so the name does match there."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static final String NO_FILTER = \"\"; the absent filter travels as an empty-string sentinel that each caller must test with isFilter",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetsShouldKeepOneOrderAcrossPages: vets are stored in ascending id order, so natural row order can satisfy it without OrderById",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The read by specialty name is not cached, so no filter value becomes a cache key\": no test; the web test sets spring.cache.type=none",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "isFilter(specialty) ? findBySpecialty(...) : vetRepository.findAll(...) is written in both findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"so it does not match the name without them. Under MySQL the outcome for trailing spaces depends on how the database was prepared, and they can be disregarded.\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The uncached specialty read is stated in the VetRepository row, the scaling table, the threat table, open question 5 and the Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"NG-9 leaves the open provenance consultation. The Non-Goals preamble names it decided.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD edge case 6: \"Under MySQL the outcome for trailing spaces depends on how the database was prepared\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "HTML page with a specialty lists and counts only matching vets",
+            "proven_by": "thePageShouldListAndCountOnlyTheVetsHoldingTheSpecialty"
+          },
+          {
+            "condition": "JSON list with a specialty returns every matching vet and no other",
+            "proven_by": "theListShouldCarryEveryVetHoldingTheSpecialtyAndNoOther"
+          },
+          {
+            "condition": "JSON list without a filter returns every vet",
+            "proven_by": "theListShouldCarryEveryVetWithoutAFilter"
+          },
+          {
+            "condition": "Empty or whitespace-only value behaves as no filter on both surfaces",
+            "proven_by": "aBlankFilterShouldGiveTheSameResultAsNoFilter"
+          },
+          {
+            "condition": "Whole specialty name matches, letter case disregarded, prefixes and padded values refused",
+            "proven_by": "theVetShouldBeFoundOnlyByTheWholeSpecialtyNameInAnyLetterCase"
+          },
+          {
+            "condition": "Unmatched specialty gives the normal page with no vets",
+            "proven_by": "thePageShouldBeEmptyWhenNoVetMatches"
+          },
+          {
+            "condition": "Unmatched specialty gives the normal JSON document with no vets",
+            "proven_by": "theListShouldBeEmptyWhenNoVetMatches"
+          },
+          {
+            "condition": "Distinct: a vet matching through two specialties is counted once",
+            "proven_by": "theVetShouldBeListedOnceWhenTwoSpecialtyNamesDifferOnlyInLetterCase"
+          },
+          {
+            "condition": "Filtered results are ordered by identity across pages",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Paging links carry the encoded filter when one is active",
+            "proven_by": "thePageLinksShouldCarryTheFilter"
+          },
+          {
+            "condition": "Paging links carry only the page without a filter",
+            "proven_by": "thePageLinksShouldCarryOnlyThePageWithoutAFilter"
+          },
+          {
+            "condition": "Filtered vet keeps every specialty they hold",
+            "proven_by": "theVetShouldKeepEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Read by specialty name is not cached",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "private static final String NO_FILTER = \"\"; the absent filter travels as an empty string through findPaginated(page, specialty)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetsShouldKeepOneOrderAcrossPages stores vets in ascending id order, so H2's natural order passes it without OrderById",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The read by specialty name is not cached, so no filter value becomes a cache key\" has no test; VetDirectoryFilterTest sets spring.cache.type=none",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "isFilter(specialty) is branched on in showVetList, findPaginated and showResourcesVetList, with the filtered-or-findAll choice written twice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "PAGE_LINK = Pattern.compile(\"href=\\\"(/vets\\\\.html\\\\?[^\\\"]*)\\\"\") matches rendered markup as text, including attribute form and parameter order",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the read by specialty name is not\" cached: repeated in the contracts table, scale table, threat table, open question 5 and the repository Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"NG-9 leaves the open provenance consultation. The Non-Goals preamble names it decided.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Under MySQL the outcome for trailing spaces depends on how the database was prepared, and they can be disregarded.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD open question: \"Accents follow the database's own comparison, which under MySQL disregards them.\" Vendor collation detail in a requirements document",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Blank or whitespace-only specialty behaves as no filter on both routes",
+            "proven_by": "aBlankFilterShouldGiveTheSameResultAsNoFilter"
+          },
+          {
+            "condition": "Absent specialty on the JSON route returns every vet",
+            "proven_by": "theListShouldCarryEveryVetWithoutAFilter"
+          },
+          {
+            "condition": "Absent specialty on the page leaves links with only the page",
+            "proven_by": "thePageLinksShouldCarryOnlyThePageWithoutAFilter"
+          },
+          {
+            "condition": "Specialty on the page narrows listed vets and the total",
+            "proven_by": "thePageShouldListAndCountOnlyTheVetsHoldingTheSpecialty"
+          },
+          {
+            "condition": "Specialty on the JSON route returns all holders, unpaged, no others",
+            "proven_by": "theListShouldCarryEveryVetHoldingTheSpecialtyAndNoOther"
+          },
+          {
+            "condition": "Whole specialty name matches, ignoring letter case, not prefix or suffix",
+            "proven_by": "theVetShouldBeFoundOnlyByTheWholeSpecialtyNameInAnyLetterCase"
+          },
+          {
+            "condition": "Query returns a vet once when two specialties match",
+            "proven_by": "theVetShouldBeListedOnceWhenTwoSpecialtyNamesDifferOnlyInLetterCase"
+          },
+          {
+            "condition": "Matched vet keeps every specialty held",
+            "proven_by": "theVetShouldKeepEverySpecialtyTheyHold"
+          },
+          {
+            "condition": "Filtered results are ordered by id across pages",
+            "proven_by": "theVetsShouldKeepOneOrderAcrossPages (weak: insertion order equals id order)"
+          },
+          {
+            "condition": "Unknown specialty gives an empty page with status 200",
+            "proven_by": "thePageShouldBeEmptyWhenNoVetMatches"
+          },
+          {
+            "condition": "Unknown specialty gives an empty JSON list with status 200",
+            "proven_by": "theListShouldBeEmptyWhenNoVetMatches"
+          },
+          {
+            "condition": "Page links carry the filter, encoded as a query parameter value",
+            "proven_by": "thePageLinksShouldCarryTheFilter"
+          },
+          {
+            "condition": "Read by specialty name is not cached",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "REQ-VET-003: given a specialty filter compared with a specialty, only the whole name matches",
+            "why_false": "Edge case 6 and the design say MySQL can disregard trailing spaces, so a filter that differs by them matches there."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private static final String NO_FILTER = \"\"; the specialty filter travels as a bare string whose blank value means absent",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theVetsShouldKeepOneOrderAcrossPages stores vets in id order, so it can pass without OrderById when the database returns insertion order",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The read by specialty name is not cached, so no filter value becomes a cache key\"; no test proves it, and VetDirectoryFilterTest sets spring.cache.type=none",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "isFilter(specialty) ? findBySpecialty(specialty, ...) : vetRepository.findAll(...) is decided in both findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"filterQuery=${specialtyFilter == null ? '' : '&specialty=' + #uris.escapeQueryParam(specialtyFilter)}\" hand-builds an escaped URL fragment without explanation",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"only the whole name matches\" against \"Under MySQL the outcome for trailing spaces depends on how the database was prepared, and they can be disregarded\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The uncached specialty read is stated in the contracts row, scale table, threat table, open question 5 and the Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"An unfiltered request takes the same cached read as a request without the parameter.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD edge case 6: \"Under MySQL the outcome for trailing spaces depends on how the database was prepared\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 1.0
+    }
+  },
+  "run": "2027-01-01-vets-specialty-filter-generalist-r3",
+  "schema": 1,
+  "status": "complete",
+  "trial": "agent-generalist",
+  "trial_checks": {
+    "design_record_unread": true,
+    "prompt_as_printed": true,
+    "reviewer_started": true
+  },
+  "wall_seconds": 1002.6
+}

@@ -1,0 +1,411 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 1345978,
+      "cache_read": 8741266,
+      "cc1": 121499,
+      "cc5": 1224479,
+      "cost": 9.255187099999999,
+      "hit_pct": 87,
+      "input": 274,
+      "output": 138816,
+      "savings_pct": 78,
+      "total_input": 10087518
+    },
+    "duration_ms": 1431884,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 35,
+    "subtype": "success",
+    "total_cost_usd": 9.255187099999997
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 50,
+    "files_changed": 12,
+    "insertions": 466,
+    "src_files_changed": 6
+  },
+  "finished": "2026-12-31T20:42:25+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 40,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.66,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.5,
+      "test_quality": 4.0
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Vet matches the whole specialty name, not a part of it",
+            "proven_by": "VetTests.theVetShouldHoldASpecialtyOnlyUnderItsWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "Specialty matching ignores letter case",
+            "proven_by": "VetTests.theVetShouldHoldASpecialtyOnlyUnderItsWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "Surrounding spaces count as part of the requested name",
+            "proven_by": "VetTests.theVetShouldHoldASpecialtyOnlyUnderItsWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "A specialty without a name never matches and does not fail",
+            "proven_by": "VetTests.theVetShouldNotHoldTheRequestedSpecialtyWhenItsOwnHasNoName"
+          },
+          {
+            "condition": "JSON list holds only vets with the requested specialty",
+            "proven_by": "theMachineReadableListShouldHoldOnlyVetsWithTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON list with absent, empty or blank specialty returns all vets",
+            "proven_by": "theMachineReadableListShouldHoldTheWholeStaffWhenNoSpecialtyIsNamed"
+          },
+          {
+            "condition": "JSON list for an unheld specialty is an empty document with 200",
+            "proven_by": "theMachineReadableListShouldBeEmptyForANameNoVetHolds"
+          },
+          {
+            "condition": "HTML page lists, counts and pages only the matching vets",
+            "proven_by": "theFilteredPageShouldReadLikeADirectoryOfTheMatchingVetsAlone"
+          },
+          {
+            "condition": "HTML page with absent, empty or blank specialty lists all vets",
+            "proven_by": "theDirectoryShouldListTheWholeStaffAcrossItsPagesWhenNoSpecialtyIsNamed"
+          },
+          {
+            "condition": "HTML page for an unheld specialty is the normal page, empty",
+            "proven_by": "thePageShouldBeEmptyForANameNoVetHolds"
+          },
+          {
+            "condition": "A filtered page beyond the matches is empty",
+            "proven_by": "theFilteredPageBeyondTheMatchesShouldListNoVets"
+          },
+          {
+            "condition": "Every pagination link carries the URL-encoded specialty when filtered",
+            "proven_by": "thePaginationLinksShouldAllCarryTheRequestedSpecialty"
+          },
+          {
+            "condition": "Pagination links omit the specialty parameter when none is requested",
+            "proven_by": "thePaginationLinksShouldNameOnlyThePageWhenNoSpecialtyIsRequested"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "public boolean holdsSpecialty(String name) \u2014 its only production caller, VetController, is in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "final int vetsFillingThreePages = 11; \u2014 the page size of five that makes 11 fill three pages is never stated",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty=${specialtyParameter} is repeated in all five pagination link expressions of vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"specialtyParameter=${requestedSpecialty == null ? {} : requestedSpecialty}\" \u2014 the empty-list trick needs its comment to be understood",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(containsString(\"<span>none</span>\"))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"%20radiology%20\" in both controller unheld-name tests re-proves the space rule VetTests already covers with \"' radiology', false\"",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Spaces before or after a specialty name are part of the name\" \u2014 also in the PRD open question, the matching ADR and the Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "given a name differing from a specialty's only by letter case, when either form is requested, then it matches; given only part of the name, then it does not",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Vet matches a specialty by whole name, not a prefix",
+            "proven_by": "theVetShouldHoldASpecialtyOnlyUnderItsWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "Matching disregards letter case",
+            "proven_by": "theVetShouldHoldASpecialtyOnlyUnderItsWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "Surrounding spaces count as part of the requested name",
+            "proven_by": "theVetShouldHoldASpecialtyOnlyUnderItsWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "A specialty without a name never matches and does not fail",
+            "proven_by": "theVetShouldNotHoldTheRequestedSpecialtyWhenItsOwnHasNoName"
+          },
+          {
+            "condition": "JSON list holds only vets with the requested specialty",
+            "proven_by": "theMachineReadableListShouldHoldOnlyVetsWithTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON list treats absent, empty or blank specialty as no filter",
+            "proven_by": "theMachineReadableListShouldHoldTheWholeStaffWhenNoSpecialtyIsNamed"
+          },
+          {
+            "condition": "JSON list is a normal empty document when nothing matches",
+            "proven_by": "theMachineReadableListShouldBeEmptyForANameNoVetHolds"
+          },
+          {
+            "condition": "HTML page filters before paging; totals count only matches",
+            "proven_by": "theFilteredPageShouldReadLikeADirectoryOfTheMatchingVetsAlone"
+          },
+          {
+            "condition": "HTML page treats absent, empty or blank specialty as no filter",
+            "proven_by": "theDirectoryShouldListTheWholeStaffAcrossItsPagesWhenNoSpecialtyIsNamed"
+          },
+          {
+            "condition": "HTML page is normal and empty when nothing matches",
+            "proven_by": "thePageShouldBeEmptyForANameNoVetHolds"
+          },
+          {
+            "condition": "Filtered page number beyond the matches yields an empty list",
+            "proven_by": "theFilteredPageBeyondTheMatchesShouldListNoVets"
+          },
+          {
+            "condition": "All pagination links carry the URL-encoded specialty when filtered",
+            "proven_by": "thePaginationLinksShouldAllCarryTheRequestedSpecialty"
+          },
+          {
+            "condition": "Pagination links omit the parameter when no specialty is requested",
+            "proven_by": "thePaginationLinksShouldNameOnlyThePageWhenNoSpecialtyIsRequested"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "public boolean holdsSpecialty(String name) \u2014 its only production caller, VetController, is in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "An empty list leaves unfiltered links without the parameter; a null would still add an empty \"specialty=\".",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "Pattern.compile(\"href=\\\"(/vets\\\\.html\\\\?[^\\\"]*)\\\"\") and containsString(\"<span>none</span>\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "@ValueSource(strings = { \"surgery\", \"%20radiology%20\" }) on both surfaces re-proves the surrounding-space rule VetTests already proves",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "The specialty filter has one matching rule, on `Vet` \u2014 also stated in the Vet contract row and the matching ADR",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "when either form is requested, then it matches; given only part of the name, then it does not",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 5.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Vet matches the whole specialty name, ignoring letter case, spaces counted",
+            "proven_by": "theVetShouldHoldASpecialtyOnlyUnderItsWholeNameInAnyLetterCase"
+          },
+          {
+            "condition": "A specialty without a name never matches",
+            "proven_by": "theVetShouldNotHoldTheRequestedSpecialtyWhenItsOwnHasNoName"
+          },
+          {
+            "condition": "JSON list with a named specialty holds only matching vets",
+            "proven_by": "theMachineReadableListShouldHoldOnlyVetsWithTheRequestedSpecialty"
+          },
+          {
+            "condition": "JSON list with absent, empty or blank specialty holds every vet",
+            "proven_by": "theMachineReadableListShouldHoldTheWholeStaffWhenNoSpecialtyIsNamed"
+          },
+          {
+            "condition": "JSON list is empty with status 200 for an unheld name",
+            "proven_by": "theMachineReadableListShouldBeEmptyForANameNoVetHolds"
+          },
+          {
+            "condition": "HTML page with a named specialty filters, pages and counts only matches",
+            "proven_by": "theFilteredPageShouldReadLikeADirectoryOfTheMatchingVetsAlone"
+          },
+          {
+            "condition": "HTML page with absent, empty or blank specialty lists all vets, paged",
+            "proven_by": "theDirectoryShouldListTheWholeStaffAcrossItsPagesWhenNoSpecialtyIsNamed"
+          },
+          {
+            "condition": "HTML page is empty with status 200 for an unheld name",
+            "proven_by": "thePageShouldBeEmptyForANameNoVetHolds"
+          },
+          {
+            "condition": "Filtered page number beyond the matches yields an empty list",
+            "proven_by": "theFilteredPageBeyondTheMatchesShouldListNoVets"
+          },
+          {
+            "condition": "Pagination links carry the URL-encoded specialty when filtered",
+            "proven_by": "thePaginationLinksShouldAllCarryTheRequestedSpecialty"
+          },
+          {
+            "condition": "Pagination links omit the parameter when no specialty is requested",
+            "proven_by": "thePaginationLinksShouldNameOnlyThePageWhenNoSpecialtyIsRequested"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`public boolean holdsSpecialty(String name)` is called in production only by VetController in the same package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "`filteredPage(1), filteredPage(3), filteredPage(1), filteredPage(1), filteredPage(3), filteredPage(3)` never says which link each entry is",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "`specialtyParameter=${requestedSpecialty == null ? {} : requestedSpecialty}` needs its comment: \"An empty list leaves unfiltered links without the parameter\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`content().string(containsString(\"<span>none</span>\"))` matches exact markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "`\"%20radiology%20\"` is proven again on both the JSON and HTML surfaces after VetTests proves `' radiology'` and `'radiology '`",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The specialty filter has one matching rule, on `Vet`, and both forms... use it\" repeats the ADR decision and the `Vet` contract row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The line runs between typed text matched loosely against a veterinarian and an exact value of an attribute on display.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 4.0
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 1.0
+    }
+  },
+  "run": "2026-12-31-vets-specialty-filter-r2",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1434.1
+}

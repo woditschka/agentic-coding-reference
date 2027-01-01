@@ -1,0 +1,514 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 1671513,
+      "cache_read": 10853100,
+      "cc1": 118623,
+      "cc5": 1552890,
+      "cost": 12.162040599999997,
+      "hit_pct": 87,
+      "input": 314,
+      "output": 168465,
+      "savings_pct": 78,
+      "total_input": 12524927
+    },
+    "duration_ms": 2203155,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 39,
+    "subtype": "success",
+    "total_cost_usd": 12.1620406
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 35,
+    "files_changed": 17,
+    "insertions": 854,
+    "src_files_changed": 10
+  },
+  "finished": "2027-01-01T00:49:34+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 46,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.8225,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.25,
+      "test_quality": 3.75
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "visitId present: load a detached correction instead of adding a new visit",
+            "proven_by": "VisitCorrectionTest.thePetShouldGainNoVisitWhenOneIsCorrected"
+          },
+          {
+            "condition": "visitId absent: new visit is added to the pet, date defaulted",
+            "proven_by": "VisitControllerTests.theBookingShouldOfferTheEarliestAcceptedDate"
+          },
+          {
+            "condition": "Visit not found on the pet: request refused (GET and POST)",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave"
+          },
+          {
+            "condition": "Pet not belonging to the owner: correction refused (GET and POST)",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldBeRefusedForAPetTheOwnerDoesNotHave"
+          },
+          {
+            "condition": "Edit form is prefilled with recorded date and description",
+            "proven_by": "VisitCorrectionTest.theFormShouldShowTheRecordedDateAndDescription"
+          },
+          {
+            "condition": "Valid correction updates the visit and redirects to the owner",
+            "proven_by": "VisitCorrectionTest.theVisitShouldCarryTheCorrectedDateAndDescription"
+          },
+          {
+            "condition": "Binding errors redisplay the form and leave the recorded visit unchanged",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldBeRefusedWithoutADescription"
+          },
+          {
+            "condition": "Omitted field starts empty, so it is refused rather than kept",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldBeRefusedWithoutADate"
+          },
+          {
+            "condition": "Only date and description bind on a correction; owner does not bind",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldIgnoreFieldsTheFormDoesNotOffer"
+          },
+          {
+            "condition": "Only date and description bind on a booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Supplied date before the earliest visit date is refused",
+            "proven_by": "WhenYouValidateAVisitTest.theVisitDateShouldBeRefusedUnlessItIsLaterThanToday"
+          },
+          {
+            "condition": "Missing date is refused when the visit is a correction",
+            "proven_by": "WhenYouValidateAVisitTest.theDateShouldBeRequiredWhenAVisitIsCorrected"
+          },
+          {
+            "condition": "Missing date is accepted when the visit is a booking",
+            "proven_by": "WhenYouValidateAVisitTest.theDateShouldBeOptionalWhenAVisitIsBooked"
+          },
+          {
+            "condition": "Existing date field error stops further date checks",
+            "proven_by": "WhenYouValidateAVisitTest.theUnreadableDateShouldBeReportedOnce"
+          },
+          {
+            "condition": "Owner.correctVisit changes only the visit with the matching id",
+            "proven_by": "OwnerTests.theCorrectionShouldChangeOnlyTheNamedVisit"
+          },
+          {
+            "condition": "Owner.correctVisit refuses an unknown pet",
+            "proven_by": "OwnerTests.theCorrectionShouldBeRefusedForAPetTheOwnerDoesNotHave"
+          },
+          {
+            "condition": "Owner.correctVisit refuses an unknown visit",
+            "proven_by": "OwnerTests.theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are not yet persisted",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Pet.getVisit: \"null when this pet has none with the given id\" and `.orElse(null)`",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "`.filter(visit -> !visit.isNew() && ...)`: no test holds an unsaved visit; the booking side of `setAllowedFields` is also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theBookingShouldOfferTheEarliestAcceptedDate runs on `Clock.systemDefaultZone()` and compares two separate reads of today, so it can fail across midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "Unknown visit is refused in loadPetWithVisit (\"Visit with id ... not found\") and again in Owner.correctVisit (\"Invalid Visit identifier!\")",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "`boolean correction = !visit.isNew();` needs its comment; `correction.setDate(null)` undoes a constructor default; loadPetWithVisit also returns an empty correction",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "`contains(\"<td>\" + booked.visit().getDate() + \"</td>\")` and `\"value=\\\"\" + value + \"\\\"\"` match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectedDateShouldBeRefusedWhenItIsToday repeats the \"0, true\" case; missing and unreadable dates are proven again in VisitCorrectionTest",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"stays outside the owner's graph\" stands in the loadPetWithVisit Javadoc, the emptyCorrectionOf Javadoc and system-design \"Correcting a visit\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" beside \"One visit per booking; none is removed\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The framing is confirmed: this is a demonstration ... which settles the Context and Non-Goals framing.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"it is a bean injected into `VisitController` and receives its clock through its constructor\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 3.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Pet.getVisit matches a visit by identifier",
+            "proven_by": "theCorrectionShouldChangeOnlyTheNamedVisit"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner.correctVisit refuses an unknown pet",
+            "proven_by": "theCorrectionShouldBeRefusedForAPetTheOwnerDoesNotHave (OwnerTests)"
+          },
+          {
+            "condition": "Owner.correctVisit refuses an unknown visit",
+            "proven_by": "theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave (OwnerTests)"
+          },
+          {
+            "condition": "Visit binder allows only date and description",
+            "proven_by": "none (the id check also holds through the existing disallowed-fields rule)"
+          },
+          {
+            "condition": "Owner is not bound from the correction request",
+            "proven_by": "theCorrectionShouldIgnoreFieldsTheFormDoesNotOffer"
+          },
+          {
+            "condition": "Loader with visitId refuses a visit the pet lacks",
+            "proven_by": "theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave (VisitCorrectionTest)"
+          },
+          {
+            "condition": "Loader with visitId adds no visit to the pet",
+            "proven_by": "thePetShouldGainNoVisitWhenOneIsCorrected"
+          },
+          {
+            "condition": "Loader without visitId supplies a new visit with the default date",
+            "proven_by": "theBookingShouldOfferTheEarliestAcceptedDate"
+          },
+          {
+            "condition": "Correction starts empty, so an omitted date or description is refused",
+            "proven_by": "theCorrectionShouldBeRefusedWithoutADate, theCorrectionShouldBeRefusedWithoutADescription"
+          },
+          {
+            "condition": "GET edit prefills the recorded date and description",
+            "proven_by": "theFormShouldShowTheRecordedDateAndDescription"
+          },
+          {
+            "condition": "POST edit with errors redisplays the form and stores nothing",
+            "proven_by": "theCorrectionShouldBeRefusedWhenAPastVisitKeepsItsDate"
+          },
+          {
+            "condition": "POST edit without errors stores the correction and redirects",
+            "proven_by": "theVisitShouldCarryTheCorrectedDateAndDescription"
+          },
+          {
+            "condition": "Validator refuses a date before tomorrow",
+            "proven_by": "theVisitDateShouldBeRefusedUnlessItIsLaterThanToday"
+          },
+          {
+            "condition": "Validator requires a date on a correction",
+            "proven_by": "theDateShouldBeRequiredWhenAVisitIsCorrected"
+          },
+          {
+            "condition": "Validator accepts a missing date on a booking",
+            "proven_by": "theDateShouldBeOptionalWhenAVisitIsBooked"
+          },
+          {
+            "condition": "Validator skips a date that already failed binding",
+            "proven_by": "theUnreadableDateShouldBeReportedOnce"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Pet.getVisit ends in `.orElse(null)`, and callers repeat the null check in VisitController and Owner",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "`!visit.isNew() && Objects.equals(visit.getId(), id)`: no test covers the unsaved-visit side",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theBookingShouldOfferTheEarliestAcceptedDate compares two separate system-clock reads (`Clock.systemDefaultZone()`), so it can fail across midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "`boolean correction = !visit.isNew();` relies on the id copied in emptyCorrectionOf and needs a comment; loadPetWithVisit now does two jobs",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`contains(\"<td>\" + booked.visit().getDate() + \"</td>\")` and `valueAttribute(...)` match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldGainNoVisitWhenOneIsCorrected repeats the containsExactlyInAnyOrder check in theCorrectionShouldChangeOnlyTheNamedVisit; the missing-date rule is also proven at two levels",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"outside the owner's graph\" is explained in the loadPetWithVisit Javadoc, the emptyCorrectionOf Javadoc and system-design.md",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" gives no bound or basis, beside \"One visit per booking; none is removed\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Visit date must be later than today",
+            "proven_by": "theVisitDateShouldBeRefusedUnlessItIsLaterThanToday"
+          },
+          {
+            "condition": "Missing date is refused on a correction",
+            "proven_by": "theDateShouldBeRequiredWhenAVisitIsCorrected; theCorrectionShouldBeRefusedWithoutADate"
+          },
+          {
+            "condition": "Missing date stays accepted on a booking",
+            "proven_by": "theDateShouldBeOptionalWhenAVisitIsBooked"
+          },
+          {
+            "condition": "Validator skips a date that already has a field error",
+            "proven_by": "theUnreadableDateShouldBeReportedOnce"
+          },
+          {
+            "condition": "Blank or missing description refuses the correction",
+            "proven_by": "theCorrectionShouldBeRefusedWithoutADescription"
+          },
+          {
+            "condition": "Visit unknown to the pet is refused on GET and POST",
+            "proven_by": "theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave"
+          },
+          {
+            "condition": "Pet unknown to the owner is refused on GET and POST",
+            "proven_by": "theCorrectionShouldBeRefusedForAPetTheOwnerDoesNotHave"
+          },
+          {
+            "condition": "Owner.correctVisit refuses an unknown pet",
+            "proven_by": "theCorrectionShouldBeRefusedForAPetTheOwnerDoesNotHave (OwnerTests)"
+          },
+          {
+            "condition": "Owner.correctVisit refuses an unknown visit",
+            "proven_by": "theCorrectionShouldBeRefusedForAVisitThePetDoesNotHave (OwnerTests)"
+          },
+          {
+            "condition": "Pet.getVisit selects the visit by matching identifier",
+            "proven_by": "theCorrectionShouldChangeOnlyTheNamedVisit"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction path adds no visit to the pet",
+            "proven_by": "thePetShouldGainNoVisitWhenOneIsCorrected"
+          },
+          {
+            "condition": "Refused correction leaves the recorded visit in the graph unchanged",
+            "proven_by": "thePreviousVisitsShouldShowTheRecordedDateAfterARefusal"
+          },
+          {
+            "condition": "Edit form is prefilled with the recorded date and description",
+            "proven_by": "theFormShouldShowTheRecordedDateAndDescription"
+          },
+          {
+            "condition": "Valid correction is stored and redirects to the owner page",
+            "proven_by": "theVisitShouldCarryTheCorrectedDateAndDescription"
+          },
+          {
+            "condition": "Owner is not bound from the correction POST",
+            "proven_by": "theCorrectionShouldIgnoreFieldsTheFormDoesNotOffer"
+          },
+          {
+            "condition": "Visit binder allows only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet and visit are not bound from GET query parameters",
+            "proven_by": "none"
+          },
+          {
+            "condition": "minVisitDate comes from the validator's earliest date",
+            "proven_by": "theBookingShouldOfferTheEarliestAcceptedDate"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "Pet.getVisit: \"null when this pet has none with the given id\" with \".orElse(null)\", so both callers must check for null",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "initVisitCorrectionForm: \"@ModelAttribute(name = \"visit\", binding = false) Visit correction\"; no test sends query parameters to the GET form",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theBookingShouldOfferTheEarliestAcceptedDate runs on \"return Clock.systemDefaultZone();\" and compares two separately computed dates, which can differ across midnight",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "Unknown-visit refusal stands in loadPetWithVisit (\"if (recorded == null)\") and in Owner.correctVisit (\"Invalid Visit identifier!\")",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A correction carries the recorded visit's id. A booking may omit its date.\" explains \"boolean correction = !visit.isNew();\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"return \"value=\\\"\" + value + \"\\\"\";\" and \"<td>\" + booked.visit().getDate() + \"</td>\" match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectedDateShouldBeRefusedWhenItIsToday repeats the \"0, true\" row of theVisitDateShouldBeRefusedUnlessItIsLaterThanToday",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"outside the owner's graph\" is explained in system-design.md, the loadPetWithVisit Javadoc and the emptyCorrectionOf Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The framing is confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md: \"it is a bean injected into `VisitController` and receives its clock through its constructor\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 3.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 1.25,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-visit-edit-r3",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 2205.3
+}

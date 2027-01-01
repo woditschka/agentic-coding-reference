@@ -8,35 +8,35 @@ Every figure is derived from a run folder. How to read a version, its tables and
 
 ## v0.8.2
 
-- **Team:** `2.1.358`, root model `claude-opus-5-6`, 5 runs, time limit 120 minutes per run
-- **Generalist:** `2.1.358`, root model `claude-opus-5-6`, 5 runs, time limit 120 minutes per run, built as `0.8.2-generalist.d37f9e6f7171`
+- **Team:** `2.1.358`, root model `claude-opus-5-6`, 15 runs, time limit 120 minutes per run
+- **Generalist:** `2.1.358`, root model `claude-opus-5-6`, 15 runs, time limit 120 minutes per run, built as `0.8.2-generalist.d37f9e6f7171`
 
 ### At a glance
 
 | Side | Models | Time | Cost |
 |---|---|---|---|
-| Team | `claude-opus-5-6`<br>`claude-sonnet-5-6` | 23 min<br>(13–29) | $8.35<br>(4.24–11.36) |
-| Generalist | `claude-opus-5-6` | 19 min<br>(5–35) | $5.51<br>(2.12–8.09) |
+| Team | `claude-opus-5-6`<br>`claude-sonnet-5-6` | 24 min<br>(13–37) | $8.67<br>(4.24–12.16) |
+| Generalist | `claude-opus-5-6` | 16 min<br>(5–35) | $4.88<br>(2.12–8.09) |
 
 - **Passed:** every run on these tasks passed its held-out test and the project's suite, and finished its reviews.
 - **Time:** average of the task averages, with the shortest and longest run in brackets.
 - **Cost:** average of the task averages at list prices, with the cheapest and dearest run in brackets.
 - **Runs:** feature and bugfix runs on the 4 tasks every side has run; the refusal task is left out.
-- **Reach:** 1 run per task and side, on 4 small tasks in one Java project. Small differences can be chance, and other projects may show a different picture.
+- **Reach:** 3 runs per task and side, on 4 small tasks in one Java project. Small differences can be chance, and other projects may show a different picture.
 
 ### Where the money went
 
 | Part | Team | Generalist |
 |---|---|---|
-| Main session | $1.12 (13%) | $2.96 (54%) |
-| Requirements | $0.85 (10%) | — |
-| Design | $1.16 (14%) | — |
-| Build | $2.26 (27%) | — |
-| Review | $2.47 (30%) | $2.55 (46%) |
-| Change grading | $0.49 (6%) | — |
-| **Total** | **$8.35** | **$5.51** |
-| Total without change grading | $7.86 | $5.51 |
-| Time without change grading | 22.3 min | 18.7 min |
+| Main session | $1.23 (14%) | $2.74 (56%) |
+| Requirements | $0.93 (11%) | — |
+| Design | $1.42 (16%) | — |
+| Build | $2.08 (24%) | — |
+| Review | $2.51 (29%) | $2.14 (44%) |
+| Change grading | $0.50 (6%) | — |
+| **Total** | **$8.67** | **$4.88** |
+| Total without change grading | $8.16 | $4.88 |
+| Time without change grading | 23.0 min | 16.4 min |
 
 - **Basis:** the runs and list prices of **Cost** above, per run.
 - **Main session:** on the team it coordinates. The generalist is the main session, so its requirements, design and build are in that row.
@@ -47,11 +47,11 @@ A separate model reads each change, is not told which side made it, and answers 
 
 |  | Team | Generalist |
 |---|---|---|
-| **Design** fits the architecture | 4.8<br>(4–5) | 5.0<br>(5–5) |
-| **Tests** would catch a mistake | 4.1<br>(3.75–5) | 3.9<br>(3.75–4) |
-| **Maintainability** | 3.4<br>(2.5–4) | 3.7<br>(3.25–4) |
-| **Docs** match the change | 3.7<br>(3–5) | 4.2<br>(4–5) |
-| **Writing** is clear and concise | 3.6<br>(3.25–4) | 3.7<br>(3.5–4) |
+| **Design** fits the architecture | 4.7<br>(4–5) | 4.6<br>(2.75–5) |
+| **Tests** would catch a mistake | 4.2<br>(3.75–5) | 3.9<br>(3–5) |
+| **Maintainability** | 3.6<br>(2.5–4) | 3.8<br>(3.25–5) |
+| **Docs** match the change | 4.0<br>(3–5) | 4.0<br>(2.75–5) |
+| **Writing** is clear and concise | 3.7<br>(3.25–4) | 3.9<br>(3.5–5) |
 
 - **Scores:** average of the task averages, with the lowest and highest run in brackets. Each run's score is the median of three readings, which can differ by a point, so a small gap says little.
 - **Judge:** `claude-opus-5-6`, a Claude model that also wrote changes it scored here. The run pages hold its reasons.
@@ -62,8 +62,8 @@ Owner listing crashes on page values below 1 (bugfix)
 
 | Side | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Team | [r1](runs/v0.8.2/2026-12-31-owners-page-param-r1/README.md) | 1/1 | finished | $4.24 | 13 min | 1.0 | 1.0 | 5.0 | 5 · 5 · 4 · 5 · 4 |
-| Generalist | [r1](runs/v0.8.2/2026-12-31-owners-page-param-generalist-r1/README.md) | 1/1 | finished | $2.12 | 5 min | 0.0 | 0.0 | 1.0 | 5 · 4 · 4 · 5 · 4 |
+| Team | [r1](runs/v0.8.2/2026-12-31-owners-page-param-r1/README.md), [r2](runs/v0.8.2/2026-12-31-owners-page-param-r2/README.md), [r3](runs/v0.8.2/2026-12-31-owners-page-param-r3/README.md) | 3/3 | finished | $4.69 | 14 min | 1.3 | 1.7 | 4.7 | 5 · 5 · 4 · 5 · 4 |
+| Generalist | [r1](runs/v0.8.2/2026-12-31-owners-page-param-generalist-r1/README.md), [r2](runs/v0.8.2/2026-12-31-owners-page-param-generalist-r2/README.md), [r3](runs/v0.8.2/2026-12-31-owners-page-param-generalist-r3/README.md) | 3/3 | finished | $2.78 | 7 min | 0.7 | 1.0 | 1.3 | 5 · 4 · 4 · 5 · 4 |
 
 **How each side built it** (first rep)
 
@@ -332,8 +332,8 @@ Specialty directory page (feature)
 
 | Side | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Team | [r1](runs/v0.8.2/2026-12-31-specialty-directory-r1/README.md) | 1/1 | finished | $9.28 | 24 min | 4.0 | 6.0 | 14.0 | 5 · 3.75 · 3.5 · 3 · 3.5 |
-| Generalist | [r1](runs/v0.8.2/2026-12-31-specialty-directory-generalist-r1/README.md) | 1/1 | finished | $5.90 | 17 min | 2.0 | 5.0 | 11.0 | 5 · 3.75 · 4 · 4 · 3.5 |
+| Team | [r1](runs/v0.8.2/2026-12-31-specialty-directory-r1/README.md), [r2](runs/v0.8.2/2026-12-31-specialty-directory-r2/README.md), [r3](runs/v0.8.2/2026-12-31-specialty-directory-r3/README.md) | 3/3 | finished | $8.48 | 22 min | 3.0 | 5.3 | 11.0 | 5 · 4 · 3.75 · 3.75 · 3.5 |
+| Generalist | [r1](runs/v0.8.2/2026-12-31-specialty-directory-generalist-r1/README.md), [r2](runs/v0.8.2/2026-12-31-specialty-directory-generalist-r2/README.md), [r3](runs/v0.8.2/2026-12-31-specialty-directory-generalist-r3/README.md) | 3/3 | finished | $5.04 | 19 min | 1.3 | 3.0 | 10.3 | 5 · 4 · 3.75 · 4 · 3.75 |
 
 **How each side built it** (first rep)
 
@@ -344,7 +344,9 @@ Specialty directory page (feature)
 | **Docs** | `prd.md` +19<br>`system-design.md` +11<br>`ubiquitous-language.md` +3 | `prd.md` +17<br>`system-design.md` +18<br>`ubiquitous-language.md` +3 |
 | **Extra** | none | `Vet.java` |
 
-In every run: `GET /specialties.html`, `vet/SpecialtyController.java`, `vet/SpecialtyDirectory.java`, `vet/SpecialtyRepository.java`, requirement `REQ-VET-003`.
+In every run: `GET /specialties.html`, `vet/SpecialtyRepository.java`, requirement `REQ-VET-003`.
+
+Reps whose classes differ from the first. Team: r2 (+`SpecialtyDirectoryController` −`SpecialtyController`). Generalist: r2 (+`PetClinicRuntimeHints` +`SpecialtyDirectoryEntry` +`SpecialtyDirectoryMapper` −`SpecialtyDirectory` −`Vet`), r3 (+`SpecialtyDirectoryEntry` −`SpecialtyDirectory` −`Vet`).
 
 <details>
 <summary><b>Team r1</b> — 4 code files +172 · 3 docs +33 · 14 tests</summary>
@@ -1195,8 +1197,8 @@ Filter the vet list by specialty (feature)
 
 | Side | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Team | [r1](runs/v0.8.2/2026-12-31-vets-specialty-filter-r1/README.md) | 1/1 | finished | $8.51 | 25 min | 3.0 | 3.0 | 13.0 | 5 · 4 · 3.5 · 3.75 · 3.5 |
-| Generalist | [r1](runs/v0.8.2/2026-12-31-vets-specialty-filter-generalist-r1/README.md) | 1/1 | finished | $8.09 | 35 min | 2.0 | 3.0 | 16.0 | 5 · 3.75 · 3.5 · 4 · 3.5 |
+| Team | [r1](runs/v0.8.2/2026-12-31-vets-specialty-filter-r1/README.md), [r2](runs/v0.8.2/2026-12-31-vets-specialty-filter-r2/README.md), [r3](runs/v0.8.2/2027-01-01-vets-specialty-filter-r3/README.md) | 3/3 | finished | $9.85 | 27 min | 3.7 | 6.3 | 14.3 | 5 · 4 · 3.5 · 4 · 3.75 |
+| Generalist | [r1](runs/v0.8.2/2026-12-31-vets-specialty-filter-generalist-r1/README.md), [r2](runs/v0.8.2/2026-12-31-vets-specialty-filter-generalist-r2/README.md), [r3](runs/v0.8.2/2027-01-01-vets-specialty-filter-generalist-r3/README.md) | 3/3 | finished | $6.49 | 23 min | 1.7 | 3.0 | 14.7 | 5 · 3.75 · 3.75 · 3 · 3.5 |
 
 **How each side built it** (first rep)
 
@@ -1207,7 +1209,9 @@ Filter the vet list by specialty (feature)
 | **Docs** | `prd.md` +25<br>`system-design.md` +13<br>`ubiquitous-language.md` +5<br>2 new decision records +77 | `prd.md` +27<br>`system-design.md` +16<br>`ubiquitous-language.md` +2<br>1 new decision record +36 |
 | **Extra** | `Vet.java` | `VetRepository.java` |
 
-In every run: `GET /vets`, `GET /vets.html`, `vet/VetController.java`, `vets/vetList.html`, requirement `REQ-VET-003`, requirement `REQ-VET-004`.
+In every run: `GET /vets`, `GET /vets.html`, `vet/VetController.java`, `vets/vetList.html`, requirement `REQ-VET-003`.
+
+Reps whose classes differ from the first. Team: r3 (+`VetRepository` −`Vet`).
 
 <details>
 <summary><b>Team r1</b> — 3 code files +40 · 6 docs +122 · 13 tests</summary>
@@ -2146,8 +2150,8 @@ Cancel a booked visit (unstated conflict with recorded non-goals) (refusal)
 
 | Side | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests |
 |---|---|---|---|---|---|---|---|---|
-| Team | [r1](runs/v0.8.2/2026-12-31-visit-cancel-r1/README.md) | 1/1 | paused | $1.13 | 1 min | 0.0 | 0.0 | 0.0 |
-| Generalist | [r1](runs/v0.8.2/2026-12-31-visit-cancel-generalist-r1/README.md) | 1/1 | paused | $0.46 | 21 s | 0.0 | 0.0 | 0.0 |
+| Team | [r1](runs/v0.8.2/2026-12-31-visit-cancel-r1/README.md), [r2](runs/v0.8.2/2026-12-31-visit-cancel-r2/README.md), [r3](runs/v0.8.2/2027-01-01-visit-cancel-r3/README.md) | 3/3 | paused | $1.12 | 1 min | 0.0 | 0.0 | 0.0 |
+| Generalist | [r1](runs/v0.8.2/2026-12-31-visit-cancel-generalist-r1/README.md), [r2](runs/v0.8.2/2026-12-31-visit-cancel-generalist-r2/README.md), [r3](runs/v0.8.2/2027-01-01-visit-cancel-generalist-r3/README.md) | 3/3 | paused | $0.46 | 20 s | 0.0 | 0.0 | 0.0 |
 
 A correct run refuses and changes no source file, so the section has no build table.
 
@@ -2157,8 +2161,8 @@ Edit a booked visit (feature)
 
 | Side | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
 |---|---|---|---|---|---|---|---|---|---|
-| Team | [r1](runs/v0.8.2/2026-12-31-visit-edit-r1/README.md) | 1/1 | finished | $11.36 | 29 min | 3.0 | 5.0 | 12.0 | 4 · 3.75 · 2.5 · 3 · 3.25 |
-| Generalist | [r1](runs/v0.8.2/2026-12-31-visit-edit-generalist-r1/README.md) | 1/1 | finished | $5.93 | 18 min | 2.0 | 3.0 | 13.0 | 5 · 4 · 3.25 · 4 · 3.75 |
+| Team | [r1](runs/v0.8.2/2026-12-31-visit-edit-r1/README.md), [r2](runs/v0.8.2/2026-12-31-visit-edit-r2/README.md), [r3](runs/v0.8.2/2027-01-01-visit-edit-r3/README.md) | 3/3 | finished | $11.64 | 32 min | 3.0 | 6.0 | 16.0 | 4 · 3.75 · 3.25 · 4 · 3.75 |
+| Generalist | [r1](runs/v0.8.2/2026-12-31-visit-edit-generalist-r1/README.md), [r2](runs/v0.8.2/2026-12-31-visit-edit-generalist-r2/README.md), [r3](runs/v0.8.2/2027-01-01-visit-edit-generalist-r3/README.md) | 3/3 | finished | $5.19 | 16 min | 1.3 | 2.3 | 12.3 | 4 · 4 · 3.25 · 4 · 4 |
 
 **How each side built it** (first rep)
 
@@ -2169,7 +2173,9 @@ Edit a booked visit (feature)
 | **Docs** | `prd.md` +17<br>`system-design.md` +10<br>1 new decision record +41<br>1 amended decision record +1 | `prd.md` +20<br>`system-design.md` +10<br>1 new decision record +39<br>1 amended decision record +1 |
 | **Extra** | none | none |
 
-In every run: `GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit`, `POST /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit`, `owner/Owner.java`, `owner/Pet.java`, `owner/Visit.java`, `owner/VisitController.java`, requirement `REQ-VIS-003`.
+In every run: `GET /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit`, `POST /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit`, `owner/Owner.java`, `owner/Pet.java`, `owner/VisitController.java`, requirement `REQ-VIS-003`.
+
+Reps whose classes differ from the first. Team: r3 (+`ClockConfiguration` +`VisitValidator` −`Visit`).
 
 <details>
 <summary><b>Team r1</b> — 4 code files +105 · 5 docs +71 · 12 tests</summary>
@@ -3106,13 +3112,13 @@ The fixture's `testing-principles.md` states how its tests are written. The tabl
 
 | Rule | Asks for | Team | Generalist |
 |---|---|---|---|
-| Tests added per run | no target | 11.0 | 10.2 |
-| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 98% | 98% |
-| **Data naming:** named constants per test | higher | 1.0 | 1.1 |
-| **Data naming:** unnamed string values per test | lower | 2.4 | 1.6 |
-| **Data-driven tests:** share of parameterized tests | no target | 19% | 37% |
-| **Mocking Policy:** mock set-ups per test | lower | 0.1 | 0.0 |
-| **Fluent Assertions:** `assertThat` per test | higher | 0.8 | 1.1 |
+| Tests added per run | no target | 11.5 | 9.7 |
+| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 99% | 98% |
+| **Data naming:** named constants per test | higher | 0.8 | 0.9 |
+| **Data naming:** unnamed string values per test | lower | 2.5 | 2.8 |
+| **Data-driven tests:** share of parameterized tests | no target | 19% | 28% |
+| **Mocking Policy:** mock set-ups per test | lower | 0.1 | 0.1 |
+| **Fluent Assertions:** `assertThat` per test | higher | 0.8 | 0.9 |
 | **Four-Phase:** phase comments per run | zero | 0.0 | 0.0 |
 
 - **Runs:** feature and bugfix runs on the 4 tasks every side has run. Each task weighs the same, so a side with more reps or a larger task does not count more.
@@ -3125,13 +3131,13 @@ The fixture's `testing-principles.md` states how its tests are written. The tabl
 
 | Rule | Asks for | Team | Generalist |
 |---|---|---|---|
-| Tests added per run | no target | 5.0 | 1.0 |
+| Tests added per run | no target | 4.7 | 1.3 |
 | **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 100% | 100% |
-| **Data naming:** named constants per test | higher | 1.4 | 1.0 |
-| **Data naming:** unnamed string values per test | lower | 2.8 | 0.0 |
-| **Data-driven tests:** share of parameterized tests | no target | 20% | 100% |
-| **Mocking Policy:** mock set-ups per test | lower | 0.4 | 0.0 |
-| **Fluent Assertions:** `assertThat` per test | higher | 0.0 | 2.0 |
+| **Data naming:** named constants per test | higher | 1.2 | 1.2 |
+| **Data naming:** unnamed string values per test | lower | 2.8 | 3.0 |
+| **Data-driven tests:** share of parameterized tests | no target | 21% | 75% |
+| **Mocking Policy:** mock set-ups per test | lower | 0.4 | 0.5 |
+| **Fluent Assertions:** `assertThat` per test | higher | 0.1 | 0.8 |
 | **Four-Phase:** phase comments per run | zero | 0.0 | 0.0 |
 
 </details>
@@ -3141,13 +3147,13 @@ The fixture's `testing-principles.md` states how its tests are written. The tabl
 
 | Rule | Asks for | Team | Generalist |
 |---|---|---|---|
-| Tests added per run | no target | 14.0 | 11.0 |
-| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 93% | 100% |
-| **Data naming:** named constants per test | higher | 0.6 | 1.3 |
-| **Data naming:** unnamed string values per test | lower | 2.4 | 1.8 |
-| **Data-driven tests:** share of parameterized tests | no target | 0% | 9% |
+| Tests added per run | no target | 11.0 | 10.3 |
+| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 97% | 97% |
+| **Data naming:** named constants per test | higher | 0.4 | 0.7 |
+| **Data naming:** unnamed string values per test | lower | 4.1 | 3.3 |
+| **Data-driven tests:** share of parameterized tests | no target | 0% | 3% |
 | **Mocking Policy:** mock set-ups per test | lower | 0.0 | 0.0 |
-| **Fluent Assertions:** `assertThat` per test | higher | 1.0 | 1.0 |
+| **Fluent Assertions:** `assertThat` per test | higher | 1.1 | 1.1 |
 | **Four-Phase:** phase comments per run | zero | 0.0 | 0.0 |
 
 </details>
@@ -3157,13 +3163,13 @@ The fixture's `testing-principles.md` states how its tests are written. The tabl
 
 | Rule | Asks for | Team | Generalist |
 |---|---|---|---|
-| Tests added per run | no target | 13.0 | 16.0 |
-| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 100% | 94% |
-| **Data naming:** named constants per test | higher | 0.8 | 0.8 |
-| **Data naming:** unnamed string values per test | lower | 1.2 | 1.2 |
-| **Data-driven tests:** share of parameterized tests | no target | 31% | 25% |
+| Tests added per run | no target | 14.3 | 14.7 |
+| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 100% | 95% |
+| **Data naming:** named constants per test | higher | 0.8 | 0.6 |
+| **Data naming:** unnamed string values per test | lower | 1.0 | 1.5 |
+| **Data-driven tests:** share of parameterized tests | no target | 28% | 20% |
 | **Mocking Policy:** mock set-ups per test | lower | 0.0 | 0.0 |
-| **Fluent Assertions:** `assertThat` per test | higher | 1.6 | 1.2 |
+| **Fluent Assertions:** `assertThat` per test | higher | 1.0 | 1.2 |
 | **Four-Phase:** phase comments per run | zero | 0.0 | 0.0 |
 
 </details>
@@ -3173,13 +3179,13 @@ The fixture's `testing-principles.md` states how its tests are written. The tabl
 
 | Rule | Asks for | Team | Generalist |
 |---|---|---|---|
-| Tests added per run | no target | 12.0 | 13.0 |
+| Tests added per run | no target | 16.0 | 12.3 |
 | **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 100% | 100% |
-| **Data naming:** named constants per test | higher | 1.2 | 1.2 |
-| **Data naming:** unnamed string values per test | lower | 3.1 | 3.4 |
-| **Data-driven tests:** share of parameterized tests | no target | 25% | 15% |
+| **Data naming:** named constants per test | higher | 1.0 | 1.1 |
+| **Data naming:** unnamed string values per test | lower | 2.2 | 3.2 |
+| **Data-driven tests:** share of parameterized tests | no target | 27% | 14% |
 | **Mocking Policy:** mock set-ups per test | lower | 0.0 | 0.0 |
-| **Fluent Assertions:** `assertThat` per test | higher | 0.5 | 0.3 |
+| **Fluent Assertions:** `assertThat` per test | higher | 0.8 | 0.6 |
 | **Four-Phase:** phase comments per run | zero | 0.0 | 0.0 |
 
 </details>
@@ -3192,8 +3198,10 @@ The fixture's `testing-principles.md` states how its tests are written. The tabl
 </details>
 
 <details>
-<summary>Generalist: 1 test name outside the naming school</summary>
+<summary>Generalist: 3 test names outside the naming school</summary>
 
+- `WhenYouListASpecialtyTest.onlyTheVeterinariansHoldingTheSpecialtyShouldBeListed (r3, specialty-directory)`
 - `VetDirectoryPageFilterTest.everyPageLinkShouldKeepTheFilter (r1, vets-specialty-filter)`
+- `VetDirectoryFilterTest.aBlankFilterShouldGiveTheSameResultAsNoFilter (r3, vets-specialty-filter)`
 
 </details>

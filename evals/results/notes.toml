@@ -958,8 +958,17 @@ date = 2026-12-31
 task = "vets-specialty-filter"
 version = "v0.8.2"
 text = """
-The generalist's run beside this row took 35 minutes, 10 of them in one
-command it wrote itself. The command read from an input that never came
-and ran into the bench's limit of 600 seconds. The time is the
-generalist's own and stays in its figure on
+The generalist's first run beside this row took 35 minutes, 10 of them in
+one command it wrote itself. The command read from an input that never came
+and ran into the bench's limit of 600 seconds. The time is the generalist's
+own and stays in its figure on [the trial's page](TRIAL-generalist.md)."""
+
+[[note]]
+date = 2027-01-01
+task = "specialty-directory"
+version = "v0.8.2"
+text = """
+The generalist's second run beside this row waited 10 of its 27 minutes in
+a command of the same form. Two of its 12 feature runs on this version hung
+that way, and none of the team's. The time stays in its figure on
 [the trial's page](TRIAL-generalist.md)."""

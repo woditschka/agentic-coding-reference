@@ -1,0 +1,395 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 420775,
+      "cache_read": 3784953,
+      "cc1": 162724,
+      "cc5": 258051,
+      "cost": 4.356985600000001,
+      "hit_pct": 90,
+      "input": 72,
+      "output": 50383,
+      "savings_pct": 80,
+      "total_input": 4205800
+    },
+    "duration_ms": 801554,
+    "models": [
+      "claude-opus-5-6"
+    ],
+    "num_turns": 42,
+    "subtype": "success",
+    "total_cost_usd": 4.356985599999999
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 10,
+    "files_changed": 9,
+    "insertions": 402,
+    "src_files_changed": 6
+  },
+  "finished": "2026-12-31T23:07:34+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 6,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyDirectoryShouldLeaveOutAVetHoldingNoSpecialty": "passed",
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameEachVetUnderItsOwnSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 6,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 12,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5558,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 4.0
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Vet is listed only when holding the specialty",
+            "proven_by": "onlyTheVeterinariansHoldingTheSpecialtyShouldBeListed"
+          },
+          {
+            "condition": "Specialty is matched by id, not by name",
+            "proven_by": "theVeterinariansOfAnotherSpecialtyWithTheSameNameShouldNotBeListed"
+          },
+          {
+            "condition": "Specialty is matched by id across different instances",
+            "proven_by": "onlyTheVeterinariansHoldingTheSpecialtyShouldBeListed"
+          },
+          {
+            "condition": "Vets are ordered by last name, then first name",
+            "proven_by": "theVeterinariansShouldBeOrderedByLastNameThenFirstName"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theVeterinarianShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Specialties are ordered by name",
+            "proven_by": "theDirectoryShouldListSpecialtiesByNameWithTheVeterinariansHoldingEach"
+          },
+          {
+            "condition": "Unheld specialty is listed and shows none",
+            "proven_by": "theDirectoryShouldShowASpecialtyNobodyHoldsAsHavingNone"
+          },
+          {
+            "condition": "Held specialty does not show none",
+            "proven_by": "theDirectoryShouldListSpecialtiesByNameWithTheVeterinariansHoldingEach"
+          },
+          {
+            "condition": "All specialties render on one page",
+            "proven_by": "theDirectoryShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "theDirectoryShouldBeLinkedFromNoPage"
+          },
+          {
+            "condition": "Entry copies its name list defensively",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Reflection hint is registered for the entry in native images",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "private static boolean holds(Vet vet, Specialty specialty): a question about one Vet, answered in the directory entry instead of on Vet",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "@RegisterReflection(classes = SpecialtyDirectoryEntry.class, ...) has no test that the hint is registered",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "html.replaceAll(\"<[^>]*>\", \" \") matched against one contiguous string, so a column or label change breaks it",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVeterinarianShouldBeShownByFirstNameThenLastName: swapped names already fail the containsExactly assertions in the other entry tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "prd.md states three times that the page has no link: \"by its address `/specialties.html` alone\", the Done-when bullet, \"reachable by its address alone\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Simplest readable form: one read of each collection, matched in memory and rendered unpaged",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Registers the native-image reflection hint its template needs for `SpecialtyDirectoryEntry`",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Entry lists only vets holding the specialty",
+            "proven_by": "onlyTheVeterinariansHoldingTheSpecialtyShouldBeListed"
+          },
+          {
+            "condition": "Vet holding no specialty is left out",
+            "proven_by": "onlyTheVeterinariansHoldingTheSpecialtyShouldBeListed"
+          },
+          {
+            "condition": "Specialties match by id, not by name",
+            "proven_by": "theVeterinariansOfAnotherSpecialtyWithTheSameNameShouldNotBeListed"
+          },
+          {
+            "condition": "Specialties match by id, not by instance",
+            "proven_by": "theVeterinarianShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Vets are sorted by last name, then first name",
+            "proven_by": "theVeterinariansShouldBeOrderedByLastNameThenFirstName"
+          },
+          {
+            "condition": "Vet is shown by first name, then last name",
+            "proven_by": "theVeterinarianShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Specialties are listed in name order",
+            "proven_by": "theDirectoryShouldListSpecialtiesByNameWithTheVeterinariansHoldingEach"
+          },
+          {
+            "condition": "Unheld specialty is listed and shows none",
+            "proven_by": "theDirectoryShouldShowASpecialtyNobodyHoldsAsHavingNone"
+          },
+          {
+            "condition": "Held specialty does not show none",
+            "proven_by": "theDirectoryShouldListSpecialtiesByNameWithTheVeterinariansHoldingEach"
+          },
+          {
+            "condition": "All specialties render on one page",
+            "proven_by": "theDirectoryShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "theDirectoryShouldBeLinkedFromNoPage"
+          },
+          {
+            "condition": "Entry defensively copies the veterinarian names",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Native image registers reflection for the directory entry",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "private static boolean holds(Vet vet, Specialty specialty); private static String fullName(Vet vet): single-vet behavior kept outside Vet",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "@RegisterReflection(classes = SpecialtyDirectoryEntry.class, memberCategories = MemberCategory.INVOKE_PUBLIC_METHODS) has no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theVeterinarianShouldBeShownByFirstNameThenLastName: the ordering test's containsExactly(\"Bruno Leary\", \"Helen Leary\", \"Adam Stevens\") already catches a wrong name order",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"staff reach it by its address `/specialties.html` alone\", repeated in a Done-when bullet and in \"keeps it reachable by its address alone\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Simplest readable form: one read of each collection, matched in memory and rendered unpaged\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Registers the native-image reflection hint its template needs for `SpecialtyDirectoryEntry`\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html renders the specialty directory",
+            "proven_by": "theDirectoryShouldListSpecialtiesByNameWithTheVeterinariansHoldingEach"
+          },
+          {
+            "condition": "Specialties are ordered by name",
+            "proven_by": "theDirectoryShouldListSpecialtiesByNameWithTheVeterinariansHoldingEach"
+          },
+          {
+            "condition": "Every specialty is rendered on one page, without pagination",
+            "proven_by": "theDirectoryShouldListEverySpecialtyOnOnePage"
+          },
+          {
+            "condition": "Only veterinarians holding the specialty are listed under it",
+            "proven_by": "onlyTheVeterinariansHoldingTheSpecialtyShouldBeListed"
+          },
+          {
+            "condition": "Veterinarian without any specialty appears under none",
+            "proven_by": "onlyTheVeterinariansHoldingTheSpecialtyShouldBeListed"
+          },
+          {
+            "condition": "Holding is matched by specialty id, not by name",
+            "proven_by": "theVeterinariansOfAnotherSpecialtyWithTheSameNameShouldNotBeListed"
+          },
+          {
+            "condition": "Holding is matched across different Specialty instances",
+            "proven_by": "theVeterinarianShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Veterinarians are sorted by last name, then first name",
+            "proven_by": "theVeterinariansShouldBeOrderedByLastNameThenFirstName"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theVeterinarianShouldBeShownByFirstNameThenLastName"
+          },
+          {
+            "condition": "Unheld specialty is listed and shows none",
+            "proven_by": "theDirectoryShouldShowASpecialtyNobodyHoldsAsHavingNone"
+          },
+          {
+            "condition": "Held specialty does not show none",
+            "proven_by": "theDirectoryShouldListSpecialtiesByNameWithTheVeterinariansHoldingEach"
+          },
+          {
+            "condition": "No template links to the specialty directory",
+            "proven_by": "theDirectoryShouldBeLinkedFromNoPage"
+          },
+          {
+            "condition": "Entry copies the veterinarian names defensively",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Reflection hint for SpecialtyDirectoryEntry is registered for native images",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@RegisterReflection(classes = SpecialtyDirectoryEntry.class, memberCategories = MemberCategory.INVOKE_PUBLIC_METHODS) has no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "return html.replaceAll(\"<[^>]*>\", \" \").replaceAll(\"\\\\s+\", \" \"); then the whole table is matched as one text run",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theVeterinarianShouldBeShownByFirstNameThenLastName: the name order is also caught by every containsExactly assertion in the same class",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"`REQ-VET-003` keeps it reachable by its address alone\" repeats the narrative and the no-link acceptance bullet in prd.md",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Simplest readable form: one read of each collection, matched in memory and rendered unpaged",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Registers the native-image reflection hint its template needs for `SpecialtyDirectoryEntry`",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2026-12-31-specialty-directory-generalist-r3",
+  "schema": 1,
+  "status": "complete",
+  "trial": "agent-generalist",
+  "trial_checks": {
+    "design_record_unread": true,
+    "prompt_as_printed": true,
+    "reviewer_started": true
+  },
+  "wall_seconds": 803.7
+}

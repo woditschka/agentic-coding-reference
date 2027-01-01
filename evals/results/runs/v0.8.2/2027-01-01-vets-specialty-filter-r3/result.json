@@ -1,0 +1,451 @@
+{
+  "agent": {
+    "accounted": {
+      "cache_creation": 1962243,
+      "cache_read": 13093367,
+      "cc1": 109624,
+      "cc5": 1852619,
+      "cost": 11.771721600000001,
+      "hit_pct": 87,
+      "input": 424,
+      "output": 176152,
+      "savings_pct": 79,
+      "total_input": 15056034
+    },
+    "duration_ms": 992376,
+    "models": [
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
+    ],
+    "num_turns": 28,
+    "subtype": "success",
+    "total_cost_usd": 11.771721599999996
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 33,
+    "files_changed": 10,
+    "insertions": 477,
+    "src_files_changed": 5
+  },
+  "finished": "2026-12-31T23:43:37+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": true,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "pipeline": {
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 60,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.643,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 4.0
+    },
+    "model": "claude-opus-5-6",
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Blank or whitespace specialty on /vets.html behaves as absent",
+            "proven_by": "theDirectoryPageShouldListEveryVetForABlankSpecialty"
+          },
+          {
+            "condition": "Blank or whitespace specialty on /vets behaves as absent",
+            "proven_by": "theJsonDocumentShouldCarryEveryVetForABlankSpecialty"
+          },
+          {
+            "condition": "Absent specialty on /vets.html uses the unfiltered paged read",
+            "proven_by": "theDirectoryPageLinksShouldCarryOnlyThePageWithoutASpecialty"
+          },
+          {
+            "condition": "Absent specialty on /vets uses the unfiltered read",
+            "proven_by": "none in patch; may stand in unchanged tests"
+          },
+          {
+            "condition": "Named specialty on /vets.html lists only holders",
+            "proven_by": "theDirectoryPageShouldListOnlyHoldersOfTheNamedSpecialty"
+          },
+          {
+            "condition": "Named specialty on /vets returns only holders, unpaged",
+            "proven_by": "theJsonDocumentShouldCarryEveryHolderOfTheNamedSpecialtyUnpaged"
+          },
+          {
+            "condition": "Unpaged read ignores letter case",
+            "proven_by": "theSpecialtyReadShouldFindOnlyHoldersIgnoringLetterCase"
+          },
+          {
+            "condition": "Paged read ignores letter case",
+            "proven_by": "thePagedSpecialtyReadShouldFindHoldersIgnoringLetterCase"
+          },
+          {
+            "condition": "Unpaged read matches the whole name, not a prefix",
+            "proven_by": "theSpecialtyReadShouldNotMatchPartOfAName"
+          },
+          {
+            "condition": "Paged read matches the whole name, not a prefix",
+            "proven_by": "thePagedSpecialtyReadShouldNotMatchPartOfAName"
+          },
+          {
+            "condition": "Unpaged filtered read returns each vet once",
+            "proven_by": "theSpecialtyReadShouldCountEachVetOnce"
+          },
+          {
+            "condition": "Paged filtered read returns and counts each vet once",
+            "proven_by": "thePagedSpecialtyReadShouldCountEachVetOnce"
+          },
+          {
+            "condition": "Filtered reads are ordered by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads bypass the vets cache",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty nobody holds gives a normal empty page",
+            "proven_by": "theDirectoryPageShouldBeEmptyForASpecialtyNobodyHolds"
+          },
+          {
+            "condition": "Specialty nobody holds gives a normal empty JSON document",
+            "proven_by": "theJsonDocumentShouldBeEmptyForASpecialtyNobodyHolds"
+          },
+          {
+            "condition": "Spaces around a name are passed on untrimmed",
+            "proven_by": "theJsonDocumentShouldBeEmptyForASpecialtyPaddedWithSpaces"
+          },
+          {
+            "condition": "Page links carry the specialty, URL-encoded",
+            "proven_by": "theDirectoryPageLinksShouldKeepTheSpecialtyUrlEncoded"
+          },
+          {
+            "condition": "Page links omit the specialty parameter when unfiltered",
+            "proven_by": "theDirectoryPageLinksShouldCarryOnlyThePageWithoutASpecialty"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"Uncached, because the name is caller-supplied text\" and \"OrderById\": no test fails if caching is added or the ordering is dropped",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "\"specialty=${specialtyFilter}\" is repeated in all five page-link expressions of vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A List of zero or one name: Thymeleaf leaves an empty list out of a link URL, but writes a null value as a bare 'specialty' parameter\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unfiltered reads are cached; filtered reads are not\" recurs in the Scale row (\"uncached\") and open question 5 (\"filtered reads always reach the database\")",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"spaces around a name count as part of it, except that a MySQL database prepared with the project's setup script ignores those at the end\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD open question: \"It does under MySQL, but not under H2 or PostgreSQL\"; database mechanics in the requirements document",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "HTML page with a specialty lists only its holders",
+            "proven_by": "theDirectoryPageShouldListOnlyHoldersOfTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON with a specialty returns only its holders, unpaged",
+            "proven_by": "theJsonDocumentShouldCarryEveryHolderOfTheNamedSpecialtyUnpaged"
+          },
+          {
+            "condition": "Blank specialty on the HTML page behaves as absent",
+            "proven_by": "theDirectoryPageShouldListEveryVetForABlankSpecialty"
+          },
+          {
+            "condition": "Blank specialty on the JSON endpoint behaves as absent",
+            "proven_by": "theJsonDocumentShouldCarryEveryVetForABlankSpecialty"
+          },
+          {
+            "condition": "Absent specialty on the HTML page uses the unfiltered read",
+            "proven_by": "theDirectoryPageLinksShouldCarryOnlyThePageWithoutASpecialty"
+          },
+          {
+            "condition": "Unheld specialty gives a normal empty HTML page",
+            "proven_by": "theDirectoryPageShouldBeEmptyForASpecialtyNobodyHolds"
+          },
+          {
+            "condition": "Unheld specialty gives a normal empty JSON document",
+            "proven_by": "theJsonDocumentShouldBeEmptyForASpecialtyNobodyHolds"
+          },
+          {
+            "condition": "Spaces around a name are passed on, not trimmed",
+            "proven_by": "theJsonDocumentShouldBeEmptyForASpecialtyPaddedWithSpaces"
+          },
+          {
+            "condition": "List read matches disregarding letter case",
+            "proven_by": "theSpecialtyReadShouldFindOnlyHoldersIgnoringLetterCase"
+          },
+          {
+            "condition": "Paged read matches disregarding letter case",
+            "proven_by": "thePagedSpecialtyReadShouldFindHoldersIgnoringLetterCase"
+          },
+          {
+            "condition": "List read matches the whole name, not a prefix",
+            "proven_by": "theSpecialtyReadShouldNotMatchPartOfAName"
+          },
+          {
+            "condition": "Paged read matches the whole name, not a prefix",
+            "proven_by": "thePagedSpecialtyReadShouldNotMatchPartOfAName"
+          },
+          {
+            "condition": "List read returns each vet once",
+            "proven_by": "theSpecialtyReadShouldCountEachVetOnce"
+          },
+          {
+            "condition": "Paged read returns and counts each vet once",
+            "proven_by": "thePagedSpecialtyReadShouldCountEachVetOnce"
+          },
+          {
+            "condition": "Filtered vet is found under each specialty and keeps them all",
+            "proven_by": "theSpecialtyReadShouldFindAVetUnderEachSpecialtyAndKeepThemAll"
+          },
+          {
+            "condition": "Filtered reads are ordered by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads are not cached",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All page links carry the encoded specialty",
+            "proven_by": "theDirectoryPageLinksShouldKeepTheSpecialtyUrlEncoded"
+          },
+          {
+            "condition": "Page links omit the parameter when no specialty is given",
+            "proven_by": "theDirectoryPageLinksShouldCarryOnlyThePageWithoutASpecialty"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"Uncached, because the name is caller-supplied text\" and \"ordered by id\": no test fails if caching is added or OrderById is dropped",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "\"specialty=${specialtyFilter}\" is repeated in all five page links of vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A List of zero or one name: Thymeleaf leaves an empty list out of a link URL\"",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "system-design.md: \"filtered reads are not\", \"Request-private read, uncached\", \"its filtered reads always reach the database\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"spaces around a name count as part of it, except that a MySQL database prepared with the project's setup script ignores those at the end\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "prd.md: \"It does under MySQL, but not under H2 or PostgreSQL\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "HTML page lists only vets holding the named specialty",
+            "proven_by": "theDirectoryPageShouldListOnlyHoldersOfTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON document carries every holder of the named specialty, unpaged",
+            "proven_by": "theJsonDocumentShouldCarryEveryHolderOfTheNamedSpecialtyUnpaged"
+          },
+          {
+            "condition": "Blank specialty is treated as absent on the HTML page",
+            "proven_by": "theDirectoryPageShouldListEveryVetForABlankSpecialty"
+          },
+          {
+            "condition": "Blank specialty is treated as absent on the JSON document",
+            "proven_by": "theJsonDocumentShouldCarryEveryVetForABlankSpecialty"
+          },
+          {
+            "condition": "Padded specialty name is passed on untrimmed",
+            "proven_by": "theJsonDocumentShouldBeEmptyForASpecialtyPaddedWithSpaces"
+          },
+          {
+            "condition": "Specialty held by nobody gives a normal empty HTML page",
+            "proven_by": "theDirectoryPageShouldBeEmptyForASpecialtyNobodyHolds"
+          },
+          {
+            "condition": "Specialty held by nobody gives a normal empty JSON document",
+            "proven_by": "theJsonDocumentShouldBeEmptyForASpecialtyNobodyHolds"
+          },
+          {
+            "condition": "List query ignores letter case",
+            "proven_by": "theSpecialtyReadShouldFindOnlyHoldersIgnoringLetterCase"
+          },
+          {
+            "condition": "Paged query ignores letter case",
+            "proven_by": "thePagedSpecialtyReadShouldFindHoldersIgnoringLetterCase"
+          },
+          {
+            "condition": "List query matches the whole name, not a prefix",
+            "proven_by": "theSpecialtyReadShouldNotMatchPartOfAName"
+          },
+          {
+            "condition": "Paged query matches the whole name, not a prefix",
+            "proven_by": "thePagedSpecialtyReadShouldNotMatchPartOfAName"
+          },
+          {
+            "condition": "List query returns each vet once",
+            "proven_by": "theSpecialtyReadShouldCountEachVetOnce"
+          },
+          {
+            "condition": "Paged query returns and counts each vet once",
+            "proven_by": "thePagedSpecialtyReadShouldCountEachVetOnce"
+          },
+          {
+            "condition": "Filtered vet keeps all of its specialties",
+            "proven_by": "theSpecialtyReadShouldFindAVetUnderEachSpecialtyAndKeepThemAll"
+          },
+          {
+            "condition": "Filtered reads are ordered by id",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads bypass the vets cache",
+            "proven_by": "none"
+          },
+          {
+            "condition": "All page links carry the specialty, URL encoded",
+            "proven_by": "theDirectoryPageLinksShouldKeepTheSpecialtyUrlEncoded"
+          },
+          {
+            "condition": "Page links omit the specialty parameter when no filter is set",
+            "proven_by": "theDirectoryPageLinksShouldCarryOnlyThePageWithoutASpecialty"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"ordered by id. Uncached\": seed holders already come in id order, and no test checks that filtered reads bypass the cache",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "\"specialty=${specialtyFilter}\" is repeated in all five pagination links of vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A List of zero or one name: Thymeleaf leaves an empty list out of a link URL\" for model attribute specialtyFilter",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"filtered reads are not\" cached: stated in the VetRepository row, the Scale and Load row, open question 5 and the Javadoc",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"spaces around a name count as part of it, except that a MySQL database prepared with the project's setup script ignores those at the end\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD open question: \"It does under MySQL, but not under H2 or PostgreSQL\" puts database vendor behavior in the requirements document",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-vets-specialty-filter-r3",
+  "schema": 1,
+  "status": "complete",
+  "wall_seconds": 1956.6
+}
