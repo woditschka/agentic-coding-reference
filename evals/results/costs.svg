@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 548" width="880" height="548" role="img" fill="#666666" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<title>What the evals cost at list price</title>
+<rect width="880" height="548" fill="#ffffff"/>
+<text x="20.0" y="28.0" fill="#191919" font-size="16" font-weight="600">What the evals cost at list price</text>
+<text x="20.0" y="48.0">The work per root model and the grading, per month. Every run was made on a subscription, so none was billed at this price.</text>
+<rect x="668.0" y="82.0" width="12" height="12" rx="2" fill="#a9a9a9"/>
+<text x="686.0" y="92.0" fill="#191919">grading</text>
+<text x="686.0" y="105.0" font-size="11">by Claude, for every tool</text>
+<rect x="668.0" y="112.0" width="12" height="12" rx="2" fill="#00b894"/>
+<text x="686.0" y="122.0" fill="#191919">mistral-5-flash</text>
+<text x="686.0" y="135.0" font-size="11">Mistral Vibe</text>
+<rect x="668.0" y="142.0" width="12" height="12" rx="2" fill="#b8ebe1"/>
+<text x="686.0" y="152.0" fill="#191919">mistral-large-4-0</text>
+<text x="686.0" y="165.0" font-size="11">Mistral Vibe</text>
+<rect x="668.0" y="172.0" width="12" height="12" rx="2" fill="#f47230"/>
+<text x="686.0" y="182.0" fill="#191919">gpt-6.3-astra</text>
+<text x="686.0" y="195.0" font-size="11">Codex CLI</text>
+<rect x="668.0" y="202.0" width="12" height="12" rx="2" fill="#257de0"/>
+<text x="686.0" y="212.0" fill="#191919">claude-opus-5-6</text>
+<text x="686.0" y="225.0" font-size="11">Claude Code</text>
+<rect x="668.0" y="232.0" width="12" height="12" rx="2" fill="#599ce7"/>
+<text x="686.0" y="242.0" fill="#191919">claude-opus-5-5</text>
+<text x="686.0" y="255.0" font-size="11">Claude Code</text>
+<rect x="668.0" y="262.0" width="12" height="12" rx="2" fill="#8ebbef"/>
+<text x="686.0" y="272.0" fill="#191919">claude-opus-5</text>
+<text x="686.0" y="285.0" font-size="11">Claude Code</text>
+<rect x="668.0" y="292.0" width="12" height="12" rx="2" fill="#c2dbf6"/>
+<text x="686.0" y="302.0" fill="#191919">claude-opus-4-8</text>
+<text x="686.0" y="315.0" font-size="11">Claude Code</text>
+<text x="20.0" y="78.0" fill="#191919" font-weight="600">Per month</text>
+<text x="20.0" y="360.0" fill="#191919" font-weight="600">Sum so far</text>
+<line x1="62.0" y1="300.0" x2="640.0" y2="300.0" stroke="#e7e7e7"/>
+<text x="54.0" y="304.0" text-anchor="end" font-size="11">$0</text>
+<line x1="62.0" y1="268.3" x2="640.0" y2="268.3" stroke="#e7e7e7"/>
+<text x="54.0" y="272.3" text-anchor="end" font-size="11">$500</text>
+<line x1="62.0" y1="236.7" x2="640.0" y2="236.7" stroke="#e7e7e7"/>
+<text x="54.0" y="240.7" text-anchor="end" font-size="11">$1,000</text>
+<line x1="62.0" y1="205.0" x2="640.0" y2="205.0" stroke="#e7e7e7"/>
+<text x="54.0" y="209.0" text-anchor="end" font-size="11">$1,500</text>
+<line x1="62.0" y1="173.3" x2="640.0" y2="173.3" stroke="#e7e7e7"/>
+<text x="54.0" y="177.3" text-anchor="end" font-size="11">$2,000</text>
+<line x1="62.0" y1="141.7" x2="640.0" y2="141.7" stroke="#e7e7e7"/>
+<text x="54.0" y="145.7" text-anchor="end" font-size="11">$2,500</text>
+<line x1="62.0" y1="110.0" x2="640.0" y2="110.0" stroke="#e7e7e7"/>
+<text x="54.0" y="114.0" text-anchor="end" font-size="11">$3,000</text>
+<line x1="62.0" y1="520.0" x2="640.0" y2="520.0" stroke="#e7e7e7"/>
+<text x="54.0" y="524.0" text-anchor="end" font-size="11">$0</text>
+<line x1="62.0" y1="498.3" x2="640.0" y2="498.3" stroke="#e7e7e7"/>
+<text x="54.0" y="502.3" text-anchor="end" font-size="11">$1,000</text>
+<line x1="62.0" y1="476.7" x2="640.0" y2="476.7" stroke="#e7e7e7"/>
+<text x="54.0" y="480.7" text-anchor="end" font-size="11">$2,000</text>
+<line x1="62.0" y1="455.0" x2="640.0" y2="455.0" stroke="#e7e7e7"/>
+<text x="54.0" y="459.0" text-anchor="end" font-size="11">$3,000</text>
+<line x1="62.0" y1="433.3" x2="640.0" y2="433.3" stroke="#e7e7e7"/>
+<text x="54.0" y="437.3" text-anchor="end" font-size="11">$4,000</text>
+<line x1="62.0" y1="411.7" x2="640.0" y2="411.7" stroke="#e7e7e7"/>
+<text x="54.0" y="415.7" text-anchor="end" font-size="11">$5,000</text>
+<line x1="62.0" y1="390.0" x2="640.0" y2="390.0" stroke="#e7e7e7"/>
+<text x="54.0" y="394.0" text-anchor="end" font-size="11">$6,000</text>
+<text x="103.3" y="315.0" text-anchor="middle" font-size="11">2026-07</text>
+<text x="103.3" y="535.0" text-anchor="middle" font-size="11">2026-07</text>
+<rect x="161.1" y="269.4" width="49.5" height="30.6" fill="#c2dbf6" stroke="#ffffff"/>
+<rect x="161.1" y="142.2" width="49.5" height="127.2" fill="#8ebbef" stroke="#ffffff"/>
+<rect x="161.1" y="135.9" width="49.5" height="6.3" fill="#a9a9a9" stroke="#ffffff"/>
+<text x="185.9" y="128.9" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$2,591</text>
+<text x="185.9" y="315.0" text-anchor="middle" font-size="11">2026-08</text>
+<text x="185.9" y="535.0" text-anchor="middle" font-size="11">2026-08</text>
+<rect x="243.7" y="248.8" width="49.5" height="51.2" fill="#8ebbef" stroke="#ffffff"/>
+<rect x="243.7" y="238.6" width="49.5" height="10.2" fill="#599ce7" stroke="#ffffff"/>
+<rect x="243.7" y="235.3" width="49.5" height="3.4" fill="#a9a9a9"/>
+<text x="268.4" y="228.3" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$1,022</text>
+<text x="268.4" y="315.0" text-anchor="middle" font-size="11">2026-09</text>
+<text x="268.4" y="535.0" text-anchor="middle" font-size="11">2026-09</text>
+<rect x="326.2" y="285.5" width="49.5" height="14.5" fill="#599ce7" stroke="#ffffff"/>
+<rect x="326.2" y="284.3" width="49.5" height="1.3" fill="#a9a9a9"/>
+<text x="351.0" y="277.3" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$248</text>
+<text x="351.0" y="315.0" text-anchor="middle" font-size="11">2026-10</text>
+<text x="351.0" y="535.0" text-anchor="middle" font-size="11">2026-10</text>
+<rect x="408.8" y="287.6" width="49.5" height="12.4" fill="#599ce7" stroke="#ffffff"/>
+<rect x="408.8" y="286.4" width="49.5" height="1.2" fill="#a9a9a9"/>
+<text x="433.6" y="279.4" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$214</text>
+<text x="433.6" y="315.0" text-anchor="middle" font-size="11">2026-11</text>
+<text x="433.6" y="535.0" text-anchor="middle" font-size="11">2026-11</text>
+<rect x="491.4" y="282.8" width="49.5" height="17.2" fill="#599ce7" stroke="#ffffff"/>
+<rect x="491.4" y="266.8" width="49.5" height="15.9" fill="#257de0" stroke="#ffffff"/>
+<rect x="491.4" y="255.4" width="49.5" height="11.5" fill="#f47230" stroke="#ffffff"/>
+<rect x="491.4" y="252.6" width="49.5" height="2.8" fill="#b8ebe1"/>
+<rect x="491.4" y="251.6" width="49.5" height="1.0" fill="#00b894"/>
+<rect x="491.4" y="246.6" width="49.5" height="5.0" fill="#a9a9a9" stroke="#ffffff"/>
+<text x="516.1" y="239.6" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$844</text>
+<text x="516.1" y="315.0" text-anchor="middle" font-size="11">2026-12</text>
+<text x="516.1" y="535.0" text-anchor="middle" font-size="11">2026-12</text>
+<rect x="573.9" y="298.9" width="49.5" height="1.1" fill="#257de0"/>
+<rect x="573.9" y="287.6" width="49.5" height="11.3" fill="#f47230" stroke="#ffffff"/>
+<rect x="573.9" y="286.7" width="49.5" height="0.9" fill="#a9a9a9"/>
+<text x="598.7" y="279.7" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$210</text>
+<text x="598.7" y="315.0" text-anchor="middle" font-size="11">2027-01</text>
+<text x="598.7" y="535.0" text-anchor="middle" font-size="11">2027-01</text>
+<line x1="103.3" y1="520.0" x2="185.9" y2="463.9" stroke="#191919" stroke-width="2"/>
+<line x1="185.9" y1="463.9" x2="268.4" y2="441.7" stroke="#191919" stroke-width="2"/>
+<line x1="268.4" y1="441.7" x2="351.0" y2="436.3" stroke="#191919" stroke-width="2"/>
+<line x1="351.0" y1="436.3" x2="433.6" y2="431.7" stroke="#191919" stroke-width="2"/>
+<line x1="433.6" y1="431.7" x2="516.1" y2="413.4" stroke="#191919" stroke-width="2"/>
+<line x1="516.1" y1="413.4" x2="598.7" y2="408.9" stroke="#191919" stroke-width="2"/>
+<circle cx="103.3" cy="520.0" r="4" fill="#191919" stroke="#ffffff" stroke-width="1.5"/>
+<text x="103.3" y="510.0" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$0</text>
+<circle cx="185.9" cy="463.9" r="4" fill="#191919" stroke="#ffffff" stroke-width="1.5"/>
+<text x="185.9" y="453.9" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$2,591</text>
+<circle cx="268.4" cy="441.7" r="4" fill="#191919" stroke="#ffffff" stroke-width="1.5"/>
+<text x="268.4" y="431.7" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$3,613</text>
+<circle cx="351.0" cy="436.3" r="4" fill="#191919" stroke="#ffffff" stroke-width="1.5"/>
+<text x="351.0" y="426.3" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$3,862</text>
+<circle cx="433.6" cy="431.7" r="4" fill="#191919" stroke="#ffffff" stroke-width="1.5"/>
+<text x="433.6" y="421.7" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$4,076</text>
+<circle cx="516.1" cy="413.4" r="4" fill="#191919" stroke="#ffffff" stroke-width="1.5"/>
+<text x="516.1" y="403.4" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$4,919</text>
+<circle cx="598.7" cy="408.9" r="4" fill="#191919" stroke="#ffffff" stroke-width="1.5"/>
+<text x="598.7" y="398.9" fill="#191919" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">$5,130</text>
+</svg>

@@ -198,6 +198,7 @@ files = [
     "evals/ledger_facts.py",
     "evals/run_scope.py",
     "evals/run_records.py",
+    "evals/development_costs.py",
     "evals/operator_notes.py",
     "evals/escalations.py",
     "evals/spend_noise.py",

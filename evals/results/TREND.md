@@ -6,6 +6,8 @@ SUT: [`woditschka/spring-petclinic`](https://github.com/woditschka/spring-petcli
 
 Runs on record span 21 executing Claude Code versions (2.1.226–2.1.358); each run's manifest records its own condition.
 
+What every recorded run used at list price, on every tool, is in [`COSTS.md`](COSTS.md).
+
 <p align="center">
   <img src="../../docs/images/eval-trend.drawio.png" width="720" alt="Five aligned panels across every measured harness version: cost of a clearing rep per task, median delivery wall, burn rate, share of reps clearing the bar with the known-defect clear rate dashed beside it, and blind-judge quality as one line per rubric facet">
 </p>

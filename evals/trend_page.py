@@ -1100,6 +1100,11 @@ def render(
     if conditions:
         lines += [conditions, ""]
     if include_figure:
+        lines += [
+            "What every recorded run used at list price, on every tool, is in"
+            " [`COSTS.md`](COSTS.md).",
+            "",
+        ]
         # The figure and trend-data.json carry the tagged series only, so
         # the dev page embeds neither — its rows are not in either artifact.
         lines += [FIGURE_EMBED, ""]

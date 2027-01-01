@@ -4,7 +4,7 @@ Each version below is shown in up to two shapes: the team of specialist agents, 
 
 Time and cost cover the whole run. The team's include its change grader, a step the generalist does not have. Each version's report states both without it, as [`TREND.md`](TREND.md) does.
 
-Every figure is derived from a run folder. How to read a version, its tables and its folds is stated in [`TOOLS.md`](TOOLS.md#reading-a-version); a side stands here where a tool stands there. Only team runs on the same tool, root model, version, fixture commit and task as a trial run are shown. Team runs from another invocation are among them; each run's folder carries its date. Each version sets every model and shape against one stated rule. That reads these runs and gives no verdict on which shape to use: the choice stays the owner's.
+Every figure is derived from a run folder. [`COSTS.md`](COSTS.md) adds up what the runs used. How to read a version, its tables and its folds is stated in [`TOOLS.md`](TOOLS.md#reading-a-version); a side stands here where a tool stands there. Only team runs on the same tool, root model, version, fixture commit and task as a trial run are shown. Team runs from another invocation are among them; each run's folder carries its date. Each version sets every model and shape against one stated rule. That reads these runs and gives no verdict on which shape to use: the choice stays the owner's.
 
 ## Over the versions
 

@@ -14,6 +14,8 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import bench_paths
+from costs_page import costs_paths, costs_views
+from development_costs import load_development_costs
 from operator_notes import NotesError, load_notes, load_tool_notes
 from page_text import scrub
 from run_page import (
@@ -94,7 +96,7 @@ def _drifted_views(views: dict[Path, str]) -> list[str]:
     ]
     drifted += [
         f"{page.relative_to(bench_paths.EVALS).as_posix()} (orphaned)"
-        for page in optional_pages()
+        for page in (*optional_pages(), *costs_paths())
         if page not in views and page.is_file()
     ]
     return drifted
@@ -116,7 +118,7 @@ def _write_views(views: dict[Path, str]) -> None:
     for path, text in views.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    for page in optional_pages():
+    for page in (*optional_pages(), *costs_paths()):
         if page not in views:
             page.unlink(missing_ok=True)
 
@@ -140,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             **trial_views(
                 every, recorded_patches(folders), recorded_stage_costs(folders)
             ),
+            **costs_views(every, load_development_costs()),
             **render_run_pages(folders),
         }
     except NotesError as error:

@@ -73,7 +73,8 @@ from version_trend import (
 TRIAL_NOUN = "side"
 # What every trial's page says of its form, after the trial's own opening.
 TRIAL_PAGE_FORM = (
-    "Every figure is derived from a run folder. How to read a version, its tables"
+    "Every figure is derived from a run folder. [`COSTS.md`](COSTS.md) adds up what the"
+    " runs used. How to read a version, its tables"
     " and its folds is stated in"
     " [`TOOLS.md`](TOOLS.md#reading-a-version); a side stands here where a tool"
     " stands there. Only team runs on the same tool, root model, version, fixture commit and task"

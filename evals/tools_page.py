@@ -50,7 +50,7 @@ TOOLS_INTRO = (
     " and patch. Claude Code runs install the harness as a plugin. The other"
     " tools get the same version as files in the project, and the bench's"
     " routing sentences in front of the task. Cost is tokens at each"
-    " provider's API list prices.",
+    " provider's API list prices; [`COSTS.md`](COSTS.md) adds it up over every run.",
     "The harness is developed on Claude Code. The project is not affiliated"
     " with any of the vendors; see its"
     " [Disclaimer](../../README.md#disclaimer).",

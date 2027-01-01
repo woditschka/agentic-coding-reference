@@ -2,7 +2,7 @@
 
 The page shows a harness version run on several tools: the same task texts, the same fixture, the same held-out tests. Each tool brings its own models, so a row describes a tool and model pair. The page describes each tool and ranks none. Version-to-version comparison on Claude Code is in [`TREND.md`](TREND.md). Method: [README](../README.md).
 
-Every figure is derived from a run folder: its manifest, result, ledger and patch. Claude Code runs install the harness as a plugin. The other tools get the same version as files in the project, and the bench's routing sentences in front of the task. Cost is tokens at each provider's API list prices.
+Every figure is derived from a run folder: its manifest, result, ledger and patch. Claude Code runs install the harness as a plugin. The other tools get the same version as files in the project, and the bench's routing sentences in front of the task. Cost is tokens at each provider's API list prices; [`COSTS.md`](COSTS.md) adds it up over every run.
 
 The harness is developed on Claude Code. The project is not affiliated with any of the vendors; see its [Disclaimer](../../README.md#disclaimer).
 
