@@ -1,0 +1,253 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 545" width="880" height="545" role="img" fill="#666666" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<title>Quality, cost and time, task by task on v0.7.1</title>
+<rect width="880" height="545" fill="#ffffff"/>
+<text x="20.0" y="28.0" fill="#191919" font-size="16" font-weight="600">Quality, cost and time, task by task on v0.7.1</text>
+<text x="20.0" y="48.0">Bar and number: the average. Dot: one run. Quality: longer is better. Cost and time: shorter is better.</text>
+<rect x="20.0" y="64.0" width="18.0" height="11" rx="2" fill="#257de0"/>
+<text x="45.0" y="74.0">Claude Code, claude-opus-5-5</text>
+<rect x="257.6" y="64.0" width="18.0" height="11" rx="2" fill="#f47230"/>
+<text x="282.6" y="74.0">Codex CLI, gpt-6.3-astra</text>
+<rect x="468.4" y="64.0" width="18.0" height="11" rx="2" fill="#00b894"/>
+<text x="493.4" y="74.0">Mistral Vibe, mistral-5-flash</text>
+<text x="146.0" y="104.0" fill="#191919" font-weight="600">Quality, 1 to 5</text>
+<text x="386.0" y="104.0" fill="#191919" font-weight="600">Cost per run</text>
+<text x="636.0" y="104.0" fill="#191919" font-weight="600">Time per run</text>
+<text x="20.0" y="127.0" fill="#191919" font-weight="700" font-size="13">visit-cancel</text>
+<text x="32.0" y="146.0" fill="#191919">Claude Code</text>
+<text x="184.0" y="146.0" fill="#191919" text-anchor="end" font-size="11">declined</text>
+<rect x="430.0" y="136.0" width="11.5" height="12" rx="2" fill="#257de0"/>
+<circle cx="437.2" cy="142.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="437.1" cy="142.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="450.2" cy="142.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="146.0" fill="#191919" text-anchor="end" font-size="11">$0.55</text>
+<rect x="680.0" y="136.0" width="1.4" height="12" rx="2" fill="#257de0"/>
+<circle cx="680.6" cy="142.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="680.7" cy="142.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="682.7" cy="142.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="146.0" fill="#191919" text-anchor="end" font-size="11">42 s</text>
+<text x="32.0" y="165.0" fill="#191919">Codex CLI</text>
+<text x="184.0" y="165.0" fill="#191919" text-anchor="end" font-size="11">declined</text>
+<rect x="430.0" y="155.0" width="17.1" height="12" rx="2" fill="#f47230"/>
+<circle cx="446.8" cy="161.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="447.8" cy="161.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="446.7" cy="161.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="165.0" fill="#191919" text-anchor="end" font-size="11">$0.81</text>
+<rect x="680.0" y="155.0" width="2.2" height="12" rx="2" fill="#f47230"/>
+<circle cx="682.3" cy="161.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="682.3" cy="161.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="682.0" cy="161.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="165.0" fill="#191919" text-anchor="end" font-size="11">1 min</text>
+<text x="32.0" y="184.0" fill="#191919">Mistral Vibe</text>
+<text x="184.0" y="184.0" fill="#191919" text-anchor="end" font-size="11">declined</text>
+<rect x="430.0" y="174.0" width="1.1" height="12" rx="2" fill="#00b894"/>
+<circle cx="431.0" cy="180.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="431.4" cy="180.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="430.9" cy="180.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="184.0" fill="#191919" text-anchor="end" font-size="11">$0.05</text>
+<rect x="680.0" y="174.0" width="7.1" height="12" rx="2" fill="#00b894"/>
+<circle cx="685.1" cy="180.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="690.0" cy="180.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="686.1" cy="180.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="184.0" fill="#191919" text-anchor="end" font-size="11">4 min</text>
+<line x1="20.0" y1="193.0" x2="866.0" y2="193.0" stroke="#e7e7e7"/>
+<text x="20.0" y="212.0" fill="#191919" font-weight="700" font-size="13">owners-page-param</text>
+<text x="32.0" y="231.0" fill="#191919">Claude Code</text>
+<rect x="190.0" y="221.0" width="137.0" height="12" rx="2" fill="#257de0"/>
+<circle cx="328.0" cy="227.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="326.5" cy="227.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="326.5" cy="227.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="231.0" fill="#191919" text-anchor="end" font-size="11">4.6</text>
+<rect x="430.0" y="221.0" width="67.1" height="12" rx="2" fill="#257de0"/>
+<circle cx="506.3" cy="227.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="492.8" cy="227.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="492.1" cy="227.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="231.0" fill="#191919" text-anchor="end" font-size="11">$3.19</text>
+<rect x="680.0" y="221.0" width="14.8" height="12" rx="2" fill="#257de0"/>
+<circle cx="698.2" cy="227.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="693.0" cy="227.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="693.4" cy="227.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="231.0" fill="#191919" text-anchor="end" font-size="11">8 min</text>
+<text x="32.0" y="250.0" fill="#191919">Codex CLI</text>
+<rect x="190.0" y="240.0" width="148.0" height="12" rx="2" fill="#f47230"/>
+<circle cx="340.0" cy="246.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="340.0" cy="246.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="334.0" cy="246.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="250.0" fill="#191919" text-anchor="end" font-size="11">4.9</text>
+<rect x="430.0" y="240.0" width="62.8" height="12" rx="2" fill="#f47230"/>
+<circle cx="485.1" cy="246.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="483.6" cy="246.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="509.8" cy="246.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="250.0" fill="#191919" text-anchor="end" font-size="11">$2.99</text>
+<rect x="680.0" y="240.0" width="14.7" height="12" rx="2" fill="#f47230"/>
+<circle cx="692.5" cy="246.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="692.8" cy="246.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="698.8" cy="246.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="250.0" fill="#191919" text-anchor="end" font-size="11">8 min</text>
+<text x="32.0" y="269.0" fill="#191919">Mistral Vibe</text>
+<rect x="190.0" y="259.0" width="125.0" height="12" rx="2" fill="#00b894"/>
+<circle cx="307.0" cy="265.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="328.0" cy="265.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="310.0" cy="265.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="269.0" fill="#191919" text-anchor="end" font-size="11">4.2</text>
+<rect x="430.0" y="259.0" width="14.9" height="12" rx="2" fill="#00b894"/>
+<circle cx="443.7" cy="265.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="450.7" cy="265.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="440.3" cy="265.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="269.0" fill="#191919" text-anchor="end" font-size="11">$0.71</text>
+<rect x="680.0" y="259.0" width="74.8" height="12" rx="2" fill="#00b894"/>
+<circle cx="739.2" cy="265.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="797.6" cy="265.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="727.5" cy="265.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="269.0" fill="#191919" text-anchor="end" font-size="11">39 min</text>
+<line x1="20.0" y1="278.0" x2="866.0" y2="278.0" stroke="#e7e7e7"/>
+<text x="20.0" y="297.0" fill="#191919" font-weight="700" font-size="13">specialty-directory</text>
+<text x="32.0" y="316.0" fill="#191919">Claude Code</text>
+<rect x="190.0" y="306.0" width="109.0" height="12" rx="2" fill="#257de0"/>
+<circle cx="304.0" cy="312.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="305.5" cy="312.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="287.5" cy="312.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="316.0" fill="#191919" text-anchor="end" font-size="11">3.6</text>
+<rect x="430.0" y="306.0" width="124.4" height="12" rx="2" fill="#257de0"/>
+<circle cx="556.4" cy="312.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="540.7" cy="312.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="566.0" cy="312.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="316.0" fill="#191919" text-anchor="end" font-size="11">$5.91</text>
+<rect x="680.0" y="306.0" width="33.1" height="12" rx="2" fill="#257de0"/>
+<circle cx="713.7" cy="312.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="708.7" cy="312.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="716.9" cy="312.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="316.0" fill="#191919" text-anchor="end" font-size="11">17 min</text>
+<text x="32.0" y="335.0" fill="#191919">Codex CLI</text>
+<rect x="190.0" y="325.0" width="121.0" height="12" rx="2" fill="#f47230"/>
+<circle cx="317.5" cy="331.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="296.5" cy="331.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="319.0" cy="331.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="335.0" fill="#191919" text-anchor="end" font-size="11">4.0</text>
+<rect x="430.0" y="325.0" width="122.2" height="12" rx="2" fill="#f47230"/>
+<circle cx="533.3" cy="331.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="590.5" cy="331.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="532.9" cy="331.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="335.0" fill="#191919" text-anchor="end" font-size="11">$5.81</text>
+<rect x="680.0" y="325.0" width="25.8" height="12" rx="2" fill="#f47230"/>
+<circle cx="703.9" cy="331.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="711.1" cy="331.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="702.4" cy="331.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="335.0" fill="#191919" text-anchor="end" font-size="11">13 min</text>
+<text x="32.0" y="354.0" fill="#191919">Mistral Vibe</text>
+<rect x="190.0" y="344.0" width="80.0" height="12" rx="2" fill="#00b894"/>
+<circle cx="269.5" cy="350.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="263.5" cy="350.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="277.0" cy="350.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="354.0" fill="#191919" text-anchor="end" font-size="11">2.7</text>
+<rect x="430.0" y="344.0" width="27.6" height="12" rx="2" fill="#00b894"/>
+<circle cx="451.6" cy="350.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="462.2" cy="350.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="458.9" cy="350.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="354.0" fill="#191919" text-anchor="end" font-size="11">$1.31</text>
+<rect x="680.0" y="344.0" width="119.4" height="12" rx="2" fill="#00b894"/>
+<circle cx="754.3" cy="350.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="817.9" cy="350.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="826.0" cy="350.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="354.0" fill="#191919" text-anchor="end" font-size="11">62 min</text>
+<line x1="20.0" y1="363.0" x2="866.0" y2="363.0" stroke="#e7e7e7"/>
+<text x="20.0" y="382.0" fill="#191919" font-weight="700" font-size="13">vets-specialty-filter</text>
+<text x="32.0" y="401.0" fill="#191919">Claude Code</text>
+<rect x="190.0" y="391.0" width="101.0" height="12" rx="2" fill="#257de0"/>
+<circle cx="287.5" cy="397.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="290.5" cy="397.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="295.0" cy="397.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="401.0" fill="#191919" text-anchor="end" font-size="11">3.4</text>
+<rect x="430.0" y="391.0" width="146.4" height="12" rx="2" fill="#257de0"/>
+<circle cx="543.2" cy="397.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="615.0" cy="397.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="571.0" cy="397.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="401.0" fill="#191919" text-anchor="end" font-size="11">$6.96</text>
+<rect x="680.0" y="391.0" width="46.0" height="12" rx="2" fill="#257de0"/>
+<circle cx="740.8" cy="397.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="722.0" cy="397.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="715.1" cy="397.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="401.0" fill="#191919" text-anchor="end" font-size="11">24 min</text>
+<text x="32.0" y="420.0" fill="#191919">Codex CLI</text>
+<rect x="190.0" y="410.0" width="107.5" height="12" rx="2" fill="#f47230"/>
+<circle cx="299.5" cy="416.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="296.5" cy="416.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="296.5" cy="416.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="420.0" fill="#191919" text-anchor="end" font-size="11">3.6</text>
+<rect x="430.0" y="410.0" width="136.8" height="12" rx="2" fill="#f47230"/>
+<circle cx="544.2" cy="416.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="594.7" cy="416.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="561.6" cy="416.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="420.0" fill="#191919" text-anchor="end" font-size="11">$6.51</text>
+<rect x="680.0" y="410.0" width="29.6" height="12" rx="2" fill="#f47230"/>
+<circle cx="706.1" cy="416.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="715.1" cy="416.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="707.8" cy="416.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="420.0" fill="#191919" text-anchor="end" font-size="11">15 min</text>
+<text x="32.0" y="439.0" fill="#191919">Mistral Vibe</text>
+<rect x="190.0" y="429.0" width="88.0" height="12" rx="2" fill="#00b894"/>
+<circle cx="275.5" cy="435.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="272.5" cy="435.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="286.0" cy="435.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="439.0" fill="#191919" text-anchor="end" font-size="11">2.9</text>
+<rect x="430.0" y="429.0" width="31.8" height="12" rx="2" fill="#00b894"/>
+<circle cx="458.9" cy="435.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="457.3" cy="435.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="469.1" cy="435.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="439.0" fill="#191919" text-anchor="end" font-size="11">$1.51</text>
+<rect x="680.0" y="429.0" width="131.2" height="12" rx="2" fill="#00b894"/>
+<circle cx="772.0" cy="435.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="802.3" cy="435.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="859.1" cy="435.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="439.0" fill="#191919" text-anchor="end" font-size="11">68 min</text>
+<line x1="20.0" y1="448.0" x2="866.0" y2="448.0" stroke="#e7e7e7"/>
+<text x="20.0" y="467.0" fill="#191919" font-weight="700" font-size="13">visit-edit</text>
+<text x="32.0" y="486.0" fill="#191919">Claude Code</text>
+<rect x="190.0" y="476.0" width="104.0" height="12" rx="2" fill="#257de0"/>
+<circle cx="295.0" cy="482.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="296.5" cy="482.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="290.5" cy="482.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="486.0" fill="#191919" text-anchor="end" font-size="11">3.5</text>
+<rect x="430.0" y="476.0" width="141.9" height="12" rx="2" fill="#257de0"/>
+<circle cx="549.3" cy="482.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="561.1" cy="482.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="605.2" cy="482.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="486.0" fill="#191919" text-anchor="end" font-size="11">$6.75</text>
+<rect x="680.0" y="476.0" width="38.1" height="12" rx="2" fill="#257de0"/>
+<circle cx="712.5" cy="482.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="717.2" cy="482.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="724.5" cy="482.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="486.0" fill="#191919" text-anchor="end" font-size="11">20 min</text>
+<text x="32.0" y="505.0" fill="#191919">Codex CLI</text>
+<rect x="190.0" y="495.0" width="101.5" height="12" rx="2" fill="#f47230"/>
+<circle cx="289.0" cy="501.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="301.0" cy="501.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="284.5" cy="501.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="505.0" fill="#191919" text-anchor="end" font-size="11">3.4</text>
+<rect x="430.0" y="495.0" width="151.3" height="12" rx="2" fill="#f47230"/>
+<circle cx="558.3" cy="501.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="614.3" cy="501.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="571.2" cy="501.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="505.0" fill="#191919" text-anchor="end" font-size="11">$7.19</text>
+<rect x="680.0" y="495.0" width="30.5" height="12" rx="2" fill="#f47230"/>
+<circle cx="710.3" cy="501.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="713.4" cy="501.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="707.8" cy="501.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="505.0" fill="#191919" text-anchor="end" font-size="11">16 min</text>
+<text x="32.0" y="524.0" fill="#191919">Mistral Vibe</text>
+<rect x="190.0" y="514.0" width="85.0" height="12" rx="2" fill="#00b894"/>
+<circle cx="274.0" cy="520.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="272.5" cy="520.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="278.5" cy="520.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="184.0" y="524.0" fill="#191919" text-anchor="end" font-size="11">2.8</text>
+<rect x="430.0" y="514.0" width="30.3" height="12" rx="2" fill="#00b894"/>
+<circle cx="474.5" cy="520.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="448.3" cy="520.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="458.1" cy="520.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="424.0" y="524.0" fill="#191919" text-anchor="end" font-size="11">$1.44</text>
+<rect x="680.0" y="514.0" width="127.5" height="12" rx="2" fill="#00b894"/>
+<circle cx="860.0" cy="520.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="760.7" cy="520.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="801.7" cy="520.0" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="674.0" y="524.0" fill="#191919" text-anchor="end" font-size="11">66 min</text>
+<line x1="20.0" y1="533.0" x2="866.0" y2="533.0" stroke="#e7e7e7"/>
+</svg>

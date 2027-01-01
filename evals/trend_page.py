@@ -54,7 +54,7 @@ from run_records import (
 )
 from run_scope import ScopeFacts
 from spend_noise import noise_bullet
-from tools_page import render_tools
+from tools_views import tools_views
 
 DEV_NOTE = (
     "Local pre-release comparison: the dev rows beside the tagged series."
@@ -1147,10 +1147,7 @@ def trend_views(
         )
     released = [r for r in runs if not r.version.startswith(DEV_LABEL_PREFIX)]
     validate_tool_notes(tool_notes, released)
-    tools_page = render_tools(released, tool_notes, patches)
-    if tools_page is not None:
-        views[bench_paths.TOOLS_PAGE] = tools_page
-    return views
+    return views | tools_views(released, tool_notes, patches)
 
 
 def trend_data_json(tagged: list[Run]) -> str:

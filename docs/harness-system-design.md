@@ -183,8 +183,10 @@ A test is marked after repeated runs beside the others pass. A test that fails o
 | `evals/bench_paths.py`, `evals/json_values.py`, `evals/page_text.py` | The bottom layer of the views: where the bench keeps its files, typed reads out of decoded JSON, and the text pieces the pages share, each inert in a terminal |
 | `evals/ledger_facts.py`, `evals/run_scope.py`, `evals/run_records.py`, `evals/operator_notes.py` | The records layer: a ledger's facts, what a change touched beside its triage, the run folders loaded, refused and held to their bar, and the dated notes. No page is imported here |
 | `evals/trend_page.py`, `evals/escalations.py`, `evals/spend_noise.py` | Render the trend page and its data, with the moves more reps would settle and the spread chance alone gives |
-| `evals/run_page.py`, `evals/tools_page.py`, `evals/trial_page.py` | Render one run's page, the comparison of the tools, and a trial beside the team |
-| `evals/trial_overview.py`, `evals/trial_figure.py` | Read each model and shape of a trial against the stated rule, and draw cost against the judge's score |
+| `evals/run_page.py`, `evals/tools_page.py`, `evals/trial_page.py` | Render one run's page, the comparison of the tools, and a trial beside the team with a full report per version |
+| `evals/tools_views.py`, `evals/tools_figure.py` | Assemble the tools page and a full report per version; draw every tool on each task, the criteria, and the defects behind the quality |
+| `evals/version_trend.py` | Set the versions beside each other, for the tools page and a trial's: the averages over the tasks every version has run, as a table and a figure |
+| `evals/trial_overview.py`, `evals/trial_figure.py` | Read each model and shape of a trial against the stated rule, and draw every setup overall, each shape's quality, cost and time per task, the criteria and the defects behind the quality, and every measure from simple to complex tasks |
 | `evals/judge_verdict.py` | Turn the blind judge's defect ratings into a score per facet, and refuse an incomplete answer |
 | `evals/java_patch.py` | Read a recorded Java patch by pattern: files, methods, request mappings, added tests and the counts of the fixture's testing rules |
 | `evals/progress.py` | Report a sweep while it runs: each cell on the bench's bar beside a recorded version, and what its ledger shows; writes nothing |

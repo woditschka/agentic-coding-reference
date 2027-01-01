@@ -3,6 +3,7 @@
 from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
+from typing import NamedTuple
 
 import bench_paths
 from json_values import finite, json_list, json_table
@@ -27,7 +28,9 @@ from run_records import (
 )
 from tools_page import (
     BuiltRun,
+    below_the_results,
     building_runs,
+    figure_lines,
     glance_bullets,
     glance_cells,
     judge_lines_by_tool,
@@ -39,10 +42,33 @@ from tools_page import (
     tool_conditions,
     tools_task_lines,
 )
+from tools_views import recorded_tools_views
 from trial import Trial
-from trial_figure import render_setups
-from trial_overview import Setup, overview_lines, setups_of
+from trial_figure import (
+    can_be_drawn,
+    render_findings,
+    render_overall,
+    render_quality,
+    render_shapes,
+    render_tasks,
+)
+from trial_overview import (
+    Setup,
+    against_team,
+    difference_cell,
+    overview_lines,
+    setups_of,
+    state_lines,
+)
 from trial_registry import TRIALS
+from version_trend import (
+    TREND_HEADING,
+    VersionSetups,
+    render_version_trend,
+    trend_notes,
+    trend_rows,
+    trend_table,
+)
 
 TRIAL_NOUN = "side"
 # What every trial's page says of its form, after the trial's own opening.
@@ -52,8 +78,8 @@ TRIAL_PAGE_FORM = (
     " [`TOOLS.md`](TOOLS.md#reading-a-version); a side stands here where a tool"
     " stands there. Only team runs on the same tool, root model, version, fixture commit and task"
     " as a trial run are shown. Team runs from another invocation are among them; each"
-    " run's folder carries its date. The first section holds every model and"
-    " shape against the rule stated under its table. That reads these runs and gives no"
+    " run's folder carries its date. Each version sets every model and"
+    " shape against one stated rule. That reads these runs and gives no"
     " verdict on which shape to use: the choice stays the owner's."
 )
 MONEY_HEADING = "### Where the money went"
@@ -216,6 +242,13 @@ def _trial_version_lines(
         for b in runs
         if b.run.trial_misses
     ]
+    if any(b.run.misstated_entry for b in runs):
+        lines.append(
+            "- **Wrong in the run records:** some manifests of this trial state under"
+            " `prep` that the bench's routing sentences opened the first message. They"
+            " did not. A trial's message opens with one sentence that names the rules"
+            " file, then states the task. The records stay as they were written."
+        )
     if any(b.run.tool != TOOL_CLAUDE for b in runs):
         lines.append(
             "- **Not read on this tool:** whether the reviewer worked independently of"
@@ -250,42 +283,85 @@ def render_trial(
     patches: Mapping[str, str] | None = None,
     spent: Mapping[str, Mapping[str, float]] | None = None,
 ) -> str | None:
-    """Render a trial's page: its runs beside the team's on the same version and base, or None without one."""
-    trial = TRIALS[name]
-    builds = _trial_builds([r for r in every if r.trial == name])
-    if not builds:
+    """Render every version of a trial on one page, its runs beside the team's on the same base, or None without one."""
+    versions = _trial_versions(name, every)
+    if not versions:
         return None
+    setups = _version_setups(name, every, versions[0])
+    lines = [
+        *_opening(name),
+        *_setups_lines(setups, None),
+        *_build_lines(name, every, Recorded(patches or {}, spent or {}), versions[0]),
+    ]
+    return _page(lines)
+
+
+def _page(lines: list[str]) -> str:
+    """Join a page's lines, closed by one newline."""
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _opening(name: str) -> list[str]:
+    """Render a trial's title, its own opening and what every trial's page says of its form."""
+    trial = TRIALS[name]
     lines = [f"# Trial: {ARM_TITLES[trial.word]} beside the Team", ""]
     for paragraph in (*trial.intro, TRIAL_PAGE_FORM):
         lines += [paragraph, ""]
-    newest = _newest_setups(name, every)
-    figure = trial_figure_path(name).name if _drawing(newest) else None
-    lines += [f"## Models and shapes on {scrub(builds[0][1][0].version)}", ""]
-    lines += overview_lines(newest, figure)
-    for index, (heading, own) in enumerate(builds):
+    return lines
+
+
+def _setups_lines(setups: list[Setup], figures: tuple[str, ...] | None) -> list[str]:
+    """Render one version's models and shapes against the stated rule."""
+    version = scrub(setups[0].runs[0].version)
+    heading = f"## Models and shapes on {version}"
+    return [heading, "", *overview_lines(setups, figures)]
+
+
+class Recorded(NamedTuple):
+    """What a page shows of the runs beyond their results, by run folder."""
+
+    patches: Mapping[str, str]
+    spent: Mapping[str, Mapping[str, float]]
+
+
+def _build_lines(
+    name: str, every: list[Run], recorded: Recorded, detailed: str | None
+) -> list[str]:
+    """Render each build of a trial beside the team, the newest version first, with the diffs of one version."""
+    trial = TRIALS[name]
+    lines: list[str] = []
+    for heading, own in _trial_builds([r for r in every if r.trial == name]):
         runs = [
             BuiltRun(
                 r,
-                patch_changes((patches or {}).get(r.folder, "")),
-                (spent or {}).get(r.folder, {}),
+                patch_changes(recorded.patches.get(r.folder, "")),
+                recorded.spent.get(r.folder, {}),
                 TEAM_SIDE if r.trial is None else trial.word,
             )
             for r in (*_team_beside(own, every), *own)
         ]
-        lines += _trial_version_lines(trial, heading, runs, detail=index == 0)
-    return "\n".join(lines).rstrip("\n") + "\n"
+        detail = own[0].version == detailed
+        lines += _trial_version_lines(trial, heading, runs, detail=detail)
+    return lines
 
 
-def _newest_setups(name: str, every: list[Run]) -> list[Setup]:
-    """Return the setups of the newest version with a run of the trial: each model's newest build and the team beside it."""
-    builds = _trial_builds([r for r in every if r.trial == name])
-    version = builds[0][1][0].version
+def _trial_versions(name: str, every: list[Run]) -> list[str]:
+    """Return every version with a run of the trial, newest first."""
+    return sorted(
+        {r.version for r in every if r.trial == name}, key=version_key, reverse=True
+    )
+
+
+def _version_setups(name: str, every: list[Run], version: str) -> list[Setup]:
+    """Return one version's setups: each model's newest build of the trial and the team beside it."""
+    builds = _trial_builds(
+        [r for r in every if r.trial == name and r.version == version]
+    )
     # The builds stand newest first, and an older one is another harness. A run
     # that broke before the install names no build and replaces none.
     latest: dict[tuple[str, str], list[Run]] = {}
     for _heading, own in sorted(builds, key=lambda b: not b[1][0].trial_build):
-        if own[0].version == version:
-            latest.setdefault((own[0].tool, own[0].model_requested), own)
+        latest.setdefault((own[0].tool, own[0].model_requested), own)
     word = TRIALS[name].word
     return setups_of(
         (side, r)
@@ -295,12 +371,120 @@ def _newest_setups(name: str, every: list[Run]) -> list[Setup]:
     )
 
 
-def _drawing(setups: list[Setup]) -> str | None:
-    """Draw the figure of one version's setups; a dev version has none, since git never holds its runs."""
-    version = setups[0].runs[0].version
-    if version.startswith(DEV_LABEL_PREFIX):
+def _against_lines(setups: VersionSetups) -> list[str]:
+    """Render how far the trial lies from the team in each version, the newest first."""
+    head = ["Version", "Against the team", "Score", "Cost", "Time"]
+    return [
+        table_row(head),
+        table_rule(len(head)),
+        *(
+            table_row(
+                [
+                    scrub(v),
+                    f"{TOOL_TITLES[c.other.tool]}, {code_cell(c.other.model)}",
+                    *map(difference_cell, (c.score, c.cost, c.minutes)),
+                ]
+            )
+            for v, own in setups.items()
+            for c in against_team(own)
+        ),
+        "",
+        "- **Against the team:** in each version over the building tasks both shapes have"
+        " run there, with the 95 percent range under it. Two versions moved apart only"
+        " where their ranges do.",
+    ]
+
+
+def _trend_lines(name: str, setups: VersionSetups, figure: str | None) -> list[str]:
+    """Render the section that sets a trial's versions beside each other and links their reports."""
+    lines = [TREND_HEADING, ""]
+    if figure:
+        words = "Score, cost and time of every tool and shape over the versions"
+        lines = figure_lines(TREND_HEADING, words, figure)
+    return [
+        *lines,
+        "Each version links to its full report: every task, what each side built, and the"
+        " diffs.",
+        "",
+        *trend_table(setups, {v: _link(trial_report_path(name, v)) for v in setups}),
+        *_against_lines(setups),
+        *trend_notes(setups),
+    ]
+
+
+def _report(name: str, runs: list[Run], recorded: Recorded) -> dict[Path, str]:
+    """Render the full report of one version of a trial, with its figures and a page of diffs per tool."""
+    (version,) = _trial_versions(name, runs)
+    setups = _version_setups(name, runs, version)
+    paths, drawn = trial_figure_paths(name, version), _drawings(setups)
+    page, report = trial_page_path(name).name, trial_report_path(name, version)
+    title = (
+        f"# Trial: {ARM_TITLES[TRIALS[name].word]} beside the Team on {scrub(version)}"
+    )
+    used = {r.tool for r in runs if r.trial == name}
+    # One page with every tool's diffs outgrows what a browser shows at once.
+    diffs = {t: trial_diffs_path(name, version, t) for t in TOOL_TITLES if t in used}
+    links = ", ".join(f"[{TOOL_TITLES[t]}]({path.name})" for t, path in diffs.items())
+    lines = [
+        title,
+        "",
+        f"The full report of one version. The other versions and the trial itself:"
+        f" [`{page}`](../{page}). How to read the tables:"
+        f" [`TOOLS.md`](../TOOLS.md#reading-a-version). The diffs per tool: {links}.",
+        "",
+        *_setups_lines(setups, tuple(p.name for p in paths) if drawn else None),
+        *_build_lines(name, runs, recorded, None),
+    ]
+    views = {report: below_the_results(_page(lines))}
+    for tool, path in diffs.items():
+        lines = [
+            f"{title}: Diffs on {TOOL_TITLES[tool]}",
+            "",
+            f"Every task on one tool, with the diffs of each side's first run. The"
+            f" version on every tool: [`{report.name}`]({report.name}).",
+            "",
+            *_build_lines(name, [r for r in runs if r.tool == tool], recorded, version),
+        ]
+        views[path] = below_the_results(_page(lines))
+    return views | dict(zip(paths, drawn or (), strict=False))
+
+
+def _entry_views(name: str, setups: VersionSetups) -> dict[Path, str]:
+    """Render a trial's entry page: its versions beside each other, and the newest one in short."""
+    newest = next(iter(setups))
+    own = list(setups[newest])
+    views: dict[Path, str] = {}
+    rows = trend_rows(setups) if len(setups) > 1 else []
+    if rows:
+        title = f"Team and {ARM_TITLES[TRIALS[name].word].lower()} over the versions"
+        views[_trend_path(name)] = render_version_trend(title, rows)
+    overall, by_shape, *_rest = map(_link, trial_figure_paths(name, newest))
+    lines = [
+        *_opening(name),
+        *_trend_lines(name, setups, _link(_trend_path(name)) if rows else None),
+        f"## Models and shapes on {scrub(newest)}",
+        "",
+        *state_lines(
+            own,
+            (overall, by_shape) if _drawings(own) else None,
+            _link(trial_report_path(name, newest)),
+        ),
+    ]
+    return views | {trial_page_path(name): _page(lines)}
+
+
+def _drawings(setups: list[Setup]) -> tuple[str, ...] | None:
+    """Draw the five figures of one version's setups; a dev version has none, since git never holds its runs."""
+    version = scrub(setups[0].runs[0].version)
+    if version.startswith(DEV_LABEL_PREFIX) or not can_be_drawn(setups):
         return None
-    return render_setups(setups, scrub(version))
+    return (
+        render_overall(setups, version),
+        render_shapes(setups, version),
+        render_quality(setups, version),
+        render_findings(setups, version),
+        render_tasks(setups, version),
+    )
 
 
 def _trial_builds(runs: list[Run]) -> list[tuple[str, list[Run]]]:
@@ -345,21 +529,27 @@ def trial_views(
     patches: Mapping[str, str] | None = None,
     spent: Mapping[str, Mapping[str, float]] | None = None,
 ) -> dict[Path, str]:
-    """Render the page of each trial with a tagged run, and its local page while a dev run of it exists."""
+    """Render each trial's entry page and a report per tagged version, and its local page while a dev run of it exists."""
     # A committed row would link folders git never holds, as on the trend.
     tagged = [r for r in every if not r.version.startswith(DEV_LABEL_PREFIX)]
-    pages: dict[Path, str | None] = {}
+    pages: dict[Path, str] = {}
     for name in TRIALS:
-        if any(r.trial == name for r in tagged):
-            pages[trial_figure_path(name)] = _drawing(_newest_setups(name, tagged))
-        pages[trial_page_path(name)] = render_trial(name, tagged, patches, spent)
+        # The label names a file, so only a version number has a page.
+        versions = [v for v in _trial_versions(name, tagged) if version_key(v)[0] == 0]
+        if versions:
+            pages |= _entry_views(
+                name, {v: _version_setups(name, tagged, v) for v in versions}
+            )
+        for v in versions:
+            runs = [r for r in tagged if r.version == v]
+            pages |= _report(name, runs, Recorded(patches or {}, spent or {}))
         if any(
             r.trial == name and r.version.startswith(DEV_LABEL_PREFIX) for r in every
         ):
-            pages[trial_page_path(name, dev=True)] = render_trial(
-                name, every, patches, spent
-            )
-    return {path: text for path, text in pages.items() if text is not None}
+            local = render_trial(name, every, patches, spent)
+            if local is not None:
+                pages[trial_page_path(name, dev=True)] = local
+    return pages
 
 
 def trial_page_path(name: str, *, dev: bool = False) -> Path:
@@ -370,9 +560,39 @@ def trial_page_path(name: str, *, dev: bool = False) -> Path:
     )
 
 
-def trial_figure_path(name: str) -> Path:
-    """Return where the figure of a trial's page lives, beside the page."""
-    return trial_page_path(name).with_suffix(".svg")
+def _folder() -> Path:
+    """Return the folder that holds the reports and every figure of the trials."""
+    return bench_paths.TREND.parent / "trials"
+
+
+def _link(path: Path) -> str:
+    """Return how a trial's page links a file of the folder."""
+    return path.relative_to(bench_paths.TREND.parent).as_posix()
+
+
+def _trend_path(name: str) -> Path:
+    """Return where the figure over a trial's versions lives."""
+    return _folder() / f"{TRIALS[name].word}-trend.svg"
+
+
+def trial_report_path(name: str, version: str) -> Path:
+    """Return where the full report of one version of a trial lives."""
+    return _folder() / f"{TRIALS[name].word}-{version}.md"
+
+
+def trial_diffs_path(name: str, version: str, tool: str) -> Path:
+    """Return where the diffs of one version of a trial on one tool live."""
+    return _folder() / f"{TRIALS[name].word}-{version}-{tool}.md"
+
+
+def trial_figure_paths(name: str, version: str) -> tuple[Path, ...]:
+    """Return where the five figures of one version of a trial live, in the page's order."""
+    report = trial_report_path(name, version)
+    drawn = ("overall", "shapes", "quality", "findings", "tasks")
+    return tuple(
+        report.with_name(f"{TRIALS[name].word}-{version}-{figure}.svg")
+        for figure in drawn
+    )
 
 
 def optional_pages() -> tuple[Path, ...]:
@@ -380,5 +600,5 @@ def optional_pages() -> tuple[Path, ...]:
     trials = (
         trial_page_path(name, dev=dev) for name in TRIALS for dev in (False, True)
     )
-    figures = (trial_figure_path(name) for name in TRIALS)
-    return (bench_paths.TREND_DEV, bench_paths.TOOLS_PAGE, *trials, *figures)
+    recorded = (p for p in sorted(_folder().glob("*")) if p.suffix in (".md", ".svg"))
+    return (bench_paths.TREND_DEV, *recorded_tools_views(), *trials, *recorded)

@@ -429,7 +429,7 @@ THE_TRIAL = Trial(
         " verdict. The trial's question and its end date are in its"
         " [ADR](../../docs/adr/2026-12-30-a-trial-measures-one-generalist-against-the-team.md).",
         "Time and cost cover the whole run. The team's include its change grader, a"
-        " step the generalist does not have. The table on the money states both"
+        " step the generalist does not have. Each version's report states both"
         " without it, as [`TREND.md`](TREND.md) does.",
     ),
     money_note="**Main session:** on the team it coordinates. The generalist is the"

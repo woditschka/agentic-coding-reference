@@ -23,7 +23,13 @@ import run_scope
 import summarize
 from operator_notes import NotesError, ToolNote, load_tool_notes, validate_tool_notes
 from run_records import TOOL_TITLES, Run, run_outcome
-from tools_page import PRINCIPLES_HEADING, patch_changes, render_tools
+from tools_page import (
+    PRINCIPLES_HEADING,
+    built_runs,
+    patch_changes,
+    render_version_page,
+)
+from tools_views import tools_views, version_page_path
 from trend_page import trend_views
 
 from tests.folders import a_folder
@@ -434,10 +440,12 @@ def patch_notes(test: unittest.TestCase, content: str | None) -> None:
 def tools_page(
     *recorded: Run | tuple[Run, str], notes: tuple[ToolNote, ...] = ()
 ) -> str:
-    """The page over the runs; a run given with a patch has that patch on record."""
+    """The report of the runs' version; a run given with a patch has that patch on record."""
     pairs = [(item, "") if isinstance(item, Run) else item for item in recorded]
     patches = {run.folder: patch for run, patch in pairs if patch}
-    return render_tools([run for run, _patch in pairs], notes, patches) or ""
+    return render_version_page(
+        built_runs([run for run, _patch in pairs], patches), notes
+    )
 
 
 def cells(row: str) -> list[str]:
@@ -606,14 +614,15 @@ class PatchChanges(unittest.TestCase):
 
 class ComparedVersions(unittest.TestCase):
     def test_no_run_on_another_tool_means_no_page(self) -> None:
-        self.assertIsNone(render_tools([a_run()]))
+        self.assertEqual(tools_views([a_run()]), {})
         self.assertNotIn(bench_paths.TOOLS_PAGE, trend_views([a_run()]))
 
     def test_a_version_without_a_run_on_another_tool_has_no_section(self) -> None:
-        page = tools_page(a_run(version=OLDER_VERSION), a_run("codex"))
+        views = tools_views([a_run(version=OLDER_VERSION), a_run("codex")])
 
-        self.assertNotIn(OLDER_VERSION, page)
-        self.assertIn(f"## {VERSION}", page)
+        self.assertNotIn(version_page_path(OLDER_VERSION), views)
+        self.assertNotIn(OLDER_VERSION, views[bench_paths.TOOLS_PAGE])
+        self.assertIn(version_page_path(VERSION), views)
 
     def test_a_dev_version_has_no_section(self) -> None:
         dev = a_run("codex", version=DEV_VERSION)
@@ -628,21 +637,24 @@ class ComparedVersions(unittest.TestCase):
         self.assertNotIn(bench_paths.TOOLS_PAGE, views)
 
     def test_the_newest_version_comes_first(self) -> None:
-        page = tools_page(
-            a_run("codex", version="v0.6.5"), a_run("codex", version="v0.10.0")
-        )
+        page = tools_views(
+            [a_run("codex", version="v0.6.5"), a_run("codex", version="v0.10.0")]
+        )[bench_paths.TOOLS_PAGE]
 
-        self.assertLess(page.index("## v0.10.0"), page.index("## v0.6.5"))
+        self.assertLess(page.index("[v0.10.0]"), page.index("[v0.6.5]"))
+        self.assertIn("## v0.10.0", page)
+        self.assertNotIn("## v0.6.5", page)
 
     def test_the_page_opens_with_what_it_does_not_do(self) -> None:
-        page = tools_page(a_run("codex"))
+        page = tools_views([a_run("codex")])[bench_paths.TOOLS_PAGE]
 
         self.assertLess(page.index("ranks none"), page.index(f"## {VERSION}"))
 
     def test_the_page_ends_with_one_newline(self) -> None:
-        page = tools_page(a_run("codex"))
+        views = tools_views([a_run("codex")])
 
-        self.assertTrue(page.endswith("\n") and not page.endswith("\n\n"))
+        for page in views.values():
+            self.assertTrue(page.endswith("\n") and not page.endswith("\n\n"))
 
 
 class ToolLine(unittest.TestCase):
@@ -1118,7 +1130,7 @@ class TaskTable(unittest.TestCase):
 
         self.assertEqual(
             row["Reps"],
-            f"[r1]({first.folder}/README.md), [r2]({second.folder}/README.md)",
+            f"[r1](../{first.folder}/README.md), [r2](../{second.folder}/README.md)",
         )
 
     def test_clear_counts_the_runs_that_meet_the_bar(self) -> None:
@@ -1510,16 +1522,16 @@ class Folds(unittest.TestCase):
         page = tools_page((run or a_run("codex"), patch))
         return page[page.index("<summary><b>") : page.index(PRINCIPLES_HEADING)]
 
-    def test_only_the_newest_version_carries_its_folds(self) -> None:
-        newer = (a_run("codex"), self.PATCH)
-        older = (a_run("codex", version=OLDER_VERSION), self.PATCH)
+    def test_every_version_carries_its_folds_on_its_own_report(self) -> None:
+        runs = [a_run("codex"), a_run("codex", version=OLDER_VERSION)]
+        patches = {run.folder: self.PATCH for run in runs}
 
-        page = tools_page(newer, older)
+        views = tools_views(runs, patches=patches)
 
-        newest, oldest = page.split(f"## {OLDER_VERSION}")
-        self.assertIn("<summary>Code diff</summary>", newest)
-        self.assertNotIn("<summary>Code diff</summary>", oldest)
-        self.assertIn("How each tool built it", oldest)
+        for version in (VERSION, OLDER_VERSION):
+            report = views[version_page_path(version)]
+            self.assertIn("<summary>Code diff</summary>", report)
+        self.assertNotIn("<details>", views[bench_paths.TOOLS_PAGE])
 
     def test_a_fold_is_summed_up_in_its_summary(self) -> None:
         self.assertTrue(
@@ -1620,7 +1632,7 @@ class Folds(unittest.TestCase):
         run = a_run("codex")
 
         self.assertIn(
-            f'Full patch: [r1]({run.folder}/README.md), section "Change".',
+            f'Full patch: [r1](../{run.folder}/README.md), section "Change".',
             self.fold(run),
         )
 
@@ -1884,7 +1896,7 @@ class ToolsPageOnDisk(unittest.TestCase):
 
         self.results.run_main()
 
-        page = self.results.tools_page.read_text(encoding="utf-8")
+        page = version_page_path(VERSION).read_text(encoding="utf-8")
         self.assertIn("`OwnerControllerTests.theOwnerShouldBeFound`", page)
         self.assertEqual(glance(page)["Codex CLI"]["In short"], "why")
 
@@ -1928,6 +1940,19 @@ class ToolsPageOnDisk(unittest.TestCase):
         self.results.run_main()
 
         self.assertFalse(self.results.tools_page.exists())
+
+    def test_the_report_of_a_version_no_run_backs_is_an_orphan(self) -> None:
+        write_folder(self.results.runs, a_manifest("codex"), {"status": "complete"})
+        self.results.run_main()
+        stale = version_page_path(OLDER_VERSION)
+        stale.write_text("# stale\n", encoding="utf-8")
+
+        code, stderr = self.results.run_main("--check")
+        self.results.run_main()
+
+        self.assertEqual(code, 1)
+        self.assertIn(f"{stale.name} (orphaned)", stderr)
+        self.assertFalse(stale.exists())
 
     def test_a_broken_tool_folder_under_a_tag_fails_the_check(self) -> None:
         write_folder(

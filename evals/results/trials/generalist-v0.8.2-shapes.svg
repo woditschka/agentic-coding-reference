@@ -1,0 +1,356 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 534" width="880" height="534" role="img" fill="#666666" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<title>Team or generalist, task by task on v0.8.2</title>
+<rect width="880" height="534" fill="#ffffff"/>
+<text x="20.0" y="28.0" fill="#191919" font-size="16" font-weight="600">Team or generalist, task by task on v0.8.2</text>
+<text x="20.0" y="48.0">Bar and number: the average. Dot: one run. Quality: longer is better. Cost and time: shorter is better. Bold: the light bar against the full one.</text>
+<rect x="20.0" y="64" width="26" height="11" rx="2" fill="#666666"/>
+<text x="53.0" y="74.0">team</text>
+<rect x="102.8" y="64" width="26" height="11" rx="2" fill="#666666" fill-opacity="0.4"/>
+<text x="135.8" y="74.0">generalist</text>
+<circle cx="231.8" cy="70.0" r="6" fill="#191919"/><path d="M229.4 67.6l4.8 4.8m0 -4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6"/>
+<text x="243.8" y="74.0">quality falls short: a run failed or an aspect is low</text>
+<text x="20.0" y="106.0" fill="#257de0" font-weight="700" font-size="14">claude-opus-5-6</text>
+<text x="185.0" y="106.0" fill="#191919" font-weight="600">Quality, 1 to 5</text>
+<text x="418.0" y="106.0" fill="#191919" font-weight="600">Cost per run</text>
+<text x="651.0" y="106.0" fill="#191919" font-weight="600">Time per run</text>
+<text x="20.0" y="137.0" fill="#191919">visit-cancel</text>
+<text x="185.0" y="129.5" font-size="11">declined</text>
+<rect x="462.0" y="120.0" width="9.9" height="11" rx="2" fill="#257de0"/>
+<circle cx="471.9" cy="125.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="472.2" cy="125.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="471.6" cy="125.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="129.5" fill="#191919" text-anchor="end" font-size="11">$1.12</text>
+<rect x="695.0" y="120.0" width="3.3" height="11" rx="2" fill="#257de0"/>
+<circle cx="698.3" cy="125.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="698.5" cy="125.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="698.3" cy="125.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="129.5" fill="#191919" text-anchor="end" font-size="11">1 min</text>
+<text x="185.0" y="142.5" font-size="11">declined</text>
+<rect x="462.0" y="133.0" width="4.0" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="466.0" cy="138.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="466.1" cy="138.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="466.0" cy="138.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="142.5" fill="#191919" text-anchor="end" font-size="11">$0.46</text>
+<rect x="695.0" y="133.0" width="1.0" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="696.1" cy="138.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="695.9" cy="138.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="696.1" cy="138.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="142.5" fill="#191919" text-anchor="end" font-size="11">20 s</text>
+<text x="631.0" y="137.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−59%</text>
+<text x="864.0" y="137.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−69%</text>
+<line x1="20.0" y1="150.0" x2="868.0" y2="150.0" stroke="#e7e7e7"/>
+<text x="20.0" y="173.0" fill="#191919">owners-page-param</text>
+<rect x="215.0" y="156.0" width="102.7" height="11" rx="2" fill="#257de0"/>
+<circle cx="318.0" cy="161.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="316.9" cy="161.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="318.0" cy="161.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="165.5" fill="#191919" text-anchor="end" font-size="11">4.6</text>
+<rect x="462.0" y="156.0" width="41.3" height="11" rx="2" fill="#257de0"/>
+<circle cx="499.4" cy="161.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="509.1" cy="161.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="501.4" cy="161.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="165.5" fill="#191919" text-anchor="end" font-size="11">$4.69</text>
+<rect x="695.0" y="156.0" width="41.6" height="11" rx="2" fill="#257de0"/>
+<circle cx="736.0" cy="161.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="739.7" cy="161.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="734.0" cy="161.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="165.5" fill="#191919" text-anchor="end" font-size="11">14 min</text>
+<rect x="215.0" y="169.0" width="101.5" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="318.0" cy="174.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="318.0" cy="174.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="313.6" cy="174.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="178.5" fill="#191919" text-anchor="end" font-size="11">4.5</text>
+<rect x="462.0" y="169.0" width="24.5" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="489.2" cy="174.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="489.6" cy="174.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="480.7" cy="174.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="178.5" fill="#191919" text-anchor="end" font-size="11">$2.78</text>
+<rect x="695.0" y="169.0" width="21.0" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="717.1" cy="174.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="721.4" cy="174.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="709.4" cy="174.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="178.5" fill="#191919" text-anchor="end" font-size="11">7 min</text>
+<text x="398.0" y="173.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−0.1</text>
+<text x="631.0" y="173.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−41%</text>
+<text x="864.0" y="173.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−49%</text>
+<line x1="20.0" y1="186.0" x2="868.0" y2="186.0" stroke="#e7e7e7"/>
+<text x="20.0" y="209.0" fill="#191919">specialty-directory</text>
+<rect x="215.0" y="192.0" width="87.7" height="11" rx="2" fill="#257de0"/>
+<circle cx="299.0" cy="197.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="303.5" cy="197.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="305.7" cy="197.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="201.5" fill="#191919" text-anchor="end" font-size="11">3.9</text>
+<rect x="462.0" y="192.0" width="74.8" height="11" rx="2" fill="#257de0"/>
+<circle cx="543.8" cy="197.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="541.5" cy="197.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="525.0" cy="197.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="201.5" fill="#191919" text-anchor="end" font-size="11">$8.48</text>
+<rect x="695.0" y="192.0" width="66.7" height="11" rx="2" fill="#257de0"/>
+<circle cx="769.1" cy="197.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="760.6" cy="197.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="755.4" cy="197.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="201.5" fill="#191919" text-anchor="end" font-size="11">22 min</text>
+<rect x="215.0" y="205.0" width="90.0" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="302.4" cy="210.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="306.8" cy="210.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="305.7" cy="210.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="214.5" fill="#191919" text-anchor="end" font-size="11">4.0</text>
+<rect x="462.0" y="205.0" width="44.4" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="500.4" cy="210.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="504.9" cy="210.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="514.0" cy="210.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="214.5" fill="#191919" text-anchor="end" font-size="11">$5.04</text>
+<rect x="695.0" y="205.0" width="58.1" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="735.8" cy="210.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="776.3" cy="210.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="747.3" cy="210.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="214.5" fill="#191919" text-anchor="end" font-size="11">19 min</text>
+<text x="398.0" y="209.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">+0.1</text>
+<text x="631.0" y="209.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−41%</text>
+<text x="864.0" y="209.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−13%</text>
+<line x1="20.0" y1="222.0" x2="868.0" y2="222.0" stroke="#e7e7e7"/>
+<text x="20.0" y="245.0" fill="#191919">vets-specialty-filter</text>
+<rect x="215.0" y="228.0" width="88.9" height="11" rx="2" fill="#257de0"/>
+<circle cx="303.5" cy="233.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="301.2" cy="233.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="306.8" cy="233.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="237.5" fill="#191919" text-anchor="end" font-size="11">4.0</text>
+<rect x="462.0" y="228.0" width="86.8" height="11" rx="2" fill="#257de0"/>
+<circle cx="537.0" cy="233.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="543.6" cy="233.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="565.7" cy="233.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="237.5" fill="#191919" text-anchor="end" font-size="11">$9.85</text>
+<rect x="695.0" y="228.0" width="83.0" height="11" rx="2" fill="#257de0"/>
+<circle cx="771.8" cy="233.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="767.8" cy="233.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="794.4" cy="233.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="237.5" fill="#191919" text-anchor="end" font-size="11">27 min</text>
+<rect x="215.0" y="241.0" width="84.7" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="295.6" cy="246.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="300.1" cy="246.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="303.5" cy="246.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="250.5" fill="#191919" text-anchor="end" font-size="11">3.8</text>
+<rect x="462.0" y="241.0" width="57.2" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="505.8" cy="246.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="518.6" cy="246.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="533.3" cy="246.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="250.5" fill="#191919" text-anchor="end" font-size="11">$6.49</text>
+<rect x="695.0" y="241.0" width="71.4" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="745.9" cy="246.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="751.3" cy="246.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="801.9" cy="246.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="250.5" fill="#191919" text-anchor="end" font-size="11">23 min</text>
+<text x="398.0" y="245.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−0.2</text>
+<text x="631.0" y="245.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−34%</text>
+<text x="864.0" y="245.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−14%</text>
+<line x1="20.0" y1="258.0" x2="868.0" y2="258.0" stroke="#e7e7e7"/>
+<text x="20.0" y="281.0" fill="#191919">visit-edit</text>
+<rect x="215.0" y="264.0" width="81.4" height="11" rx="2" fill="#257de0"/>
+<circle cx="288.9" cy="269.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="301.2" cy="269.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="299.0" cy="269.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="273.5" fill="#191919" text-anchor="end" font-size="11">3.6</text>
+<rect x="462.0" y="264.0" width="102.6" height="11" rx="2" fill="#257de0"/>
+<circle cx="562.1" cy="269.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="562.5" cy="269.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="569.2" cy="269.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="273.5" fill="#191919" text-anchor="end" font-size="11">$11.64</text>
+<rect x="695.0" y="264.0" width="96.6" height="11" rx="2" fill="#257de0"/>
+<circle cx="782.5" cy="269.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="785.2" cy="269.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="807.0" cy="269.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="273.5" fill="#191919" text-anchor="end" font-size="11">32 min</text>
+<rect x="215.0" y="277.0" width="85.1" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="295.6" cy="282.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="300.1" cy="282.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="304.6" cy="282.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="286.5" fill="#191919" text-anchor="end" font-size="11">3.8</text>
+<rect x="462.0" y="277.0" width="45.8" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="495.0" cy="282.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="513.9" cy="282.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="514.3" cy="282.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="286.5" fill="#191919" text-anchor="end" font-size="11">$5.19</text>
+<rect x="695.0" y="277.0" width="49.1" height="11" rx="2" fill="#257de0" fill-opacity="0.4"/>
+<circle cx="728.9" cy="282.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="753.9" cy="282.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="749.4" cy="282.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="286.5" fill="#191919" text-anchor="end" font-size="11">16 min</text>
+<text x="398.0" y="281.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">+0.2</text>
+<text x="631.0" y="281.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−55%</text>
+<text x="864.0" y="281.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−49%</text>
+<line x1="20.0" y1="294.0" x2="868.0" y2="294.0" stroke="#e7e7e7"/>
+<text x="20.0" y="326.0" fill="#f47230" font-weight="700" font-size="14">gpt-6.3-astra</text>
+<text x="185.0" y="326.0" fill="#191919" font-weight="600">Quality, 1 to 5</text>
+<text x="418.0" y="326.0" fill="#191919" font-weight="600">Cost per run</text>
+<text x="651.0" y="326.0" fill="#191919" font-weight="600">Time per run</text>
+<text x="20.0" y="357.0" fill="#191919">visit-cancel</text>
+<text x="185.0" y="349.5" font-size="11">declined</text>
+<rect x="462.0" y="340.0" width="7.7" height="11" rx="2" fill="#f47230"/>
+<circle cx="470.6" cy="345.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="469.4" cy="345.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="469.2" cy="345.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="349.5" fill="#191919" text-anchor="end" font-size="11">$0.88</text>
+<rect x="695.0" y="340.0" width="3.6" height="11" rx="2" fill="#f47230"/>
+<circle cx="698.7" cy="345.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="698.6" cy="345.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="698.5" cy="345.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="349.5" fill="#191919" text-anchor="end" font-size="11">1 min</text>
+<text x="185.0" y="362.5" font-size="11">declined</text>
+<rect x="462.0" y="353.0" width="3.1" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="465.4" cy="358.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="464.7" cy="358.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="465.2" cy="358.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="362.5" fill="#191919" text-anchor="end" font-size="11">$0.35</text>
+<rect x="695.0" y="353.0" width="1.1" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="696.2" cy="358.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="696.0" cy="358.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="696.1" cy="358.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="362.5" fill="#191919" text-anchor="end" font-size="11">21 s</text>
+<text x="631.0" y="357.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−60%</text>
+<text x="864.0" y="357.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−70%</text>
+<line x1="20.0" y1="370.0" x2="868.0" y2="370.0" stroke="#e7e7e7"/>
+<text x="20.0" y="393.0" fill="#191919">owners-page-param</text>
+<rect x="215.0" y="376.0" width="107.5" height="11" rx="2" fill="#f47230"/>
+<circle cx="318.0" cy="381.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="327.0" cy="381.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="322.5" cy="381.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="385.5" fill="#191919" text-anchor="end" font-size="11">4.8</text>
+<rect x="462.0" y="376.0" width="39.4" height="11" rx="2" fill="#f47230"/>
+<circle cx="508.8" cy="381.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="500.4" cy="381.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="494.8" cy="381.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="385.5" fill="#191919" text-anchor="end" font-size="11">$4.47</text>
+<rect x="695.0" y="376.0" width="35.0" height="11" rx="2" fill="#f47230"/>
+<circle cx="729.2" cy="381.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="731.7" cy="381.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="729.1" cy="381.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="385.5" fill="#191919" text-anchor="end" font-size="11">11 min</text>
+<rect x="215.0" y="389.0" width="105.7" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="318.0" cy="394.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="322.5" cy="394.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="321.4" cy="394.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="398.5" fill="#191919" text-anchor="end" font-size="11">4.7</text>
+<rect x="462.0" y="389.0" width="34.6" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="501.2" cy="394.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="501.7" cy="394.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="487.1" cy="394.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="398.5" fill="#191919" text-anchor="end" font-size="11">$3.93</text>
+<rect x="695.0" y="389.0" width="26.5" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="724.1" cy="394.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="726.0" cy="394.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="714.3" cy="394.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="398.5" fill="#191919" text-anchor="end" font-size="11">9 min</text>
+<text x="398.0" y="393.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−0.1</text>
+<text x="631.0" y="393.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−12%</text>
+<text x="864.0" y="393.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−24%</text>
+<line x1="20.0" y1="406.0" x2="868.0" y2="406.0" stroke="#e7e7e7"/>
+<text x="20.0" y="429.0" fill="#191919">specialty-directory</text>
+<rect x="215.0" y="412.0" width="86.6" height="11" rx="2" fill="#f47230"/>
+<circle cx="302.4" cy="417.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="295.6" cy="417.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="306.8" cy="417.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="421.5" fill="#191919" text-anchor="end" font-size="11">3.9</text>
+<rect x="462.0" y="412.0" width="74.3" height="11" rx="2" fill="#f47230"/>
+<circle cx="531.2" cy="417.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="542.0" cy="417.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="535.6" cy="417.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="421.5" fill="#191919" text-anchor="end" font-size="11">$8.43</text>
+<rect x="695.0" y="412.0" width="56.1" height="11" rx="2" fill="#f47230"/>
+<circle cx="749.3" cy="417.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="757.3" cy="417.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="746.7" cy="417.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="421.5" fill="#191919" text-anchor="end" font-size="11">18 min</text>
+<rect x="215.0" y="425.0" width="85.1" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="297.9" cy="430.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="305.7" cy="430.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="296.8" cy="430.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="434.5" fill="#191919" text-anchor="end" font-size="11">3.8</text>
+<rect x="462.0" y="425.0" width="53.1" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="511.2" cy="430.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="516.6" cy="430.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="517.6" cy="430.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="434.5" fill="#191919" text-anchor="end" font-size="11">$6.03</text>
+<rect x="695.0" y="425.0" width="37.6" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="732.2" cy="430.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="732.8" cy="430.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="732.9" cy="430.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="434.5" fill="#191919" text-anchor="end" font-size="11">12 min</text>
+<text x="398.0" y="429.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−0.1</text>
+<text x="631.0" y="429.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−28%</text>
+<text x="864.0" y="429.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−33%</text>
+<line x1="20.0" y1="442.0" x2="868.0" y2="442.0" stroke="#e7e7e7"/>
+<text x="20.0" y="465.0" fill="#191919">vets-specialty-filter</text>
+<circle cx="174.0" cy="453.5" r="6" fill="#191919"/><path d="M171.6 451.1l4.8 4.8m0 -4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6"/>
+<rect x="215.0" y="448.0" width="72.4" height="11" rx="2" fill="#f47230"/>
+<circle cx="296.8" cy="453.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="285.6" cy="453.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="280.0" cy="453.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="457.5" fill="#191919" text-anchor="end" font-size="11">3.2</text>
+<rect x="462.0" y="448.0" width="86.7" height="11" rx="2" fill="#f47230"/>
+<circle cx="542.0" cy="453.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="551.8" cy="453.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="552.4" cy="453.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="457.5" fill="#191919" text-anchor="end" font-size="11">$9.84</text>
+<rect x="695.0" y="448.0" width="70.6" height="11" rx="2" fill="#f47230"/>
+<circle cx="759.5" cy="453.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="772.5" cy="453.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="764.9" cy="453.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="457.5" fill="#191919" text-anchor="end" font-size="11">23 min</text>
+<circle cx="174.0" cy="466.5" r="6" fill="#191919"/><path d="M171.6 464.1l4.8 4.8m0 -4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6"/>
+<rect x="215.0" y="461.0" width="84.0" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="300.1" cy="466.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="300.1" cy="466.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="296.8" cy="466.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="470.5" fill="#191919" text-anchor="end" font-size="11">3.8</text>
+<rect x="462.0" y="461.0" width="57.6" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="522.8" cy="466.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="518.9" cy="466.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="517.1" cy="466.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="470.5" fill="#191919" text-anchor="end" font-size="11">$6.54</text>
+<rect x="695.0" y="461.0" width="42.5" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="743.5" cy="466.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="734.5" cy="466.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="734.4" cy="466.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="470.5" fill="#191919" text-anchor="end" font-size="11">14 min</text>
+<text x="398.0" y="465.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">+0.6</text>
+<text x="631.0" y="465.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−34%</text>
+<text x="864.0" y="465.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−40%</text>
+<line x1="20.0" y1="478.0" x2="868.0" y2="478.0" stroke="#e7e7e7"/>
+<text x="20.0" y="501.0" fill="#191919">visit-edit</text>
+<circle cx="174.0" cy="489.5" r="6" fill="#191919"/><path d="M171.6 487.1l4.8 4.8m0 -4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6"/>
+<rect x="215.0" y="484.0" width="70.2" height="11" rx="2" fill="#f47230"/>
+<circle cx="288.9" cy="489.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="277.7" cy="489.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="288.9" cy="489.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="493.5" fill="#191919" text-anchor="end" font-size="11">3.1</text>
+<rect x="462.0" y="484.0" width="99.8" height="11" rx="2" fill="#f47230"/>
+<circle cx="554.7" cy="489.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="574.0" cy="489.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="556.7" cy="489.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="493.5" fill="#191919" text-anchor="end" font-size="11">$11.33</text>
+<rect x="695.0" y="484.0" width="77.8" height="11" rx="2" fill="#f47230"/>
+<circle cx="771.1" cy="489.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="784.5" cy="489.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="762.9" cy="489.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="493.5" fill="#191919" text-anchor="end" font-size="11">26 min</text>
+<circle cx="174.0" cy="502.5" r="6" fill="#191919"/><path d="M171.6 500.1l4.8 4.8m0 -4.8l-4.8 4.8" stroke="#ffffff" stroke-width="1.6"/>
+<rect x="215.0" y="497.0" width="65.7" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="276.6" cy="502.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="284.4" cy="502.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="281.1" cy="502.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="209.0" y="506.5" fill="#191919" text-anchor="end" font-size="11">2.9</text>
+<rect x="462.0" y="497.0" width="69.3" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="531.7" cy="502.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="526.8" cy="502.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="535.3" cy="502.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="456.0" y="506.5" fill="#191919" text-anchor="end" font-size="11">$7.86</text>
+<rect x="695.0" y="497.0" width="47.1" height="11" rx="2" fill="#f47230" fill-opacity="0.4"/>
+<circle cx="744.4" cy="502.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="737.8" cy="502.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="744.0" cy="502.5" r="2.4" fill="#191919" stroke="#ffffff" stroke-width="0.8"/>
+<text x="689.0" y="506.5" fill="#191919" text-anchor="end" font-size="11">15 min</text>
+<text x="398.0" y="501.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−0.2</text>
+<text x="631.0" y="501.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−31%</text>
+<text x="864.0" y="501.0" fill="#191919" font-weight="700" font-size="13" text-anchor="end">−40%</text>
+<line x1="20.0" y1="514.0" x2="868.0" y2="514.0" stroke="#e7e7e7"/>
+</svg>

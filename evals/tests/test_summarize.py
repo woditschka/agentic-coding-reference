@@ -1901,6 +1901,30 @@ class ParseBoundary(unittest.TestCase):
         self.assertIsNone(run.judge_model)
         self.assertIsNone(run.judge_cost)
 
+    def test_a_defect_gets_the_middle_rating_of_the_judges_readings(self) -> None:
+        def reading(**ratings: int) -> dict[str, Any]:
+            return {
+                "findings": [
+                    {"question": q, "rating": rating} for q, rating in ratings.items()
+                ]
+            }
+
+        samples = [reading(gaps=2, clear=1), reading(gaps=3), reading(gaps=1, stale=1)]
+        run = self.load_single(
+            {"rep": 1}, {"status": "complete", "quality_judge": {"samples": samples}}
+        )
+        assert run.judge_ratings is not None
+        self.assertEqual(run.judge_ratings["gaps"], 2)
+        self.assertEqual(run.judge_ratings["clear"], 0)
+        self.assertEqual(run.judge_ratings["stale"], 0)
+
+    def test_a_judge_that_listed_no_findings_leaves_no_ratings(self) -> None:
+        run = self.load_single(
+            {"rep": 1},
+            {"status": "complete", "quality_judge": {"samples": [{"doc_fit": 4.0}]}},
+        )
+        self.assertIsNone(run.judge_ratings)
+
     def test_an_arbitrary_precision_integer_reads_as_unrecorded(self) -> None:
         run = self.load_single(
             {"rep": 1},

@@ -23,7 +23,13 @@ from run_page import (
     recorded_patches,
     render_run_pages,
 )
-from run_records import Run, claude_runs, scan_every_run, unfinished_cell, version_key
+from run_records import (
+    Run,
+    claude_runs,
+    scan_every_run,
+    unfinished_cell,
+    version_key,
+)
 from spend_noise import noise_report
 from timing_page import record_problems
 from trend_page import trend_views
@@ -108,6 +114,7 @@ def _write_views(views: dict[Path, str]) -> None:
     """Write every derived view, removing an optional page no run backs."""
     bench_paths.TREND.parent.mkdir(parents=True, exist_ok=True)
     for path, text in views.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     for page in optional_pages():
         if page not in views:

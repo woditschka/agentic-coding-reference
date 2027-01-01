@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 910" width="880" height="910" role="img" fill="#666666" font-size="12" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<title>Every tool over the versions</title>
+<rect width="880" height="910" fill="#ffffff"/>
+<text x="20.0" y="28.0" fill="#191919" font-size="16" font-weight="600">Every tool over the versions</text>
+<text x="20.0" y="48.0">Average per run over the tasks that build something. Pale: an earlier root model.</text>
+<text x="20.0" y="84.0" fill="#191919" font-weight="700" font-size="13">Root model</text>
+<rect x="120.0" y="96.0" width="528.0" height="18" rx="2" fill="#9dc4f1"/>
+<text x="385.0" y="109.0" fill="#191919" font-weight="600" text-anchor="middle" font-size="11">claude-opus-5-5</text>
+<rect x="650.0" y="96.0" width="118.0" height="18" rx="2" fill="#257de0"/>
+<text x="710.0" y="109.0" fill="#191919" font-weight="600" text-anchor="middle" font-size="11">claude-opus-5-6</text>
+<text x="778.0" y="109.0" fill="#195598" font-weight="600" font-size="11">Claude Code</text>
+<rect x="120.0" y="118.0" width="648.0" height="18" rx="2" fill="#f47230"/>
+<text x="445.0" y="131.0" fill="#191919" font-weight="600" text-anchor="middle" font-size="11">gpt-6.3-astra</text>
+<text x="778.0" y="131.0" fill="#a64e21" font-weight="600" font-size="11">Codex CLI</text>
+<rect x="120.0" y="140.0" width="263.0" height="18" rx="2" fill="#8cdfcf"/>
+<text x="252.5" y="153.0" fill="#191919" font-weight="600" text-anchor="middle" font-size="11">mistral-large-4-0</text>
+<rect x="385.0" y="140.0" width="383.0" height="18" rx="2" fill="#00b894"/>
+<text x="577.5" y="153.0" fill="#191919" font-weight="600" text-anchor="middle" font-size="11">mistral-5-flash</text>
+<text x="778.0" y="153.0" fill="#007d65" font-weight="600" font-size="11">Mistral Vibe</text>
+<text x="20.0" y="196.0" fill="#191919" font-weight="700" font-size="13">Quality, 1 to 5</text>
+<line x1="50.0" y1="388.0" x2="860.0" y2="388.0" stroke="#e7e7e7"/>
+<text x="42.0" y="392.0" text-anchor="end" font-size="11">1</text>
+<line x1="50.0" y1="345.5" x2="860.0" y2="345.5" stroke="#e7e7e7"/>
+<text x="42.0" y="349.5" text-anchor="end" font-size="11">2</text>
+<line x1="50.0" y1="303.0" x2="860.0" y2="303.0" stroke="#e7e7e7"/>
+<text x="42.0" y="307.0" text-anchor="end" font-size="11">3</text>
+<line x1="50.0" y1="260.5" x2="860.0" y2="260.5" stroke="#e7e7e7"/>
+<text x="42.0" y="264.5" text-anchor="end" font-size="11">4</text>
+<line x1="50.0" y1="218.0" x2="860.0" y2="218.0" stroke="#e7e7e7"/>
+<text x="42.0" y="222.0" text-anchor="end" font-size="11">5</text>
+<text x="120.0" y="405.0" text-anchor="middle" font-size="11">v0.6.5</text>
+<text x="385.0" y="405.0" text-anchor="middle" font-size="11">v0.7.1</text>
+<text x="650.0" y="405.0" text-anchor="middle" font-size="11">v0.8.2</text>
+<line x1="120.0" y1="271.3" x2="385.0" y2="270.8" stroke="#9dc4f1" stroke-width="2.4"/>
+<line x1="385.0" y1="270.8" x2="650.0" y2="259.4" stroke="#9dc4f1" stroke-width="2.4"/>
+<circle cx="120.0" cy="271.3" r="4" fill="#9dc4f1" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="385.0" cy="270.8" r="4" fill="#9dc4f1" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="650.0" cy="259.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="120.0" y1="264.9" x2="385.0" y2="261.2" stroke="#f47230" stroke-width="2.4"/>
+<line x1="385.0" y1="261.2" x2="650.0" y2="270.8" stroke="#f47230" stroke-width="2.4"/>
+<circle cx="120.0" cy="264.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="385.0" cy="261.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="650.0" cy="270.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="120.0" y1="304.9" x2="385.0" y2="296.6" stroke="#8cdfcf" stroke-width="2.4"/>
+<circle cx="120.0" cy="304.9" r="4" fill="#8cdfcf" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="385.0" cy="296.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<text x="109.0" y="265.1" fill="#a64e21" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.9</text>
+<text x="109.0" y="279.1" fill="#195598" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.7</text>
+<text x="109.0" y="308.9" fill="#007d65" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.0</text>
+<text x="385.0" y="251.2" fill="#a64e21" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">4.0</text>
+<text x="385.0" y="288.8" fill="#195598" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.8</text>
+<text x="385.0" y="314.6" fill="#007d65" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.1</text>
+<text x="661.0" y="262.1" fill="#195598" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">4.0  Claude Code</text>
+<text x="661.0" y="276.1" fill="#a64e21" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.8  Codex CLI</text>
+<text x="20.0" y="440.0" fill="#191919" font-weight="700" font-size="13">Cost per run, in dollars</text>
+<line x1="50.0" y1="632.0" x2="860.0" y2="632.0" stroke="#e7e7e7"/>
+<text x="42.0" y="636.0" text-anchor="end" font-size="11">0</text>
+<line x1="50.0" y1="575.3" x2="860.0" y2="575.3" stroke="#e7e7e7"/>
+<text x="42.0" y="579.3" text-anchor="end" font-size="11">3</text>
+<line x1="50.0" y1="518.7" x2="860.0" y2="518.7" stroke="#e7e7e7"/>
+<text x="42.0" y="522.7" text-anchor="end" font-size="11">6</text>
+<line x1="50.0" y1="462.0" x2="860.0" y2="462.0" stroke="#e7e7e7"/>
+<text x="42.0" y="466.0" text-anchor="end" font-size="11">9</text>
+<text x="120.0" y="649.0" text-anchor="middle" font-size="11">v0.6.5</text>
+<text x="385.0" y="649.0" text-anchor="middle" font-size="11">v0.7.1</text>
+<text x="650.0" y="649.0" text-anchor="middle" font-size="11">v0.8.2</text>
+<line x1="120.0" y1="526.9" x2="385.0" y2="524.3" stroke="#9dc4f1" stroke-width="2.4"/>
+<line x1="385.0" y1="524.3" x2="650.0" y2="468.3" stroke="#9dc4f1" stroke-width="2.4"/>
+<circle cx="120.0" cy="526.9" r="4" fill="#9dc4f1" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="385.0" cy="524.3" r="4" fill="#9dc4f1" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="650.0" cy="468.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="120.0" y1="462.0" x2="385.0" y2="525.7" stroke="#f47230" stroke-width="2.4"/>
+<line x1="385.0" y1="525.7" x2="650.0" y2="471.1" stroke="#f47230" stroke-width="2.4"/>
+<circle cx="120.0" cy="462.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="385.0" cy="525.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="650.0" cy="471.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="120.0" y1="565.9" x2="385.0" y2="608.5" stroke="#8cdfcf" stroke-width="2.4"/>
+<circle cx="120.0" cy="565.9" r="4" fill="#8cdfcf" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="385.0" cy="608.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<text x="109.0" y="466.0" fill="#a64e21" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$9.00</text>
+<text x="109.0" y="530.9" fill="#195598" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$5.57</text>
+<text x="109.0" y="569.9" fill="#007d65" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$3.50</text>
+<text x="385.0" y="514.3" fill="#195598" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$5.70</text>
+<text x="385.0" y="543.7" fill="#a64e21" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$5.63</text>
+<text x="385.0" y="598.5" fill="#007d65" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$1.24</text>
+<text x="661.0" y="466.7" fill="#195598" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$8.67  Claude Code</text>
+<text x="661.0" y="480.7" fill="#a64e21" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$8.52  Codex CLI</text>
+<text x="20.0" y="684.0" fill="#191919" font-weight="700" font-size="13">Time per run, in minutes</text>
+<line x1="50.0" y1="876.0" x2="860.0" y2="876.0" stroke="#e7e7e7"/>
+<text x="42.0" y="880.0" text-anchor="end" font-size="11">0</text>
+<line x1="50.0" y1="819.3" x2="860.0" y2="819.3" stroke="#e7e7e7"/>
+<text x="42.0" y="823.3" text-anchor="end" font-size="11">20</text>
+<line x1="50.0" y1="762.7" x2="860.0" y2="762.7" stroke="#e7e7e7"/>
+<text x="42.0" y="766.7" text-anchor="end" font-size="11">40</text>
+<line x1="50.0" y1="706.0" x2="860.0" y2="706.0" stroke="#e7e7e7"/>
+<text x="42.0" y="710.0" text-anchor="end" font-size="11">60</text>
+<text x="120.0" y="893.0" text-anchor="middle" font-size="11">v0.6.5</text>
+<text x="385.0" y="893.0" text-anchor="middle" font-size="11">v0.7.1</text>
+<text x="650.0" y="893.0" text-anchor="middle" font-size="11">v0.8.2</text>
+<line x1="120.0" y1="828.8" x2="385.0" y2="827.7" stroke="#9dc4f1" stroke-width="2.4"/>
+<line x1="385.0" y1="827.7" x2="650.0" y2="809.1" stroke="#9dc4f1" stroke-width="2.4"/>
+<circle cx="120.0" cy="828.8" r="4" fill="#9dc4f1" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="385.0" cy="827.7" r="4" fill="#9dc4f1" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="650.0" cy="809.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="120.0" y1="820.6" x2="385.0" y2="839.2" stroke="#f47230" stroke-width="2.4"/>
+<line x1="385.0" y1="839.2" x2="650.0" y2="820.3" stroke="#f47230" stroke-width="2.4"/>
+<circle cx="120.0" cy="820.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="385.0" cy="839.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="650.0" cy="820.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="120.0" y1="709.1" x2="385.0" y2="710.4" stroke="#8cdfcf" stroke-width="2.4"/>
+<circle cx="120.0" cy="709.1" r="4" fill="#8cdfcf" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="385.0" cy="710.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<text x="109.0" y="713.1" fill="#007d65" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">59 min</text>
+<text x="109.0" y="821.7" fill="#a64e21" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">20 min</text>
+<text x="109.0" y="835.7" fill="#195598" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">17 min</text>
+<text x="385.0" y="700.4" fill="#007d65" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">58 min</text>
+<text x="385.0" y="817.7" fill="#195598" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">17 min</text>
+<text x="385.0" y="857.2" fill="#a64e21" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">13 min</text>
+<text x="661.0" y="811.7" fill="#195598" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">24 min  Claude Code</text>
+<text x="661.0" y="825.7" fill="#a64e21" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">20 min  Codex CLI</text>
+</svg>

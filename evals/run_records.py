@@ -2,6 +2,7 @@
 
 import json
 import re
+import statistics
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -195,6 +196,9 @@ class Run:
     # such a cell must carry the flag, or its reps land under a different
     # condition than the pair it re-runs.
     era_contract: bool = False
+    # A trial's manifest states the team's opening of the first message, which
+    # the session did not get.
+    misstated_entry: bool = False
     # The task fingerprint from the manifest. A clarifying prompt edit keeps
     # the task id, so one task's runs may span
     # fingerprints; the task section calls a span out, never silently mixes.
@@ -246,6 +250,9 @@ class Run:
     # a block, and the findings all its reviews list; None without a ledger.
     sent_back: int | None = None
     review_findings: int | None = None
+    # The judge's defect rating per question of its rubric, 0 where it found
+    # none: the middle of its readings. None without a graded change.
+    judge_ratings: dict[str, int] | None = None
 
     @property
     def let_through(self) -> str | None:
@@ -418,6 +425,26 @@ def _judge_median(value: object) -> dict[str, float] | None:
             return None
         medians[str(facet)] = number
     return medians or None
+
+
+def _judge_ratings(samples: object) -> dict[str, int] | None:
+    """Return the middle rating per question over the judge's readings, or None without a reading that lists its findings."""
+    readings = []
+    for sample in json_list(samples):
+        if not isinstance(sample, dict) or "findings" not in sample:
+            continue
+        found = [f for f in json_list(sample["findings"]) if isinstance(f, dict)]
+        readings.append(
+            {str(f.get("question")): int_or_none(f.get("rating")) or 0 for f in found}
+        )
+    if not readings:
+        return None
+    # The lower middle: of two readings that differ, the milder one counts.
+    return {
+        question: statistics.median_low([r.get(question, 0) for r in readings])
+        for questions in FACET_QUESTIONS.values()
+        for question in questions
+    }
 
 
 def read_json(path: Path) -> dict[str, object] | None:
@@ -740,12 +767,14 @@ def _run_from_folder(
         judge_median=judge_median,
         judge_rubric=str_or_none(judge.get("rubric")),
         judge_model=str_or_none(judge.get("model")),
+        judge_ratings=_judge_ratings(judge.get("samples")),
         grading_spend=grading.spend if grading else 0.0,
         grading_seconds=grading.seconds if grading else 0.0,
         grader_verdict=verdict,
         cc_version=str_or_none(manifest.get("cc_version")) or "",
         env_prep=_env_prep(manifest.get("prep")),
         era_contract=_era_contract(manifest.get("prep")),
+        misstated_entry=_misstated_entry(manifest),
         fingerprint=str_or_none(task.get("fingerprint")) or "",
         route_decision=route,
         known_defects=_known_defects(folder, task_id, probes_by_task),
@@ -924,6 +953,12 @@ def _era_contract(prep: object) -> bool:
     return isinstance(prep, list) and any(
         isinstance(line, str) and line.startswith("era contract:") for line in prep
     )
+
+
+def _misstated_entry(manifest: Mapping[str, object]) -> bool:
+    """Tell whether a trial's manifest states the team's opening of the first message."""
+    prep = manifest.get("prep")
+    return "trial" in manifest and isinstance(prep, list) and ENTRY_OF_THE_TEAM in prep
 
 
 def version_key(label: str) -> tuple[int, tuple[int, ...] | str]:

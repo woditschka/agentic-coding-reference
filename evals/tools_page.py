@@ -57,10 +57,11 @@ TOOLS_INTRO = (
 )
 TOOLS_READING_HEADING = "### Reading a version"
 TOOLS_READING = (
-    "A version names each tool's version and root model, then opens with **At"
-    " a glance**, one row per tool. The judge's scores follow where one judge"
+    "Each version has a page of its own. It names each tool's version and root model, then"
+    " opens with **At a glance**, one row per tool. The judge's scores follow where one judge"
     " scored every tool, then each task. The version closes with the tests held"
-    " against the project's testing principles.",
+    " against the project's testing principles. Where one judge scored every tool, the"
+    " page also draws its figures: each bar an average, each dot one run.",
     "A task's table gives one row per tool. **Outcome** is the router's last"
     " answer in each run. **Clear** counts runs that"
     " passed the held-out test and the suite and finished their reviews; for"
@@ -75,8 +76,8 @@ TOOLS_READING = (
     " the first rep of each tool so no run is picked by hand. **Extra** lists"
     " existing production files that only this tool's first rep changed. The"
     " lines under the table name what every run shares and which reps touch"
-    " other classes than the first. Folds with the diffs follow, for the"
-    " newest version only. The refusal task has no such part: a correct run"
+    " other classes than the first. Folds with the diffs follow."
+    " The refusal task has no such part: a correct run"
     " there builds nothing.",
     "The folds hold the detail per tool: files with their functions and"
     " mappings, the briefs and what they gained, then the code diff, the docs"
@@ -1160,21 +1161,68 @@ def principles_lines(runs: list[BuiltRun], noun: str = "tool") -> list[str]:
     return lines
 
 
+def figure_lines(heading: str, words: str, figure: str, *notes: str) -> list[str]:
+    """Render a section that shows one figure, with the notes on how to read it."""
+    return [heading, "", f"![{words}]({figure})", "", *notes, *([""] if notes else [])]
+
+
+def version_opening(runs: list[BuiltRun], notes: tuple[ToolNote, ...]) -> list[str]:
+    """Render what a version's tools ran under, and the overview with one row per tool."""
+    by_tool = runs_by_tool(runs)
+    return [
+        f"## {scrub(runs[0].run.version)}",
+        "",
+        *(
+            tool_conditions(tool, [b.run for b in reps])
+            for tool, reps in by_tool.items()
+        ),
+        "",
+        *_glance_lines(by_tool, notes),
+    ]
+
+
 def _tools_version_lines(
-    version: str, runs: list[BuiltRun], notes: tuple[ToolNote, ...], *, detail: bool
+    runs: list[BuiltRun],
+    notes: tuple[ToolNote, ...],
+    figures: tuple[str, str, str] | None,
 ) -> list[str]:
     """Render one compared version: its tools, the overview, a section per task, the testing rules."""
     by_tool = runs_by_tool(runs)
-    lines = [f"## {scrub(version)}", ""]
-    lines += [
-        tool_conditions(tool, [b.run for b in reps]) for tool, reps in by_tool.items()
-    ]
-    lines += ["", *_glance_lines(by_tool, notes), *judge_lines_by_tool(by_tool)]
+    lines = version_opening(runs, notes)
+    if figures:
+        lines += figure_lines(
+            "### Quality, cost and time, task by task",
+            "Score, cost and time of every tool on each task",
+            figures[0],
+        )
+    lines += judge_lines_by_tool(by_tool)
+    if figures:
+        lines += figure_lines(
+            "### The aspects of quality",
+            "Score of every tool per criterion and task",
+            figures[1],
+        )
+        lines += figure_lines(
+            "### What the judge still finds",
+            "Runs of every tool with each defect",
+            figures[2],
+            *_FINDINGS_BULLETS,
+        )
     for task in sorted({b.run.task for b in runs}):
         lines += tools_task_lines(
-            [b for b in runs if b.run.task == task], notes, detail=detail
+            [b for b in runs if b.run.task == task], notes, detail=True
         )
     return lines + principles_lines(runs)
+
+
+_FINDINGS_BULLETS = (
+    "- **Finished runs:** the judge reads the change as the run left it, after the"
+    " harness's own reviews and corrections.",
+    "- **Found:** at least two of the judge's three readings name the defect.",
+    "- **Serious:** at least two readings say it would lead the next contributor to a"
+    " wrong or a missed change, or a small defect stands in three or more places. The"
+    " run's tests can pass either way.",
+)
 
 
 def compared_versions(tagged: Iterable[Run]) -> list[str]:
@@ -1186,31 +1234,36 @@ def compared_versions(tagged: Iterable[Run]) -> list[str]:
     )
 
 
-def render_tools(
-    tagged: list[Run],
-    notes: tuple[ToolNote, ...] = (),
-    patches: Mapping[str, str] | None = None,
-) -> str | None:
-    """Render the tools page over the tagged runs, or None when no run on another tool is recorded."""
-    versions = compared_versions(tagged)
-    if not versions:
-        return None
+def built_runs(
+    runs: Iterable[Run], patches: Mapping[str, str] | None = None
+) -> list[BuiltRun]:
+    """Pair each run with what its recorded patch changed."""
     recorded = patches or {}
-    lines = [TOOLS_TITLE, ""]
-    for paragraph in (*TOOLS_INTRO, TOOLS_READING_HEADING, *TOOLS_READING):
-        lines += [paragraph, ""]
-    # The diffs make most of the page's size, so the newest version alone
-    # carries its folds.
-    for index, version in enumerate(versions):
-        built = [
-            BuiltRun(r, patch_changes(recorded.get(r.folder, "")))
-            for r in tagged
-            if r.version == version
-        ]
-        lines += _tools_version_lines(
-            version,
-            built,
-            tuple(note for note in notes if note.version == version),
-            detail=index == 0,
-        )
-    return "\n".join(lines).rstrip("\n") + "\n"
+    return [BuiltRun(r, patch_changes(recorded.get(r.folder, ""))) for r in runs]
+
+
+_REP_LINK = re.compile(r"(\[r\d+\]\()(?=runs/)")
+
+
+def below_the_results(page: str) -> str:
+    """Point the rep links of a page one folder below the results at the runs."""
+    return _REP_LINK.sub(r"\1../", page)
+
+
+def render_version_page(
+    runs: list[BuiltRun],
+    notes: tuple[ToolNote, ...] = (),
+    figures: tuple[str, str, str] | None = None,
+) -> str:
+    """Render the full report of one version: its tools beside each other on every task."""
+    version = scrub(runs[0].run.version)
+    own = tuple(n for n in notes if n.version == runs[0].run.version)
+    lines = [
+        f"# Harness {version} by Tool",
+        "",
+        "The full report of one version. The other versions, the method and how to read"
+        " the tables: [`TOOLS.md`](../TOOLS.md).",
+        "",
+        *_tools_version_lines(runs, own, figures),
+    ]
+    return below_the_results("\n".join(lines).rstrip("\n") + "\n")

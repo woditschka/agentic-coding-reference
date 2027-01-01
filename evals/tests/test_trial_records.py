@@ -17,6 +17,7 @@ import progress
 import run_eval
 import run_records
 import summarize
+import tool_runs
 import trial_page
 
 from tests.folders import a_folder
@@ -471,6 +472,97 @@ class TrialDevPage(unittest.TestCase):
     def test_a_trial_run_on_dev_alone_has_no_committed_page(self):
         pages = trial_page.trial_views([a_run(trial=TRIAL, version=self.A_DEV_LABEL)])
         self.assertEqual(list(pages), [trial_page.trial_page_path(TRIAL, dev=True)])
+
+
+class TrialVersions(unittest.TestCase):
+    OLD, NEW = "v0.8.0", "v0.9.0"
+
+    def pages(self, *versions):
+        """Return the trial's pages over the versions, by file name; each side has one run a version."""
+        runs = [
+            a_run(trial=trial, version=version, accounted_cost=cost)
+            for version, own in versions
+            for trial, cost in ((None, 10.0), (TRIAL, own))
+        ]
+        views = trial_page.trial_views(runs)
+        return {path.name: text for path, text in views.items()}
+
+    def test_each_version_keeps_a_report_of_its_own(self):
+        pages = self.pages((self.OLD, 6.0), (self.NEW, 4.0))
+        entry = pages[trial_page.trial_page_path(TRIAL).name]
+        for version, other in ((self.OLD, self.NEW), (self.NEW, self.OLD)):
+            name = trial_page.trial_report_path(TRIAL, version).name
+            self.assertIn(f"(trials/{name})", entry)
+            self.assertIn(version, pages[name])
+            self.assertNotIn(other, pages[name])
+
+    def test_the_versions_stand_beside_each_other_with_the_gap_to_the_team(self):
+        entry = self.pages((self.OLD, 6.0), (self.NEW, 4.0))["TRIAL-generalist.md"]
+        minus = "\N{MINUS SIGN}"
+        self.assertRegex(entry, rf"\| {self.OLD} \|[^\n]*{minus}40%")
+        self.assertRegex(entry, rf"\| {self.NEW} \|[^\n]*{minus}60%")
+
+    def test_one_version_alone_has_its_row_and_no_figure_over_time(self):
+        pages = self.pages((self.NEW, 4.0))
+        name = trial_page.trial_report_path(TRIAL, self.NEW).name
+        self.assertIn(f"| [{self.NEW}](trials/{name}) |", pages["TRIAL-generalist.md"])
+        self.assertNotIn("generalist-trend.svg", pages["TRIAL-generalist.md"])
+        self.assertNotIn("generalist-trend.svg", pages)
+
+    def test_the_entry_page_leaves_the_tasks_to_the_report(self):
+        pages = self.pages((self.NEW, 4.0))
+        report = pages[trial_page.trial_report_path(TRIAL, self.NEW).name]
+        entry = pages["TRIAL-generalist.md"]
+        for page in (entry, report):
+            self.assertIn("### What this does not show", page)
+        for heading in ("### The aspects of quality", "### At a glance"):
+            self.assertIn(heading, report)
+            self.assertNotIn(heading, entry)
+
+
+class TrialReport(unittest.TestCase):
+    """What a version's report says of every tool's runs."""
+
+    def views(self, **fields):
+        """Return the pages over one task, which each of three tools ran in both shapes."""
+        runs = [
+            a_run(trial=trial, tool=tool, folder=f"{tool}-{trial}", **fields)
+            for tool in ("claude", "codex", "vibe")
+            for trial in (None, TRIAL)
+        ]
+        patch = (
+            "diff --git a/src/main/java/A.java b/src/main/java/A.java\n"
+            "--- a/src/main/java/A.java\n+++ b/src/main/java/A.java\n"
+            "@@ -1 +1 @@\n-old\n+new\n"
+        )
+        self.report = trial_page.trial_report_path(TRIAL, runs[0].version).name
+        views = trial_page.trial_views(runs, {r.folder: patch for r in runs})
+        return {path.name: text for path, text in views.items()}
+
+    def test_the_report_links_the_diffs_of_every_tool(self):
+        views = self.views()
+        self.assertNotIn("Code diff", views[self.report])
+        for tool in ("claude", "codex", "vibe"):
+            name = f"{self.report.removesuffix('.md')}-{tool}.md"
+            self.assertIn(f"]({name})", views[self.report])
+            self.assertIn("Code diff", views[name])
+
+    def test_a_record_that_misstates_the_first_message_is_explained(self):
+        for opening, explained in (
+            (run_records.ENTRY_OF_THE_TEAM, True),
+            (tool_runs.ENTRY_OF_A_TRIAL, False),
+        ):
+            with self.subTest(opening=opening):
+                runs_dir = patch_runs_dir(self)
+                result = {**A_RESULT, "trial": TRIAL}
+                a_folder_of(
+                    runs_dir, result=result, trial=a_trial_block(), prep=[opening]
+                )
+                (run,), _unloaded = run_records.scan_every_run()
+                views = trial_page.trial_views([run])
+                report = views[trial_page.trial_report_path(TRIAL, run.version)]
+                found = "**Wrong in the run records:**" in report
+                self.assertEqual(found, explained)
 
 
 class TrialBar(unittest.TestCase):
