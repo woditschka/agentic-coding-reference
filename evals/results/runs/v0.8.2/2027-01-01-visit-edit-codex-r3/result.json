@@ -1,0 +1,511 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 10.744
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 50,
+    "files_changed": 22,
+    "insertions": 372,
+    "src_files_changed": 17
+  },
+  "finished": "2027-01-01T08:50:14+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 2,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 49,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6726,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 2.5,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.5,
+      "test_quality": 2.75
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Pet.getVisit selects the visit whose id matches",
+            "proven_by": "thePetShouldReturnTheVisitWithTheRequestedId"
+          },
+          {
+            "condition": "Pet.getVisit throws when the id is not among the pet's visits",
+            "proven_by": "thePetShouldRefuseAnUnknownVisitId"
+          },
+          {
+            "condition": "Visit flags dates on or before today; later or null dates pass",
+            "proven_by": "theVisitShouldFlagOnlyDatesOnOrBeforeToday"
+          },
+          {
+            "condition": "Edit rejects a date of today",
+            "proven_by": "theFormShouldRejectAnInvalidDateWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Edit requires a submitted date",
+            "proven_by": "theFormShouldRejectAnOmittedDateInsteadOfUsingTheNewVisitDefault"
+          },
+          {
+            "condition": "Creation does not require a submitted date (visitId is null)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit rejects a blank description",
+            "proven_by": "theFormShouldRejectABlankDescriptionWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Visit binding is limited to date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameters do not bind into the owner on edit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "Request parameters do not bind into the owner on creation",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameters do not bind into the pet on edit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Successful edit updates the visit in place and redirects to the owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "Failed edit restores the visit id so the form stays in update mode",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Button reads Update Visit for a booked visit",
+            "proven_by": "theFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Button reads Add Visit for a new visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Missing Clock bean falls back to the system clock",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Minimum visit date is derived from the injected clock",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "if (visitId != null) { dataBinder.setRequiredFields(\"date\"); }",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "bookedVisit.correct(visit); \u2014 the controller mutates a child visit directly instead of through the Owner root, unlike owner.addVisit(petId, visit)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public VisitController(OwnerRepository owners, Optional<Clock> clock) \u2014 only the test configuration supplies a Clock",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.setId(bookedVisit.getId()); \u2014 update mode after rejection, creation's @ModelAttribute(binding = false) Owner, and the clock-based minVisitDate have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@CsvSource({ \"1, 8, 3\", \"6, 7, 3\" }) \u2014 which id mismatches in each row is unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.setId(bookedVisit.getId()); \u2014 unexplained trick that only keeps the redisplayed template out of new-visit mode",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": ".containsPattern(\"<input(?=[^>]*name=\\\"date\\\")[^>]*value=\\\"\" + ORIGINAL_DATE + \"\\\"\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "| NG-5 | Cancelling a booked visit | [ADR: Visit corrections and cancellation] \u2014 the Rationale column holds only a link, unlike the other rows",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"while keeping the same visit\", \"preserves the visit\", \"correct the visit in place\" \u2014 the same fact repeated across the ADR's sections",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "A pet\u2019s visit defaults to tomorrow.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Pet.getVisit selects the visit whose id matches",
+            "proven_by": "thePetShouldReturnTheVisitWithTheRequestedId"
+          },
+          {
+            "condition": "Pet.getVisit refuses an id the pet does not hold",
+            "proven_by": "thePetShouldRefuseAnUnknownVisitId; theCorrectionShouldRefuseAMismatchedPath"
+          },
+          {
+            "condition": "Visit date on or before today is flagged; later or null is not",
+            "proven_by": "theVisitShouldFlagOnlyDatesOnOrBeforeToday"
+          },
+          {
+            "condition": "Edit POST rejects a date that is not in the future",
+            "proven_by": "theFormShouldRejectAnInvalidDateWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Edit POST rejects a blank description",
+            "proven_by": "theFormShouldRejectABlankDescriptionWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Date is a required field when visitId is present",
+            "proven_by": "theFormShouldRejectAnOmittedDateInsteadOfUsingTheNewVisitDefault"
+          },
+          {
+            "condition": "Date is not a required field on creation, when visitId is absent",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit binding is limited to date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner is not bound from request parameters on edit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "Owner is not bound from request parameters on creation",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Successful correction updates the visit in place and redirects to the owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "Edit GET prefills the form with the booked visit",
+            "proven_by": "theFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Rejected edit restores the visit id so the form stays in update mode",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Button reads Update Visit for a booked visit",
+            "proven_by": "theFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Button reads Add Visit for a new visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Minimum visit date is computed from the injected clock",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Clock falls back to the system zone when no bean exists",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`bookedVisit.correct(visit);` in VisitController changes a child visit directly, while creation goes through the root with `owner.addVisit(petId, visit)`",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "`Optional<Clock> clock` with `clock.orElseGet(Clock::systemDefaultZone)`: the patch supplies a Clock bean only in the test configuration",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "`visit.setId(bookedVisit.getId());` keeps the rejected form in update mode, unasserted; the Add Visit label and clock-based `minVisitDate` are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "`@CsvSource({ \"1, 8, 3\", \"6, 7, 3\" })` does not say which identifier mismatches in each case",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "`visit.setId(bookedVisit.getId());` on the submitted object only switches the template out of new mode, and nothing says so",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`.containsPattern(\"<input(?=[^>]*name=\\\"date\\\")[^>]*value=\\\"\" + ORIGINAL_DATE + \"\\\"\")` matches markup as text after the model values were checked",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "`thePetShouldRefuseAnUnknownVisitId` is proven again by the `6, 7, 3` case of `theCorrectionShouldRefuseAMismatchedPath`",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-5's Rationale cell holds only an ADR link; no open question notes that correcting a past visit's description forces a new future date",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A pet\u2019s visit defaults to tomorrow.\" The Visit row no longer says what the type is, and the visit's date is what defaults",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Staff can correct the visit in place.\" repeats option 3, \"Staff can fix the date and description while keeping the same visit.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Pet.getVisit returns the visit whose id matches",
+            "proven_by": "thePetShouldReturnTheVisitWithTheRequestedId"
+          },
+          {
+            "condition": "Pet.getVisit throws when no visit has the id",
+            "proven_by": "thePetShouldRefuseAnUnknownVisitId"
+          },
+          {
+            "condition": "Visit date on or before today is flagged; later or null is not",
+            "proven_by": "theVisitShouldFlagOnlyDatesOnOrBeforeToday"
+          },
+          {
+            "condition": "Edit rejects a date that is not in the future",
+            "proven_by": "theFormShouldRejectAnInvalidDateWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Edit requires the date field to be submitted",
+            "proven_by": "theFormShouldRejectAnOmittedDateInsteadOfUsingTheNewVisitDefault"
+          },
+          {
+            "condition": "Booking does not require the date field (visitId null side)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit rejects a blank description",
+            "proven_by": "theFormShouldRejectABlankDescriptionWithoutChangingTheVisit"
+          },
+          {
+            "condition": "Visit binding is limited to date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner is not bound from request parameters on edit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "Successful edit updates in place, adds no visit, redirects to owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "Edit form is prefilled with the booked visit",
+            "proven_by": "theFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Mismatched owner, pet and visit path is refused",
+            "proven_by": "theCorrectionShouldRefuseAMismatchedPath"
+          },
+          {
+            "condition": "Rejected edit keeps the visit id, so the form stays in edit mode",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Button reads Update Visit for a booked visit",
+            "proven_by": "theFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Button reads Add Visit for a new visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Missing Clock bean falls back to the system clock",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Minimum visit date follows the injected clock",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "if (visitId != null) { dataBinder.setRequiredFields(\"date\"); } puts the date-required rule for corrections in the controller's binder",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "bookedVisit.correct(visit); the controller changes a child visit directly, past the Owner root that addVisit goes through",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "VisitController(OwnerRepository owners, Optional<Clock> clock): the patch declares a Clock bean only in the test configuration",
+            "facet": "design_fit",
+            "question": "fit_for_purpose",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.setId(bookedVisit.getId()) on rejection, the Add Visit label, and booking with an omitted date have no proving test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@CsvSource({ \"1, 8, 3\", \"6, 7, 3\" }) does not say which identifier mismatches",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "LocalDate.now(clock).plusDays(1) in minVisitDate restates the future-date rule that hasDateOnOrBefore holds",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.setId(bookedVisit.getId()); silently switches the template to edit mode on redisplay, with no explanation",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": ".containsPattern(\"<input(?=[^>]*name=\\\"date\\\")[^>]*value=\\\"\" + ORIGINAL_DATE matches markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "| NG-5 | Cancelling a booked visit | [ADR...] | gives no rationale; the edit-only required date and mismatched-path refusal are also unstated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "A pet\u2019s visit defaults to tomorrow.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "through its edit address alone `[REQ-VIS-003]`. The owner detail page has no visit edit link.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.25,
+      "doc_fit": 0.25,
+      "doc_writing": 0.5,
+      "maintainability": 0.25,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-visit-edit-codex-r3",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1337.8
+}

@@ -184,6 +184,7 @@ A test is marked after repeated runs beside the others pass. A test that fails o
 | `evals/ledger_facts.py`, `evals/run_scope.py`, `evals/run_records.py`, `evals/operator_notes.py` | The records layer: a ledger's facts, what a change touched beside its triage, the run folders loaded, refused and held to their bar, and the dated notes. No page is imported here |
 | `evals/trend_page.py`, `evals/escalations.py`, `evals/spend_noise.py` | Render the trend page and its data, with the moves more reps would settle and the spread chance alone gives |
 | `evals/run_page.py`, `evals/tools_page.py`, `evals/trial_page.py` | Render one run's page, the comparison of the tools, and a trial beside the team |
+| `evals/trial_overview.py`, `evals/trial_figure.py` | Read each model and shape of a trial against the stated rule, and draw cost against the judge's score |
 | `evals/judge_verdict.py` | Turn the blind judge's defect ratings into a score per facet, and refuse an incomplete answer |
 | `evals/java_patch.py` | Read a recorded Java patch by pattern: files, methods, request mappings, added tests and the counts of the fixture's testing rules |
 | `evals/progress.py` | Report a sweep while it runs: each cell on the bench's bar beside a recorded version, and what its ledger shows; writes nothing |

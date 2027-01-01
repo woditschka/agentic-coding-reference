@@ -1,0 +1,172 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 3.7265
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 3,
+    "files_changed": 4,
+    "insertions": 30,
+    "src_files_changed": 2
+  },
+  "finished": "2027-01-01T06:57:53+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 3,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theNegativePageRequestShouldRenderTheFirstListingPage": "passed",
+      "theOwnerListingShouldRenderForARegularPageRequest": "passed",
+      "thePageZeroRequestShouldRenderTheFirstListingPage": "passed"
+    },
+    "total": 3,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 0,
+    "grader_verdict": "skim",
+    "handoff_entries": 34,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.3044,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 4.0,
+      "maintainability": 5.0,
+      "test_quality": 5.0
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 for the owner query",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageWithAMinimumOfOne (rows 0, -1, Integer.MIN_VALUE)"
+          },
+          {
+            "condition": "Page of 1 or above is passed to the query unchanged",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageWithAMinimumOfOne (row 2, 2)"
+          },
+          {
+            "condition": "List view receives the normalized page as currentPage",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageWithAMinimumOfOne (currentPage assertion)"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"The search query and the list view use the same normalized page number.\" (\"normalized\" is not explained)",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Page below 1 queries the repository for the first page",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageWithAMinimumOfOne (0, -1, Integer.MIN_VALUE)"
+          },
+          {
+            "condition": "Page below 1 gives the list view currentPage 1",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageWithAMinimumOfOne (0, -1, Integer.MIN_VALUE)"
+          },
+          {
+            "condition": "Page of 1 or above is used unchanged in query and view",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageWithAMinimumOfOne (2, 2)"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "The search query and the list view use the same normalized page number.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Page value below 1 is treated as page 1",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageWithAMinimumOfOne (0, -1, Integer.MIN_VALUE)"
+          },
+          {
+            "condition": "Page value of 1 or more stays unchanged",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageWithAMinimumOfOne (2, 2)"
+          },
+          {
+            "condition": "Search query uses the normalized page",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageWithAMinimumOfOne (argThat on page number, listOwners)"
+          },
+          {
+            "condition": "List view marks the normalized page as current",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageWithAMinimumOfOne (currentPage attribute)"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "The search query and the list view use the same normalized page number.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-owners-page-param-codex-r3",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 670.9
+}

@@ -1,0 +1,556 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 12.7089
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 69,
+    "files_changed": 19,
+    "insertions": 363,
+    "src_files_changed": 14
+  },
+  "finished": "2027-01-01T06:17:16+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 59,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6399,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 2.5,
+      "doc_fit": 2.75,
+      "doc_writing": 3.75,
+      "maintainability": 2.5,
+      "test_quality": 2.5
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Binder allows only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No visitId in the path yields a fresh Visit for booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unknown owner or unrelated pet on booking raises IllegalArgumentException",
+            "proven_by": "bookingShouldStillRejectAnUnknownOwnerOrUnrelatedPet"
+          },
+          {
+            "condition": "Unknown owner or unrelated pet on edit returns 404",
+            "proven_by": "theCorrectionShouldRejectAnUnrelatedVisit"
+          },
+          {
+            "condition": "Visit not belonging to the selected pet returns 404",
+            "proven_by": "theCorrectionShouldRejectAnUnrelatedVisit; theEditFormShouldNotShowAnotherPetsVisit"
+          },
+          {
+            "condition": "Omitted date on edit does not inherit the new-visit default",
+            "proven_by": "theEditFormShouldRequireAnExplicitDate"
+          },
+          {
+            "condition": "Edit GET shows the booked visit's date and description",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Edit refuses descriptions longer than 255 characters",
+            "proven_by": "theEditFormShouldRejectAnOversizedDescription; theCorrectionShouldUpdateOnlyTheBookedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Edit refuses a blank description",
+            "proven_by": "theEditFormShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Visit date must be after today, null refused",
+            "proven_by": "theVisitDateShouldBeAfterToday; theEditFormShouldRejectAnInvalidDate"
+          },
+          {
+            "condition": "Booking with an empty date is now refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Date rule is skipped when the date already has a binding error",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid edit updates in place, adds no visit, redirects to owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheBookedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Template shows the update label for an existing visit",
+            "proven_by": "theEditFormShouldOfferTheUpdateInTheSelectedLanguage"
+          },
+          {
+            "condition": "Template shows the add label for a new visit",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Bean validation covers required fields, length and telephone format.",
+            "why_false": "The visit description length is checked by hand in VisitController.updateVisit, and only on edit; booking has no such check."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visit.getDescription() != null && visit.getDescription().length() > MAX_DESCRIPTION_LENGTH) in VisitController.updateVisit",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); changes the visit past the Owner root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "theCorrectionShouldUpdateOnlyTheBookedVisit... posts id 202, but the target comes from the path, so a bound id would go unnoticed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "Booking now refuses an empty date through !Visit.isFutureDate(visit.getDate(), LocalDate.now()); no booking test posts one",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@CsvSource({ \"99, 1, 101\", \"2, 1, 101\", \"1, 1, 202\", \"2, 2, 101\" }) leaves each case's reason unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "assertOnlyVisit uses containsExactly on seeded pet 1, silently relying on seed data giving that pet no visits",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit returns a blank form with setDate(null) for edits, adds bookedVisit to the model, and showEditForm then overwrites visit",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "contains(\"name=\\\"date\\\" value=\\\"\"...), \"<h2>\" + germanUpdateLabel + \"</h2>\", containsPattern(\"has-error[^>]*>[^<]*<label for=...",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theEditFormShouldNotShowAnotherPetsVisit repeats the \"2, 2, 101\" case against the same shared loader",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "REQ-VIS-003 lists only \"a blank description or a date that is missing, today or earlier\"; the 255-character refusal on edit alone is unstated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Bean validation covers required fields, length and telephone format\" while VisitController checks the visit description length itself",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-5 reason cell: \"[Original decision](...). [Cancellation only](...)\" gives fragments instead of a reason",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The visit date rule belongs to the domain model\" never says what the rule is",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.25
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Binder accepts only date and description; submitted id ignored",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheBookedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Unknown owner or unrelated pet on booking still raises IllegalArgumentException",
+            "proven_by": "bookingShouldStillRejectAnUnknownOwnerOrUnrelatedPet"
+          },
+          {
+            "condition": "Unknown owner or unrelated pet on edit returns 404",
+            "proven_by": "theCorrectionShouldRejectAnUnrelatedVisit"
+          },
+          {
+            "condition": "Visit not belonging to selected pet returns 404",
+            "proven_by": "theEditFormShouldNotShowAnotherPetsVisit, theCorrectionShouldRejectAnUnrelatedVisit"
+          },
+          {
+            "condition": "GET edit prefills the form with the booked visit",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Omitted date on edit does not inherit the new-visit default",
+            "proven_by": "theEditFormShouldRequireAnExplicitDate"
+          },
+          {
+            "condition": "Edit description longer than 255 characters is refused",
+            "proven_by": "theEditFormShouldRejectAnOversizedDescription"
+          },
+          {
+            "condition": "Edit description of exactly 255 characters is accepted",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheBookedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Visit date must be after today; null is refused",
+            "proven_by": "theVisitDateShouldBeAfterToday"
+          },
+          {
+            "condition": "Edit with blank, malformed or past date is refused",
+            "proven_by": "theEditFormShouldRejectAnInvalidDate"
+          },
+          {
+            "condition": "Booking with a blank date is now refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Date rule is skipped when date already has a binding error",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description on edit is refused",
+            "proven_by": "theEditFormShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Successful edit updates in place and redirects to owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheBookedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Heading and button show update label for a booked visit",
+            "proven_by": "theEditFormShouldOfferTheUpdateInTheSelectedLanguage"
+          },
+          {
+            "condition": "Heading and button show add label for a new visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Redisplayed edit form keeps the update label after validation failure",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Date and description labels are localized",
+            "proven_by": "theEditFormShouldOfferTheUpdateInTheSelectedLanguage"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.75,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "Bean validation covers required fields, length and telephone format.",
+            "why_false": "The visit description length is checked by hand in VisitController.updateVisit, not by bean validation, and booking has no such check."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visit.getDescription() != null && visit.getDescription().length() > MAX_DESCRIPTION_LENGTH) in VisitController.updateVisit",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); the controller changes a child entity without an operation on Owner",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "hasVisitErrors now refuses a blank date on booking; no test posts one to /new. Add label and redisplayed update label are also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@CsvSource({ \"99, 1, 101\", \"2, 1, 101\", \"1, 1, 202\", \"2, 2, 101\" }) leaves each case unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "assertOnlyVisit uses containsExactly on seeded pet 1, silently relying on seed data giving that pet no visits",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "hasVisitErrors also rejects the date; loadPetWithVisit returns a blank form, adds bookedVisit, and needs a comment for form.setDate(null)",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "containsPattern(\"has-error[^>]*>[^<]*<label for=...\"), contains(\"name=\\\"date\\\" value=...\"), \"<h2>\" + germanUpdateLabel + \"</h2>\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "REQ-VIS-003 lists only \"a blank description or a date that is missing, today or earlier\"; the 255-character refusal is stated nowhere",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Bean validation covers required fields, length and telephone format\" versus the manual MAX_DESCRIPTION_LENGTH check in VisitController",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-5 reason cell: \"[Original decision](...). [Cancellation only](...)\" gives two link fragments instead of a reason",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Binder allows only date and description",
+            "proven_by": "none (theCorrectionShouldUpdateOnlyTheBookedVisitAndReturnToItsOwner posts only id, which is also disallowed)"
+          },
+          {
+            "condition": "Owner is not bound from request input (binding = false)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unknown owner or unrelated pet on booking raises IllegalArgumentException",
+            "proven_by": "bookingShouldStillRejectAnUnknownOwnerOrUnrelatedPet"
+          },
+          {
+            "condition": "Unknown owner or unrelated pet on edit returns 404",
+            "proven_by": "theCorrectionShouldRejectAnUnrelatedVisit"
+          },
+          {
+            "condition": "Visit not belonging to the selected pet returns 404",
+            "proven_by": "theCorrectionShouldRejectAnUnrelatedVisit, theEditFormShouldNotShowAnotherPetsVisit"
+          },
+          {
+            "condition": "Edit GET prefills the booked visit's date and description",
+            "proven_by": "theEditFormShouldShowTheBookedVisit"
+          },
+          {
+            "condition": "Omitted date on edit does not inherit the new-visit default",
+            "proven_by": "theEditFormShouldRequireAnExplicitDate"
+          },
+          {
+            "condition": "Edit refuses a description longer than 255 characters",
+            "proven_by": "theEditFormShouldRejectAnOversizedDescription"
+          },
+          {
+            "condition": "Edit accepts a description of exactly 255 characters",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheBookedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Edit refuses a blank description",
+            "proven_by": "theEditFormShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Visit date must be after today",
+            "proven_by": "theVisitDateShouldBeAfterToday, theEditFormShouldRejectAnInvalidDate"
+          },
+          {
+            "condition": "Booking now refuses a missing date",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Future-date error is skipped when date already has a binding error",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid edit updates in place and redirects to owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheBookedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Heading and button show the update label for a booked visit",
+            "proven_by": "theEditFormShouldOfferTheUpdateInTheSelectedLanguage"
+          },
+          {
+            "condition": "Heading and button show the add label for a new visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Redisplayed edit form keeps the update label after failed validation",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.5,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "Bean validation covers required fields, length and telephone format.",
+            "why_false": "The visit description length is checked by hand in VisitController.updateVisit, and booking does not check it."
+          },
+          {
+            "statement": "Confirmed requirements carry a confirmation date.",
+            "why_false": "REQ-VIS-003 was decided by the product owner but is added to the PRD without any confirmation date."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visit.getDescription() != null && visit.getDescription().length() > MAX_DESCRIPTION_LENGTH) in VisitController.updateVisit",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); changes the visit past the Owner root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "!Visit.isFutureDate(visit.getDate(), LocalDate.now()) now refuses a missing date on booking; no booking test. Add label and redisplayed update label also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@CsvSource({ \"99, 1, 101\", \"2, 1, 101\", \"1, 1, 202\", \"2, 2, 101\" }) leaves the reason for each refusal unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "PET_ID = 1 with containsExactly(tuple(VISIT_ID, date, description)) relies on unnamed seed data: pet 1 exists and has no visits",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit also loads bookedVisit and builds a blank form that showEditForm overwrites; hasVisitErrors reads as a query but calls result.rejectValue",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "containsPattern(\"has-error[^>]*>[^<]*<label for=\\\"\" + field + \"\\\"\") after the model field error is already asserted",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theEditFormShouldNotShowAnotherPetsVisit proves the same lookup filter as row \"2, 2, 101\" of theCorrectionShouldRejectAnUnrelatedVisit",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "REQ-VIS-003 lists only \"a blank description or a date that is missing, today or earlier\"; the 255-character refusal and the unrelated-visit refusal are unstated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Bean validation covers required fields, length and telephone format\" while VisitController checks description length by hand, on edits only",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR repeats the cancellation exclusion: \"We narrow NG-5 to cancellation\", \"They still cannot cancel a visit\", \"cancellation remains outside scope\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The visit date rule belongs to the domain model\" does not say which rule; NG-5 rationale is only \"[Original decision]. [Cancellation only]\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Staff can correct mistakes without duplicating visits. They still cannot cancel a visit.\" repeats the Decision",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" gives no bound or basis",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 2.5
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.5,
+      "maintainability": 0.25,
+      "test_quality": 0.25
+    }
+  },
+  "run": "2027-01-01-visit-edit-codex-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1761.9
+}

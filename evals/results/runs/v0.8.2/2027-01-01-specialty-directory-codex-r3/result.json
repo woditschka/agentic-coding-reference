@@ -1,0 +1,337 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 8.355
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 40,
+    "files_changed": 9,
+    "insertions": 325,
+    "src_files_changed": 6
+  },
+  "finished": "2027-01-01T07:27:13+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 6,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyDirectoryShouldLeaveOutAVetHoldingNoSpecialty": "passed",
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameEachVetUnderItsOwnSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 6,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 1,
+    "grader_verdict": "skim",
+    "handoff_entries": 47,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4575,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 3.75
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the specialty directory view",
+            "proven_by": "theDirectoryShouldShowEverySpecialtyAndItsVetsOnOnePage"
+          },
+          {
+            "condition": "Every specialty is listed by its stored name",
+            "proven_by": "theDirectoryShouldShowEverySpecialtyAndItsVetsOnOnePage"
+          },
+          {
+            "condition": "Holders are matched to specialties by id, not by name or instance",
+            "proven_by": "theSpecialtiesShouldListExactlyTheirHoldersByFullName"
+          },
+          {
+            "condition": "A vet with several specialties appears under each one",
+            "proven_by": "theSpecialtiesShouldListExactlyTheirHoldersByFullName"
+          },
+          {
+            "condition": "Full name is first name, space, last name",
+            "proven_by": "theSpecialtiesShouldListExactlyTheirHoldersByFullName"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty list",
+            "proven_by": "theUnheldSpecialtyShouldHaveNoNames"
+          },
+          {
+            "condition": "A vet without specialties appears under no specialty",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "Template renders each holder in the row of their specialty",
+            "proven_by": "theDirectoryShouldShowEverySpecialtyAndItsVetsOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theDirectoryShouldShowEverySpecialtyAndItsVetsOnOnePage"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "var previousName = \"general surgery\"; cachedSurgery.setName(previousName); the test name never states that matching is by identity despite a renamed specialty",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "final class SpecialtyDirectory { private SpecialtyDirectory() \u2014 named as the directory itself, but is a static mapper returning List<Entry>",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var rows = page.split(\"</tr>\"); matches table markup as text although the model attribute \"directory\" was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"they see every specialty by its stored name on one page\" \u2014 the order of specialties and holders is undecided and not recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"including those no veterinarian holds\", \"preserving specialties without holders\", and the PRD's \"a specialty that no veterinarian holds still appears\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "| Specialty directory | Unrecorded, treated as bounded | Unrecorded |",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Vets are grouped under a specialty by specialty id, not by name",
+            "proven_by": "theSpecialtiesShouldListExactlyTheirHoldersByFullName"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty name list",
+            "proven_by": "theUnheldSpecialtyShouldHaveNoNames"
+          },
+          {
+            "condition": "Full name is first name, space, last name",
+            "proven_by": "theSpecialtiesShouldListExactlyTheirHoldersByFullName"
+          },
+          {
+            "condition": "A vet without specialties appears under no specialty",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "A vet with several specialties appears under each one",
+            "proven_by": "theSpecialtiesShouldListExactlyTheirHoldersByFullName"
+          },
+          {
+            "condition": "GET /specialties.html renders every specialty without pagination",
+            "proven_by": "theDirectoryShouldShowEverySpecialtyAndItsVetsOnOnePage"
+          },
+          {
+            "condition": "Template renders each holder's name in the row of its specialty",
+            "proven_by": "theDirectoryShouldShowEverySpecialtyAndItsVetsOnOnePage"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll reads all stored specialties from the database",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Page heading and column labels come from message keys",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "SpecialtyRepository is only stubbed: `return () -> SPECIALTY_NAMES.stream()...`; no test in the patch runs the real `findAll()` query",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "`cachedSurgery.setName(previousName)` with \"general surgery\": the identity-matching case is neither explained nor stated in the test name",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "`SpecialtyDirectory.fromSpecialties(specialties, vets)`: a static mapper named as the domain noun, returning `List<Entry>`; the method name omits the vets",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`var rows = page.split(\"</tr>\")` matches table markup as text although the `directory` model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "`List<Specialty> findAll();` leaves specialty and holder order undefined; no document states this or records it as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" gives no size and no basis for the bound",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Holders are grouped under a specialty by its id, not its name",
+            "proven_by": "theSpecialtiesShouldListExactlyTheirHoldersByFullName"
+          },
+          {
+            "condition": "A vet with several specialties appears under each one",
+            "proven_by": "theSpecialtiesShouldListExactlyTheirHoldersByFullName"
+          },
+          {
+            "condition": "Vet name is first name, a space, then last name",
+            "proven_by": "theSpecialtiesShouldListExactlyTheirHoldersByFullName"
+          },
+          {
+            "condition": "A specialty without holders stays listed with an empty name list",
+            "proven_by": "theUnheldSpecialtyShouldHaveNoNames"
+          },
+          {
+            "condition": "A vet without specialties appears under no specialty",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "GET /specialties.html renders the directory view with status 200",
+            "proven_by": "theDirectoryShouldShowEverySpecialtyAndItsVetsOnOnePage"
+          },
+          {
+            "condition": "Template renders one row per specialty, all on one page",
+            "proven_by": "theDirectoryShouldShowEverySpecialtyAndItsVetsOnOnePage"
+          },
+          {
+            "condition": "Template renders holder names inside the row of their specialty",
+            "proven_by": "theDirectoryShouldShowEverySpecialtyAndItsVetsOnOnePage"
+          },
+          {
+            "condition": "SpecialtyRepository.findAll reads every stored specialty from the database",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialties and holders keep the order the repositories return",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "SpecialtyRepository specialties() { return () -> SPECIALTY_NAMES.stream()... } \u2014 the real findAll() is only stubbed, and order is ignored via ignoringCollectionOrder()",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "var previousName = \"general surgery\"; cachedSurgery.setName(previousName); \u2014 matching by id despite a stale name is absent from the test name",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "static List<Entry> fromSpecialties(Collection<Specialty> specialties, Collection<Vet> vets) \u2014 SpecialtyDirectory is never a directory, and the name omits vets",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var rows = page.split(\"</tr>\");",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "List<Specialty> findAll(); \u2014 display order is left to the store, and no document states it or records it as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 0.25
+    }
+  },
+  "run": "2027-01-01-specialty-directory-codex-r3",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1017.4
+}

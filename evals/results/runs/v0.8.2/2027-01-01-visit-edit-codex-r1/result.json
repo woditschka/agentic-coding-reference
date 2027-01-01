@@ -1,0 +1,467 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 10.5244
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 45,
+    "files_changed": 22,
+    "insertions": 402,
+    "src_files_changed": 17
+  },
+  "finished": "2027-01-01T03:30:50+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 1,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 53,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6183,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 2.5,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.5,
+      "test_quality": 2.75
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "findVisit returns empty when the pet is unknown",
+            "proven_by": "theOwnerShouldFindOnlyTheRequestedVisitOfTheSelectedPet"
+          },
+          {
+            "condition": "findVisit matches only the requested visit id within the selected pet",
+            "proven_by": "theOwnerShouldFindOnlyTheRequestedVisitOfTheSelectedPet"
+          },
+          {
+            "condition": "A visit not found under the pet answers 404",
+            "proven_by": "theEditFormShouldRefuseAVisitBookedForAnotherPet"
+          },
+          {
+            "condition": "Edit path loads the booked visit and adds no new one",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "Edit form ignores query parameters for the booked visit (binding = false)",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteQueryParameters"
+          },
+          {
+            "condition": "Submitted id does not redirect the correction to another visit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "Only date and description are bindable (setAllowedFields)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Date is required when editing",
+            "proven_by": "theCorrectionShouldRequireAFutureDate"
+          },
+          {
+            "condition": "Date stays not required when creating (visitId is null)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Edit refuses today, past and malformed dates",
+            "proven_by": "theCorrectionShouldRequireAFutureDate"
+          },
+          {
+            "condition": "Edit refuses a blank description",
+            "proven_by": "theCorrectionShouldRefuseABlankDescription"
+          },
+          {
+            "condition": "Valid edit stores date and description and redirects to owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "minVisitDate is derived from the injected clock",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Heading omits 'New' when editing and keeps it when creating",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Button shows the update label when editing",
+            "proven_by": "theEditFormShouldOfferTheUpdateInTheSessionLanguage"
+          },
+          {
+            "condition": "Button keeps the add label when creating",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "binder.setRequiredFields(\"date\"); the new rule that a corrected visit needs a date sits in VisitController, beside the reused future-date check",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); the controller changes a child visit directly, past the Owner root, with no named operation",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "th:if=\"${!editing}\" heading, the '#{addVisit}' side of the button, and the visitId == null side of requireEditDate have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "assertVisitUnchanged uses containsExactly on seeded OWNER_ID = 1, PET_ID = 1, silently assuming that seeded pet has no visits",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "private boolean hasVisitErrors(Visit visit, BindingResult result) reads as a query but also calls result.rejectValue",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\"value=\\\"\" + ORIGINAL_DATE + \"\\\"\", ...) matches markup as text where the visit model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Edge cases list only \"Booking a visit for a pet that does not belong to the named owner is refused\"; refusing correction of another pet's visit is unstated",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "The demonstration goal (G-1, confirmed 2026-07-31) frames the non-goals derived from observed gaps.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Visit lookup for correction | Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "findVisit returns empty when the pet is unknown",
+            "proven_by": "theOwnerShouldFindOnlyTheRequestedVisitOfTheSelectedPet"
+          },
+          {
+            "condition": "findVisit matches only the requested visit id within the selected pet",
+            "proven_by": "theOwnerShouldFindOnlyTheRequestedVisitOfTheSelectedPet"
+          },
+          {
+            "condition": "Visit not found under the pet returns 404",
+            "proven_by": "theEditFormShouldRefuseAVisitBookedForAnotherPet"
+          },
+          {
+            "condition": "Date is a required field when editing",
+            "proven_by": "theCorrectionShouldRequireAFutureDate"
+          },
+          {
+            "condition": "Date is not a required field when booking a new visit",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Binder allows only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Query parameters do not bind into the booked visit on GET",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteQueryParameters"
+          },
+          {
+            "condition": "Edit refuses a date of today or earlier",
+            "proven_by": "theCorrectionShouldRequireAFutureDate"
+          },
+          {
+            "condition": "Edit refuses a blank description",
+            "proven_by": "theCorrectionShouldRefuseABlankDescription"
+          },
+          {
+            "condition": "Valid edit updates the visit in place and redirects to the owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "minVisitDate is computed from the injected clock",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Heading omits 'New' when editing and keeps it when booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Submit button shows the update label when editing",
+            "proven_by": "theEditFormShouldOfferTheUpdateInTheSessionLanguage"
+          },
+          {
+            "condition": "Submit button keeps the add label when booking",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "binder.setRequiredFields(\"date\"); and private boolean hasVisitErrors(...) with !visit.getDate().isAfter(LocalDate.now(clock)) in VisitController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); in the controller, with no operation on Owner",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "th:if=\"${!editing}\" heading, #{addVisit} label when booking, and LocalDate.now(clock).plusDays(1) have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "assertVisitUnchanged uses containsExactly(tuple(visitId, ...)), relying on seeded pet 1 having no other visits, which is not stated",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "updateVisit=Update Visit stands in both messages.properties and messages_en.properties, although English falls back to the default",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "void loadPetWithVisit(...) puts \"visit\" or \"bookedVisit\" depending on visitId; the template infers editing from bookedVisit != null",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\"value=\\\"\" + ORIGINAL_DATE + \"\\\"\", \"value=\\\"\" + ORIGINAL_DESCRIPTION + \"\\\"\") although the visit model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "REQ-VIS-003 criteria omit refusal of a visit under another pet; no open question records that past visits need a future date",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Visit lookup for correction | Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "findVisit returns empty when the pet is unknown",
+            "proven_by": "theOwnerShouldFindOnlyTheRequestedVisitOfTheSelectedPet"
+          },
+          {
+            "condition": "findVisit matches visit id only within the selected pet",
+            "proven_by": "theOwnerShouldFindOnlyTheRequestedVisitOfTheSelectedPet"
+          },
+          {
+            "condition": "Visit not under the given pet yields 404",
+            "proven_by": "theEditFormShouldRefuseAVisitBookedForAnotherPet"
+          },
+          {
+            "condition": "Edit requires a submitted date",
+            "proven_by": "theCorrectionShouldRequireAFutureDate"
+          },
+          {
+            "condition": "Edit refuses today, past and malformed dates",
+            "proven_by": "theCorrectionShouldRequireAFutureDate"
+          },
+          {
+            "condition": "Edit refuses a blank description",
+            "proven_by": "theCorrectionShouldRefuseABlankDescription"
+          },
+          {
+            "condition": "Submitted id does not redirect the correction to another visit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "Binding allows only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET edit ignores query parameters (binding = false)",
+            "proven_by": "theEditFormShouldShowTheBookedVisitDespiteQueryParameters"
+          },
+          {
+            "condition": "Valid edit updates in place, adds no visit, redirects to owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheVisitInThePathAndReturnToItsOwner"
+          },
+          {
+            "condition": "Heading omits 'New' when editing and keeps it when booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Button shows update label when opening the edit form",
+            "proven_by": "theEditFormShouldOfferTheUpdateInTheSessionLanguage"
+          },
+          {
+            "condition": "Button keeps add label when booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Redisplayed invalid edit form keeps editing heading and label",
+            "proven_by": "none"
+          },
+          {
+            "condition": "minVisitDate derives from the injected clock",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner page offers no edit link",
+            "proven_by": "theOwnerPageShouldListTheVisitWithoutAnEditLink"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "binder.setRequiredFields(\"date\"); and hasVisitErrors: !visit.getDate().isAfter(LocalDate.now(clock)) decide visit validity inside VisitController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "bookedVisit.setDate(visit.getDate()); bookedVisit.setDescription(visit.getDescription()); changes the visit from the controller, with no Owner operation",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "th:if=\"${!editing}\" heading, the #{addVisit} side of the button, and labels on the redisplayed edit form have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "assertVisitUnchanged uses containsExactly(tuple(visitId, ...)), silently assuming seeded pet 1 has no visits; otherPetUrl relies on seeded owner 2",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "updateVisit=Update Visit stands in both messages.properties and messages_en.properties, although English falls back to the default",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "hasVisitErrors reads as a query but calls result.rejectValue; loadPetWithVisit switches between creating a visit and loading one",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\"value=\\\"\" + ORIGINAL_DATE + \"\\\"\", \"value=\\\"\" + ORIGINAL_DESCRIPTION + \"\\\"\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-5 | Cancelling a booked visit | only two ADR links fill the Rationale column, though the table calls for 'the reason it was declined'",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "The demonstration goal (G-1, confirmed 2026-07-31) frames the non-goals derived from observed gaps.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Visit lookup for correction | Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-visit-edit-codex-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1498.1
+}

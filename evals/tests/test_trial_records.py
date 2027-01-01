@@ -51,13 +51,13 @@ def a_trial_block(**fields):
 
 
 THE_TRIAL = generalist_trial.THE_TRIAL
-THE_TRIAL_ARM = run_eval.VersionRef(BASELINE, "tag", "0.8.1", THE_TRIAL)
+THE_TRIAL_ARM = run_eval.VersionRef(BASELINE, "tag", "0.8.2", THE_TRIAL)
 
 
 class TrialArm(unittest.TestCase):
     def test_the_trial_runs_alone_on_each_version_or_beside_its_team(self):
-        dev = run_eval.VersionRef("dev-0123abcd", "dev", "0.8.1")
-        tag = run_eval.VersionRef(BASELINE, "tag", "0.8.1")
+        dev = run_eval.VersionRef("dev-0123abcd", "dev", "0.8.2")
+        tag = run_eval.VersionRef(BASELINE, "tag", "0.8.2")
         cases = [
             (None, False, [(BASELINE, None), (dev.label, None)]),
             (THE_TRIAL, False, [(BASELINE, THE_TRIAL), (dev.label, THE_TRIAL)]),
@@ -78,7 +78,7 @@ class TrialArm(unittest.TestCase):
                 self.assertEqual([(arm.label, arm.trial) for arm in arms], expected)
 
     def test_both_arms_of_one_sweep_keep_scratch_trees_of_their_own(self):
-        team = run_eval.VersionRef(BASELINE, "tag", "0.8.1")
+        team = run_eval.VersionRef(BASELINE, "tag", "0.8.2")
         self.assertNotEqual(team.arm_name, THE_TRIAL_ARM.arm_name)
 
     def test_a_trials_transcripts_and_quarantine_lie_under_its_version(self):
@@ -120,7 +120,7 @@ class TrialArm(unittest.TestCase):
         )
 
     def test_a_recorded_run_of_an_uncommitted_trial_is_refused(self):
-        dev = run_eval.VersionRef("dev-1", "dev", "0.8.1", trial=THE_TRIAL)
+        dev = run_eval.VersionRef("dev-1", "dev", "0.8.2", trial=THE_TRIAL)
         for dirty, arm, refused in (
             (True, THE_TRIAL_ARM, True),
             (False, THE_TRIAL_ARM, False),
@@ -163,7 +163,7 @@ class TrialArm(unittest.TestCase):
         engines.mkdir(parents=True)
         for name in ("handoff.py", generalist_trial.ROUTE):
             (engines / name).write_text("", encoding="utf-8")
-        team = run_eval.VersionRef(BASELINE, "tag", "0.8.1")
+        team = run_eval.VersionRef(BASELINE, "tag", "0.8.2")
         for version, engine in (
             (team, "handoff.py"),
             (THE_TRIAL_ARM, generalist_trial.ROUTE),
@@ -344,6 +344,18 @@ class TrialPage(unittest.TestCase):
         page = self.page(a_run(trial=TRIAL))
         self.assertIn("| Generalist |", page)
         self.assertNotIn("| Team |", page)
+
+    def test_each_tool_has_a_section_with_its_own_team(self):
+        page = self.page(
+            a_run(trial=TRIAL),
+            a_run(trial=TRIAL, tool="vibe", folder="runs/vibe-trial"),
+            a_run(tool="vibe", folder="runs/vibe-team"),
+            a_run(tool="codex", folder="runs/codex-team"),
+        )
+        section = page.split(" on Mistral Vibe\n")[1]
+        self.assertIn("runs/vibe-trial", section)
+        self.assertIn("runs/vibe-team", section)
+        self.assertNotIn("runs/codex-team", page)
 
     def test_each_build_of_the_trial_has_a_section_of_its_own(self):
         one = a_run(trial=TRIAL, trial_build="0.8.1-generalist.aaa", cost=2.0)

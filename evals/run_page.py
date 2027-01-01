@@ -536,7 +536,7 @@ def _header_lines(folder: RunFolder, facts: _PageFacts) -> list[str]:
     on_tool = "" if tool == TOOL_CLAUDE else f" on {TOOL_TITLES[tool]}"
     trial = manifest_trial(manifest)
     if trial is not None:
-        on_tool = f" of the trial {scrub(trial)}"
+        on_tool = f" of the trial {scrub(trial)}{on_tool}"
     outcome = folder.result.get("outcome")
     return [
         f"# {task_id} r{scrub(str(manifest.get('rep', '?')))}{on_tool} — {facts.label}",

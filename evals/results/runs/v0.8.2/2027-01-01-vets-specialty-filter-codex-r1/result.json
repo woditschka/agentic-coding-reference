@@ -1,0 +1,384 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 9.0745
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 68,
+    "files_changed": 9,
+    "insertions": 258,
+    "src_files_changed": 5
+  },
+  "finished": "2027-01-01T02:46:01+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 0,
+    "grader_verdict": "skim",
+    "handoff_entries": 38,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5584,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.5,
+      "test_quality": 2.75
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Vet.hasSpecialty matches the whole specialty name, ignoring case",
+            "proven_by": "theVetShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "Vet.hasSpecialty returns false when the specialties set is null",
+            "proven_by": "theVetShouldMatchNoSpecialtyWhenHoldingNone"
+          },
+          {
+            "condition": "HTML: absent, empty or blank specialty uses the unfiltered repository page",
+            "proven_by": "theHtmlDirectoryShouldStayUnfilteredWithoutANonblankSpecialty"
+          },
+          {
+            "condition": "JSON: absent, empty or blank specialty returns every vet",
+            "proven_by": "theJsonDirectoryShouldIncludeEveryVetWithoutANonblankSpecialty"
+          },
+          {
+            "condition": "JSON: nonblank specialty returns all and only matching vets",
+            "proven_by": "theJsonDirectoryShouldIncludeAllAndOnlyMatchingVets"
+          },
+          {
+            "condition": "JSON: unknown specialty yields an empty list with status 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "HTML: filtered list skips to the page offset and totals only matches",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyMatchingVets"
+          },
+          {
+            "condition": "HTML: filtered page is limited to the page size",
+            "proven_by": "none"
+          },
+          {
+            "condition": "HTML: no match, or a page beyond the matches, renders an empty list",
+            "proven_by": "theHtmlDirectoryShouldRenderAnEmptyPageWhenNoMatchesFallOnIt"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty when filtered",
+            "proven_by": "thePageLinksShouldAllCarryTheEncodedSpecialty"
+          },
+          {
+            "condition": "Pagination links omit the specialty parameter when unfiltered",
+            "proven_by": "theHtmlDirectoryShouldStayUnfilteredWithoutANonblankSpecialty"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "private List<Vet> vetsWithSpecialty(String specialty) in VetController selects the matching vets; only the single-vet predicate sits in the domain",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": ".limit(pageable.getPageSize()) in pageOfMatches: only last page's single vet is asserted, so a first page showing all eleven matches would pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"/vets.html?specialty=radiology&page=2147483647\" gives no reason for the extreme page number",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty.isBlank() decides filtered or unfiltered separately in showVetList and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "// Thymeleaf omits query parameters whose value is an empty collection. ... unfiltered ? List.of() : List.of(specialty)",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": ".containsSubsequence(firstPage, lastPage, firstPage, firstPage, lastPage, lastPage) fixes raw href markup, parameter order and link order",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9 rationale is now only \"Veterinarian search \u2014 [ADR]\"; the reason for excluding pet and visit search was dropped",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Readers can select a known value without defining how partial names match.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Vet with null specialties matches nothing",
+            "proven_by": "theVetShouldMatchNoSpecialtyWhenHoldingNone"
+          },
+          {
+            "condition": "Specialty matches on whole name, ignoring case",
+            "proven_by": "theVetShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "HTML: absent, empty or blank specialty uses the unfiltered page",
+            "proven_by": "theHtmlDirectoryShouldStayUnfilteredWithoutANonblankSpecialty"
+          },
+          {
+            "condition": "HTML: nonblank specialty pages only matching vets, with matching total",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyMatchingVets"
+          },
+          {
+            "condition": "HTML: no match or page past the end renders empty list",
+            "proven_by": "theHtmlDirectoryShouldRenderAnEmptyPageWhenNoMatchesFallOnIt"
+          },
+          {
+            "condition": "JSON: nonblank specialty returns all and only matching vets",
+            "proven_by": "theJsonDirectoryShouldIncludeAllAndOnlyMatchingVets"
+          },
+          {
+            "condition": "JSON: unknown specialty returns empty list with status 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "JSON: absent, empty or blank specialty returns every vet",
+            "proven_by": "theJsonDirectoryShouldIncludeEveryVetWithoutANonblankSpecialty"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty when filtered",
+            "proven_by": "thePageLinksShouldAllCarryTheEncodedSpecialty"
+          },
+          {
+            "condition": "Pagination links omit the specialty parameter when unfiltered",
+            "proven_by": "theHtmlDirectoryShouldStayUnfilteredWithoutANonblankSpecialty"
+          },
+          {
+            "condition": "Rewritten previous and next links target adjacent pages, distinct from first and last",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "matches.stream().skip(pageable.getOffset()).limit(pageable.getPageSize()).toList() in VetController, beside the directory selection in vetsWithSpecialty",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "containsSubsequence(firstPage, lastPage, firstPage, firstPage, lastPage, lastPage): on page 2 of 3, previous equals first and next equals last",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty.isBlank() decides filtered or unfiltered separately in showVetList and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "// Thymeleaf omits query parameters whose value is an empty collection. ... unfiltered ? List.of() : List.of(specialty)",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"href=\\\"/vets.html?page=1&amp;specialty=Surgery%20%26%20care\\\"\" matched as raw body text, including parameter order",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9 rationale cell is now only \"Veterinarian search \u2014 [ADR]\"; the reason for excluding pet and visit search is gone",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Readers can filter either representation by specialty through the address alone\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Vet.hasSpecialty returns false when the vet holds no specialties",
+            "proven_by": "theVetShouldMatchNoSpecialtyWhenHoldingNone"
+          },
+          {
+            "condition": "Vet.hasSpecialty matches the whole name only, ignoring case",
+            "proven_by": "theVetShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "Surrounding whitespace in the requested name is not trimmed",
+            "proven_by": "theVetShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "HTML: absent, empty or blank specialty shows the unfiltered directory",
+            "proven_by": "theHtmlDirectoryShouldStayUnfilteredWithoutANonblankSpecialty"
+          },
+          {
+            "condition": "JSON: absent, empty or blank specialty returns every vet",
+            "proven_by": "theJsonDirectoryShouldIncludeEveryVetWithoutANonblankSpecialty"
+          },
+          {
+            "condition": "JSON: nonblank specialty returns all and only matching vets",
+            "proven_by": "theJsonDirectoryShouldIncludeAllAndOnlyMatchingVets"
+          },
+          {
+            "condition": "JSON: unknown specialty returns an empty list with status 200",
+            "proven_by": "theJsonDirectoryShouldReturnAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "HTML: filtered page skips to the requested offset and totals only matches",
+            "proven_by": "theHtmlDirectoryShouldPageOnlyMatchingVets"
+          },
+          {
+            "condition": "HTML: filtered page is limited to the page size",
+            "proven_by": "none"
+          },
+          {
+            "condition": "HTML: unknown specialty or page beyond the matches renders an empty list",
+            "proven_by": "theHtmlDirectoryShouldRenderAnEmptyPageWhenNoMatchesFallOnIt"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty when filtered",
+            "proven_by": "thePageLinksShouldAllCarryTheEncodedSpecialty"
+          },
+          {
+            "condition": "Pagination links omit the specialty parameter when unfiltered",
+            "proven_by": "theHtmlDirectoryShouldStayUnfilteredWithoutANonblankSpecialty"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`.limit(pageable.getPageSize())` in pageOfMatches: only page 3, holding one match, has its content asserted, so dropping the limit passes every test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "`/vets.html?specialty=radiology&page=2147483647` is unexplained, and the page size that makes page 3 the last page is never stated",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "`specialty.isBlank()` chooses between findAll and the filter separately in showVetList and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "`// Thymeleaf omits query parameters whose value is an empty collection.` with selectedSpecialty holding `List.of()` or `List.of(specialty)`",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`.containsSubsequence(firstPage, lastPage, firstPage, firstPage, lastPage, lastPage)` on raw href markup fixes attribute text and link order",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "`' surgery ',false` decides that surrounding whitespace is not trimmed; neither REQ-VET-003 nor Open Questions records that choice",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9 rationale cell reads only `Veterinarian search \u2014 [ADR]`, giving no reason and leaving the pet and visit exclusion unexplained",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.25
+    }
+  },
+  "run": "2027-01-01-vets-specialty-filter-codex-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1270.2
+}

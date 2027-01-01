@@ -1,0 +1,415 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 6.894
+    },
+    "models": [
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 34,
+    "files_changed": 11,
+    "insertions": 334,
+    "src_files_changed": 6
+  },
+  "finished": "2027-01-01T08:22:33+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": null,
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 13,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6854,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.75,
+      "maintainability": 2.5,
+      "test_quality": 4.0
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Specialty matches on the whole name, ignoring case",
+            "proven_by": "VetTests.theSpecialtyShouldMatchByWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Any one of several held specialties matches",
+            "proven_by": "VetTests.theVeterinarianShouldMatchEitherSpecialty"
+          },
+          {
+            "condition": "Vet without specialties never matches",
+            "proven_by": "VetTests.theSpecialtyShouldMatchByWholeNameIgnoringCase"
+          },
+          {
+            "condition": "HTML: blank specialty returns the unfiltered page",
+            "proven_by": "SpecialtyFilterTest.theBrowserShouldIgnoreBlankSpecialties"
+          },
+          {
+            "condition": "HTML: nonblank specialty pages only matches, with the match total",
+            "proven_by": "SpecialtyFilterTest.theBrowserShouldPageOnlyMatchingVeterinarians"
+          },
+          {
+            "condition": "HTML: no match gives 200 and an empty list",
+            "proven_by": "SpecialtyFilterTest.theBrowserShouldShowAnEmptyDirectoryForAnUnknownSpecialty"
+          },
+          {
+            "condition": "JSON: blank specialty returns all vets",
+            "proven_by": "SpecialtyFilterTest.theJsonDirectoryShouldIgnoreBlankSpecialties"
+          },
+          {
+            "condition": "JSON: nonblank specialty returns every match, unpaged",
+            "proven_by": "SpecialtyFilterTest.theJsonDirectoryShouldReturnEveryMatchingVeterinarianWithAllSpecialties"
+          },
+          {
+            "condition": "JSON: no match gives 200 and an empty list",
+            "proven_by": "SpecialtyFilterTest.theJsonDirectoryShouldKeepAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Template: page links carry the encoded specialty when filtered",
+            "proven_by": "SpecialtyFilterTest.thePageLinksShouldKeepTheEncodedSpecialty"
+          },
+          {
+            "condition": "Template: page links omit a blank specialty",
+            "proven_by": "SpecialtyFilterTest.theBrowserShouldIgnoreBlankSpecialties"
+          },
+          {
+            "condition": "Controller passes padded nonblank specialty through without trimming",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "\"passes nonblank text unchanged to `Vet`\": no endpoint test sends a padded name, so trimming in the controller would go unnoticed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "`SPECIALISTS + 1` and `<td>Vet 0</td>` rely on the unexplained non-specialist built in `Directory` at the end of the file",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "The blank-means-absent check `specialty.isBlank()` stands in `findPaginated`, `showResourcesVetList` and `vetList.html`",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "`th:with=\"directory=${specialty.isBlank()} ? @{~/vets.html} : ...\"` then `@{${directory}(page=${i})}`: unexplained nested link expression with `~/`",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`line.startsWith(\"<td>Vet \")`, `contains(\"/vets.html?page=2\", \"<td>Vet 0</td>\")` and the `<a\\s+(` regex match markup as text though model `listVets` was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "NG-9 rationale \"The directory allows filtering by attributes it displays\" gives no reason for the exclusion; the ADR never states the earlier blanket exclusion it narrows",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Whole name, ignoring case, is restated in the REQ-VET-003 bullet, the `Vet` contract row and the \"Specialty filter\" glossary entry",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"NG-9 defines the boundary for directory filters.\" does not say whether the row is decided, unlike its neighbors",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The project framing is confirmed: ... which settles the Context and Non-Goals framing.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"both formats return their usual successful response\"; \"returns the usual representation\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 3.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Vet matches a whole specialty name, ignoring case; prefixes do not match",
+            "proven_by": "theSpecialtyShouldMatchByWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Any one of several held specialties matches",
+            "proven_by": "theVeterinarianShouldMatchEitherSpecialty"
+          },
+          {
+            "condition": "Spaces around a nonblank name are preserved in Vet matching",
+            "proven_by": "theSpecialtyShouldMatchByWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Vet holding no specialty never matches",
+            "proven_by": "theSpecialtyShouldMatchByWholeNameIgnoringCase"
+          },
+          {
+            "condition": "JSON with a specialty returns all matches, unpaged",
+            "proven_by": "theJsonDirectoryShouldReturnEveryMatchingVeterinarianWithAllSpecialties"
+          },
+          {
+            "condition": "JSON with empty or whitespace-only specialty returns everyone",
+            "proven_by": "theJsonDirectoryShouldIgnoreBlankSpecialties"
+          },
+          {
+            "condition": "HTML with a specialty pages only matches and counts only matches",
+            "proven_by": "theBrowserShouldPageOnlyMatchingVeterinarians"
+          },
+          {
+            "condition": "HTML with empty or whitespace-only specialty shows the unfiltered list",
+            "proven_by": "theBrowserShouldIgnoreBlankSpecialties"
+          },
+          {
+            "condition": "Page links carry the encoded specialty when the filter is set",
+            "proven_by": "thePageLinksShouldKeepTheEncodedSpecialty"
+          },
+          {
+            "condition": "Page links omit the specialty when it is blank",
+            "proven_by": "theBrowserShouldIgnoreBlankSpecialties"
+          },
+          {
+            "condition": "Unknown specialty gives an empty HTML directory with HTTP 200",
+            "proven_by": "theBrowserShouldShowAnEmptyDirectoryForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Unknown specialty gives an empty JSON list with HTTP 200",
+            "proven_by": "theJsonDirectoryShouldKeepAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Absent specialty parameter defaults to the empty string on both endpoints",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`SPECIALISTS = 21` and `if (number > 0)`: the page size of five and the non-matching Vet 0 are never explained near the assertions",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "Blank-means-absent is stated three times: `if (specialty.isBlank())`, `specialty.isBlank() ? this.vetRepository.findAll()`, and template `${specialty.isBlank()} ? @{~/vets.html}`",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "`th:with=\"directory=... @{~/vets.html}\"` then `@{${directory}(page=${i})}`: `directory` names a URL, and the `~` avoiding a doubled context path is unexplained",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`filter(line -> line.startsWith(\"<td>Vet \"))` matches markup lines although the `listVets` model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The original list had no requested consumer. REQ-VET-003 covers the JSON directory\": never says the endpoint was reinstated; the ADR never says NG-9 was narrowed",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Whole-name, case-insensitive matching is restated in REQ-VET-003, the `Vet` contract row and the \"Specialty filter\" glossary entry",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"NG-9 defines the boundary for directory filters.\" does not tell the reader whether the row is decided or what changed",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Vet matches a whole specialty name, ignoring case",
+            "proven_by": "theSpecialtyShouldMatchByWholeNameIgnoringCase"
+          },
+          {
+            "condition": "Any one of several held specialties matches",
+            "proven_by": "theVeterinarianShouldMatchEitherSpecialty"
+          },
+          {
+            "condition": "Surrounding spaces in a nonblank name are preserved, so no match",
+            "proven_by": "theSpecialtyShouldMatchByWholeNameIgnoringCase"
+          },
+          {
+            "condition": "JSON with a nonblank specialty returns all matches unpaged",
+            "proven_by": "theJsonDirectoryShouldReturnEveryMatchingVeterinarianWithAllSpecialties"
+          },
+          {
+            "condition": "JSON with a blank specialty returns everyone",
+            "proven_by": "theJsonDirectoryShouldIgnoreBlankSpecialties"
+          },
+          {
+            "condition": "HTML with a nonblank specialty slices and counts only matches",
+            "proven_by": "theBrowserShouldPageOnlyMatchingVeterinarians"
+          },
+          {
+            "condition": "HTML with a blank specialty uses the unfiltered page",
+            "proven_by": "theBrowserShouldIgnoreBlankSpecialties"
+          },
+          {
+            "condition": "Page links carry the encoded specialty when filtered",
+            "proven_by": "thePageLinksShouldKeepTheEncodedSpecialty"
+          },
+          {
+            "condition": "Page links omit the specialty when blank",
+            "proven_by": "theBrowserShouldIgnoreBlankSpecialties"
+          },
+          {
+            "condition": "Unknown specialty gives an empty HTML list with 200",
+            "proven_by": "theBrowserShouldShowAnEmptyDirectoryForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Unknown specialty gives an empty JSON list with 200",
+            "proven_by": "theJsonDirectoryShouldKeepAnEmptyListForAnUnknownSpecialty"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "passes nonblank text unchanged to `Vet` for literal comparison",
+            "why_false": "hasSpecialty uses equalsIgnoreCase, so the comparison ignores case; the Vet contract row says so."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "`SPECIALISTS + 1` and `<td>Vet 0</td>` rely on `if (number > 0)` in the Directory fixture at the file's end",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "`specialty.isBlank()` decides filter absence in findPaginated, in showResourcesVetList and again in vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "`th:with=\"directory=${specialty.isBlank()} ? @{~/vets.html} : ...` names a URL `directory` and relies on an unexplained `~/` nested-link trick",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "`filter(line -> line.startsWith(\"<td>Vet \"))` matches markup lines although the `listVets` model attribute was available",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9 rationale: \"The directory allows filtering by attributes it displays.\" No longer gives the reason pet and visit search is declined",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Whole-name, case-ignoring rule stands in the PRD bullet, the glossary's \"Specialty filter\" and the system-design `Vet` row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"NG-9 defines the boundary for directory filters. Other rows remain provisional.\" Leaves unclear whether NG-9 is a confirmed decision",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"passes nonblank text unchanged to `Vet` for literal comparison\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.5,
+      "maintainability": 0.0,
+      "test_quality": 0.25
+    }
+  },
+  "run": "2027-01-01-vets-specialty-filter-codex-generalist-r3",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "trial": "agent-generalist",
+  "wall_seconds": 954.5
+}

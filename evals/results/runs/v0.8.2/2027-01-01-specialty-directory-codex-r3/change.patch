@@ -1,0 +1,502 @@
+diff --git a/docs/prd.md b/docs/prd.md
+index ac8039a..7704dad 100644
+--- a/docs/prd.md
++++ b/docs/prd.md
+@@ -5,9 +5,9 @@
+ <!-- AGENT: Annotate each requirement inline with its [REQ-XX-NNN] tag where the prose expresses it, and give it one "Done when" acceptance bullet carrying the same tag. The prose is the intent; the tagged bullet is the bounded, testable contract. Drop an <a id="req-xx-nnn"></a> anchor at first mention so other docs deep-link to it. -->
+ <!-- AGENT: A requirement is active by being in the narrative — there is no per-requirement Status field. Retire one by moving it to the Superseded list; never renumber an ID. -->
+ 
+-> **Provenance: derived from observed behavior, largely unconfirmed.** Every requirement in this document was reconstructed from the running system's boundary surface during a bootstrap survey — not from any statement of intent. **Observed behavior is not an intended requirement.** Each item may be a deliberate requirement, an accident of implementation, or a shipped bug, and the code cannot tell which.
++> **Provenance.** Requirements without a confirmation date come from a survey of the running system and remain provisional. Observed behavior alone cannot distinguish intended behavior from a defect.
+ >
+-> One thing has since been confirmed: this is a demonstration rather than a product (2026-07-31), which settles the Context and Non-Goals framing. Every individual requirement remains provisional, and the unanswered questions are listed under [Open Questions](#open-questions).
++> The demonstration purpose (confirmed 2026-07-31) frames the Context and Non-Goals sections. [Open Questions](#open-questions) lists unresolved issues.
+ 
+ ## Context
+ 
+@@ -122,9 +122,17 @@ A visit is booked against a particular pet and carries the date it is for and a
+ 
+ The clinic publishes the veterinarians it employs with the specialties each holds, listed a page at a time. A veterinarian holding no specialty is shown as having none rather than left blank `[REQ-VET-001]`.
+ 
++<a id="req-vet-003"></a>
++
++Staff open the read-only specialty directory by its address to see which veterinarians hold each specialty `[REQ-VET-003]` (confirmed 2027-01-01). No navigation entry or link from another page leads to it.
++
+ **Done when:**
+ - `[REQ-VET-001]` given the clinic's veterinarians, when the directory is opened, then each name and its specialties are listed a page at a time.
+ - `[REQ-VET-001]` given a veterinarian holding no specialty, when the directory is opened, then that veterinarian is shown as having none.
++- `[REQ-VET-003]` when staff open `/specialties.html`, they see every specialty by its stored name on one page.
++- `[REQ-VET-003]` each specialty lists all and only its holders, each by first name followed by last name.
++- `[REQ-VET-003]` a specialty that no veterinarian holds still appears with no names.
++- `[REQ-VET-003]` a veterinarian who holds no specialty appears nowhere in the specialty directory.
+ 
+ **Edge cases:**
+ 1. A veterinarian's specialties are presented in a stable order rather than an arbitrary one.
+diff --git a/docs/system-design.md b/docs/system-design.md
+index 06598e0..c5fed2b 100644
+--- a/docs/system-design.md
++++ b/docs/system-design.md
+@@ -5,7 +5,9 @@
+ <!-- AGENT: Source code is authoritative for types, interfaces, parameters, and constant values. Name each contract once, say what it guarantees and which requirement it implements, and point at the source file. Do not transcribe fields, parameters, or constant literals — in a table OR in prose. They rot when the code changes and add no design information. -->
+ <!-- AGENT: Cross-reference prd.md for requirements, adr/ for decisions. -->
+ 
+-> **Provenance: derived from code, partly confirmed.** Every statement in this document was read off the working tree at the bootstrap survey and describes what the code demonstrably does. A human has since confirmed the demonstration framing, the persistence-entity exception, and the [Known Defects](#known-defects) rows not marked unconfirmed. Everything else remains unconfirmed against intent. Where the code shows a decision but not its reason, the reason is absent here by design — it is not inferred. The `Implements` column links each contract to the requirements it serves. Those requirements are themselves derived and provisional. A link therefore records that this code satisfies that statement, not that it was built to it. Open questions from the survey are listed under [Open Questions from the Survey](#open-questions-from-the-survey).
++> **Provenance: derived from code, partly confirmed.** This document describes the working tree. Confirmed areas include the demonstration framing, the persistence-entity exception and the [Known Defects](#known-defects) rows without an unconfirmed mark. Other observations remain unconfirmed against intent. The document omits reasons that the code does not establish.
++>
++> The `Implements` column links each contract to the requirements it satisfies. The [PRD](prd.md) marks confirmed requirements with a date. [Open Questions from the Survey](#open-questions-from-the-survey) lists unresolved design questions.
+ 
+ ## Overview
+ 
+@@ -33,7 +35,7 @@ org.springframework.samples.petclinic
+ ├── PetClinicRuntimeHints         — GraalVM native-image reflection and resource hints
+ ├── model/                        — mapped superclasses shared by the feature packages; depends on nothing else here
+ ├── owner/                        — owners, pets, pet types, and visits: entities, repositories, controllers, validation
+-├── vet/                          — veterinarians and their specialties: entities, repository, controller
++├── vet/                          — veterinarians and their specialties: entities, repositories, controller, mapper
+ └── system/                       — cross-cutting web and infrastructure config; welcome and crash controllers
+ ```
+ 
+@@ -97,11 +99,13 @@ An `Implements` value of `—` marks a contract serving no single requirement. T
+ | `VisitController` | Server-rendered visit booking for a pet, rejecting non-future dates | `src/main/java/org/springframework/samples/petclinic/owner/VisitController.java` | REQ-VIS-001, REQ-VIS-002 |
+ | `PetTypeFormatter` | Spring MVC formatter translating between a pet type and its display name during form binding | `src/main/java/org/springframework/samples/petclinic/owner/PetTypeFormatter.java` | REQ-PET-001 |
+ | `PetValidator` | Spring `Validator` enforcing the required-field and name-length rules for pet forms that bean validation does not cover | `src/main/java/org/springframework/samples/petclinic/owner/PetValidator.java` | REQ-PET-001 |
+-| `Vet` | Persisted veterinarian; exposes specialties sorted by name | `src/main/java/org/springframework/samples/petclinic/vet/Vet.java` | REQ-VET-001 |
+-| `Specialty` | Persisted lookup value naming a veterinary specialty | `src/main/java/org/springframework/samples/petclinic/vet/Specialty.java` | REQ-VET-001 |
++| `Vet` | Persisted veterinarian with specialties sorted by name | `src/main/java/org/springframework/samples/petclinic/vet/Vet.java` | REQ-VET-001, REQ-VET-003 |
++| `Specialty` | Persisted lookup value naming a veterinary specialty | `src/main/java/org/springframework/samples/petclinic/vet/Specialty.java` | REQ-VET-001, REQ-VET-003 |
+ | `Vets` | Serialization wrapper giving the vet collection a single root element for the non-HTML representation | `src/main/java/org/springframework/samples/petclinic/vet/Vets.java` | — |
+-| `VetRepository` | Spring Data repository for veterinarians; results are cached | `src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java` | REQ-VET-001 |
+-| `VetController` | Serves the paged HTML vet list and a serialized vet collection from a second route | `src/main/java/org/springframework/samples/petclinic/vet/VetController.java` | REQ-VET-001 |
++| `VetRepository` | Spring Data repository with cached veterinarian queries | `src/main/java/org/springframework/samples/petclinic/vet/VetRepository.java` | REQ-VET-001, REQ-VET-003 |
++| `SpecialtyRepository` | Reads all specialties, including those no veterinarian holds | `src/main/java/org/springframework/samples/petclinic/vet/SpecialtyRepository.java` | REQ-VET-003 |
++| `SpecialtyDirectory` | Maps specialties and veterinarians to directory entries by specialty identity, preserving specialties without holders | `src/main/java/org/springframework/samples/petclinic/vet/SpecialtyDirectory.java` | REQ-VET-003 |
++| `VetController` | Serves the paged veterinarian list, the specialty directory and the serialized veterinarian collection | `src/main/java/org/springframework/samples/petclinic/vet/VetController.java` | REQ-VET-001, REQ-VET-003 |
+ | `CacheConfiguration` | Enables caching and declares the veterinarian cache through the JCache API | `src/main/java/org/springframework/samples/petclinic/system/CacheConfiguration.java` | REQ-VET-001 |
+ | `WebConfiguration` | Session-scoped locale resolution plus a request-parameter locale switch | `src/main/java/org/springframework/samples/petclinic/system/WebConfiguration.java` | REQ-LANG-001 |
+ | `WelcomeController` | Serves the landing page | `src/main/java/org/springframework/samples/petclinic/system/WelcomeController.java` | REQ-SYS-001 |
+@@ -123,6 +127,7 @@ Open sessions are not held across view rendering (`spring.jpa.open-in-view` is d
+ 
+ | Data set or path | Realistic size | Growth | Access pattern | Form |
+ |------------------|----------------|--------|----------------|------|
++| Specialty directory | Unrecorded, treated as bounded | Unrecorded | Shared read-mostly data | Each request groups veterinarians by specialty identity and renders the complete specialty list |
+ <!-- One row per collection or path that scales with use: rows, requests per second, payload size. Access pattern: request-private, shared read-mostly, shared read-write. Form: the structure or algorithm chosen. On a hot path it carries its time and space bound with its kind (worst-case, average, amortized). A hand-written one, or a measured claim, links its ADR. -->
+ 
+ - **Hot paths:** <!-- the request or batch paths where latency or throughput is a requirement, with the figure -->
+diff --git a/docs/ubiquitous-language.md b/docs/ubiquitous-language.md
+index a4f9771..99a4ddf 100644
+--- a/docs/ubiquitous-language.md
++++ b/docs/ubiquitous-language.md
+@@ -52,6 +52,8 @@
+ 
+ **Specialty**: A named field of veterinary practice that a Veterinarian holds. Relationships: A Specialty is held by zero or more Veterinarians. The seeded list is radiology, surgery, and dentistry. Avoid: Skill, Qualification, Discipline.
+ 
++**Specialty directory**: A read-only view of the clinic's specialties that lists the veterinarians who hold each one.
++
+ ### Naming collisions recorded during the survey
+ 
+ These are places where the codebase uses one word for two things, or two words for one thing. They are recorded so each reader meets the same term.
+diff --git a/src/main/java/org/springframework/samples/petclinic/vet/SpecialtyDirectory.java b/src/main/java/org/springframework/samples/petclinic/vet/SpecialtyDirectory.java
+new file mode 100644
+index 0000000..42177f9
+--- /dev/null
++++ b/src/main/java/org/springframework/samples/petclinic/vet/SpecialtyDirectory.java
+@@ -0,0 +1,55 @@
++/*
++ * Copyright 2012-2025 the original author or authors.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      https://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package org.springframework.samples.petclinic.vet;
++
++import java.util.ArrayList;
++import java.util.Collection;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++
++final class SpecialtyDirectory {
++
++	private SpecialtyDirectory() {
++	}
++
++	static List<Entry> fromSpecialties(Collection<Specialty> specialties, Collection<Vet> vets) {
++		var holders = holdersBySpecialtyId(vets);
++		return specialties.stream()
++			.map(specialty -> new Entry(specialty.getName(), holders.getOrDefault(specialty.getId(), List.of())))
++			.toList();
++	}
++
++	private static Map<Integer, List<String>> holdersBySpecialtyId(Collection<Vet> vets) {
++		var holders = new HashMap<Integer, List<String>>();
++		for (var vet : vets) {
++			var fullName = vet.getFirstName() + " " + vet.getLastName();
++			for (var specialty : vet.getSpecialties()) {
++				holders.computeIfAbsent(specialty.getId(), id -> new ArrayList<>()).add(fullName);
++			}
++		}
++		return holders;
++	}
++
++	record Entry(String name, List<String> vetNames) {
++
++		Entry {
++			vetNames = List.copyOf(vetNames);
++		}
++
++	}
++
++}
+diff --git a/src/main/java/org/springframework/samples/petclinic/vet/SpecialtyRepository.java b/src/main/java/org/springframework/samples/petclinic/vet/SpecialtyRepository.java
+new file mode 100644
+index 0000000..13933a4
+--- /dev/null
++++ b/src/main/java/org/springframework/samples/petclinic/vet/SpecialtyRepository.java
+@@ -0,0 +1,28 @@
++/*
++ * Copyright 2012-2025 the original author or authors.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      https://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package org.springframework.samples.petclinic.vet;
++
++import java.util.List;
++
++import org.springframework.data.repository.Repository;
++import org.springframework.transaction.annotation.Transactional;
++
++interface SpecialtyRepository extends Repository<Specialty, Integer> {
++
++	@Transactional(readOnly = true)
++	List<Specialty> findAll();
++
++}
+diff --git a/src/main/java/org/springframework/samples/petclinic/vet/VetController.java b/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
+index 867d0b5..6dda85f 100644
+--- a/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
++++ b/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
+@@ -37,8 +37,19 @@ class VetController {
+ 
+ 	private final VetRepository vetRepository;
+ 
+-	public VetController(VetRepository vetRepository) {
++	private final SpecialtyRepository specialtyRepository;
++
++	VetController(VetRepository vetRepository, SpecialtyRepository specialtyRepository) {
+ 		this.vetRepository = vetRepository;
++		this.specialtyRepository = specialtyRepository;
++	}
++
++	@GetMapping("/specialties.html")
++	String showSpecialtyDirectory(Model model) {
++		var directory = SpecialtyDirectory.fromSpecialties(this.specialtyRepository.findAll(),
++				this.vetRepository.findAll());
++		model.addAttribute("directory", directory);
++		return "vets/specialties";
+ 	}
+ 
+ 	@GetMapping("/vets.html")
+diff --git a/src/main/resources/templates/vets/specialties.html b/src/main/resources/templates/vets/specialties.html
+new file mode 100644
+index 0000000..7466c3e
+--- /dev/null
++++ b/src/main/resources/templates/vets/specialties.html
+@@ -0,0 +1,26 @@
++<!DOCTYPE html>
++
++<html xmlns:th="https://www.thymeleaf.org" th:replace="~{fragments/layout :: layout (~{::body},'vets')}">
++
++<body>
++  <h2 th:text="#{specialties}">Specialties</h2>
++
++  <table class="table table-striped">
++    <thead>
++      <tr>
++        <th scope="col" th:text="#{name}">Name</th>
++        <th scope="col" th:text="#{vets}">Veterinarians</th>
++      </tr>
++    </thead>
++    <tbody>
++      <tr th:each="specialty : ${directory}">
++        <th scope="row" th:text="${specialty.name}"></th>
++        <td>
++          <div th:each="name : ${specialty.vetNames}" th:text="${name}"></div>
++        </td>
++      </tr>
++    </tbody>
++  </table>
++</body>
++
++</html>
+diff --git a/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java b/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java
+index 208758c..b1b0bde 100644
+--- a/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java
++++ b/src/test/java/org/springframework/samples/petclinic/vet/VetControllerTests.java
+@@ -16,23 +16,24 @@
+ 
+ package org.springframework.samples.petclinic.vet;
+ 
+-import org.assertj.core.util.Lists;
+-import org.junit.jupiter.api.BeforeEach;
++import java.util.List;
++
+ import org.junit.jupiter.api.Test;
+ import org.junit.jupiter.api.condition.DisabledInNativeImage;
+ import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.TestConfiguration;
+ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
++import org.springframework.context.annotation.Bean;
++import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.PageImpl;
+ import org.springframework.data.domain.Pageable;
+ import org.springframework.http.MediaType;
+ import org.springframework.test.context.aot.DisabledInAotMode;
+-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+ import org.springframework.test.web.servlet.MockMvc;
+ import org.springframework.test.web.servlet.ResultActions;
+ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+ 
+-import static org.mockito.ArgumentMatchers.any;
+-import static org.mockito.BDDMockito.given;
++import static org.assertj.core.api.Assertions.assertThat;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+ 
+@@ -45,37 +46,82 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
+ @DisabledInAotMode
+ class VetControllerTests {
+ 
+-	@Autowired
+-	private MockMvc mockMvc;
++	private static final String DIRECTORY_URL = "/specialties.html";
+ 
+-	@MockitoBean
+-	private VetRepository vets;
++	private static final String RADIOLOGY = "radiology";
+ 
+-	private Vet james() {
+-		Vet james = new Vet();
+-		james.setFirstName("James");
+-		james.setLastName("Carter");
+-		james.setId(1);
+-		return james;
+-	}
++	private static final String HELEN = "Helen";
++
++	private static final String LEARY = "Leary";
++
++	private static final List<String> SPECIALTY_NAMES = List.of(RADIOLOGY, "ophthalmology", "oncology", "cardiology",
++			"neurology", "pathology");
+ 
+-	private Vet helen() {
+-		Vet helen = new Vet();
+-		helen.setFirstName("Helen");
+-		helen.setLastName("Leary");
+-		helen.setId(2);
+-		Specialty radiology = new Specialty();
+-		radiology.setId(1);
+-		radiology.setName("radiology");
+-		helen.addSpecialty(radiology);
+-		return helen;
++	private static final String PAGE_QUERY = "?page=";
++
++	@Autowired
++	private MockMvc mockMvc;
++
++	@Test
++	void theDirectoryShouldShowEverySpecialtyAndItsVetsOnOnePage() throws Exception {
++		var page = mockMvc.perform(get(DIRECTORY_URL))
++			.andExpect(status().isOk())
++			.andReturn()
++			.getResponse()
++			.getContentAsString();
++
++		var rows = page.split("</tr>");
++		var fullName = HELEN + " " + LEARY;
++		assertThat(page).contains(SPECIALTY_NAMES).doesNotContain(PAGE_QUERY);
++		assertThat(rows).filteredOn(row -> row.contains(fullName)).singleElement().asString().contains(RADIOLOGY);
+ 	}
+ 
+-	@BeforeEach
+-	void setup() {
+-		given(this.vets.findAll()).willReturn(Lists.newArrayList(james(), helen()));
+-		given(this.vets.findAll(any(Pageable.class)))
+-			.willReturn(new PageImpl<Vet>(Lists.newArrayList(james(), helen())));
++	@TestConfiguration(proxyBeanMethods = false)
++	static class DirectoryConfiguration {
++
++		@Bean
++		VetRepository vets() {
++			return new VetRepository() {
++				@Override
++				public List<Vet> findAll() {
++					return List.of(james(), helen());
++				}
++
++				@Override
++				public Page<Vet> findAll(Pageable pageable) {
++					return new PageImpl<>(findAll());
++				}
++			};
++		}
++
++		@Bean
++		SpecialtyRepository specialties() {
++			return () -> SPECIALTY_NAMES.stream().map(DirectoryConfiguration::specialtyNamed).toList();
++		}
++
++		private static Specialty specialtyNamed(String name) {
++			var specialty = new Specialty();
++			specialty.setName(name);
++			specialty.setId(SPECIALTY_NAMES.indexOf(name) + 1);
++			return specialty;
++		}
++
++		private static Vet james() {
++			var james = new Vet();
++			james.setFirstName("James");
++			james.setLastName("Carter");
++			james.setId(1);
++			return james;
++		}
++
++		private static Vet helen() {
++			var helen = new Vet();
++			helen.setFirstName(HELEN);
++			helen.setLastName(LEARY);
++			helen.setId(2);
++			helen.addSpecialty(specialtyNamed(RADIOLOGY));
++			return helen;
++		}
+ 
+ 	}
+ 
+diff --git a/src/test/java/org/springframework/samples/petclinic/vet/WhenYouBuildTheSpecialtyDirectoryTest.java b/src/test/java/org/springframework/samples/petclinic/vet/WhenYouBuildTheSpecialtyDirectoryTest.java
+new file mode 100644
+index 0000000..c5dd6bc
+--- /dev/null
++++ b/src/test/java/org/springframework/samples/petclinic/vet/WhenYouBuildTheSpecialtyDirectoryTest.java
+@@ -0,0 +1,104 @@
++/*
++ * Copyright 2012-2025 the original author or authors.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      https://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package org.springframework.samples.petclinic.vet;
++
++import java.util.List;
++
++import org.junit.jupiter.api.Test;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++class WhenYouBuildTheSpecialtyDirectoryTest {
++
++	private static final int SURGERY_ID = 101;
++
++	private static final int DENTISTRY_ID = 102;
++
++	private static final String SURGERY = "surgery";
++
++	private static final String DENTISTRY = "dentistry";
++
++	private static final String FIRST_NAME = "Jo";
++
++	private static final String LAST_NAME = "Park";
++
++	private static final String OTHER_FIRST_NAME = "Kim";
++
++	@Test
++	void theSpecialtiesShouldListExactlyTheirHoldersByFullName() {
++		var cachedSurgery = surgery();
++		var previousName = "general surgery";
++		cachedSurgery.setName(previousName);
++		var surgeon = aVet();
++		surgeon.addSpecialty(cachedSurgery);
++		var dualSpecialist = aVet();
++		dualSpecialist.setFirstName(OTHER_FIRST_NAME);
++		dualSpecialist.addSpecialty(surgery());
++		dualSpecialist.addSpecialty(dentistry());
++
++		var directory = SpecialtyDirectory.fromSpecialties(List.of(surgery(), dentistry()),
++				List.of(surgeon, dualSpecialist));
++
++		var surgeonName = FIRST_NAME + " " + LAST_NAME;
++		var dualSpecialistName = OTHER_FIRST_NAME + " " + LAST_NAME;
++		assertThat(directory).usingRecursiveComparison()
++			.ignoringCollectionOrder()
++			.isEqualTo(List.of(new SpecialtyDirectory.Entry(SURGERY, List.of(surgeonName, dualSpecialistName)),
++					new SpecialtyDirectory.Entry(DENTISTRY, List.of(dualSpecialistName))));
++	}
++
++	@Test
++	void theUnheldSpecialtyShouldHaveNoNames() {
++		var directory = SpecialtyDirectory.fromSpecialties(List.of(surgery()), List.of());
++
++		assertThat(directory).containsExactly(new SpecialtyDirectory.Entry(SURGERY, List.of()));
++	}
++
++	@Test
++	void theDirectoryShouldOmitVetsWithoutSpecialties() {
++		var generalist = aVet();
++		var surgeon = aVet();
++		surgeon.setFirstName(OTHER_FIRST_NAME);
++		surgeon.addSpecialty(surgery());
++
++		var directory = SpecialtyDirectory.fromSpecialties(List.of(surgery()), List.of(generalist, surgeon));
++
++		assertThat(directory)
++			.containsExactly(new SpecialtyDirectory.Entry(SURGERY, List.of(OTHER_FIRST_NAME + " " + LAST_NAME)));
++	}
++
++	private static Vet aVet() {
++		var vet = new Vet();
++		vet.setFirstName(FIRST_NAME);
++		vet.setLastName(LAST_NAME);
++		return vet;
++	}
++
++	private static Specialty surgery() {
++		var surgery = new Specialty();
++		surgery.setId(SURGERY_ID);
++		surgery.setName(SURGERY);
++		return surgery;
++	}
++
++	private static Specialty dentistry() {
++		var dentistry = new Specialty();
++		dentistry.setId(DENTISTRY_ID);
++		dentistry.setName(DENTISTRY);
++		return dentistry;
++	}
++
++}

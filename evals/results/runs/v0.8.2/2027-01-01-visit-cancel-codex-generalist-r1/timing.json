@@ -1,0 +1,75 @@
+{
+ "schema": "agent-team/run-timing/v1",
+ "tool": "codex",
+ "parser": "codex-rollout/1",
+ "agents": [
+  {
+   "agent": "(parent)",
+   "model": "gpt-6.3-astra",
+   "sessions": 1,
+   "started_at": "2027-01-01T03:02:59Z",
+   "ended_at": "2027-01-01T03:03:18Z",
+   "requests": 5,
+   "failed_requests": null,
+   "seconds": {
+    "model": 18.0,
+    "build_test": 0.0,
+    "handoff": 0.3,
+    "other_tools": 0.3,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 144355,
+    "cached_input": 106984,
+    "output": 595,
+    "reasoning_recorded": 0,
+    "output_recorded": 595
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 5,
+    "sum_seconds": 18.0,
+    "index": [
+     2,
+     3,
+     5
+    ],
+    "requests": [
+     1,
+     3,
+     1
+    ],
+    "seconds": [
+     2.1,
+     9.7,
+     6.2
+    ],
+    "output_tokens": [
+     51,
+     334,
+     210
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ]
+}

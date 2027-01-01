@@ -1,6 +1,12 @@
 # A Trial Measures One Generalist Against the Team
 
-**Status:** Accepted
+**Status:** Accepted (runs on Codex CLI and Mistral Vibe recorded, and a stated reading per model and shape, by the 2026-12-31 amendment)
+
+> Amendment 2026-12-31: a trial's run on Codex CLI or Mistral Vibe with a named version is recorded as a run folder. The trial page gives each tool a section, with that tool's team beside the generalist. Whether a review was independent is not read on these two tools.
+>
+> The page opens with every root model in both shapes. A setup holds on a task with at least two scored runs, all past the bar, and no judge criterion averaging below 3. The page names the cheapest and the fastest setup that holds, and draws cost against the judge's score. The rule was set after the first recorded round on Claude Code and before any recorded round on the other tools. That round already held one score under the floor: the team's `visit-edit`, with 2.5 for maintainability.
+>
+> This replaces two statements below: that such a run stays local, and that no threshold is applied. The recorded comparison runs on v0.8.2, not v0.8.1. The rule decides no adoption. That stays the owner's decision, and the trial still ships on no channel.
 
 ## Context
 

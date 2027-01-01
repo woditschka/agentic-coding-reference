@@ -22,7 +22,7 @@ trend.
 Without --version the run installs the working tree's harness and stays
 local. With --version it installs that tag's harness and is also recorded as
 a run folder beside the Claude Code runs of the version (tool_runs.py), for
-the tools page.
+the tools page, or with --trial for the trial's page.
 
 The cost is an estimate. The token counts come from the thread files Codex
 keeps under the `codex-dev` state directory, one record per model request
@@ -89,6 +89,7 @@ from run_vibe import (
     read_ledger,
     run_session,
     session_prompt,
+    trial_record,
     trial_route,
 )
 from timing_page import cost_tokens
@@ -583,19 +584,19 @@ def run_task(
         TOOLS,
         source=harness_source(recording.version) if recording else REPO,
     )
-    trial_record = install_trial(trial, workdir, log, model)
+    installed = install_trial(trial, workdir, log, model)
     # The baseline comes first, as in a bench cell: the router records a slice
     # start only when HEAD was committed no later than the intake record.
     baseline = commit_baseline(workdir)
     intake_note = seed_intake(task, workdir, log)
     if recording:
-        recording.installed(baseline, intake_note)
+        recording.installed(baseline, intake_note, installed)
     result: dict[str, Any] = {
         "task": task.id,
         "caps": asdict(caps),
         "model": model,
         "baseline": baseline,
-        "trial": trial_record,
+        "trial": trial_record(installed),
     }
     result.update(
         run_session(
@@ -615,7 +616,7 @@ def run_task(
     # empty reading a quiet session would give.
     result["ledger"] = None if oversized(ledger) else asdict(read_ledger(ledger))
     # A session that was not stopped may still write its workspace.
-    result["route"] = trial_route(trial, workdir) if result["stopped"] else None
+    result["route"] = trial_route(installed, workdir) if result["stopped"] else None
     result["session"] = None if oversized(stream) else asdict(read_session(stream))
     root_id = root_thread_id(stream)
     # A session that was not stopped may still write its thread files.
@@ -689,7 +690,7 @@ def _run(args: argparse.Namespace, task: Task) -> int:
     recording = None
     if args.version:
         # Before the scratch folder exists: a refused version leaves nothing.
-        version = tagged_version(args.version)
+        version = tagged_version(args.version, trial)
         harness_source(version)
         recording = open_recording(
             Tool("codex", "codex-dev", CODEX_DEV_HOME),

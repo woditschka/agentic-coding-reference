@@ -1,0 +1,192 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 2.8447
+    },
+    "models": [
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 9,
+    "files_changed": 5,
+    "insertions": 26,
+    "src_files_changed": 2
+  },
+  "finished": "2027-01-01T01:37:16+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 3,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theNegativePageRequestShouldRenderTheFirstListingPage": "passed",
+      "theOwnerListingShouldRenderForARegularPageRequest": "passed",
+      "thePageZeroRequestShouldRenderTheFirstListingPage": "passed"
+    },
+    "total": 3,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": null,
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 6,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.2749,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 3.75,
+      "maintainability": 5.0,
+      "test_quality": 5.0
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Page below one is normalized to one before the repository query",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageOrTheFirstPageIfLower (-2147483648, -1, 0)"
+          },
+          {
+            "condition": "Page of one or above is passed to the query unchanged",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageOrTheFirstPageIfLower (1, 2)"
+          },
+          {
+            "condition": "Normalized page, not the raw one, reaches the model as currentPage",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageOrTheFirstPageIfLower (currentPage assertion)"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "The owner list opens on the first page when staff request an earlier page",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "It normalizes page numbers below one before querying and displaying the owner list.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Page below one is clamped to one before the owner query",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageOrTheFirstPageIfLower"
+          },
+          {
+            "condition": "Page of one or above is passed to the query unchanged",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageOrTheFirstPageIfLower"
+          },
+          {
+            "condition": "Model attribute currentPage carries the normalized page number",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageOrTheFirstPageIfLower"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "The owner list opens on the first page when staff request an earlier page",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "then the first page appears successfully",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "It normalizes page numbers below one before querying and displaying the owner list.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Page below 1 is queried as the first page",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageOrTheFirstPageIfLower"
+          },
+          {
+            "condition": "Page of 1 or above is queried unchanged",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageOrTheFirstPageIfLower"
+          },
+          {
+            "condition": "Model's currentPage carries the normalized page number",
+            "proven_by": "theOwnerListShouldShowTheRequestedPageOrTheFirstPageIfLower"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "The owner list opens on the first page when staff request an earlier page",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "It normalizes page numbers below one before querying and displaying the owner list.",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 5.0
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-owners-page-param-codex-generalist-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "trial": "agent-generalist",
+  "wall_seconds": 379.2
+}

@@ -5,7 +5,7 @@ Measures harness versions against one fixed subject project: the same tasks, run
 The tracked question is **cost per pass**: agent spend per bar-clearing rep. Quality is a binary bar, not a variable: a rep either clears it or its spend is pure waste. The claim to hold across versions, within one model pin: cost per pass does not rise within a task kind. A model change starts a new row, never a silent continuation. A shift is believed only after confirming re-runs, and judged per task kind, never as one suite-wide number; § Cost accounting and statistical discipline defines both rules.
 
 - Subject under test (SUT): [`woditschka/spring-petclinic`](https://github.com/woditschka/spring-petclinic), branch `agent-team`, harness installed on the marketplace channel.
-- Results: committed run folders under `results/runs/`, one per agent run. [`results/TREND.md`](results/TREND.md) is the derived cross-version view of the Claude Code runs. [`results/TOOLS.md`](results/TOOLS.md) shows each version recorded on Codex CLI or Mistral Vibe, with its Claude Code runs beside them. `results/TRIAL-generalist.md` shows the generalist trial beside the team in the form of that page, once a trial run is recorded.
+- Results: committed run folders under `results/runs/`, one per agent run. [`results/TREND.md`](results/TREND.md) is the derived cross-version view of the Claude Code runs. [`results/TOOLS.md`](results/TOOLS.md) shows each version recorded on Codex CLI or Mistral Vibe, with its Claude Code runs beside them. `results/TRIAL-generalist.md` shows the generalist trial beside the team in the form of that page, once a trial run is recorded. It opens with every model and shape against one stated rule, and a figure of cost against the judge's score.
 - Runner: [`run_eval.py`](run_eval.py). Progress of a running sweep, beside a recorded version: [`progress.py`](progress.py), which the `run-eval` skill drives. Derived views (trend + run pages + `trend-data.json`): [`summarize.py`](summarize.py). Figure: [`render_figure.py`](render_figure.py); [`refresh_trend.py`](refresh_trend.py) runs views and figure in one command, for the deliberate redraws the `update-diagrams` skill names, not after every sweep.
 
 ## Measurement tiers
@@ -216,7 +216,7 @@ Raw transcripts stay local under the gitignored `.runs/`; the committed folder c
 A committed run folder is the published evidence unit. Everything needed to audit one rep (prompt, ledger, diff, costs, verdict) sits in one place, with volatile workspace state left behind. The tree names each artifact.
 
 ```
-results/runs/<version>/<date>-<task>[-<tool or trial>]-r<N>/
+results/runs/<version>/<date>-<task>[-<tool>][-<trial>]-r<N>/
 ├── README.md         # generated presentation of the run: verdict, figures,
 │                     # agent roster, embedded diff and board, prompt, artifact
 │                     # links (a derived view, like TREND.md — summarize.py
@@ -245,7 +245,7 @@ A folder name without a tool is a Claude Code run. A run on Codex CLI or Mistral
 
 A trial measures another shape of the harness on the same tasks, held-out tests and judge. The one trial is `agent-generalist`: one agent does the requirements, the design and the build, and one reviewer reads the result ([ADR](../docs/adr/2026-12-30-a-trial-measures-one-generalist-against-the-team.md)). Its files are in [`trials/agent-generalist/`](trials/agent-generalist/), and `generalist_trial.py` applies them to a built plugin. A trial describes itself in one `Trial` record (`trial.py`), listed in `trial_registry.py`. The runner and the pages hold no fact about a single trial.
 
-On Mistral Vibe and Codex CLI, `run_vibe.py --trial agent-generalist` and `run_codex.py --trial agent-generalist` install the working tree's harness as files and apply the same `harness-changes.toml` to them. The reviewer runs on the root's model. Such a run stays local under `.runs/`, joins no page, and reads no `trial_checks`: whether its review was independent is not known. Its record names under `route` where the review stood after the session. `generalist_trial.py --project <dir>` changes a project that already holds the harness as files, for Claude Code, Vibe or Codex CLI, and refuses any other tool. The project's doctor then fails, because it expects the team.
+On Mistral Vibe and Codex CLI, `run_vibe.py --trial agent-generalist` and `run_codex.py --trial agent-generalist` install the harness as files and apply the same `harness-changes.toml` to them. The reviewer runs on the root's model. With `--version <tag>` the run is recorded as a run folder, as the team's is, and carries the tool and then the trial's word before the rep. Without it the run stays local under `.runs/`, and its record names under `route` where the review stood after the session. Neither reads `trial_checks`: whether the review was independent is not known on these tools. `generalist_trial.py --project <dir>` changes a project that already holds the harness as files, for Claude Code, Vibe or Codex CLI, and refuses any other tool. The project's doctor then fails, because it expects the team.
 
 `--trial <name>` runs a trial in the team's place, built on each `--version`; `--with-team` runs the team of that version beside it. A run of the trial alone compares nothing. `progress.py <label>-<name>` follows the trial's cells. Without a `--version` the trial is built on the tag its ADR names. A run on a tag is refused while the trial's own files are uncommitted. The build stops before any session on a version whose text the trial's list no longer matches.
 
@@ -256,11 +256,13 @@ A trial's run lies under the version it is built on and carries the trial's word
 | `name` | The trial |
 | `baseline` | The version the trial is built on, a tag or a `dev-*` label |
 | `sha`, `dirty` | The commit that last changed the trial's own files, and whether they differed from it |
-| `plugin_version` | The version of the plugin that ran, which carries a digest of its content |
+| `plugin_version` | The version of the harness that ran, with a digest of the trial\'s content |
 
-`result.json` also holds `trial_checks`: the trial's own conditions, read from the sessions after the run, each held or not. For `agent-generalist` they state, after a reviewed run, whether the reviewer got the prompt the route printed, left the design record unread, and recorded its start. A miss is a note on the trial page and changes no bar reading.
+On Claude Code, `result.json` also holds `trial_checks`: the trial's own conditions, read from the sessions after the run, each held or not. For `agent-generalist` they state, after a reviewed run, whether the reviewer got the prompt the route printed, left the design record unread, and recorded its start. A miss is a note on the trial page and changes no bar reading.
 
-The page gives each build of the trial a section of its own, so no average mixes two. A folder whose name, manifest and result disagree on the trial does not load. No trial run enters `TREND.md`, `TOOLS.md` or a sweep's recorded range.
+The page opens with the newest version's setups: each root model on its tool, as the team and as the trial. A setup holds on a task when it has at least two runs, every run clears the bar and is scored, and no judge criterion averages below 3. The grid names what fell short, and the cheapest and the fastest setup that holds. `TRIAL-generalist.svg` draws the average cost against the average judge score over the building tasks every setup has run. It is absent while fewer than two setups have both figures or two judges scored the runs. [`trial_overview.py`](trial_overview.py) holds the rule.
+
+Below it, the page gives each tool, each root model on it and each build of the trial a section of its own, so no average mixes two. A folder whose name, manifest and result disagree on the trial does not load. No trial run enters `TREND.md`, `TOOLS.md` or a sweep's recorded range.
 
 `summarize.py` names every run folder it leaves out of the views, and `--check` fails on one under a tagged version. A folder is left out when its `result.json` or `manifest.json` is missing or unreadable, or when it is a symbolic link. The same holds when its name or its version directory disagrees with its manifest, or when a second folder holds the same version, pin, task, tool, trial and rep. A manifest naming an unknown tool is refused, and so is a run on another tool under a `dev-*` label. A negative spend or wall is refused too. Under a tagged version the manifest must record `version.kind` as `tag` and an expected version matching the label. A local `dev-*` folder is named on stderr and never fails the check. A tagged folder with a manifest, no `result.json`, and nothing tracked by git is a running or crashed cell. `--check` notes it and passes. A tracked folder without `result.json` fails.
 
@@ -320,11 +322,11 @@ python3 evals/run_eval.py --version v0.2.0 --version dev --judge # both arms, on
 # The generalist trial beside the team it is built from, one call
 python3 evals/run_eval.py --trial agent-generalist --with-team --task visit-edit --judge
 # The trial alone, on a version or on the working tree
-python3 evals/run_eval.py --trial agent-generalist --version v0.8.1 --task visit-edit --judge
+python3 evals/run_eval.py --trial agent-generalist --version v0.8.2 --task visit-edit --judge
 python3 evals/run_eval.py --trial agent-generalist --version dev --task visit-edit
-# The generalist on Mistral Vibe or Codex CLI, kept local
+# The generalist on Mistral Vibe or Codex CLI: recorded with --version, else kept local
 python3 evals/run_vibe.py --trial agent-generalist --task visit-cancel
-python3 evals/run_codex.py --trial agent-generalist --task visit-cancel
+python3 evals/run_codex.py --trial agent-generalist --version v0.8.2 --task visit-cancel
 # Escalation triggered on one cell: two more reps, both arms again.
 python3 evals/run_eval.py --version v0.2.0 --version dev --task visit-edit --reps 2 --judge
 ```
@@ -385,10 +387,10 @@ python3 evals/summarize.py
 ```
 
 - **Version:** a tag alone. The harness comes from a clone of the tag under `evals/.runs/harness-src/`, made once per version and held to the version its `harness/VERSION` states. A run without `--version` installs the working tree's harness and stays under `evals/.runs/`.
-- **Folder:** `results/runs/<version>/<date>-<task>-<tool>-r<N>/`, with the files of § Run folder contract. Four differ from a Claude Code run's. `manifest.json` names the tool, its version line and the time limit in place of the Claude Code version. `agent-costs.json` holds the token counts and their basis, with no per-agent rows, and is absent when the tool's store does not read whole. `egress.log` is the `codex-dev` or `vibe-dev` proxy's, read from the file the launcher wrote for that session. `result.json` carries no judge scores until `--judge-runs` adds them. The session transcript and the workspace stay under `evals/.runs/<tool>/`.
+- **Folder:** `results/runs/<version>/<date>-<task>-<tool>[-<trial>]-r<N>/`, with the files of § Run folder contract. Four differ from a Claude Code run's. `manifest.json` names the tool, its version line and the time limit in place of the Claude Code version. `agent-costs.json` holds the token counts and their basis, with no per-agent rows, and is absent when the tool's store does not read whole. `egress.log` is the `codex-dev` or `vibe-dev` proxy's, read from the file the launcher wrote for that session. `result.json` carries no judge scores until `--judge-runs` adds them. The session transcript and the workspace stay under `evals/.runs/<tool>/`.
 - **Measurement:** the diff is taken when the session ends. Then the project's suite runs, then the held-out test. No suite run precedes the session, so `suite_green_base` stays unrecorded. A collection or measurement step that breaks is named under `unread` in the result, and the run is recorded with the rest.
 - **A session that was not confirmed stopped:** its container may still write, so nothing is read from the workspace. The folder holds no ledger and no diff, and neither test runs. The result records `unmeasured`, and the folder leaves the results tree as under **Gates**.
-- **What the session cannot change:** the router is asked through the engine of the tag's clone, never the workspace's copy. The project's commit dates, which the host-identity scan exempts, are read before the session. A model name of another shape than a model's is recorded as `(unreadable)`.
+- **What the session cannot change:** the router is asked through the engine of the tag's clone, never the workspace's copy. A trial's route is asked through the copy of its engine taken before the session. The project's commit dates, which the host-identity scan exempts, are read before the session. A model name of another shape than a model's is recorded as `(unreadable)`.
 - **Outcome:** `result.json` states how the run ended, read from the router's answer after the session. `finished`: its rule is `feature-complete`. `paused`: the run waits for the owner. The rule is `halt-standing`, `human-consultation`, or one a trial names in its `owner_halts`. `cut`: the runner's time limit or Vibe's own ended the session, whatever the router answers. `open`: anything else. That covers a dispatch still owed, a block that waits for no owner, a router that gave no answer, and a run that broke. The status and the router's rule tell them apart.
 - **Last decision:** the rule of the last routing decision the root recorded in the ledger. A finished run shows `feature-complete` there only when the root recorded the close.
 - **Cost:** the estimate of the runner's usage reading. `result.json` holds it as `agent.accounted`, with its basis, and never as the tool's own report. The recording runs no judge; `--judge-runs` adds the `quality_judge` table later. `--recost-runs` skips the folder.

@@ -1,0 +1,369 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 6.1999
+    },
+    "models": [
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 13,
+    "files_changed": 11,
+    "insertions": 376,
+    "src_files_changed": 8
+  },
+  "finished": "2027-01-01T05:01:20+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 6,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyDirectoryShouldLeaveOutAVetHoldingNoSpecialty": "passed",
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameEachVetUnderItsOwnSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 6,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": null,
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 10,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5014,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 4.0,
+      "test_quality": 3.5
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "thePageShouldShowAllSpecialtiesAndTheirHoldersAtTheDirectAddress"
+          },
+          {
+            "condition": "All stored specialties appear on one page without pagination",
+            "proven_by": "thePageShouldShowAllSpecialtiesAndTheirHoldersAtTheDirectAddress"
+          },
+          {
+            "condition": "Specialties are ordered by name ascending",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty without holders stays in the directory with an empty list",
+            "proven_by": "theDirectoryShouldKeepSpecialtiesWithoutHoldersAndOmitUnassignedVets"
+          },
+          {
+            "condition": "Vet without a specialty appears under no specialty",
+            "proven_by": "theDirectoryShouldKeepSpecialtiesWithoutHoldersAndOmitUnassignedVets"
+          },
+          {
+            "condition": "Vets are grouped under each specialty by matching specialty ID",
+            "proven_by": "theDirectoryShouldListEachHolderByFullNameUnderEachMatchingSpecialty"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theDirectoryShouldListEachHolderByFullNameUnderEachMatchingSpecialty"
+          },
+          {
+            "condition": "Template shows the 'none' label when a specialty has no holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template escapes stored specialty names",
+            "proven_by": "thePageShouldShowAllSpecialtiesAndTheirHoldersAtTheDirectAddress"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "thePagesAndSharedNavigationShouldHaveNoLinkToTheDirectory"
+          },
+          {
+            "condition": "Native hints allow invoking name and veterinarians accessors",
+            "proven_by": "theTemplateShouldHaveReflectiveAccessToSpecialtyNamesAndHolders"
+          },
+          {
+            "condition": "Directory entry defensively copies its veterinarian list",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "findAllByOrderByNameAsc() ordering and th:if=\"${entry.veterinarians.isEmpty()}\" showing 'none' are both asserted by no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "INSERT INTO specialties (name) VALUES ('Eye & Ear'), ('oncology'), ('neurology') \u2014 why three rows are needed is unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": ".doesNotContain(\"James Carter\", \"Sharon Jenkins\", \"<form\") relies on seed rows the test neither creates nor names as seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": ".containsPattern(\"(?s)dentistry(?:(?!</tr>).)*Linda Douglas\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No order is specified.\" \u2014 no document records that the code sorts specialties by name or shows 'none' for empty ones",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Its [template] escapes stored names\" follows a sentence about the native-image registrar; \"Request-private view over shared reads\" is also terse",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Group full names by specialty ID, then render every stored specialty with its matching names",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 2.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Vets grouped under specialty by matching specialty ID",
+            "proven_by": "theDirectoryShouldListEachHolderByFullNameUnderEachMatchingSpecialty"
+          },
+          {
+            "condition": "Specialty without holders stays listed with empty holder list",
+            "proven_by": "theDirectoryShouldKeepSpecialtiesWithoutHoldersAndOmitUnassignedVets"
+          },
+          {
+            "condition": "Vet without specialty appears under no specialty",
+            "proven_by": "theDirectoryShouldKeepSpecialtiesWithoutHoldersAndOmitUnassignedVets"
+          },
+          {
+            "condition": "Full name is first name, space, last name",
+            "proven_by": "theDirectoryShouldListEachHolderByFullNameUnderEachMatchingSpecialty"
+          },
+          {
+            "condition": "GET /specialties.html renders every stored specialty on one page",
+            "proven_by": "thePageShouldShowAllSpecialtiesAndTheirHoldersAtTheDirectAddress"
+          },
+          {
+            "condition": "Template escapes stored specialty names",
+            "proven_by": "thePageShouldShowAllSpecialtiesAndTheirHoldersAtTheDirectAddress"
+          },
+          {
+            "condition": "Specialties ordered by name ascending in the repository query",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows \"none\" only when a specialty has no holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "thePagesAndSharedNavigationShouldHaveNoLinkToTheDirectory"
+          },
+          {
+            "condition": "Native hints register the name and veterinarians accessors",
+            "proven_by": "theTemplateShouldHaveReflectiveAccessToSpecialtyNamesAndHolders"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "th:if=\"${entry.veterinarians.isEmpty()}\" th:text=\"#{none}\" and findAllByOrderByNameAsc(): neither the placeholder nor the name ordering is asserted",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": ".doesNotContain(\"James Carter\", \"Sharon Jenkins\", \"<form\") \u2014 nothing says these are seeded vets without a specialty",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": ".containsPattern(\"(?s)dentistry(?:(?!</tr>).)*Linda Douglas\") matches table-row markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No order is specified.\" \u2014 no document records that the code sorts specialties by name (findAllByOrderByNameAsc)",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Its [template](...) escapes stored names\" \u2014 \"Its\" follows a sentence about the native-image registrar, not the directory",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Group full names by specialty ID, then render every stored specialty with its matching names\" narrates the implementation in the design overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html returns the directory page with status 200",
+            "proven_by": "thePageShouldShowAllSpecialtiesAndTheirHoldersAtTheDirectAddress"
+          },
+          {
+            "condition": "Every stored specialty is listed, including those without holders",
+            "proven_by": "theDirectoryShouldKeepSpecialtiesWithoutHoldersAndOmitUnassignedVets; thePageShouldShowAllSpecialtiesAndTheirHoldersAtTheDirectAddress"
+          },
+          {
+            "condition": "Vets are grouped under specialties by matching specialty ID",
+            "proven_by": "theDirectoryShouldListEachHolderByFullNameUnderEachMatchingSpecialty"
+          },
+          {
+            "condition": "Full name is first name, space, last name",
+            "proven_by": "theDirectoryShouldListEachHolderByFullNameUnderEachMatchingSpecialty"
+          },
+          {
+            "condition": "A vet without a specialty appears nowhere",
+            "proven_by": "theDirectoryShouldKeepSpecialtiesWithoutHoldersAndOmitUnassignedVets"
+          },
+          {
+            "condition": "Specialties are sorted by name ascending",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template shows 'none' only when a specialty has no holders",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Stored specialty names are HTML-escaped",
+            "proven_by": "thePageShouldShowAllSpecialtiesAndTheirHoldersAtTheDirectAddress"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "thePagesAndSharedNavigationShouldHaveNoLinkToTheDirectory"
+          },
+          {
+            "condition": "Native hints allow invoking the entry's name and veterinarians accessors",
+            "proven_by": "theTemplateShouldHaveReflectiveAccessToSpecialtyNamesAndHolders"
+          },
+          {
+            "condition": "Directory entry defensively copies its veterinarian list",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "th:if=\"${entry.veterinarians.isEmpty()}\" th:text=\"#{none}\" and findAllByOrderByNameAsc: no test asserts the placeholder or the order",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "aSpecialtyWithId(int id) silently sets specialty.setName(\"dentistry\"); the name that decides the test is hidden in the helper",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": ".doesNotContain(\"James Carter\", \"Sharon Jenkins\", \"<form\") relies on seeded vets the test neither creates nor names as seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": ".containsPattern(\"(?s)dentistry(?:(?!</tr>).)*Linda Douglas\") ties the holder check to table-row markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No order is specified.\" No document states that the code sorts specialties by name through findAllByOrderByNameAsc",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The original terms were extracted from persisted types... A human has confirmed it as canonical.\" 'it' no longer has a referent",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Unrecorded, treated as bounded\" gives no size or bound in the realistic-size column",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 3.5
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.0,
+      "test_quality": 1.25
+    }
+  },
+  "run": "2027-01-01-specialty-directory-codex-generalist-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "trial": "agent-generalist",
+  "wall_seconds": 743.4
+}

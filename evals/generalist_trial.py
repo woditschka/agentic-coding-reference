@@ -22,7 +22,7 @@ from trial import Trial
 
 NAME = "agent-generalist"
 # The version its ADR compares it on, and the one it is built on when none is named.
-BASELINE_TAG = "v0.8.1"
+BASELINE_TAG = "v0.8.2"
 # What the trial adds to the tag and how its runs are read, as repository paths.
 SOURCES = (
     "evals/generalist_review.py",

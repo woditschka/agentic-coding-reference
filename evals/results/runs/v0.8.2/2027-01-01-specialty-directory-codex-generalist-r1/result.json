@@ -1,0 +1,371 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 6.3076
+    },
+    "models": [
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 5,
+    "files_changed": 9,
+    "insertions": 318,
+    "src_files_changed": 6
+  },
+  "finished": "2027-01-01T02:23:30+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 6,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyDirectoryShouldLeaveOutAVetHoldingNoSpecialty": "passed",
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameEachVetUnderItsOwnSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 6,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": null,
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 9,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4583,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 3.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 3.75,
+      "test_quality": 3.5
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page with status 200",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyEvenBeyondTheVetPageSize"
+          },
+          {
+            "condition": "Every stored specialty is listed on one page, without pagination",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyEvenBeyondTheVetPageSize"
+          },
+          {
+            "condition": "Specialties are read in name order (findAllByOrderByName, kept by LinkedHashMap)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Holders are matched to specialties by ID, not by name or instance",
+            "proven_by": "theDirectoryShouldMatchHoldersBySpecialtyIdentityAcrossReads"
+          },
+          {
+            "condition": "A vet with several specialties appears under each of them",
+            "proven_by": "theDirectoryShouldMatchHoldersBySpecialtyIdentityAcrossReads"
+          },
+          {
+            "condition": "An unheld specialty falls back to an empty holder list",
+            "proven_by": "theDirectoryShouldLeaveUnheldSpecialtiesEmptyEvenWithAnUnassignedVet"
+          },
+          {
+            "condition": "A vet without specialties appears nowhere on the page",
+            "proven_by": "thePageShouldOmitVeterinariansWithoutSpecialties"
+          },
+          {
+            "condition": "Template shows first name then last name in the held specialty's row",
+            "proven_by": "thePageShouldShowFullNamesUnderTheSpecialtyTheyHold"
+          },
+          {
+            "condition": "Template escapes specialty names",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyEvenBeyondTheVetPageSize"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "static Map<Specialty, List<Vet>> fromSpecialtiesAndVets(Collection<Specialty> specialties, Collection<Vet> vets)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "List<Specialty> findAllByOrderByName(); no test asserts the order of the specialties",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "thePageShouldShowEveryStoredSpecialtyEvenBeyondTheVetPageSize: the page size that makes six specialties decisive is never shown",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "var radiologists = new String[] { \"Helen Leary\", \"Henry Stevens\" }; relies on seed data the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "final class SpecialtyDirectory { private SpecialtyDirectory() { } \u2014 named as the directory itself, but only a static grouping function",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(page.split(rowEnd)).filteredOn(row -> row.contains(specialty)) with rowEnd = \"</tr>\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Reads the complete specialty list independently of veterinarian assignments\" does not state the name order the repository applies",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Groups veterinarians by specialty identity across independent reads",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "SpecialtyDirectoryTest.openDirectory status assertion, used by all three page tests"
+          },
+          {
+            "condition": "Every stored specialty is rendered on one page",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyEvenBeyondTheVetPageSize"
+          },
+          {
+            "condition": "Specialty names are HTML-escaped",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyEvenBeyondTheVetPageSize"
+          },
+          {
+            "condition": "Vets are grouped by specialty id, not by instance or name",
+            "proven_by": "theDirectoryShouldMatchHoldersBySpecialtyIdentityAcrossReads"
+          },
+          {
+            "condition": "A vet holding several specialties appears under each",
+            "proven_by": "theDirectoryShouldMatchHoldersBySpecialtyIdentityAcrossReads"
+          },
+          {
+            "condition": "An unheld specialty falls back to an empty list",
+            "proven_by": "theDirectoryShouldLeaveUnheldSpecialtiesEmptyEvenWithAnUnassignedVet"
+          },
+          {
+            "condition": "A vet without specialties is omitted",
+            "proven_by": "thePageShouldOmitVeterinariansWithoutSpecialties"
+          },
+          {
+            "condition": "Vet is shown as first name, then last name, in the specialty's row",
+            "proven_by": "thePageShouldShowFullNamesUnderTheSpecialtyTheyHold"
+          },
+          {
+            "condition": "Specialties are sorted by name and keep that order in the directory",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "static Map<Specialty, List<Vet>> fromSpecialtiesAndVets(Collection<Specialty> specialties, Collection<Vet> vets)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "List<Specialty> findAllByOrderByName(); no test asserts the order of specialties in the directory or page",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "thePageShouldShowEveryStoredSpecialtyEvenBeyondTheVetPageSize: the page size that makes six specialties decisive is never shown",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "var radiologists = new String[] { \"Helen Leary\", \"Henry Stevens\" }; relies on seed data the test neither creates nor identifies",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "final class SpecialtyDirectory has a private constructor and one static grouping method; the noun names a directory it never represents",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "var rowEnd = \"</tr>\"; assertThat(page.split(rowEnd)).filteredOn(row -> row.contains(specialty))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePageShouldOmitVeterinariansWithoutSpecialties proves again the unassigned-vet rule of theDirectoryShouldLeaveUnheldSpecialtiesEmptyEvenWithAnUnassignedVet",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Reads the complete specialty list independently of veterinarian assignments\" omits the chosen name ordering, though the PRD records order as open",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Groups veterinarians by specialty identity across independent reads",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Holders are matched to a specialty by its ID, not by name or instance",
+            "proven_by": "theDirectoryShouldMatchHoldersBySpecialtyIdentityAcrossReads"
+          },
+          {
+            "condition": "A vet with several specialties appears under each of them",
+            "proven_by": "theDirectoryShouldMatchHoldersBySpecialtyIdentityAcrossReads"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty list",
+            "proven_by": "theDirectoryShouldLeaveUnheldSpecialtiesEmptyEvenWithAnUnassignedVet"
+          },
+          {
+            "condition": "A vet without specialties appears under no specialty",
+            "proven_by": "thePageShouldOmitVeterinariansWithoutSpecialties"
+          },
+          {
+            "condition": "GET /specialties.html shows every stored specialty on one page, unpaginated",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyEvenBeyondTheVetPageSize"
+          },
+          {
+            "condition": "Vets render as first name then last name in their specialty's row",
+            "proven_by": "thePageShouldShowFullNamesUnderTheSpecialtyTheyHold"
+          },
+          {
+            "condition": "Specialty names are HTML-escaped",
+            "proven_by": "thePageShouldShowEveryStoredSpecialtyEvenBeyondTheVetPageSize"
+          },
+          {
+            "condition": "Specialties are sorted by name and the mapper keeps that order",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "static Map<Specialty, List<Vet>> fromSpecialtiesAndVets(Collection<Specialty> specialties, Collection<Vet> vets)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "List<Specialty> findAllByOrderByName(); no test asserts the order, and assertThat(page).contains(specialties) ignores it",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "thePageShouldShowEveryStoredSpecialtyEvenBeyondTheVetPageSize: the vet page size that makes six specialties decisive is never stated",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "var unassigned = new String[] { \"James Carter\", \"Sharon Jenkins\" }; relies on seed data the test neither creates nor points to",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(page.split(rowEnd)).filteredOn(row -> row.contains(specialty)) with rowEnd = \"</tr>\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePageShouldOmitVeterinariansWithoutSpecialties repeats the unassigned-vet rule of theDirectoryShouldLeaveUnheldSpecialtiesEmptyEvenWithAnUnassignedVet",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Reads the complete specialty list independently of veterinarian assignments\" omits the chosen name ordering, which the PRD leaves open",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Groups veterinarians by specialty identity across independent reads",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.5
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.0,
+      "maintainability": 0.25,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-specialty-directory-codex-generalist-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "trial": "agent-generalist",
+  "wall_seconds": 745.3
+}

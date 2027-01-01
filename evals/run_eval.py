@@ -3026,7 +3026,7 @@ def _cell_run(sweep: Sweep, arm: Arm, task: Task) -> CellRun:
     """Fix one cell's rep, names, root model, and paths."""
     trial = arm.version.trial
     cell_name = task.id if trial is None else f"{task.id}-{trial.word}"
-    rep = next_rep(arm.version.label, cell_name)
+    rep = next_rep(arm.version.label, cell_name, RUNS_DIR)
     started_at = local_now()
     run_name = f"{started_at.date().isoformat()}-{cell_name}-r{rep}"
     attempt = attempt_name(run_name, started_at)

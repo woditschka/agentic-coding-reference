@@ -23,7 +23,7 @@ by the table below, and is absent when the store cannot be read.
 Without --version the run installs the working tree's harness and stays
 local. With --version it installs that tag's harness and is also recorded as
 a run folder beside the Claude Code runs of the version (tool_runs.py), for
-the tools page.
+the tools page, or with --trial for the trial's page.
 
 Usage:
   run_vibe.py --task owners-page-param [--version v0.6.5] [--max-turns 1000]
@@ -82,6 +82,7 @@ from timing_page import cost_tokens
 from tool_runs import (
     Conditions,
     Destination,
+    InstalledTrial,
     Recording,
     Spend,
     Tool,
@@ -208,40 +209,45 @@ def add_trial_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--trial",
         choices=sorted(TRIALS),
-        help="run this trial on the working tree's harness in the team's place;"
-        " the run stays local, so not with --version",
+        help="run this trial in the team's place, on the working tree's harness"
+        " or on the one --version names",
     )
 
 
 def named_trial(args: argparse.Namespace) -> Trial | None:
-    """Return the trial the command line names; one to be recorded is refused."""
-    if args.trial and args.version:
-        raise RuntimeError(
-            "a trial on this tool stays local: leave --version or --trial out"
-        )
+    """Return the trial the command line names."""
     return TRIALS[args.trial] if args.trial else None
 
 
 def install_trial(
     trial: Trial | None, workdir: Path, log: Path, model: str
-) -> dict[str, str] | None:
-    """Change the installed harness into the trial's, on the root's model, and return what the run records of it."""
+) -> InstalledTrial | None:
+    """Change the installed harness into the trial's, on the root's model, and return what the workspace then holds."""
     if trial is None:
         return None
     build = trial.apply_to_project(workdir, model)
     # The session can change the engines in its workspace. The copy taken here
     # answers for the review afterwards.
-    shutil.copytree(workdir / ENGINE_FOLDER, log.parent / TRIAL_ENGINES)
+    engines = log.parent / TRIAL_ENGINES
+    shutil.copytree(workdir / ENGINE_FOLDER, engines)
     log_to(log, "trial", f"{trial.name}, built as {build}")
-    return {"name": trial.name, "build": build}
+    return InstalledTrial(trial.name, build, engines / trial.engine)
 
 
-def trial_route(trial: Trial | None, workdir: Path) -> dict[str, str | None] | None:
-    """Return where the trial's review stands after the session, None for the harness itself."""
-    if trial is None:
+def trial_record(installed: InstalledTrial | None) -> dict[str, str] | None:
+    """Return what the local record says of the trial, None for the harness itself."""
+    if installed is None:
         return None
-    engine = workdir.parent / TRIAL_ENGINES / trial.engine
-    decision, rule = route_answer(workdir, engine)
+    return {"name": installed.name, "build": installed.build}
+
+
+def trial_route(
+    installed: InstalledTrial | None, workdir: Path
+) -> dict[str, str | None] | None:
+    """Return where the trial's review stands after the session, None for the harness itself."""
+    if installed is None:
+        return None
+    decision, rule = route_answer(workdir, installed.engine)
     return {"decision": decision, "rule": rule}
 
 
@@ -707,19 +713,19 @@ def run_task(
     install_harness(
         workdir, log, source=harness_source(recording.version) if recording else REPO
     )
-    trial_record = install_trial(trial, workdir, log, model)
+    installed = install_trial(trial, workdir, log, model)
     # The baseline comes first, as in a bench cell: the router records a slice
     # start only when HEAD was committed no later than the intake record.
     baseline = commit_baseline(workdir)
     intake_note = seed_intake(task, workdir, log)
     if recording:
-        recording.installed(baseline, intake_note)
+        recording.installed(baseline, intake_note, installed)
     result: dict[str, Any] = {
         "task": task.id,
         "caps": asdict(caps),
         "model": model,
         "baseline": baseline,
-        "trial": trial_record,
+        "trial": trial_record(installed),
     }
     stream = out_dir / "session.jsonl"
     watched_requests = out_dir / WATCHED_REQUESTS
@@ -748,7 +754,7 @@ def run_task(
     # empty reading a quiet session would give.
     result["ledger"] = None if oversized(ledger) else asdict(read_ledger(ledger))
     # A session that was not stopped may still write its workspace.
-    result["route"] = trial_route(trial, workdir) if result["stopped"] else None
+    result["route"] = trial_route(installed, workdir) if result["stopped"] else None
     result["session"] = None if oversized(stream) else asdict(read_session(stream))
     root_id = root_session_id(stream)
     # A session that was not stopped may still write its store.
@@ -820,7 +826,7 @@ def _run(args: argparse.Namespace, task: Task) -> int:
     recording = None
     if args.version:
         # Before the scratch folder exists: a refused version leaves nothing.
-        version = tagged_version(args.version)
+        version = tagged_version(args.version, trial)
         harness_source(version)
         recording = open_recording(
             Tool("vibe", "vibe-dev", VIBE_DEV_HOME),

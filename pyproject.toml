@@ -205,6 +205,8 @@ files = [
     "evals/run_page.py",
     "evals/tools_page.py",
     "evals/trial_page.py",
+    "evals/trial_overview.py",
+    "evals/trial_figure.py",
     "evals/java_patch.py",
     "evals/render_figure.py",
     "evals/refresh_trend.py",

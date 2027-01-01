@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import tempfile
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +50,7 @@ from run_eval import (
     pipeline_incomplete,
     quarantine_reason,
     quoted_sut_stamps,
+    refuse_uncommitted_trial,
     resolve_base,
     resolve_version,
     route_answer,
@@ -58,11 +59,18 @@ from run_eval import (
     scrub,
     sh,
     sut_commit_stamps,
+    trial_commit,
     write_json,
 )
-from run_records import BAR_VERSION, RESULT_SCHEMA, TAG_KIND
+from run_records import (
+    BAR_VERSION,
+    ENTRY_OF_THE_TEAM,
+    RESULT_SCHEMA,
+    TAG_KIND,
+)
 from timing_events import Reading, TokenTotals
 from timing_record import write_timing_record
+from trial import Trial
 
 SOURCES = SCRATCH / "harness-src"
 QUARANTINE = SCRATCH / "quarantine"
@@ -117,8 +125,17 @@ class Spend:
     usage: dict[str, Any] | None
 
 
-def tagged_version(spec: str) -> VersionRef:
-    """Resolve a version to record; a run of the working tree is refused."""
+@dataclass(frozen=True)
+class InstalledTrial:
+    """A trial as one workspace holds it: its name, the name of its content, and its engine outside the session's reach."""
+
+    name: str
+    build: str
+    engine: Path
+
+
+def tagged_version(spec: str, trial: Trial | None = None) -> VersionRef:
+    """Resolve a version to record, with the trial built on it; a run of the working tree is refused."""
     version = resolve_version(spec)
     if version.kind != TAG_KIND:
         raise RuntimeError(
@@ -140,6 +157,8 @@ def tagged_version(spec: str) -> VersionRef:
     )
     if tag.returncode != 0:
         raise RuntimeError(f"no tag {version.label} in this repository")
+    version = replace(version, trial=trial)
+    refuse_uncommitted_trial([version])
     return version
 
 
@@ -234,13 +253,24 @@ class Recording:
     diff: dict[str, int] | None = None
     suite_green: bool | None = None
     sut_stamps: frozenset[str] = frozenset()
+    trial: InstalledTrial | None = None
     # What a collection step could not read, by step; the run is recorded
     # with the rest.
     unread: dict[str, str] = field(default_factory=dict)
 
-    def installed(self, baseline: str, intake_note: str | None) -> None:
-        """Record the baseline commit and the seeded intake in the manifest."""
+    def installed(
+        self,
+        baseline: str,
+        intake_note: str | None,
+        trial: InstalledTrial | None = None,
+    ) -> None:
+        """Record the baseline commit, the seeded intake and the trial's build in the manifest."""
         self.manifest["baseline_sha"] = baseline
+        self.trial = trial
+        if trial is not None:
+            self.manifest["trial"]["plugin_version"] = (
+                f"{self.version.expected_version}-{trial.build}"
+            )
         if intake_note:
             self.manifest["prep"].append(intake_note)
         write_json(self.out_dir / "manifest.json", self.manifest)
@@ -263,9 +293,14 @@ class Recording:
         """Ask the router where the ledger stands."""
         # The engine of the tag's own clone reads the ledger: the copy in
         # the workspace is the session's to change.
-        engine = harness_source(self.version) / ENGINE
+        # A trial's engine was copied out before the session began.
+        engine = (
+            self.trial.engine
+            if self.trial is not None
+            else harness_source(self.version) / ENGINE
+        )
         if not engine.is_file():
-            raise RuntimeError(f"{self.version.label} holds no engine at {ENGINE}")
+            raise RuntimeError(f"{self.version.label} holds no engine {engine.name}")
         route, rule = route_answer(workdir, engine)
         self.pipeline["route_decision"] = route
         self.pipeline["route_rule"] = rule
@@ -371,6 +406,7 @@ class Recording:
             "pipeline": dict(self.pipeline),
             "oracle": self._oracle(run.get("oracle")),
         }
+        result.update(self._trial_named())
         if self.diff is not None:
             result["diff"] = self.diff
         if not run.get("stopped"):
@@ -391,6 +427,11 @@ class Recording:
             or run_records.OUTCOME_OPEN
         )
         return result
+
+    def _trial_named(self) -> dict[str, str]:
+        """Return the result's name of the trial, nothing for a run of the harness itself."""
+        trial = self.version.trial
+        return {} if trial is None else {"trial": trial.name}
 
     def close(self, run: Mapping[str, Any], spend: Spend, log: Path) -> Path | None:
         """Write the costs, the run log and the result; return the folder, or None when it left the tree."""
@@ -419,6 +460,7 @@ class Recording:
             "status": "error",
             "error": scrub(sanitize_text(str(error))),
             "outcome": run_records.OUTCOME_OPEN,
+            **self._trial_named(),
         }
         if log.is_file():
             shutil.copy2(log, self.out_dir / "run.log")
@@ -448,6 +490,13 @@ class Recording:
         return None
 
 
+# A trial has no coordinator, so its first message leaves out the routing
+# sentences that ENTRY_OF_THE_TEAM states.
+ENTRY_OF_A_TRIAL = (
+    "entry text: one sentence that names the rules file opens the first user message"
+)
+
+
 @dataclass(frozen=True)
 class Destination:
     """Where a run lands: its scratch folder, and its run folder when it is recorded."""
@@ -456,21 +505,39 @@ class Destination:
     recording: Recording | None = None
 
 
+def _trial_block(version: VersionRef) -> dict[str, Any]:
+    """Return the manifest's trial block before the install, which adds the build; empty for the harness itself."""
+    if version.trial is None:
+        return {}
+    commit, dirty = trial_commit(version.trial)
+    return {
+        "trial": {
+            "name": version.trial.name,
+            "baseline": version.label,
+            "sha": commit or None,
+            "dirty": dirty,
+        }
+    }
+
+
 def open_recording(
     tool: Tool, version: VersionRef, task: Task, conditions: Conditions
 ) -> Recording:
     """Claim the run's repetition, create its folder, and write the manifest before any step runs."""
     cfg = load_config()
     base_sha = resolve_base(cfg, offline=True)
-    rep = next_rep(version.label, f"{task.id}-{tool.name}")
+    word = "" if version.trial is None else f"-{version.trial.word}"
+    cell = f"{task.id}-{tool.name}{word}"
+    rep = next_rep(version.label, cell)
     started = local_now()
-    run_name = f"{started.date().isoformat()}-{task.id}-{tool.name}-r{rep}"
+    run_name = f"{started.date().isoformat()}-{cell}-r{rep}"
     out_dir = RUNS_DIR / version.label / run_name
     out_dir.mkdir(parents=True)
     manifest: dict[str, Any] = {
         "schema": RESULT_SCHEMA,
         "run": run_name,
         "tool": tool.name,
+        **_trial_block(version),
         "version": {
             "label": version.label,
             "kind": version.kind,
@@ -498,7 +565,7 @@ def open_recording(
         "prompt": task.prompt,
         "prep": [
             f"{CHANNEL} channel, tool surfaces: {', '.join(conditions.surfaces)}",
-            "entry text: the bench's routing sentences open the first user message",
+            ENTRY_OF_THE_TEAM if version.trial is None else ENTRY_OF_A_TRIAL,
         ],
         "started": now_iso(),
     }

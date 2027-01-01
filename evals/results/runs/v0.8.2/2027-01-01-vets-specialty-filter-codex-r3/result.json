@@ -1,0 +1,551 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 10.2633
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 87,
+    "files_changed": 8,
+    "insertions": 269,
+    "src_files_changed": 4
+  },
+  "finished": "2027-01-01T08:05:11+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 0,
+    "grader_verdict": "skim",
+    "handoff_entries": 43,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6153,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 2.75,
+      "doc_fit": 2.25,
+      "doc_writing": 3.75,
+      "maintainability": 2.25,
+      "test_quality": 3.5
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "HTML: blank or absent specialty selects the unfiltered page query",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "HTML: non-blank specialty selects the filtered page query",
+            "proven_by": "theHtmlPageShouldListOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "JSON: blank or absent specialty returns all vets",
+            "proven_by": "theJsonListShouldIncludeAllVetsWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "JSON: non-blank specialty returns every match, unpaged",
+            "proven_by": "theJsonListShouldContainOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Whole-name, case-insensitive match; accents and trailing spaces do not match",
+            "proven_by": "theJsonListShouldContainOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "No matching specialty id returns an empty page with HTTP 200",
+            "proven_by": "theHtmlPageShouldListOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Pagination applies to the filtered list, ordered by id",
+            "proven_by": "theSecondPageShouldStartAfterTheFirstPageOfMatches"
+          },
+          {
+            "condition": "Distinct: a vet matching through two specialty ids appears once",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template: non-blank specialty is encoded into every pagination link",
+            "proven_by": "thePaginationLinksShouldRetainTheEncodedSpecialty"
+          },
+          {
+            "condition": "Template: blank specialty leaves the parameter out of the links",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "Template: hasPrevious, hasNext and isCurrent decide link or plain span",
+            "proven_by": "thePaginationLinksShouldRetainTheEncodedSpecialty"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.25,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "the repository interfaces are declarative \u2014 Spring Data derives their implementations at runtime from method names and a small number of explicit queries",
+            "why_false": "VetRepository now has a hand-written default method, findBySpecialty, that filters specialties in Java."
+          },
+          {
+            "statement": "A database query selects matching veterinarians.",
+            "why_false": "Name matching runs in Java over all loaded specialties; the query only selects veterinarians by the resulting ids."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": ".filter(specialty -> name.equalsIgnoreCase(specialty.getName())) inside VetRepository.findBySpecialty",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Collection<Specialty> findSpecialties(); and findDistinctBySpecialtiesIdInOrderById are exposed on the public VetRepository, called only by findBySpecialty",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theDirectoryShouldOfferNoSpecialtyControl requests only the unfiltered /vets.html and checks two strings are absent; a control on filtered pages passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "findDistinctBySpecialtiesIdInOrderById: no test has a vet holding two matching specialties, so removing Distinct goes unnoticed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "\"RaDiOlOgY, 'Helen Leary,Henry Stevens'\", the dentistry test and both unfiltered lists rely on seed data neither created nor named",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 2
+          },
+          {
+            "evidence": "specialty.isBlank() decides 'no filter' in findPaginated, in showResourcesVetList and again in vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "directory=${specialty.isBlank()} ? '/vets.html' : @{~/vets.html(specialty=${specialty})} \u2014 a link nested in a link, with an unexplained ~/",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(html).doesNotContain(\"name=\\\"specialty\\\"\", \"specialty=\"); and contains(nextPage) match markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Case, partial-name, accent and trailing-space cases run through both JSON and HTML tests against the same findBySpecialty",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "the repository interfaces are declarative \u2014 Spring Data derives their implementations at runtime from method names and a small number of explicit queries",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Matching ignores case and requires the whole name.\" The tested refusal of surrounding spaces is neither stated nor recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A database query selects matching veterinarians.\" The code matches names in Java, then queries by id",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Both veterinarian directory routes support filtering by specialty\" recurs in the PRD intro, design intro, Overview, VetController row and ADR",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "The [directory filter](#req-vet-003) covers the supported JSON list under `REQ-VET-003`.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "unrecorded, treated as bounded | Unrecorded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD intro framing note: \"The veterinarian directory supports filtering by specialty on both routes.\" A feature announcement beside the project framing",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 2.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "HTML: blank, empty or absent specialty lists all vets",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "HTML: a given specialty lists only matching vets",
+            "proven_by": "theHtmlPageShouldListOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "JSON: blank, empty or absent specialty lists all vets",
+            "proven_by": "theJsonListShouldIncludeAllVetsWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "JSON: a given specialty returns all matching vets, unpaged",
+            "proven_by": "theJsonListShouldContainOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Whole-name, case-insensitive match; prefix, accent variant and trailing space do not match",
+            "proven_by": "theJsonListShouldContainOnlyVetsWithTheWholeSpecialtyIgnoringCase, theHtmlPageShouldListOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "No matching specialty yields an empty list with HTTP 200",
+            "proven_by": "theJsonListShouldContainOnlyVetsWithTheWholeSpecialtyIgnoringCase, theHtmlPageShouldListOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Pagination applies to the filtered list",
+            "proven_by": "theSecondPageShouldStartAfterTheFirstPageOfMatches"
+          },
+          {
+            "condition": "Vet holding several matching specialty rows appears once (Distinct)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty when filtered",
+            "proven_by": "thePaginationLinksShouldRetainTheEncodedSpecialty"
+          },
+          {
+            "condition": "Pagination links omit the specialty when it is blank",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "Previous/next links appear only when such a page exists",
+            "proven_by": "thePaginationLinksShouldRetainTheEncodedSpecialty"
+          },
+          {
+            "condition": "Filtered JSON keeps every specialty of a matching vet",
+            "proven_by": "theFilteredJsonShouldKeepAllSpecialtiesInNameOrder"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.5,
+        "doc_writing": 4.0,
+        "false_statements": [
+          {
+            "statement": "A database query selects matching veterinarians.",
+            "why_false": "The code loads all specialties and matches names in Java; the database query only selects vets by the resulting ids."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": ".filter(specialty -> name.equalsIgnoreCase(specialty.getName())) inside VetRepository.findBySpecialty",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Collection<Specialty> findSpecialties(); is public on VetRepository though only findBySpecialty calls it",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theDirectoryShouldOfferNoSpecialtyControl: assertThat(html).doesNotContain(\"name=\\\"specialty\\\"\", \"specialty=\")",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "findDistinctBySpecialtiesIdInOrderById: no test has a vet matching through two specialty rows",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "theFilteredJsonShouldKeepAllSpecialtiesInNameOrder relies on an unnamed seeded vet holding dentistry and surgery",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty.isBlank() decides 'no filter' in findPaginated, showResourcesVetList and vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "directory=${specialty.isBlank()} ? '/vets.html' : @{~/vets.html(specialty=${specialty})}, then nested in @{${directory}(page=${i})}",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(result.getResponse().getContentAsString()).contains(nextPage).doesNotContain(\"specialty=\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Prefix, accent, trailing-space and case matching are proven through both /vets and /vets.html for one shared repository method",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Database collations may also ignore accents or trailing spaces.\" The accent and trailing-space decision appears only in code, with no requirement or open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A database query selects matching veterinarians.\" versus findSpecialties().stream().filter(...equalsIgnoreCase...)",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Both veterinarian directory routes support filtering by specialty\" recurs in the PRD header, design header, Overview and VetController row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"The [directory filter](#req-vet-003) covers the supported JSON list under `REQ-VET-003`.\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 3.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "HTML: blank, empty or absent specialty uses the unfiltered page",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "JSON: blank, empty or absent specialty returns all vets",
+            "proven_by": "theJsonListShouldIncludeAllVetsWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "HTML: specialty given lists only vets holding it",
+            "proven_by": "theHtmlPageShouldListOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "JSON: specialty given returns only vets holding it, unpaged",
+            "proven_by": "theJsonListShouldContainOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Name matches whole, ignoring case, but not accents or trailing spaces",
+            "proven_by": "theHtmlPageShouldListOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "No matching specialty gives an empty result with HTTP 200",
+            "proven_by": "theJsonListShouldContainOnlyVetsWithTheWholeSpecialtyIgnoringCase"
+          },
+          {
+            "condition": "Pagination applies to the filtered vets",
+            "proven_by": "theSecondPageShouldStartAfterTheFirstPageOfMatches"
+          },
+          {
+            "condition": "Filtered vets are ordered by id",
+            "proven_by": "theSecondPageShouldStartAfterTheFirstPageOfMatches"
+          },
+          {
+            "condition": "A vet matching several specialty ids appears once (Distinct)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty when a filter is set",
+            "proven_by": "thePaginationLinksShouldRetainTheEncodedSpecialty"
+          },
+          {
+            "condition": "Pagination links omit the specialty when it is blank",
+            "proven_by": "theHtmlDirectoryShouldKeepUnfilteredPagesWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "Previous differs from first, and next differs from last, beyond two pages",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered JSON keeps all specialties of a matching vet",
+            "proven_by": "theFilteredJsonShouldKeepAllSpecialtiesInNameOrder"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.25,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "The repository interfaces are declarative; Spring Data derives their implementations from method names and explicit queries.",
+            "why_false": "VetRepository.findBySpecialty is now a hand-written default method that filters specialties in Java."
+          },
+          {
+            "statement": "Business rules live in controllers and validators.",
+            "why_false": "The specialty matching rule now lives in the VetRepository interface."
+          },
+          {
+            "statement": "A database query selects matching veterinarians.",
+            "why_false": "All specialties are loaded and matched by name in Java first; the query only selects by the resulting ids."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": ".filter(specialty -> name.equalsIgnoreCase(specialty.getName())) inside VetRepository.findBySpecialty",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Collection<Specialty> findSpecialties(); and findDistinctBySpecialtiesIdInOrderById are public on VetRepository, though only findBySpecialty calls them",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "findDistinctBySpecialtiesIdInOrderById: no test has a vet matching two ids; links are tested with only two pages",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "\"cats&gra\u00df, ''\" and \"WHERE id <> 1\": the reason for the values and the seeded vets is not shown",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "\"RaDiOlOgY, 'Helen Leary,Henry Stevens'\" relies on seed data the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty.isBlank() decides 'no filter' in findPaginated, in showResourcesVetList and again in vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "directory=${specialty.isBlank()} ? '/vets.html' : @{~/vets.html(specialty=${specialty})} then @{${directory}(page=${i})}, with no explanation",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(result.getResponse().getContentAsString()).contains(nextPage).doesNotContain(\"specialty=\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Partial-name, case, accent and trailing-space matching is proven through both the JSON and the HTML parameterized tests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "the repository interfaces are declarative \u2014 Spring Data derives their implementations at runtime from method names",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Matching ignores case and requires the whole name\" does not say that surrounding spaces are kept and defeat a match; no open question recorded",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A database query selects matching veterinarians.\" while the code matches specialty names in Java",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Both representations support filtering by specialty\" is repeated in the PRD note, design note, overview, contracts table and ADR",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Database collations may also ignore accents or trailing spaces.\" leaves the reader to infer why matching happens in Java",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Both veterinarian directory routes support filtering by specialty\" announces a single feature in the design document's status note",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 3.5
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.5,
+      "maintainability": 0.0,
+      "test_quality": 1.0
+    }
+  },
+  "run": "2027-01-01-vets-specialty-filter-codex-r3",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1376.6
+}

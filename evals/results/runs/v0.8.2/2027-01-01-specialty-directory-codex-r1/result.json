@@ -1,0 +1,395 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 7.855
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 11,
+    "files_changed": 9,
+    "insertions": 393,
+    "src_files_changed": 6
+  },
+  "finished": "2027-01-01T02:09:37+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 6,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyDirectoryShouldLeaveOutAVetHoldingNoSpecialty": "passed",
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameEachVetUnderItsOwnSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 6,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "grade",
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 37,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4971,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 4.0,
+      "maintainability": 2.5,
+      "test_quality": 4.0
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Every stored specialty is listed on the page",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "A specialty without holders falls back to an empty list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "Empty specialty store yields an empty directory",
+            "proven_by": "theDirectoryShouldBeEmptyWithoutStoredSpecialties"
+          },
+          {
+            "condition": "All holders of a specialty are grouped under it, others excluded",
+            "proven_by": "theSpecialtyShouldListAllItsHoldersByFullName"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theSpecialtyShouldListAllItsHoldersByFullName"
+          },
+          {
+            "condition": "A vet with several specialties appears under each",
+            "proven_by": "theVetShouldAppearUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "A vet without specialties is omitted",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "Grouping keys on specialty id rather than name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders holders in the matching specialty row",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Template escapes specialty names",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Vet page and navigation do not link to the directory",
+            "proven_by": "theVetPageAndNavigationShouldOfferNoLinkToTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Record copies the holder list defensively",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "holders.computeIfAbsent(specialty.getId(), ...): no test separates grouping by identity from grouping by name",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "record SpecialtyDirectory(String specialty, List<String> vets) is one row, while the glossary defines the directory as the whole list; `vets` holds names",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"<th\\\\b[^>]*>\\\\s*\" + Pattern.quote(specialty) + \"\\\\s*</th>\\\\s*<td\\\\b[^>]*>(?<holders>.*?)</td>\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theDirectoryShouldIncludeSpecialtiesWithoutHolders; the empty surgery entry in theSpecialtyShouldListAllItsHoldersByFullName and the blank Oncology row prove the same rule",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"one page lists every specialty by its stored name\": the order of specialties and holders is neither stated nor recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"that veterinarian appears under each one\" follows already from \"they see all and only its holders\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory view",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Every stored specialty is listed on one page, without pagination",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Specialty without holders appears with an empty holder list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "Only stored specialties produce rows",
+            "proven_by": "theDirectoryShouldBeEmptyWithoutStoredSpecialties"
+          },
+          {
+            "condition": "Each specialty lists all and only its holders",
+            "proven_by": "theSpecialtyShouldListAllItsHoldersByFullName"
+          },
+          {
+            "condition": "Full name is first name, then last name",
+            "proven_by": "theSpecialtyShouldListAllItsHoldersByFullName"
+          },
+          {
+            "condition": "Vet with several specialties appears under each",
+            "proven_by": "theVetShouldAppearUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "Vet without specialties is omitted",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "Holders are matched by specialty id, not by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template renders holders in their specialty's row",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Template escapes specialty names",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Vet page and shared navigation do not link to the directory",
+            "proven_by": "theVetPageAndNavigationShouldOfferNoLinkToTheSpecialtyDirectory"
+          },
+          {
+            "condition": "Record copies its vet list defensively",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "holders.getOrDefault(specialty.getId(), List.of()): no test gives two specialties the same name, so matching by name would also pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "record SpecialtyDirectory(String specialty, List<String> vets) is one row, while the glossary defines the directory as the whole list; fromSpecialties returns List<SpecialtyDirectory>",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"<th\\\\b[^>]*>\\\\s*\" + Pattern.quote(specialty) + \"\\\\s*</th>\\\\s*<td\\\\b[^>]*>(?<holders>.*?)</td>\"",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theDirectoryShouldIncludeSpecialtiesWithoutHolders; the empty-holder case is proven again by new SpecialtyDirectory(SURGERY, List.of()) and the blank Oncology row",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"one page lists every specialty by its stored name\": the undefined order of specialties and holders is neither stated nor recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Every stored specialty is listed by its stored name",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "A specialty without holders appears with an empty holder list",
+            "proven_by": "theDirectoryShouldIncludeSpecialtiesWithoutHolders"
+          },
+          {
+            "condition": "No stored specialties gives an empty directory",
+            "proven_by": "theDirectoryShouldBeEmptyWithoutStoredSpecialties"
+          },
+          {
+            "condition": "Holder name is first name, space, last name",
+            "proven_by": "theSpecialtyShouldListAllItsHoldersByFullName"
+          },
+          {
+            "condition": "All holders of one specialty are collected under it",
+            "proven_by": "theSpecialtyShouldListAllItsHoldersByFullName"
+          },
+          {
+            "condition": "A vet with several specialties appears under each one",
+            "proven_by": "theVetShouldAppearUnderEachSpecialtyTheyHold"
+          },
+          {
+            "condition": "A vet without specialties appears nowhere",
+            "proven_by": "theDirectoryShouldOmitVetsWithoutSpecialties"
+          },
+          {
+            "condition": "Holders are matched by specialty id rather than by name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Record defensively copies the holder list",
+            "proven_by": "none"
+          },
+          {
+            "condition": "GET /specialties.html returns the page with status 200",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Template renders a holder in its specialty's row",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Template renders every holder when a specialty has several",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Template escapes specialty names",
+            "proven_by": "theDirectoryShouldRenderEveryStoredSpecialtyOnOnePage"
+          },
+          {
+            "condition": "Navigation and vet page carry no link to the directory",
+            "proven_by": "theVetPageAndNavigationShouldOfferNoLinkToTheSpecialtyDirectory"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "`holders.getOrDefault(specialty.getId(), List.of())`: no test separates id from name matching; no rendered row is checked with several holders",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "`record SpecialtyDirectory(String specialty, List<String> vets)` is one row, while the glossary defines the directory as the whole list",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 2
+          },
+          {
+            "evidence": "`\"<th\\\\b[^>]*>\\\\s*\" + Pattern.quote(specialty) + \"\\\\s*</th>\\\\s*<td\\\\b[^>]*>(?<holders>.*?)</td>\"` ties the page test to table markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Empty-holder specialty is asserted in theDirectoryShouldIncludeSpecialtiesWithoutHolders, theSpecialtyShouldListAllItsHoldersByFullName and again on the page via oncologyRow",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "`List<Specialty> findAll();` leaves specialty and holder order undefined; no document states this or records it as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "`Unrecorded, treated as bounded` gives no size or bound in the realistic-size column",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-specialty-directory-codex-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1069.6
+}

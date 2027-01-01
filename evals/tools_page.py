@@ -227,7 +227,7 @@ def _cleared_count(runs: Iterable[Run]) -> int:
     return sum(1 for r in runs if r.cleared)
 
 
-def _missed_part(r: Run) -> str:
+def missed_part(r: Run) -> str:
     """Name the part of the bar that a run which did not clear missed."""
     if r.status != STATUS_COMPLETE:
         return "cut at a limit" if r.status == STATUS_TIMEOUT else "session broke"
@@ -242,7 +242,7 @@ def _missed_part(r: Run) -> str:
 
 def _clear_cell(runs: list[Run]) -> str:
     """Render how many runs cleared the bar, then each other rep with the part it missed."""
-    missed = [f"r{r.rep}: {_missed_part(r)}" for r in runs if not r.cleared]
+    missed = [f"r{r.rep}: {missed_part(r)}" for r in runs if not r.cleared]
     return "<br>".join([f"{_cleared_count(runs)}/{len(runs)}", *missed])
 
 
@@ -550,7 +550,7 @@ def _glance_lines(
     return [*lines, f"- {_in_short_bullet(overview)}", ""]
 
 
-def _one_judge(runs: list[Run]) -> bool:
+def one_judge(runs: list[Run]) -> bool:
     """Tell whether one judge model scored every run under one rubric."""
     return (
         all(r.judge_median is not None for r in runs)
@@ -573,7 +573,7 @@ def judge_lines_by_tool(
     building = runs_by_tool(building_runs(b for reps in by_tool.values() for b in reps))
     shared = shared_tasks(building)
     runs = [b.run for reps in building.values() for b in reps if b.run.task in shared]
-    if not runs or not _one_judge(runs):
+    if not runs or not one_judge(runs):
         return []
     rows = [
         table_row(
@@ -632,7 +632,7 @@ def _mean_cell(values: Sequence[float], form: str = "{:.1f}") -> str:
     return form.format(statistics.mean(values)) if values else UNRECORDED
 
 
-def _time_cell(minutes: Sequence[float]) -> str:
+def time_cell(minutes: Sequence[float]) -> str:
     """Render the mean time in minutes, one under a minute in seconds."""
     if minutes and statistics.mean(minutes) < 1:
         return f"{statistics.mean(minutes) * SECONDS_PER_MINUTE:.0f} s"
@@ -649,7 +649,7 @@ def _task_row(tool: str, reps: list[BuiltRun], *, judged: bool) -> str:
         _clear_cell(runs),
         outcomes[0] if len(set(outcomes)) == 1 else " · ".join(outcomes),
         _mean_cell(_prices(runs), "${:.2f}") + _self_report_mark(runs),
-        _time_cell(_minutes(runs)),
+        time_cell(_minutes(runs)),
         _mean_cell([r.sent_back for r in runs if r.sent_back is not None]),
         _mean_cell([r.review_findings for r in runs if r.review_findings is not None]),
         _mean_cell([len(b.tests) for b in reps if b.patch_read]),
@@ -659,7 +659,7 @@ def _task_row(tool: str, reps: list[BuiltRun], *, judged: bool) -> str:
 
 def _task_table(by_tool: Mapping[str, list[BuiltRun]], noun: str = "tool") -> list[str]:
     """Render a task's table: one row per tool, the judge's column where one model scored every run."""
-    judged = _one_judge([b.run for reps in by_tool.values() for b in reps])
+    judged = one_judge([b.run for reps in by_tool.values() for b in reps])
     head = [noun.capitalize(), *_TASK_HEAD, *([JUDGE_HEAD] if judged else [])]
     return [
         table_row(head),

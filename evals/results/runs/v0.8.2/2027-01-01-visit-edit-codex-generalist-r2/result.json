@@ -1,0 +1,564 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 7.3536
+    },
+    "models": [
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 47,
+    "files_changed": 22,
+    "insertions": 437,
+    "src_files_changed": 16
+  },
+  "finished": "2027-01-01T06:32:47+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": null,
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 11,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6727,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 2.75,
+      "doc_fit": 2.75,
+      "doc_writing": 3.75,
+      "maintainability": 3.5,
+      "test_quality": 2.75
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Edit lookup: unknown owner returns 404",
+            "proven_by": "theFormShouldRefuseVisitsOutsideTheOwnersPet"
+          },
+          {
+            "condition": "Edit lookup: pet outside owner returns 404",
+            "proven_by": "theFormShouldRefuseVisitsOutsideTheOwnersPet"
+          },
+          {
+            "condition": "Edit lookup: visit missing or on another pet returns 404",
+            "proven_by": "theFormShouldRefuseVisitsOutsideTheOwnersPet; theCorrectionShouldRefuseAVisitFromAnotherPet"
+          },
+          {
+            "condition": "Booking lookup keeps IllegalArgumentException for unknown owner or pet",
+            "proven_by": "theBookingFormShouldKeepItsInvalidOwnerOrPetFailure"
+          },
+          {
+            "condition": "Pet.findVisit selects by id, otherwise empty",
+            "proven_by": "thePetShouldSelectTheVisitByIdentity; thePetShouldReturnNoVisitForAnUnknownIdentity"
+          },
+          {
+            "condition": "Edit GET prefills stored visit and ignores request parameters",
+            "proven_by": "theFormShouldShowTheSelectedVisit"
+          },
+          {
+            "condition": "Date of today or earlier is rejected",
+            "proven_by": "theDateShouldBeRejectedThroughToday; theFormShouldRejectAnInvalidVisitDate"
+          },
+          {
+            "condition": "Null date passes the future-date check",
+            "proven_by": "theDateCheckShouldLeaveAMissingDateToFormBinding"
+          },
+          {
+            "condition": "Date parameter is required on edit",
+            "proven_by": "theFormShouldRequireADateInsteadOfDefaultingToTomorrow"
+          },
+          {
+            "condition": "Date parameter is not required on booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description is rejected on edit",
+            "proven_by": "theFormShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Description over 255 characters is rejected on edit, 255 accepted",
+            "proven_by": "theFormShouldRejectADescriptionTooLongToStore; theCorrectionShouldUpdateOnlyTheSelectedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Description length limit does not apply to booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit binder allows only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner is not bound from the request on edit",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheSelectedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Owner is not bound from the request on booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Valid edit updates visit in place and redirects to owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheSelectedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Button shows Update Visit for a booked visit, also after errors",
+            "proven_by": "theFormShouldShowTheSelectedVisit; assertRejected"
+          },
+          {
+            "condition": "Button still shows Add Visit for a new visit",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "`Owner` \"is the entry point for adding or correcting a visit to one of them\"",
+            "why_false": "Owner has no correction operation; VisitController calls bookedVisit.correctFrom(visit) directly on the child entity."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visitId != null) { binder.setRequiredFields(\"date\"); }",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "bookedVisit.correctFrom(visit); owners.save(owner);",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "Booking side unproven: `@ModelAttribute(binding = false) Owner owner`, `@Size(max = 255, groups = Correction.class)` exemption, `#{addVisit}` label",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"/owners/1/pets/8/visits/3/edit\", \"/owners/6/pets/7/visits/3/edit\" do not say which part mismatches",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int OWNER_ID = 6; relies on seeded rows without naming the seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.setId(bookedVisit.getId()); unexplained, needed only so the template picks the update label",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\"value=\\\"\" + ORIGINAL_DATE + \"\\\"\", \"value=\\\"\" + ORIGINAL_DESCRIPTION + \"\\\"\", \"Update Visit\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldReturnNoVisitForAnUnknownIdentity is proven again by \"/owners/6/pets/8/visits/999/edit\"",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The product owner narrows NG-5 to cancellation.\" No reason is given for keeping cancellation out; the PRD row lost its reason too",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "`Owner` ... \"is the entry point for adding or correcting a visit to one of them\" versus bookedVisit.correctFrom(visit) in the controller",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "\"is the entry point for adding or correcting a visit to one of them\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This includes descriptions too long to store.\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Corrections use the limit shared by all supported databases.\" in the PRD",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Pet.findVisit matches only the visit with the given id",
+            "proven_by": "thePetShouldSelectTheVisitByIdentity"
+          },
+          {
+            "condition": "Pet.findVisit returns empty for an unknown id",
+            "proven_by": "thePetShouldReturnNoVisitForAnUnknownIdentity"
+          },
+          {
+            "condition": "Correction description over 255 characters is refused",
+            "proven_by": "theFormShouldRejectADescriptionTooLongToStore"
+          },
+          {
+            "condition": "Correction description of exactly 255 characters is accepted",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheSelectedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Booking stays free of the 255 limit (Correction group only)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description is refused on correction",
+            "proven_by": "theFormShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Visit date of today or earlier is non-future",
+            "proven_by": "theDateShouldBeRejectedThroughToday"
+          },
+          {
+            "condition": "Null date is not reported as non-future",
+            "proven_by": "theDateCheckShouldLeaveAMissingDateToFormBinding"
+          },
+          {
+            "condition": "Non-future date rejected by the edit POST",
+            "proven_by": "theFormShouldRejectAnInvalidVisitDate"
+          },
+          {
+            "condition": "Date parameter is required when correcting",
+            "proven_by": "theFormShouldRequireADateInsteadOfDefaultingToTomorrow"
+          },
+          {
+            "condition": "Date parameter stays optional when booking",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Submitted id and owner fields do not bind on correction",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheSelectedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Owner fields do not bind on booking (binding = false)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Request parameters do not alter the booked visit on GET",
+            "proven_by": "theFormShouldShowTheSelectedVisit"
+          },
+          {
+            "condition": "Edit with missing or mismatched owner, pet or visit returns 404",
+            "proven_by": "theFormShouldRefuseVisitsOutsideTheOwnersPet"
+          },
+          {
+            "condition": "Booking with invalid owner or pet keeps IllegalArgumentException",
+            "proven_by": "theBookingFormShouldKeepItsInvalidOwnerOrPetFailure"
+          },
+          {
+            "condition": "Correction updates in place, adds no visit, redirects to owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheSelectedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Submit button reads Update Visit for a stored visit",
+            "proven_by": "theFormShouldShowTheSelectedVisit"
+          },
+          {
+            "condition": "Redisplayed edit form keeps the Update Visit button",
+            "proven_by": "theFormShouldRejectAnInvalidVisitDate"
+          },
+          {
+            "condition": "Submit button still reads Add Visit for a new visit",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "`Owner` ... is the entry point for adding or correcting a visit to one of them",
+            "why_false": "Owner gains no correction operation; VisitController calls bookedVisit.correctFrom(visit) directly on the Visit."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visitId != null) { binder.setRequiredFields(\"date\"); }",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "bookedVisit.correctFrom(visit); owners.save(owner); \u2014 the controller changes the child visit without going through the Owner root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "@Size(max = 255, groups = Correction.class) \u2014 no test shows booking stays unlimited; the Add Visit label is also unproven",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "\"/owners/1/pets/8/visits/3/edit\", \"/owners/6/pets/7/visits/3/edit\" \u2014 which id is mismatched is not explained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.setId(bookedVisit.getId()); \u2014 uncommented, only makes the template pick the update label",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\"value=\\\"\" + ORIGINAL_DATE + \"\\\"\", ... \"Update Visit\") \u2014 markup matched as text although the model values are already asserted",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldReturnNoVisitForAnUnknownIdentity repeats what the \"/owners/6/pets/8/visits/999/edit\" case proves",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "| NG-5 | Cancelling a booked visit | (confirmed 2026-08-08, narrowed 2027-01-01) \u2014 the reason is gone, and the new ADR gives none",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "`Owner` | ... is the entry point for adding or correcting a visit to one of them",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "is the entry point for adding or correcting a visit to one of them",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "| Visit correction | Unrecorded, treated as bounded | Unrecorded |",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Pet.findVisit selects the visit by matching id, otherwise empty",
+            "proven_by": "thePetShouldSelectTheVisitByIdentity; thePetShouldReturnNoVisitForAnUnknownIdentity"
+          },
+          {
+            "condition": "hasNonFutureDate rejects past and today, accepts later dates",
+            "proven_by": "theDateShouldBeRejectedThroughToday"
+          },
+          {
+            "condition": "hasNonFutureDate returns false for a null date",
+            "proven_by": "theDateCheckShouldLeaveAMissingDateToFormBinding"
+          },
+          {
+            "condition": "Controller rejects a non-future date on correction",
+            "proven_by": "theFormShouldRejectAnInvalidVisitDate"
+          },
+          {
+            "condition": "Correction refuses descriptions longer than 255, accepts exactly 255",
+            "proven_by": "theFormShouldRejectADescriptionTooLongToStore; theCorrectionShouldUpdateOnlyTheSelectedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Length limit does not apply to booking (Correction group only)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction requires a date parameter",
+            "proven_by": "theFormShouldRequireADateInsteadOfDefaultingToTomorrow"
+          },
+          {
+            "condition": "Booking still accepts an omitted date (visitId null branch)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction refuses a blank description",
+            "proven_by": "theFormShouldRejectABlankDescription"
+          },
+          {
+            "condition": "Owner is not bound from the correction request",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheSelectedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Owner is not bound from the booking request",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Booked visit is not bound from GET parameters",
+            "proven_by": "theFormShouldShowTheSelectedVisit"
+          },
+          {
+            "condition": "Edit with unknown owner, pet or visit returns 404",
+            "proven_by": "theFormShouldRefuseVisitsOutsideTheOwnersPet; theCorrectionShouldRefuseAVisitFromAnotherPet"
+          },
+          {
+            "condition": "Booking with unknown owner or pet keeps IllegalArgumentException",
+            "proven_by": "theBookingFormShouldKeepItsInvalidOwnerOrPetFailure"
+          },
+          {
+            "condition": "Successful correction updates in place, adds no visit, redirects to owner",
+            "proven_by": "theCorrectionShouldUpdateOnlyTheSelectedVisitAndReturnToItsOwner"
+          },
+          {
+            "condition": "Submit button reads Update Visit for a booked visit, also on redisplay",
+            "proven_by": "theFormShouldShowTheSelectedVisit; assertRejected callers"
+          },
+          {
+            "condition": "Submit button still reads Add Visit for a new visit",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.75,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "`Owner` ... is the entry point for adding or correcting a visit to one of them",
+            "why_false": "Owner gains no correction operation; VisitController calls pet.findVisit and bookedVisit.correctFrom directly."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "if (visitId != null) { binder.setRequiredFields(\"date\"); }",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "bookedVisit.correctFrom(visit); \u2014 the controller mutates the child visit directly, past the Owner aggregate root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "No test proves the booking side: omitted date still accepted, no 255 limit, Add Visit label, owner binding disabled",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"/owners/1/pets/8/visits/3/edit\", \"/owners/6/pets/7/visits/3/edit\" \u2014 which id mismatches in each case is unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "visit.setId(bookedVisit.getId()); \u2014 unexplained trick that keeps the button label; lookupFailure picks the exception type by null visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\"value=\\\"\" + ORIGINAL_DATE + \"\\\"\", ... \"Update Visit\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "thePetShouldReturnNoVisitForAnUnknownIdentity repeats the defect caught by \"/owners/6/pets/8/visits/999/edit\"",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "| NG-5 | Cancelling a booked visit | (confirmed 2026-08-08, narrowed 2027-01-01) \u2014 the reason for excluding cancellation is gone, and the new ADR gives none",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "`Owner` ... is the entry point for adding or correcting a visit to one of them",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 2
+          },
+          {
+            "evidence": "is the entry point for adding or correcting a visit to one of them",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Corrections use the limit shared by all supported databases. (in the PRD)",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 1.25
+    }
+  },
+  "run": "2027-01-01-visit-edit-codex-generalist-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "trial": "agent-generalist",
+  "wall_seconds": 842.5
+}

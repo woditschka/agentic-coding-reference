@@ -548,8 +548,6 @@ def _trial_refusal(
     trial = manifest_trial(manifest)
     if trial is not None and trial not in TRIALS:
         return f"manifest names an unknown trial {scrub(trial)!r}"
-    if trial is not None and manifest_tool(manifest) != TOOL_CLAUDE:
-        return "a trial run on another tool"
     if result.get("trial") != trial:
         return (
             f"result.json names the trial {scrub(str(result.get('trial')))!r},"
@@ -590,11 +588,11 @@ def _placement_refusal(folder: Path, manifest: dict[str, object]) -> str | None:
     trial = manifest_trial(manifest)
     infix = "" if tool == TOOL_CLAUDE else f"-{tool}"
     if trial is not None:
-        infix = f"-{TRIALS[trial].word}"
+        infix += f"-{TRIALS[trial].word}"
     name = rf"{_RUN_DAY}-{re.escape(str(task))}{infix}-r{rep}"
     if not isinstance(task, str) or rep is None or not re.fullmatch(name, folder.name):
         return (
-            "folder name is not <date>-<task>[-<tool or trial>]-r<rep> of its manifest"
+            "folder name is not <date>-<task>[-<tool>][-<trial>]-r<rep> of its manifest"
         )
     if directory.startswith(DEV_LABEL_PREFIX):
         # A run on another tool is recorded for a tagged version alone.
@@ -899,6 +897,13 @@ def run_stalled(outcome: Outcome, folder: Path) -> bool:
     return not any(
         record.get("type") in ("build-pass", "build-failure") for record in records
     )
+
+
+# How a run on Codex CLI or Mistral Vibe states the opening of the team's first
+# message. The first trial runs state it too, though theirs opened otherwise.
+ENTRY_OF_THE_TEAM = (
+    "entry text: the bench's routing sentences open the first user message"
+)
 
 
 def _env_prep(prep: object) -> tuple[str, ...]:

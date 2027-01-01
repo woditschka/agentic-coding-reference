@@ -585,7 +585,7 @@ class BaselinePlugin(unittest.TestCase):
         manifest = json.loads(
             (self.plugin / ".claude-plugin/plugin.json").read_text(encoding="utf-8")
         )
-        self.assertRegex(manifest["version"], r"^0\.8\.1-generalist\.[0-9a-f]{12}$")
+        self.assertRegex(manifest["version"], r"^0\.8\.2-generalist\.[0-9a-f]{12}$")
 
     def test_the_projects_rules_file_carries_the_generalists_chapter(self):
         rules = (self.project / "AGENTS.md").read_text(encoding="utf-8")

@@ -68,12 +68,6 @@ class EntryText(unittest.TestCase):
         self.assertNotIn("pipeline", prompt)
         self.assertTrue(prompt.endswith("Fix the pager."))
 
-    def test_a_trial_to_be_recorded_is_refused(self):
-        args = SimpleNamespace(trial="agent-generalist", version="v0.8.1")
-
-        with self.assertRaisesRegex(RuntimeError, "stays local"):
-            run_vibe.named_trial(args)
-
     def test_the_entry_text_comes_before_the_frozen_prompt(self):
         self.assertEqual(
             session_prompt("Fix the pager."),
@@ -94,12 +88,14 @@ class TrialRoute(unittest.TestCase):
         trial = SimpleNamespace(
             name="a-trial", engine="route.py", apply_to_project=install
         )
-        run_vibe.install_trial(trial, workdir, workdir.parent / "run.log", "a-model")
+        installed = run_vibe.install_trial(
+            trial, workdir, workdir.parent / "run.log", "a-model"
+        )
         engine.write_text("as the session left it", encoding="utf-8")
 
         with mock.patch.object(run_vibe, "route_answer") as asked:
             asked.side_effect = lambda _workdir, path: (path.read_text(), "a-rule")
-            answer = run_vibe.trial_route(trial, workdir)
+            answer = run_vibe.trial_route(installed, workdir)
 
         self.assertEqual(answer["decision"], "as installed")
 

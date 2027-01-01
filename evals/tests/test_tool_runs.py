@@ -6,7 +6,7 @@ import json
 import shutil
 import tempfile
 import unittest
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,6 +19,7 @@ import run_eval
 import run_records
 import run_vibe
 import tool_runs
+from generalist_trial import THE_TRIAL
 from run_eval import VersionRef
 from timing_events import Reading, Reports, SessionSpan, Sources, TokenTotals
 from tool_runs import Conditions, Destination, Spend, Tool
@@ -143,7 +144,80 @@ def a_recording_bench(test: unittest.TestCase) -> RecordingBench:
     return bench
 
 
+class RecordedTrial(unittest.TestCase):
+    """A trial's run on another tool, from its folder's name to its result."""
+
+    def setUp(self) -> None:
+        self.bench = a_recording_bench(self)
+        commit = mock.patch.object(
+            tool_runs, "trial_commit", return_value=("abc1234", False)
+        )
+        commit.start()
+        self.addCleanup(commit.stop)
+        self.engine = self.bench.root / "engines" / "review_route.py"
+        self.engine.parent.mkdir()
+        self.engine.write_text("", encoding="utf-8")
+        self.recording = tool_runs.open_recording(
+            CODEX, replace(VERSION, trial=THE_TRIAL), a_task(), CONDITIONS
+        )
+
+    def installed(self) -> None:
+        self.recording.workspace_made(self.bench.workdir)
+        self.recording.installed(
+            BASELINE,
+            None,
+            tool_runs.InstalledTrial(THE_TRIAL.name, "generalist.aaa", self.engine),
+        )
+
+    def test_the_manifest_states_how_the_trials_first_message_opens(self) -> None:
+        def prep(folder: Path) -> list[str]:
+            found: list[str] = json.loads((folder / "manifest.json").read_text())[
+                "prep"
+            ]
+            return found
+
+        self.assertIn(tool_runs.ENTRY_OF_A_TRIAL, prep(self.recording.out_dir))
+        self.assertNotIn(tool_runs.ENTRY_OF_THE_TEAM, prep(self.recording.out_dir))
+        self.assertIn(tool_runs.ENTRY_OF_THE_TEAM, prep(self.bench.opened().out_dir))
+
+    def test_the_folder_loads_as_the_trials_run_on_that_tool(self) -> None:
+        self.installed()
+        self.recording.after_session(self.bench.workdir, self.bench.log, stopped=True)
+        self.recording.suite_green = True
+        self.recording.close(a_session(), SPEND, self.bench.log)
+
+        with mock.patch.object(bench_paths, "RUNS_DIR", self.bench.runs):
+            (run,), unloaded = run_records.scan_every_run()
+
+        self.assertEqual(unloaded, [])
+        self.assertEqual(
+            (run.tool, run.trial, run.trial_build),
+            ("codex", THE_TRIAL.name, "9.9.9-generalist.aaa"),
+        )
+
+    def test_the_review_is_routed_by_the_copy_taken_before_the_session(self) -> None:
+        self.installed()
+        self.recording.after_session(self.bench.workdir, self.bench.log, stopped=True)
+
+        self.assertEqual(self.bench.engine, self.engine)
+
+    def test_a_run_that_breaks_still_names_the_trial(self) -> None:
+        folder = self.recording.fail(OSError("no image"), self.bench.log)
+
+        assert folder is not None
+        result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["trial"], THE_TRIAL.name)
+
+
 class VersionToRecord(unittest.TestCase):
+    def test_a_trial_with_uncommitted_files_is_refused(self) -> None:
+        with (
+            mock.patch.object(run_eval, "trial_commit", return_value=("a", True)),
+            mock.patch.object(tool_runs, "sh", return_value=mock.Mock(returncode=0)),
+            self.assertRaisesRegex(RuntimeError, "uncommitted"),
+        ):
+            tool_runs.tagged_version("v9.9.9", THE_TRIAL)
+
     def asked(self, label: str, *, tag_exists: bool) -> VersionRef:
         answer = SimpleNamespace(returncode=0 if tag_exists else 1)
         with mock.patch.object(tool_runs, "sh", return_value=answer) as sh:

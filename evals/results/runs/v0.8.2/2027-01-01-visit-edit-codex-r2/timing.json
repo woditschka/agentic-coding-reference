@@ -1,0 +1,872 @@
+{
+ "schema": "agent-team/run-timing/v1",
+ "tool": "codex",
+ "parser": "codex-rollout/1",
+ "agents": [
+  {
+   "agent": "(parent)",
+   "model": "gpt-6.3-astra",
+   "sessions": 1,
+   "started_at": "2027-01-01T05:46:38Z",
+   "ended_at": "2027-01-01T06:15:58Z",
+   "requests": 93,
+   "failed_requests": null,
+   "seconds": {
+    "model": 215.6,
+    "build_test": 0.0,
+    "handoff": 0.8,
+    "other_tools": 6.7,
+    "child_wait": 1537.6
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 3171195,
+    "cached_input": 3126691,
+    "output": 5866,
+    "reasoning_recorded": 29,
+    "output_recorded": 5866
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 93,
+    "sum_seconds": 215.6,
+    "index": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     6,
+     7
+    ],
+    "requests": [
+     18,
+     25,
+     36,
+     10,
+     2,
+     1,
+     1
+    ],
+    "seconds": [
+     23.8,
+     41.7,
+     85.4,
+     32.1,
+     10.0,
+     11.1,
+     11.5
+    ],
+    "output_tokens": [
+     378,
+     891,
+     2231,
+     1083,
+     267,
+     494,
+     522
+    ],
+    "reasoning_tokens": [
+     0,
+     6,
+     23,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "agent": "pipeline-coordinator",
+   "model": "gpt-6.2-sol",
+   "sessions": 1,
+   "started_at": "2027-01-01T05:46:50Z",
+   "ended_at": "2027-01-01T05:47:01Z",
+   "requests": 6,
+   "failed_requests": null,
+   "seconds": {
+    "model": 10.3,
+    "build_test": 0.0,
+    "handoff": 0.2,
+    "other_tools": 0.2,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 206240,
+    "cached_input": 165848,
+    "output": 263,
+    "reasoning_recorded": 0,
+    "output_recorded": 263
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 6,
+    "sum_seconds": 10.3,
+    "index": [
+     0,
+     1,
+     2
+    ],
+    "requests": [
+     1,
+     4,
+     1
+    ],
+    "seconds": [
+     1.4,
+     6.7,
+     2.3
+    ],
+    "output_tokens": [
+     30,
+     150,
+     83
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "agent": "product-requirements-expert",
+   "model": "gpt-6.3-astra",
+   "sessions": 2,
+   "started_at": "2027-01-01T05:47:06Z",
+   "ended_at": "2027-01-01T06:02:29Z",
+   "requests": 14,
+   "failed_requests": null,
+   "seconds": {
+    "model": 75.1,
+    "build_test": 0.0,
+    "handoff": 0.7,
+    "other_tools": 0.8,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 616143,
+    "cached_input": 570701,
+    "output": 2926,
+    "reasoning_recorded": 27,
+    "output_recorded": 2926
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 14,
+    "sum_seconds": 75.1,
+    "index": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     8
+    ],
+    "requests": [
+     3,
+     5,
+     2,
+     1,
+     2,
+     1
+    ],
+    "seconds": [
+     7.9,
+     16.6,
+     8.4,
+     7.1,
+     17.8,
+     17.4
+    ],
+    "output_tokens": [
+     234,
+     493,
+     276,
+     302,
+     795,
+     826
+    ],
+    "reasoning_tokens": [
+     15,
+     12,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "agent": "system-design-expert",
+   "model": "gpt-6.3-astra",
+   "sessions": 3,
+   "started_at": "2027-01-01T05:47:56Z",
+   "ended_at": "2027-01-01T06:10:43Z",
+   "requests": 22,
+   "failed_requests": null,
+   "seconds": {
+    "model": 117.3,
+    "build_test": 0.0,
+    "handoff": 1.1,
+    "other_tools": 1.1,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 1053407,
+    "cached_input": 977449,
+    "output": 4443,
+    "reasoning_recorded": 43,
+    "output_recorded": 4443
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 22,
+    "sum_seconds": 117.3,
+    "index": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "requests": [
+     1,
+     3,
+     8,
+     4,
+     1,
+     3,
+     1,
+     1
+    ],
+    "seconds": [
+     1.5,
+     7.0,
+     27.0,
+     18.3,
+     5.7,
+     28.7,
+     12.3,
+     16.9
+    ],
+    "output_tokens": [
+     35,
+     144,
+     836,
+     626,
+     218,
+     1233,
+     568,
+     783
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     11,
+     10,
+     0,
+     12,
+     0,
+     10
+    ]
+   }
+  },
+  {
+   "agent": "feature-implementer",
+   "model": "gpt-6.3-astra",
+   "sessions": 3,
+   "started_at": "2027-01-01T05:48:52Z",
+   "ended_at": "2027-01-01T06:14:22Z",
+   "requests": 80,
+   "failed_requests": null,
+   "seconds": {
+    "model": 369.3,
+    "build_test": 606.5,
+    "handoff": 2.9,
+    "other_tools": 217.7,
+    "child_wait": 73.0
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 7045032,
+    "cached_input": 6780101,
+    "output": 13754,
+    "reasoning_recorded": 1441,
+    "output_recorded": 13754
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 80,
+    "sum_seconds": 369.3,
+    "index": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "requests": [
+     15,
+     20,
+     10,
+     15,
+     8,
+     6,
+     5,
+     1
+    ],
+    "seconds": [
+     25.2,
+     49.4,
+     32.0,
+     71.6,
+     54.4,
+     57.3,
+     60.3,
+     19.1
+    ],
+    "output_tokens": [
+     472,
+     1289,
+     992,
+     2587,
+     2289,
+     2457,
+     2761,
+     907
+    ],
+    "reasoning_tokens": [
+     28,
+     67,
+     66,
+     400,
+     270,
+     135,
+     420,
+     55
+    ]
+   }
+  },
+  {
+   "agent": "code-quality-reviewer",
+   "model": "gpt-6.2-sol",
+   "sessions": 3,
+   "started_at": "2027-01-01T06:00:40Z",
+   "ended_at": "2027-01-01T06:15:01Z",
+   "requests": 27,
+   "failed_requests": null,
+   "seconds": {
+    "model": 140.5,
+    "build_test": 2.1,
+    "handoff": 1.0,
+    "other_tools": 2.1,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 1747586,
+    "cached_input": 1542419,
+    "output": 5714,
+    "reasoning_recorded": 1378,
+    "output_recorded": 5714
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 27,
+    "sum_seconds": 140.5,
+    "index": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "requests": [
+     1,
+     1,
+     3,
+     7,
+     7,
+     4,
+     2,
+     1,
+     1
+    ],
+    "seconds": [
+     1.2,
+     1.7,
+     7.5,
+     24.0,
+     34.4,
+     25.7,
+     16.5,
+     11.9,
+     17.6
+    ],
+    "output_tokens": [
+     19,
+     18,
+     213,
+     864,
+     1418,
+     1060,
+     734,
+     542,
+     846
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     0,
+     26,
+     236,
+     199,
+     458,
+     92,
+     367
+    ]
+   }
+  },
+  {
+   "agent": "test-reviewer",
+   "model": "gpt-6.2-sol",
+   "sessions": 3,
+   "started_at": "2027-01-01T06:00:42Z",
+   "ended_at": "2027-01-01T06:15:11Z",
+   "requests": 26,
+   "failed_requests": null,
+   "seconds": {
+    "model": 141.6,
+    "build_test": 2.8,
+    "handoff": 1.3,
+    "other_tools": 2.5,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 1657830,
+    "cached_input": 1457831,
+    "output": 5861,
+    "reasoning_recorded": 1141,
+    "output_recorded": 5861
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 26,
+    "sum_seconds": 141.6,
+    "index": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "requests": [
+     3,
+     3,
+     7,
+     5,
+     2,
+     4,
+     1,
+     1
+    ],
+    "seconds": [
+     3.6,
+     7.7,
+     23.9,
+     24.2,
+     13.4,
+     36.0,
+     13.3,
+     19.4
+    ],
+    "output_tokens": [
+     55,
+     234,
+     875,
+     957,
+     559,
+     1632,
+     613,
+     936
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     0,
+     155,
+     149,
+     507,
+     162,
+     168
+    ]
+   }
+  },
+  {
+   "agent": "security-reviewer",
+   "model": "gpt-6.3-astra",
+   "sessions": 3,
+   "started_at": "2027-01-01T06:00:44Z",
+   "ended_at": "2027-01-01T06:14:58Z",
+   "requests": 25,
+   "failed_requests": null,
+   "seconds": {
+    "model": 114.5,
+    "build_test": 2.7,
+    "handoff": 0.7,
+    "other_tools": 2.8,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 1365678,
+    "cached_input": 1280147,
+    "output": 3718,
+    "reasoning_recorded": 128,
+    "output_recorded": 3718
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 25,
+    "sum_seconds": 114.5,
+    "index": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "requests": [
+     2,
+     5,
+     8,
+     4,
+     3,
+     1,
+     2
+    ],
+    "seconds": [
+     3.3,
+     12.8,
+     27.3,
+     18.8,
+     19.4,
+     10.0,
+     23.1
+    ],
+    "output_tokens": [
+     36,
+     299,
+     805,
+     522,
+     736,
+     315,
+     1005
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     32,
+     45,
+     19,
+     0,
+     32
+    ]
+   }
+  },
+  {
+   "agent": "doc-reviewer",
+   "model": "gpt-6.2-sol",
+   "sessions": 3,
+   "started_at": "2027-01-01T06:00:47Z",
+   "ended_at": "2027-01-01T06:15:00Z",
+   "requests": 25,
+   "failed_requests": null,
+   "seconds": {
+    "model": 115.2,
+    "build_test": 0.0,
+    "handoff": 1.8,
+    "other_tools": 2.0,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 1600463,
+    "cached_input": 1406398,
+    "output": 4637,
+    "reasoning_recorded": 548,
+    "output_recorded": 4637
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 25,
+    "sum_seconds": 115.2,
+    "index": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     7
+    ],
+    "requests": [
+     2,
+     2,
+     2,
+     5,
+     10,
+     2,
+     2
+    ],
+    "seconds": [
+     2.6,
+     3.0,
+     5.4,
+     17.3,
+     49.0,
+     12.4,
+     25.4
+    ],
+    "output_tokens": [
+     37,
+     61,
+     190,
+     645,
+     1963,
+     547,
+     1194
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     0,
+     0,
+     229,
+     129,
+     190
+    ]
+   }
+  },
+  {
+   "agent": "change-grader",
+   "model": "gpt-6.3-astra",
+   "sessions": 1,
+   "started_at": "2027-01-01T06:15:16Z",
+   "ended_at": "2027-01-01T06:15:44Z",
+   "requests": 6,
+   "failed_requests": null,
+   "seconds": {
+    "model": 26.5,
+    "build_test": 0.0,
+    "handoff": 0.2,
+    "other_tools": 1.1,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": null,
+    "handoff": null,
+    "other_tools": null
+   },
+   "tokens": {
+    "input": 334564,
+    "cached_input": 310813,
+    "output": 1003,
+    "reasoning_recorded": 44,
+    "output_recorded": 1003
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "rollout",
+     "tokens": "rollout",
+     "requests": "rollout"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 6,
+    "sum_seconds": 26.5,
+    "index": [
+     2,
+     3,
+     5,
+     6
+    ],
+    "requests": [
+     3,
+     1,
+     1,
+     1
+    ],
+    "seconds": [
+     7.3,
+     3.0,
+     7.6,
+     8.7
+    ],
+    "output_tokens": [
+     206,
+     94,
+     314,
+     389
+    ],
+    "reasoning_tokens": [
+     0,
+     0,
+     0,
+     44
+    ]
+   }
+  }
+ ]
+}

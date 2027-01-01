@@ -1,0 +1,404 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 6.4621
+    },
+    "models": [
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 36,
+    "files_changed": 11,
+    "insertions": 314,
+    "src_files_changed": 6
+  },
+  "finished": "2027-01-01T05:42:31+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": null,
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 10,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5601,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.5,
+      "maintainability": 2.5,
+      "test_quality": 4.0
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Vet matches whole specialty name, ignoring case; prefix and padded names refused",
+            "proven_by": "theVeterinarianShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "HTML: absent, empty or whitespace specialty uses unfiltered paging",
+            "proven_by": "thePageShouldKeepUnfilteredPagingWithoutASpecialty"
+          },
+          {
+            "condition": "JSON: absent, empty or whitespace specialty returns all vets",
+            "proven_by": "theJsonListShouldIncludeEveryoneWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "HTML: nonblank specialty shows only matches, first five on page one",
+            "proven_by": "theFirstPageShouldShowOnlyTheFirstFiveMatches"
+          },
+          {
+            "condition": "HTML: page offset and totals computed from filtered matches",
+            "proven_by": "theSecondPageShouldShowOnlyTheRemainingMatchAndFilteredTotals"
+          },
+          {
+            "condition": "JSON: nonblank specialty returns only matching vets",
+            "proven_by": "theJsonListShouldContainOnlyTheMatchingVeterinarianWithAllSpecialtiesInOrder"
+          },
+          {
+            "condition": "JSON: matches are not cut at page size",
+            "proven_by": "theJsonListShouldIncludeMatchesBeyondTheFirstPage"
+          },
+          {
+            "condition": "HTML: no match gives 200 with empty list",
+            "proven_by": "thePageShouldShowAnEmptyDirectoryForAnUnknownSpecialty"
+          },
+          {
+            "condition": "JSON: no match gives 200 with empty list",
+            "proven_by": "theJsonDocumentShouldKeepAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Template: pagination links carry the encoded specialty when filtered",
+            "proven_by": "theNumberedAndDirectionalLinksShouldKeepTheEncodedSpecialty"
+          },
+          {
+            "condition": "Template: pagination links omit specialty when blank",
+            "proven_by": "thePageShouldKeepUnfilteredPagingWithoutASpecialty"
+          },
+          {
+            "condition": "Template: next differs from last, previous differs from first, beyond two pages",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "var content = matches.stream().skip(pageable.getOffset()).limit(pageSize).toList(); (selection and page slicing in VetController)",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 1
+          },
+          {
+            "evidence": "MATCHES = 6 gives only two pages, so swapped next/last or previous/first targets in the rewritten links go unnoticed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty.isBlank() decides 'no filter' in findPaginated, in showResourcesVetList and again in vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"pageUrl=${specialty.isBlank()} ? @{/vets.html} + '?page=' : ... + '&amp;page='\" (pageUrl is an incomplete URL prefix completed by concatenation)",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "countOccurrencesOf(response.getResponse().getContentAsString(), expectedLink)).isEqualTo(numberedAndDirectionalLinks)",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "param(\"specialty\", \"SuRgErY\") and \"surg\" prove case and whole-name matching again above VetTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9 rationale cell holds only \"[ADR: Scope of veterinarian search]\"; the reason pet and visit search stay excluded was dropped",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "Searching for pets or visits and free-text veterinarian search. The directory permits filtering by attributes it displays.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Spring binds it as text. Missing or blank input uses the existing unfiltered reads.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.25,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Vet matches whole specialty name, ignoring case",
+            "proven_by": "VetTests.theVeterinarianShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "HTML: absent, empty or whitespace specialty uses unfiltered paging",
+            "proven_by": "thePageShouldKeepUnfilteredPagingWithoutASpecialty"
+          },
+          {
+            "condition": "HTML: nonblank specialty pages only matches, first page limited to five",
+            "proven_by": "theFirstPageShouldShowOnlyTheFirstFiveMatches"
+          },
+          {
+            "condition": "HTML: later page skips earlier matches and totals count matches only",
+            "proven_by": "theSecondPageShouldShowOnlyTheRemainingMatchAndFilteredTotals"
+          },
+          {
+            "condition": "HTML: no match yields normal page with empty list",
+            "proven_by": "thePageShouldShowAnEmptyDirectoryForAnUnknownSpecialty"
+          },
+          {
+            "condition": "JSON: absent, empty or whitespace specialty returns everyone",
+            "proven_by": "theJsonListShouldIncludeEveryoneWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "JSON: nonblank specialty returns only matching vets",
+            "proven_by": "theJsonListShouldContainOnlyTheMatchingVeterinarianWithAllSpecialtiesInOrder"
+          },
+          {
+            "condition": "JSON: matches are not limited to one page",
+            "proven_by": "theJsonListShouldIncludeMatchesBeyondTheFirstPage"
+          },
+          {
+            "condition": "JSON: no match yields an empty list with 200",
+            "proven_by": "theJsonDocumentShouldKeepAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Template: nonblank specialty is encoded into pagination links",
+            "proven_by": "theNumberedAndDirectionalLinksShouldKeepTheEncodedSpecialty"
+          },
+          {
+            "condition": "Template: blank specialty is omitted from pagination links",
+            "proven_by": "thePageShouldKeepUnfilteredPagingWithoutASpecialty"
+          },
+          {
+            "condition": "Template: previous differs from first, next differs from last",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@CsvSource({ \"1,2\", \"2,1\" }) with only two pages: swapped first/previous or next/last targets go unnoticed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty.isBlank() decides 'no filter' in findPaginated, showResourcesVetList and again in vetList.html's th:with",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"pageUrl=${specialty.isBlank()} ? @{/vets.html} + '?page=' : ...\" names an incomplete URL prefix finished by concatenation",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "countOccurrencesOf(response.getResponse().getContentAsString(), expectedLink) matches exact href markup, parameter order and link count",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "The original terms were extracted from persisted types [...] A human has confirmed it as canonical.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Specialty filter | Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "The JSON document retains its list wrapper even for a single match.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Specialty matches on whole name, ignoring case, not prefix",
+            "proven_by": "VetTests.theVeterinarianShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "Spaces around a nonblank name are significant",
+            "proven_by": "VetTests.theVeterinarianShouldMatchOnlyWholeSpecialtyNamesIgnoringCase"
+          },
+          {
+            "condition": "HTML: absent, empty or blank specialty uses unfiltered paging",
+            "proven_by": "thePageShouldKeepUnfilteredPagingWithoutASpecialty"
+          },
+          {
+            "condition": "HTML: nonblank specialty shows only matches, limited to first five",
+            "proven_by": "theFirstPageShouldShowOnlyTheFirstFiveMatches"
+          },
+          {
+            "condition": "HTML: later page skips earlier matches and totals count matches only",
+            "proven_by": "theSecondPageShouldShowOnlyTheRemainingMatchAndFilteredTotals"
+          },
+          {
+            "condition": "HTML: no match returns 200 with empty list",
+            "proven_by": "thePageShouldShowAnEmptyDirectoryForAnUnknownSpecialty"
+          },
+          {
+            "condition": "JSON: absent, empty or blank specialty returns everyone",
+            "proven_by": "theJsonListShouldIncludeEveryoneWithoutASpecialtyFilter"
+          },
+          {
+            "condition": "JSON: nonblank specialty returns only matches, unpaged",
+            "proven_by": "theJsonListShouldContainOnlyTheMatchingVeterinarianWithAllSpecialtiesInOrder, theJsonListShouldIncludeMatchesBeyondTheFirstPage"
+          },
+          {
+            "condition": "JSON: no match returns 200 with empty list",
+            "proven_by": "theJsonDocumentShouldKeepAnEmptyListForAnUnknownSpecialty"
+          },
+          {
+            "condition": "Template: filtered pagination links carry the encoded specialty",
+            "proven_by": "theNumberedAndDirectionalLinksShouldKeepTheEncodedSpecialty"
+          },
+          {
+            "condition": "Template: blank specialty leaves the parameter out of pagination links",
+            "proven_by": "thePageShouldKeepUnfilteredPagingWithoutASpecialty"
+          },
+          {
+            "condition": "Template: previous and next differ from first and last targets",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "@CsvSource({ \"1,2\", \"2,1\" }) \u2014 only two pages, so swapped next/last or previous/first targets go unnoticed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "specialty.isBlank() decides 'no filter' in findPaginated, in showResourcesVetList and again in vetList.html",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 2
+          },
+          {
+            "evidence": "th:with=\"pageUrl=... + '&amp;page='\" \u2014 pageUrl is an unfinished URL prefix completed by appending a number",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "countOccurrencesOf(response.getResponse().getContentAsString(), expectedLink) \u2014 raw href markup matched and counted as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Spring binds it as text. Missing or blank input uses the existing unfiltered reads. ... Both return HTTP 200 for an empty list.",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "so readers can select by its name without defining free-text search rules \u2014 the ADR never plainly says free-text search stays excluded",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 4.0
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1.0,
+      "doc_fit": 1.0,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-vets-specialty-filter-codex-generalist-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "trial": "agent-generalist",
+  "wall_seconds": 776.8
+}

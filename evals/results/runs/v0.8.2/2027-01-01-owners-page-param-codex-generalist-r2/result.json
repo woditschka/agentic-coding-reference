@@ -1,0 +1,180 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 4.5033
+    },
+    "models": [
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 7,
+    "files_changed": 5,
+    "insertions": 87,
+    "src_files_changed": 2
+  },
+  "finished": "2027-01-01T04:25:41+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 3,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theNegativePageRequestShouldRenderTheFirstListingPage": "passed",
+      "theOwnerListingShouldRenderForARegularPageRequest": "passed",
+      "thePageZeroRequestShouldRenderTheFirstListingPage": "passed"
+    },
+    "total": 3,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": null,
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 11,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.3011,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 5.0,
+      "doc_fit": 5.0,
+      "doc_writing": 5.0,
+      "maintainability": 5.0,
+      "test_quality": 4.0
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Page below one is raised to one for the owner query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForNumbersBelowOne"
+          },
+          {
+            "condition": "Page below one shows currentPage one in the model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForNumbersBelowOne"
+          },
+          {
+            "condition": "Page of one or more stays unchanged for query and model",
+            "proven_by": "theSecondPageShouldShowDifferentOwners"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "assertThat(secondPage).isNotEmpty() under @SpringBootTest relies on seeded owners filling two pages, which the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Page below one is clamped to one for the owner query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForNumbersBelowOne"
+          },
+          {
+            "condition": "Page below one is shown as current page one in the model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForNumbersBelowOne (containsEntry currentPage)"
+          },
+          {
+            "condition": "Page of one or above stays unchanged in query and model",
+            "proven_by": "theSecondPageShouldShowDifferentOwners"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "assertThat(secondPage).isNotEmpty() relies on seeded owners filling two pages; the test neither creates nor names that data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "Requests for earlier pages open the first page",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          }
+        ],
+        "maintainability": 5.0,
+        "test_quality": 4.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Page below 1 is raised to 1 for the owner query",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForNumbersBelowOne"
+          },
+          {
+            "condition": "Page below 1 is shown as current page 1 in the model",
+            "proven_by": "theOwnerListingShouldShowTheFirstPageForNumbersBelowOne"
+          },
+          {
+            "condition": "Page of 1 or above is passed through unchanged",
+            "proven_by": "theSecondPageShouldShowDifferentOwners"
+          }
+        ],
+        "design_fit": 5.0,
+        "doc_fit": 5.0,
+        "doc_writing": 5.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "assertThat(secondPage).isNotEmpty() relies on seeded owners filling two pages; the test neither creates nor names that data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "listedOwnerIds(int requestedPage, int expectedPage) also asserts status, view name and currentPage, which its name does not say",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 4.0,
+        "test_quality": 4.0
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.0,
+      "doc_writing": 1.0,
+      "maintainability": 1.0,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-owners-page-param-codex-generalist-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "trial": "agent-generalist",
+  "wall_seconds": 610.7
+}

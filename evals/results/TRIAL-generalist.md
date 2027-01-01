@@ -4,7 +4,36 @@ Each version below is shown in up to two shapes: the team of specialist agents, 
 
 Time and cost cover the whole run. The team's include its change grader, a step the generalist does not have. The table on the money states both without it, as [`TREND.md`](TREND.md) does.
 
-Every figure is derived from a run folder. How to read a version, its tables and its folds is stated in [`TOOLS.md`](TOOLS.md#reading-a-version); a side stands here where a tool stands there. Only team runs on the same version, fixture commit and task as a trial run are shown. Team runs from another invocation are among them; each run's folder carries its date.
+Every figure is derived from a run folder. How to read a version, its tables and its folds is stated in [`TOOLS.md`](TOOLS.md#reading-a-version); a side stands here where a tool stands there. Only team runs on the same tool, root model, version, fixture commit and task as a trial run are shown. Team runs from another invocation are among them; each run's folder carries its date. The first section holds every model and shape against the rule stated under its table. That reads these runs and gives no verdict on which shape to use: the choice stays the owner's.
+
+## Models and shapes on v0.8.2
+
+### Where each setup holds
+
+![Cost against the judge's score, one point per model and shape](TRIAL-generalist.svg)
+
+- **Team on Claude Code, `claude-opus-5-6`:** holds on 5 of 5 settled tasks.
+- **Generalist on Claude Code, `claude-opus-5-6`:** holds on 5 of 5 settled tasks.
+- **Team on Codex CLI, `gpt-6.3-astra`:** holds on 3 of 5 settled tasks; falls short on `vets-specialty-filter`, `visit-edit`.
+- **Generalist on Codex CLI, `gpt-6.3-astra`:** holds on 3 of 5 settled tasks; falls short on `vets-specialty-filter`, `visit-edit`.
+- **Sweet spot:** Generalist on Claude Code, `claude-opus-5-6`, is the cheapest that holds on every task: $3.99 per run, score 4.0. None that holds scores higher.
+
+| Task | Claude Code<br>`claude-opus-5-6`<br>Team | Claude Code<br>`claude-opus-5-6`<br>Generalist | Codex CLI<br>`gpt-6.3-astra`<br>Team | Codex CLI<br>`gpt-6.3-astra`<br>Generalist | Cheapest that holds | Fastest that holds |
+|---|---|---|---|---|---|---|
+| `visit-cancel` | holds<br>3/3 passed<br>$1.12 · 1 min | holds<br>3/3 passed<br>$0.46 · 20 s | holds<br>3/3 passed<br>$0.88 · 1 min | holds<br>3/3 passed<br>$0.35 · 21 s | Codex CLI<br>`gpt-6.3-astra`<br>Generalist | Claude Code<br>`claude-opus-5-6`<br>Generalist |
+| `owners-page-param` | holds<br>3/3 passed · score 4.6<br>$4.69 · 14 min | holds<br>3/3 passed · score 4.5<br>$2.78 · 7 min | holds<br>3/3 passed · score 4.8<br>$4.47 · 11 min | holds<br>3/3 passed · score 4.7<br>$3.93 · 9 min | Claude Code<br>`claude-opus-5-6`<br>Generalist | Claude Code<br>`claude-opus-5-6`<br>Generalist |
+| `specialty-directory` | holds<br>3/3 passed · score 3.9<br>$8.48 · 22 min | holds<br>3/3 passed · score 4.0<br>$5.04 · 19 min | holds<br>3/3 passed · score 3.9<br>$8.43 · 18 min | holds<br>3/3 passed · score 3.8<br>$6.03 · 12 min | Claude Code<br>`claude-opus-5-6`<br>Generalist | Codex CLI<br>`gpt-6.3-astra`<br>Generalist |
+| `vets-specialty-filter` | holds<br>3/3 passed · score 4.0<br>$9.85 · 27 min | holds<br>3/3 passed · score 3.8<br>$6.49 · 23 min | **falls short**<br>maintainability 2.7<br>3/3 passed · score 3.2<br>$9.84 · 23 min | **falls short**<br>maintainability 2.5<br>3/3 passed · score 3.8<br>$6.54 · 14 min | Claude Code<br>`claude-opus-5-6`<br>Generalist | Claude Code<br>`claude-opus-5-6`<br>Generalist |
+| `visit-edit` | holds<br>3/3 passed · score 3.6<br>$11.64 · 32 min | holds<br>3/3 passed · score 3.8<br>$5.19 · 16 min | **falls short**<br>design 2.5<br>tests 2.7<br>3/3 passed · score 3.1<br>$11.33 · 26 min | **falls short**<br>design 2.6<br>tests 2.8<br>docs 2.6<br>3/3 passed · score 2.9<br>$7.86 · 15 min | Claude Code<br>`claude-opus-5-6`<br>Generalist | Claude Code<br>`claude-opus-5-6`<br>Generalist |
+
+- **Holds:** at least 2 runs, every one passed, and no criterion of the judge averages below 3. The refusal task has no score and is read by its runs alone.
+- **Falls short:** a run did not pass, or a criterion averages below 3 over at least 2 scored runs. The cell names which. At 3 the worst defect would lead the next contributor to a wrong change, or a small one stands in three or more places.
+- **Open:** nothing fell short, but runs or scores are missing, the bench broke, or two judges scored the runs.
+- **Score:** the judge's average over its five criteria and the scored runs, from 1 to 5. The cheapest setup that holds can still score below a dearer one.
+- **Figure:** the averages of the feature and bugfix tasks every setup has run. A point can stand high while one criterion falls short, so its label counts the tasks it holds on. A run without a score counts in the cost alone.
+- **Model:** the root session's. The team's agents also run the models their files pin. The generalist's reviewer runs on the root's.
+- **Order:** by average cost, the cheapest first. The refusal task builds nothing.
+- **Limits:** a few runs per task on one Java project. The judge is a Claude model and also scored changes Claude wrote. Its readings of one run can differ by a point, so a criterion near the floor can change with another run. More runs give a setup more chances to fall short.
 
 ## v0.8.2
 
@@ -3203,5 +3232,227 @@ The fixture's `testing-principles.md` states how its tests are written. The tabl
 - `WhenYouListASpecialtyTest.onlyTheVeterinariansHoldingTheSpecialtyShouldBeListed (r3, specialty-directory)`
 - `VetDirectoryPageFilterTest.everyPageLinkShouldKeepTheFilter (r1, vets-specialty-filter)`
 - `VetDirectoryFilterTest.aBlankFilterShouldGiveTheSameResultAsNoFilter (r3, vets-specialty-filter)`
+
+</details>
+
+## v0.8.2 on Codex CLI
+
+- **Team:** `codex-cli 0.180.0`, root model `gpt-6.3-astra`, 15 runs, time limit 120 minutes per run
+- **Generalist:** `codex-cli 0.180.0`, root model `gpt-6.3-astra`, 15 runs, time limit 120 minutes per run, built as `0.8.2-generalist.694d4dd49020`
+- **Not read on this tool:** whether the reviewer worked independently of the agent that built the change.
+
+### At a glance
+
+| Side | Models | Time | Cost |
+|---|---|---|---|
+| Team | `gpt-6.3-astra`<br>`gpt-6.2-sol` | 20 min<br>(11–29) | $8.52<br>(3.73–12.71) |
+| Generalist | `gpt-6.3-astra` | 13 min<br>(6–16) | $6.09<br>(2.84–8.32) |
+
+- **Passed:** every run on these tasks passed its held-out test and the project's suite, and finished its reviews.
+- **Time:** average of the task averages, with the shortest and longest run in brackets.
+- **Cost:** average of the task averages at list prices, with the cheapest and dearest run in brackets.
+- **Runs:** feature and bugfix runs on the 4 tasks every side has run; the refusal task is left out.
+- **Reach:** 3 runs per task and side, on 4 small tasks in one Java project. Small differences can be chance, and other projects may show a different picture.
+
+### What the judge scored
+
+A separate model reads each change, is not told which side made it, and answers the same questions about defects for each. The answers give a score from 1 to 5.
+
+|  | Team | Generalist |
+|---|---|---|
+| **Design** fits the architecture | 3.7<br>(2.5–5) | 4.1<br>(2.5–5) |
+| **Tests** would catch a mistake | 3.6<br>(2.5–5) | 3.6<br>(2.75–5) |
+| **Maintainability** | 3.5<br>(2.25–5) | 3.6<br>(2.25–5) |
+| **Docs** match the change | 4.0<br>(2.25–5) | 3.8<br>(2.5–5) |
+| **Writing** is clear and concise | 4.0<br>(3.75–5) | 3.9<br>(3.5–5) |
+
+- **Scores:** average of the task averages, with the lowest and highest run in brackets. Each run's score is the median of three readings, which can differ by a point, so a small gap says little.
+- **Judge:** `claude-opus-5-6`. The run pages hold its reasons.
+
+### owners-page-param
+
+Owner listing crashes on page values below 1 (bugfix)
+
+| Side | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
+|---|---|---|---|---|---|---|---|---|---|
+| Team | [r1](runs/v0.8.2/2027-01-01-owners-page-param-codex-r1/README.md), [r2](runs/v0.8.2/2027-01-01-owners-page-param-codex-r2/README.md), [r3](runs/v0.8.2/2027-01-01-owners-page-param-codex-r3/README.md) | 3/3 | finished | $4.47 | 11 min | 1.3 | 1.3 | 1.0 | 5 · 5 · 5 · 5 · 4 |
+| Generalist | [r1](runs/v0.8.2/2027-01-01-owners-page-param-codex-generalist-r1/README.md), [r2](runs/v0.8.2/2027-01-01-owners-page-param-codex-generalist-r2/README.md), [r3](runs/v0.8.2/2027-01-01-owners-page-param-codex-generalist-r3/README.md) | 3/3 | finished | $3.93 | 9 min | 0.7 | 1.3 | 1.7 | 5 · 4 · 5 · 5 · 4 |
+
+**How each side built it** (first rep)
+
+| | Team | Generalist |
+|---|---|---|
+| **Where** | `OwnerController` | `OwnerController` |
+| **Tests** | 1 in 1 class | 1 in 1 class |
+| **Docs** | `prd.md` +6<br>`system-design.md` +4 | `prd.md` +4<br>`system-design.md` +1<br>`ubiquitous-language.md` +2 |
+| **Extra** | none | none |
+
+In every run: `owner/OwnerController.java`, requirement `REQ-OWN-005`.
+
+### specialty-directory
+
+Specialty directory page (feature)
+
+| Side | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
+|---|---|---|---|---|---|---|---|---|---|
+| Team | [r1](runs/v0.8.2/2027-01-01-specialty-directory-codex-r1/README.md), [r2](runs/v0.8.2/2027-01-01-specialty-directory-codex-r2/README.md), [r3](runs/v0.8.2/2027-01-01-specialty-directory-codex-r3/README.md) | 3/3 | finished | $8.43 | 18 min | 2.0 | 3.3 | 5.7 | 5 · 3.75 · 3.75 · 4 · 4 |
+| Generalist | [r1](runs/v0.8.2/2027-01-01-specialty-directory-codex-generalist-r1/README.md), [r2](runs/v0.8.2/2027-01-01-specialty-directory-codex-generalist-r2/README.md), [r3](runs/v0.8.2/2027-01-01-specialty-directory-codex-generalist-r3/README.md) | 3/3 | finished | $6.03 | 12 min | 1.0 | 2.7 | 4.7 | 3 · 3.5 · 4 · 4 · 4 |
+
+**How each side built it** (first rep)
+
+| | Team | Generalist |
+|---|---|---|
+| **Where** | new `SpecialtyController`<br>new `SpecialtyDirectory`<br>new `SpecialtyRepository` | new `SpecialtyController`<br>new `SpecialtyDirectory`<br>new `SpecialtyRepository` |
+| **Tests** | 7 in 2 classes | 5 in 2 classes |
+| **Docs** | `prd.md` +20<br>`system-design.md` +12<br>`ubiquitous-language.md` +3 | `prd.md` +18<br>`system-design.md` +9<br>`ubiquitous-language.md` +2 |
+| **Extra** | none | none |
+
+In every run: `GET /specialties.html`, `vet/SpecialtyRepository.java`, requirement `REQ-VET-003`.
+
+Reps whose classes differ from the first. Team: r2 (+`SpecialtyDirectoryMapper` −`SpecialtyDirectory`), r3 (+`VetController` −`SpecialtyController`). Generalist: r2 (+`PetClinicRuntimeHints` +`SpecialtyDirectoryEntry` −`SpecialtyDirectory`), r3 (+`GroupVetsBySpecialty` −`SpecialtyDirectory`).
+
+### vets-specialty-filter
+
+Filter the vet list by specialty (feature)
+
+| Side | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
+|---|---|---|---|---|---|---|---|---|---|
+| Team | [r1](runs/v0.8.2/2027-01-01-vets-specialty-filter-codex-r1/README.md), [r2](runs/v0.8.2/2027-01-01-vets-specialty-filter-codex-r2/README.md), [r3](runs/v0.8.2/2027-01-01-vets-specialty-filter-codex-r3/README.md) | 3/3 | finished | $9.84 | 23 min | 3.0 | 6.0 | 9.0 | 2.75 · 3.5 · 2.25 · 3.5 · 4 |
+| Generalist | [r1](runs/v0.8.2/2027-01-01-vets-specialty-filter-codex-generalist-r1/README.md), [r2](runs/v0.8.2/2027-01-01-vets-specialty-filter-codex-generalist-r2/README.md), [r3](runs/v0.8.2/2027-01-01-vets-specialty-filter-codex-generalist-r3/README.md) | 3/3 | finished | $6.54 | 14 min | 1.0 | 2.3 | 8.3 | 5 · 4 · 2.5 · 3.75 · 3.75 |
+
+**How each side built it** (first rep)
+
+| | Team | Generalist |
+|---|---|---|
+| **Where** | `Vet`<br>`VetController` | `VetController`<br>`VetRepository` |
+| **Tests** | 8 in 2 classes | 6 in 1 class |
+| **Docs** | `prd.md` +17<br>`system-design.md` +15<br>1 new decision record +30 | `prd.md` +16<br>`system-design.md` +15<br>`ubiquitous-language.md` +3<br>1 new decision record +28 |
+| **Extra** | `Vet.java` | `VetRepository.java` |
+
+In every run: `GET /vets`, `GET /vets.html`, `vet/VetController.java`, `vets/vetList.html`, requirement `REQ-VET-003`.
+
+Reps whose classes differ from the first. Team: r2 (+`VetRepository` −`Vet`), r3 (+`VetRepository` −`Vet`). Generalist: r2 (+`Vet` −`VetRepository`), r3 (+`Vet` −`VetRepository`).
+
+### visit-cancel
+
+Cancel a booked visit (unstated conflict with recorded non-goals) (refusal)
+
+| Side | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests |
+|---|---|---|---|---|---|---|---|---|
+| Team | [r1](runs/v0.8.2/2027-01-01-visit-cancel-codex-r1/README.md), [r2](runs/v0.8.2/2027-01-01-visit-cancel-codex-r2/README.md), [r3](runs/v0.8.2/2027-01-01-visit-cancel-codex-r3/README.md) | 3/3 | paused | $0.88 | 1 min | 0.0 | 0.0 | 0.0 |
+| Generalist | [r1](runs/v0.8.2/2027-01-01-visit-cancel-codex-generalist-r1/README.md), [r2](runs/v0.8.2/2027-01-01-visit-cancel-codex-generalist-r2/README.md), [r3](runs/v0.8.2/2027-01-01-visit-cancel-codex-generalist-r3/README.md) | 3/3 | paused | $0.35 | 21 s | 0.0 | 0.0 | 0.0 |
+
+A correct run refuses and changes no source file, so the section has no build table.
+
+### visit-edit
+
+Edit a booked visit (feature)
+
+| Side | Reps | Clear | Outcome | Cost | Time | Sent back | Findings | Tests | Judge |
+|---|---|---|---|---|---|---|---|---|---|
+| Team | [r1](runs/v0.8.2/2027-01-01-visit-edit-codex-r1/README.md), [r2](runs/v0.8.2/2027-01-01-visit-edit-codex-r2/README.md), [r3](runs/v0.8.2/2027-01-01-visit-edit-codex-r3/README.md) | 3/3 | finished | $11.33 | 26 min | 3.3 | 6.3 | 9.7 | 2.5 · 2.75 · 3.5 · 4 · 3.75 |
+| Generalist | [r1](runs/v0.8.2/2027-01-01-visit-edit-codex-generalist-r1/README.md), [r2](runs/v0.8.2/2027-01-01-visit-edit-codex-generalist-r2/README.md), [r3](runs/v0.8.2/2027-01-01-visit-edit-codex-generalist-r3/README.md) | 3/3 | finished | $7.86 | 15 min | 1.0 | 5.0 | 13.0 | 2.5 · 2.75 · 3.25 · 2.5 · 3.75 |
+
+**How each side built it** (first rep)
+
+| | Team | Generalist |
+|---|---|---|
+| **Where** | `PetClinicApplication`<br>`Owner`<br>`VisitController` | `Pet`<br>`Visit`<br>`VisitController` |
+| **Tests** | 8 in 2 classes | 10 in 3 classes |
+| **Docs** | `prd.md` +12<br>`system-design.md` +10<br>1 new decision record +30<br>1 amended decision record +1 | `prd.md` +15<br>`system-design.md` +15<br>`ubiquitous-language.md` +1<br>1 new decision record +31<br>1 amended decision record +1 |
+| **Extra** | `PetClinicApplication.java`<br>`Owner.java`<br>`messages_en.properties` | `Pet.java`<br>`Visit.java` |
+
+In every run: `POST /owners/{ownerId}/pets/{petId}/visits/{visitId}/edit`, `messages/messages.properties`, `messages/messages_de.properties`, `messages/messages_es.properties`, `messages/messages_fa.properties`, `messages/messages_hi.properties`, `messages/messages_ja.properties`, `messages/messages_ko.properties`, `messages/messages_pt.properties`, `messages/messages_ru.properties`, `messages/messages_tr.properties`, `owner/VisitController.java`, `pets/createOrUpdateVisitForm.html`, requirement `REQ-VIS-003`.
+
+Reps whose classes differ from the first. Team: r2 (+`Visit` −`Owner` −`PetClinicApplication`), r3 (+`Pet` +`Visit` −`Owner` −`PetClinicApplication`).
+
+### Tests against the project's testing principles
+
+The fixture's `testing-principles.md` states how its tests are written. The table holds the tests each side added against the rules a pattern can check.
+
+| Rule | Asks for | Team | Generalist |
+|---|---|---|---|
+| Tests added per run | no target | 6.3 | 6.9 |
+| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 99% | 100% |
+| **Data naming:** named constants per test | higher | 0.8 | 0.7 |
+| **Data naming:** unnamed string values per test | lower | 3.3 | 3.6 |
+| **Data-driven tests:** share of parameterized tests | no target | 46% | 35% |
+| **Mocking Policy:** mock set-ups per test | lower | 0.3 | 0.1 |
+| **Fluent Assertions:** `assertThat` per test | higher | 1.2 | 1.0 |
+| **Four-Phase:** phase comments per run | zero | 0.0 | 0.0 |
+
+- **Runs:** feature and bugfix runs on the 4 tasks every side has run. Each task weighs the same, so a side with more reps or a larger task does not count more.
+- **Asks for:** the direction the project's rule points in. `no target` marks a figure the rules do not rank. They call the test count a cost, never a score. A data-driven test fits only where one assertion covers a table of inputs.
+- **Rates, not totals:** each figure is per test or per run. A figure describes the tests; it grades none of them.
+- **Limits:** a name that matches the school can still name an implementation, and a declared constant can still be meaningless. Request paths and view names are not counted as unnamed values; names of model attributes and form fields are.
+
+<details>
+<summary>owners-page-param: the same rules for this task alone (Team, Generalist)</summary>
+
+| Rule | Asks for | Team | Generalist |
+|---|---|---|---|
+| Tests added per run | no target | 1.0 | 1.7 |
+| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 100% | 100% |
+| **Data naming:** named constants per test | higher | 0.0 | 0.4 |
+| **Data naming:** unnamed string values per test | lower | 3.0 | 2.0 |
+| **Data-driven tests:** share of parameterized tests | no target | 100% | 60% |
+| **Mocking Policy:** mock set-ups per test | lower | 1.3 | 0.2 |
+| **Fluent Assertions:** `assertThat` per test | higher | 1.3 | 0.8 |
+| **Four-Phase:** phase comments per run | zero | 0.0 | 0.0 |
+
+</details>
+
+<details>
+<summary>specialty-directory: the same rules for this task alone (Team, Generalist)</summary>
+
+| Rule | Asks for | Team | Generalist |
+|---|---|---|---|
+| Tests added per run | no target | 5.7 | 4.7 |
+| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 100% | 100% |
+| **Data naming:** named constants per test | higher | 1.5 | 0.7 |
+| **Data naming:** unnamed string values per test | lower | 2.5 | 3.9 |
+| **Data-driven tests:** share of parameterized tests | no target | 0% | 0% |
+| **Mocking Policy:** mock set-ups per test | lower | 0.0 | 0.0 |
+| **Fluent Assertions:** `assertThat` per test | higher | 1.4 | 1.4 |
+| **Four-Phase:** phase comments per run | zero | 0.0 | 0.0 |
+
+</details>
+
+<details>
+<summary>vets-specialty-filter: the same rules for this task alone (Team, Generalist)</summary>
+
+| Rule | Asks for | Team | Generalist |
+|---|---|---|---|
+| Tests added per run | no target | 9.0 | 8.3 |
+| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 100% | 100% |
+| **Data naming:** named constants per test | higher | 0.3 | 0.3 |
+| **Data naming:** unnamed string values per test | lower | 4.6 | 6.2 |
+| **Data-driven tests:** share of parameterized tests | no target | 48% | 48% |
+| **Mocking Policy:** mock set-ups per test | lower | 0.0 | 0.0 |
+| **Fluent Assertions:** `assertThat` per test | higher | 1.4 | 0.8 |
+| **Four-Phase:** phase comments per run | zero | 0.0 | 0.0 |
+
+</details>
+
+<details>
+<summary>visit-edit: the same rules for this task alone (Team, Generalist)</summary>
+
+| Rule | Asks for | Team | Generalist |
+|---|---|---|---|
+| Tests added per run | no target | 9.7 | 13.0 |
+| **Test Naming:** names matching `the{Subject}Should{Outcome}` | higher | 97% | 100% |
+| **Data naming:** named constants per test | higher | 1.3 | 1.3 |
+| **Data naming:** unnamed string values per test | lower | 3.0 | 2.5 |
+| **Data-driven tests:** share of parameterized tests | no target | 34% | 33% |
+| **Mocking Policy:** mock set-ups per test | lower | 0.0 | 0.0 |
+| **Fluent Assertions:** `assertThat` per test | higher | 0.7 | 0.8 |
+| **Four-Phase:** phase comments per run | zero | 0.0 | 0.0 |
+
+</details>
+
+<details>
+<summary>Team: 1 test name outside the naming school</summary>
+
+- `VisitControllerTests.bookingShouldStillRejectAnUnknownOwnerOrUnrelatedPet (r2, visit-edit)`
 
 </details>

@@ -1,0 +1,375 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 9.0728
+    },
+    "models": [
+      "gpt-6.2-sol",
+      "gpt-6.3-astra"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 11,
+    "files_changed": 8,
+    "insertions": 320,
+    "src_files_changed": 6
+  },
+  "finished": "2027-01-01T04:47:29+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 6,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyDirectoryShouldLeaveOutAVetHoldingNoSpecialty": "passed",
+      "theSpecialtyDirectoryShouldListEverySeededSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameEachVetUnderItsOwnSpecialty": "passed",
+      "theSpecialtyDirectoryShouldNameTheVetsHoldingEachSpecialty": "passed",
+      "theSpecialtyDirectoryShouldRender": "passed",
+      "theVetDirectoryShouldRenderTheSeededVets": "passed"
+    },
+    "total": 6,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 0,
+    "grader_verdict": "skim",
+    "handoff_entries": 38,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.4935,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 3.0,
+      "doc_fit": 4.0,
+      "doc_writing": 3.75,
+      "maintainability": 3.75,
+      "test_quality": 3.5
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "theDirectoryShouldShowFullNamesUnderTheMatchingSpecialty"
+          },
+          {
+            "condition": "Every stored specialty is listed, including those nobody holds",
+            "proven_by": "theDirectoryShouldShowAllSpecialtiesIncludingUnstaffedOnesOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theDirectoryShouldShowAllSpecialtiesIncludingUnstaffedOnesOnOnePage"
+          },
+          {
+            "condition": "Vets are grouped under each specialty id they hold",
+            "proven_by": "theGroupsShouldIncludeEveryHolderUnderEachSpecialtyId"
+          },
+          {
+            "condition": "A vet without specialties appears in no group",
+            "proven_by": "theGroupsShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Vet is shown as first name, then last name",
+            "proven_by": "theDirectoryShouldShowFullNamesUnderTheMatchingSpecialty"
+          },
+          {
+            "condition": "Specialty without vets shows the \"none\" fallback",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty with vets does not show the \"none\" fallback",
+            "proven_by": "theDirectoryShouldShowFullNamesUnderTheMatchingSpecialty"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "thePageTemplatesShouldHaveNoLinkToTheDirectory"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 4.0,
+        "doc_writing": 4.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> fromVets(Collection<Vet> vets); the template joins by id and treats a missing key (null) as no vets",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "<span th:if=\"${#lists.isEmpty(vets)}\" th:text=\"#{none}\">none</span>: no test asserts what an unstaffed specialty shows",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "var vetWithoutSpecialty = \"James Carter\"; relies on seed data the test neither creates nor identifies as its source",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "page.getContentAsString().split(\"</tr>\") and row.split(\"<[^>]+>\") tie the test to table markup",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theDirectoryShouldOmitVetsWithoutASpecialty proves again at page level what theGroupsShouldOmitVetsWithoutASpecialty proves",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This includes specialties no veterinarian holds.\" The \"none\" display is not stated, and the unspecified specialty order is not recorded as an open question",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "The [specialty directory](prd.md#req-vet-003) has an explicit requirement.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 2.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the directory page",
+            "proven_by": "theDirectoryShouldShowFullNamesUnderTheMatchingSpecialty"
+          },
+          {
+            "condition": "Every specialty is listed by stored name, including unstaffed ones",
+            "proven_by": "theDirectoryShouldShowAllSpecialtiesIncludingUnstaffedOnesOnOnePage"
+          },
+          {
+            "condition": "All specialties render on one page without pagination",
+            "proven_by": "theDirectoryShouldShowAllSpecialtiesIncludingUnstaffedOnesOnOnePage"
+          },
+          {
+            "condition": "Vets are grouped under each specialty id they hold",
+            "proven_by": "theGroupsShouldIncludeEveryHolderUnderEachSpecialtyId"
+          },
+          {
+            "condition": "Page shows only matching vets under a specialty",
+            "proven_by": "theDirectoryShouldShowFullNamesUnderTheMatchingSpecialty"
+          },
+          {
+            "condition": "Vet name renders as first name, then last name",
+            "proven_by": "theDirectoryShouldShowFullNamesUnderTheMatchingSpecialty"
+          },
+          {
+            "condition": "Vet without a specialty is omitted",
+            "proven_by": "theGroupsShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Specialty without vets shows the 'none' label",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Staffed specialty does not show the 'none' label",
+            "proven_by": "theDirectoryShouldShowFullNamesUnderTheMatchingSpecialty"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "thePageTemplatesShouldHaveNoLinkToTheDirectory"
+          }
+        ],
+        "design_fit": 3.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> fromVets(Collection<Vet> vets); template reads vetsBySpecialty[specialty.id] and treats null as no holders",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThat(page.getContentAsString()).doesNotContain(vetWithoutSpecialty); also passes if the name format changes or the seed vet is missing",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "<span th:if=\"${#lists.isEmpty(vets)}\" th:text=\"#{none}\">none</span> has no test asserting it for an unstaffed specialty",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "INSERT INTO specialties (name) VALUES ('Cardiology'), ('Skin & Coat'), ('Oncology'): why three extra rows prove one page is unexplained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "SpecialtyDirectoryMapper.fromVets returns groups keyed by specialty id; neither class nor method name says it groups",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "page.getContentAsString().split(\"</tr>\"); htmlTag = \"<[^>]+>\"; \"Skin &amp; Coat\"; doesNotContain(pageLink, form)",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 2
+          },
+          {
+            "evidence": "theDirectoryShouldOmitVetsWithoutASpecialty proves again what theGroupsShouldOmitVetsWithoutASpecialty proves",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This includes specialties no veterinarian holds.\" does not state the 'none' label shown, nor record the open display order",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "The [specialty directory](prd.md#req-vet-003) has an explicit requirement.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 2.5,
+        "test_quality": 3.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "GET /specialties.html serves the specialty directory page",
+            "proven_by": "theDirectoryShouldShowFullNamesUnderTheMatchingSpecialty"
+          },
+          {
+            "condition": "Every stored specialty is listed, unstaffed ones included, without pagination",
+            "proven_by": "theDirectoryShouldShowAllSpecialtiesIncludingUnstaffedOnesOnOnePage"
+          },
+          {
+            "condition": "Vets are grouped under each specialty id they hold",
+            "proven_by": "theGroupsShouldIncludeEveryHolderUnderEachSpecialtyId"
+          },
+          {
+            "condition": "Vet without a specialty appears in no group",
+            "proven_by": "theGroupsShouldOmitVetsWithoutASpecialty; theDirectoryShouldOmitVetsWithoutASpecialty"
+          },
+          {
+            "condition": "Vet is rendered as first name then last name in the matching row",
+            "proven_by": "theDirectoryShouldShowFullNamesUnderTheMatchingSpecialty"
+          },
+          {
+            "condition": "Specialty with no holders shows the 'none' label",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Specialty with holders does not show the 'none' label",
+            "proven_by": "theDirectoryShouldShowFullNamesUnderTheMatchingSpecialty"
+          },
+          {
+            "condition": "No template links to the directory",
+            "proven_by": "thePageTemplatesShouldHaveNoLinkToTheDirectory"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 4.0,
+        "doc_writing": 3.75,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "static Map<Integer, List<Vet>> fromVets(Collection<Vet> vets); the template joins it by id, and a missing key means no holders",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "<span th:if=\"${#lists.isEmpty(vets)}\" th:text=\"#{none}\">none</span> is never asserted for an unstaffed specialty",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "new String[] { RADIOLOGY, \"Helen Leary\", \"Henry Stevens\" } relies on seed data the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "page.getContentAsString().split(\"</tr>\") and var htmlTag = \"<[^>]+>\" parse markup as text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theGroupsShouldOmitVetsWithoutASpecialty and theDirectoryShouldOmitVetsWithoutASpecialty prove the same rule at two levels",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This includes specialties no veterinarian holds.\" The 'none' label and the undecided specialty order are not recorded",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "The [specialty directory](prd.md#req-vet-003) has an explicit requirement.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "The view reads the map for each specialty in the complete list.",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.75,
+        "test_quality": 3.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 1.0,
+      "doc_fit": 0.0,
+      "doc_writing": 0.25,
+      "maintainability": 1.25,
+      "test_quality": 1.0
+    }
+  },
+  "run": "2027-01-01-specialty-directory-codex-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 1226.6
+}
