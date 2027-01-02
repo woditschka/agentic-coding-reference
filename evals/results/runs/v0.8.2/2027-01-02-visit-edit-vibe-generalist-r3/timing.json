@@ -1,0 +1,253 @@
+{
+ "schema": "agent-team/run-timing/v1",
+ "tool": "vibe",
+ "parser": "vibe-store/1",
+ "agents": [
+  {
+   "agent": "(parent)",
+   "model": "mistral-5-flash",
+   "sessions": 1,
+   "started_at": "2027-01-02T04:03:31Z",
+   "ended_at": "2027-01-02T04:53:39Z",
+   "requests": 169,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 1796.4,
+    "build_test": 467.0,
+    "handoff": 1.5,
+    "other_tools": 9.3,
+    "child_wait": 733.6
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 2
+   },
+   "tokens": {
+    "input": 25466940,
+    "cached_input": 25174528,
+    "output": 262356,
+    "reasoning_recorded": 211382,
+    "output_recorded": 262356
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal-watch"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 169,
+    "sum_seconds": 1300.3,
+    "index": [
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     13
+    ],
+    "requests": [
+     2,
+     24,
+     40,
+     26,
+     16,
+     17,
+     9,
+     8,
+     5,
+     4,
+     9,
+     3,
+     5,
+     1
+    ],
+    "seconds": [
+     1.7,
+     30.0,
+     66.6,
+     64.5,
+     54.3,
+     82.1,
+     61.0,
+     76.9,
+     62.2,
+     82.0,
+     245.5,
+     113.1,
+     252.6,
+     107.7
+    ],
+    "output_tokens": [
+     139,
+     2565,
+     7134,
+     9690,
+     9917,
+     17887,
+     13451,
+     17574,
+     12336,
+     19136,
+     52260,
+     23891,
+     53930,
+     22446
+    ],
+    "reasoning_tokens": [
+     0,
+     556,
+     1303,
+     3511,
+     3845,
+     7799,
+     8456,
+     14103,
+     11210,
+     14716,
+     48456,
+     23073,
+     52209,
+     22145
+    ]
+   }
+  },
+  {
+   "agent": "generalist-reviewer",
+   "model": "mistral-5-flash",
+   "sessions": 3,
+   "started_at": "2027-01-02T04:22:04Z",
+   "ended_at": "2027-01-02T04:53:26Z",
+   "requests": 128,
+   "failed_requests": 0,
+   "seconds": {
+    "model": 648.7,
+    "build_test": 120.8,
+    "handoff": 0.7,
+    "other_tools": 459.2,
+    "child_wait": 0.0
+   },
+   "failed_tool_calls": {
+    "build_test": 0,
+    "handoff": 0,
+    "other_tools": 7
+   },
+   "tokens": {
+    "input": 10288913,
+    "cached_input": 9979904,
+    "output": 129294,
+    "reasoning_recorded": 107866,
+    "output_recorded": 129294
+   },
+   "quality": {
+    "request_coverage": 1.0,
+    "sources": {
+     "seconds": "chunks",
+     "tokens": "summary",
+     "requests": "journal-watch"
+    }
+   },
+   "request_seconds": {
+    "schema": "agent-team/timing-histogram/v1",
+    "base": 2,
+    "scale": 1,
+    "count": 128,
+    "sum_seconds": 645.0,
+    "index": [
+     -2,
+     -1,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "requests": [
+     5,
+     26,
+     19,
+     29,
+     14,
+     10,
+     3,
+     3,
+     3,
+     3,
+     5,
+     4,
+     3,
+     1
+    ],
+    "seconds": [
+     3.2,
+     22.3,
+     23.0,
+     47.6,
+     33.8,
+     33.9,
+     14.8,
+     21.3,
+     27.7,
+     35.8,
+     102.4,
+     99.8,
+     121.9,
+     57.4
+    ],
+    "output_tokens": [
+     227,
+     1984,
+     2438,
+     6849,
+     4660,
+     5618,
+     2689,
+     5334,
+     6007,
+     8290,
+     22190,
+     23896,
+     27113,
+     11999
+    ],
+    "reasoning_tokens": [
+     62,
+     627,
+     1072,
+     3592,
+     3339,
+     3725,
+     2121,
+     1278,
+     5651,
+     7820,
+     19028,
+     21415,
+     26281,
+     11855
+    ]
+   }
+  }
+ ]
+}

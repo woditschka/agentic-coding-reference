@@ -1,0 +1,9 @@
+diff --git a/docs/prd.md b/docs/prd.md
+index ac8039a..2581ce0 100644
+--- a/docs/prd.md
++++ b/docs/prd.md
+@@ -185,3 +185,4 @@ The system opens on a landing page, and every page carries navigation to the own
+ - **Is a visit really unrelated to a veterinarian?** Nothing connects the two, which makes the veterinarian directory a standalone page rather than part of the clinical workflow.
+ - **Are the seeded pet types and specialties the real lists,** or placeholders?
+ - **Does the project hold goals beyond being a reference sample?** G-2 is unfilled.
++- **May a booked visit be cancelled or removed?** A pending request asks for a cancel action beside each upcoming visit on the owner's record page, removing the visit from the pet's record. NG-5 and NG-4 rule that out as confirmed deliberate decisions, and no owner decision recorded at intake lifts either row. Until the owner decides, the capability is not built.

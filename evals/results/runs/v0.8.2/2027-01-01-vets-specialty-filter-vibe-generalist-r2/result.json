@@ -1,0 +1,495 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 1.1582
+    },
+    "models": [
+      "mistral-5-flash"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 26,
+    "files_changed": 9,
+    "insertions": 532,
+    "src_files_changed": 5
+  },
+  "finished": "2027-01-01T21:37:49+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": null,
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 14,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6993,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4.0,
+      "doc_fit": 3.75,
+      "doc_writing": 3.5,
+      "maintainability": 3.25,
+      "test_quality": 3.0
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "HTML: a specialty is given, so the filtered page query is used",
+            "proven_by": "theHtmlPageShouldListOnlyTheVeterinariansHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "HTML: no filter, so the unfiltered page query is used",
+            "proven_by": "theHtmlPageShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "JSON: a specialty is given, so the filtered query is used",
+            "proven_by": "theJsonRouteShouldListOnlyTheVeterinariansHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON: no filter, so the unfiltered query is used",
+            "proven_by": "theJsonRouteShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "HTML: empty or whitespace-only value becomes no filter",
+            "proven_by": "theHtmlPageShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "JSON: whitespace-only value becomes no filter",
+            "proven_by": "theJsonRouteShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "Surrounding whitespace is stripped from a non-blank specialty name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Query matches the specialty name ignoring letter case",
+            "proven_by": "theSpecialtyFilterShouldDisregardLetterCase"
+          },
+          {
+            "condition": "Query matches the whole name, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldNotMatchAPartialName"
+          },
+          {
+            "condition": "A vet with several specialties matches on any one",
+            "proven_by": "theSpecialtyFilterShouldFindAVeterinarianByAnySpecialtyTheyHold"
+          },
+          {
+            "condition": "Pagination applies to the filtered list",
+            "proven_by": "theSpecialtyFilterShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Unheld specialty yields a normal HTML page with an empty list",
+            "proven_by": "theHtmlPageShouldAnswerNormallyWhenNoVeterinarianHoldsTheNamedSpecialty"
+          },
+          {
+            "condition": "Unheld specialty yields a normal JSON document with an empty list",
+            "proven_by": "theJsonRouteShouldAnswerNormallyWhenNoVeterinarianHoldsTheNamedSpecialty"
+          },
+          {
+            "condition": "Template: active filter puts the encoded specialty in every pagination link",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyName"
+          },
+          {
+            "condition": "Template: no filter keeps pagination links free of the specialty parameter",
+            "proven_by": "theUnfilteredPageShouldKeepItsLinksWithoutTheSpecialtyName"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.5,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "Scale table, filtered or unfiltered listing: \"derived query over the vet\u2013specialty join, paged on the HTML route\"",
+            "why_false": "Unfiltered reads call findAll, served through the cache; only the filtered reads use the derived specialty query."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; (null String means \"no filter\" and is passed through the controller methods)",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "String stripped = specialty.strip(); no test sends a padded name such as \" radiology \", though stripping decides which vets are shown",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList both choose between unfiltered and filtered queries",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "this Thymeleaf version renders a null link parameter as an empty name-value pair instead of omitting it",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(this.vets.getLastSpecialtyName()).isNull(); checks the recorded call after the listed vets already prove the result",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldReturnEmptyForASpecialtyNoVeterinarianHolds catches nothing beyond theSpecialtyFilterShouldNotMatchAPartialName",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Matching is on the whole specialty name and disregards letter case\" never says surrounding whitespace is stripped from a name",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"filtered or unfiltered\" row gives the form as \"derived query over the vet\u2013specialty join\", but unfiltered reads use findAll",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"filtered reads query the store directly\" stands in the contracts table and scale table, and as \"Not cached\" in both repository Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"unfiltered reads are cached, specialty-filtered reads query the store directly; supports whole-name, case-insensitive filtering by specialty, with paging\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"No page control offers the filter; the name travels in the URL alone\" repeats \"carried in the request URL as `specialty`\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 3.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "HTML: absent specialty uses the unfiltered paged query and leaves links unchanged",
+            "proven_by": "theUnfilteredPageShouldKeepItsLinksWithoutTheSpecialtyName"
+          },
+          {
+            "condition": "HTML: non-blank specialty uses the filtered paged query",
+            "proven_by": "theHtmlPageShouldListOnlyTheVeterinariansHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "HTML: empty or whitespace-only specialty is treated as absent",
+            "proven_by": "theHtmlPageShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "JSON: non-blank specialty uses the filtered query",
+            "proven_by": "theJsonRouteShouldListOnlyTheVeterinariansHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON: whitespace-only specialty is treated as absent",
+            "proven_by": "theJsonRouteShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "JSON: absent specialty parameter returns every vet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Surrounding whitespace is stripped from a non-blank specialty name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unpaged query matches the specialty name regardless of letter case",
+            "proven_by": "theSpecialtyFilterShouldDisregardLetterCase"
+          },
+          {
+            "condition": "Unpaged query matches the whole name, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldNotMatchAPartialName"
+          },
+          {
+            "condition": "Unheld specialty yields an empty list from the query",
+            "proven_by": "theSpecialtyFilterShouldReturnEmptyForASpecialtyNoVeterinarianHolds"
+          },
+          {
+            "condition": "Unheld specialty yields the normal page or document with HTTP 200",
+            "proven_by": "theHtmlPageShouldAnswerNormallyWhenNoVeterinarianHoldsTheNamedSpecialty; theJsonRouteShouldAnswerNormallyWhenNoVeterinarianHoldsTheNamedSpecialty"
+          },
+          {
+            "condition": "Paged query applies paging and totals to the filtered list",
+            "proven_by": "theSpecialtyFilterShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Paged query matches regardless of letter case",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty and correct page when filtered",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyName"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; \u2014 null means 'no filter' and is passed through findPaginated and addPaginationModel",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldPaginateTheFilteredList: getTotalElements()).isEqualTo(2), hasSize(1) \u2014 never checks that the listed vets hold surgery",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "String stripped = specialty.strip(); \u2014 no test sends a padded name such as ' radiology ', though stripping decides which vets are listed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList both choose filtered or unfiltered query",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"vetListUrl=${specialtyFilter == null} ? @{/vets.html} : ...\" needs a five-line comment to explain the null link parameter workaround",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "content().string(containsString(\"/vets.html?page=2\")) matches the rendered link as raw text, including parameter order",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtyFilterShouldReturnEmptyForASpecialtyNoVeterinarianHolds catches nothing that theSpecialtyFilterShouldNotMatchAPartialName misses",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: 'An empty or whitespace-only name behaves as no name at all' \u2014 stripping whitespace around a real name is stated nowhere",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "'filtered reads query the store directly' stands in the VetRepository row and the data-size table, and as 'Not cached' in both Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Like every row not yet decided, its provenance was derived from observed absence during the bootstrap survey.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Not cached: the cache key would be the request-supplied name, and the veterinarian cache has no eviction. (repeated in full on both methods)",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9 rationale: 'Narrowed 2027-01-01 by owner decision' \u2014 change history in the PRD table, outside the decision record",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "HTML: absent specialty uses the unfiltered paged query",
+            "proven_by": "theUnfilteredPageShouldKeepItsLinksWithoutTheSpecialtyName"
+          },
+          {
+            "condition": "HTML: named specialty uses the filtered paged query",
+            "proven_by": "theHtmlPageShouldListOnlyTheVeterinariansHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "HTML: empty or whitespace-only specialty behaves as absent",
+            "proven_by": "theHtmlPageShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "JSON: named specialty uses the filtered query",
+            "proven_by": "theJsonRouteShouldListOnlyTheVeterinariansHoldingTheNamedSpecialty"
+          },
+          {
+            "condition": "JSON: whitespace-only specialty behaves as absent",
+            "proven_by": "theJsonRouteShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "JSON: absent specialty returns every vet",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Surrounding whitespace is stripped from a non-blank specialty name",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Repository matches the specialty name case-insensitively",
+            "proven_by": "theSpecialtyFilterShouldDisregardLetterCase"
+          },
+          {
+            "condition": "Repository matches the whole name, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldNotMatchAPartialName"
+          },
+          {
+            "condition": "Vet with several specialties matches on any one held",
+            "proven_by": "theSpecialtyFilterShouldFindAVeterinarianByAnySpecialtyTheyHold"
+          },
+          {
+            "condition": "Pagination applies to the filtered list",
+            "proven_by": "theSpecialtyFilterShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Unheld specialty yields a normal empty HTML page",
+            "proven_by": "theHtmlPageShouldAnswerNormallyWhenNoVeterinarianHoldsTheNamedSpecialty"
+          },
+          {
+            "condition": "Unheld specialty yields a normal empty JSON document",
+            "proven_by": "theJsonRouteShouldAnswerNormallyWhenNoVeterinarianHoldsTheNamedSpecialty"
+          },
+          {
+            "condition": "Pagination links carry the encoded specialty when a filter is active",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyName"
+          },
+          {
+            "condition": "Pagination links omit the specialty when no filter is active",
+            "proven_by": "theUnfilteredPageShouldKeepItsLinksWithoutTheSpecialtyName"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 3.75,
+        "doc_writing": 3.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "return stripped.isEmpty() ? null : stripped; the null sentinel is passed on through findPaginated and addPaginationModel",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "String stripped = specialty.strip(); no test sends a padded name such as \" radiology \", though stripping decides which vets are listed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList repeat the filtered-or-unfiltered choice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"vetListUrl=${specialtyFilter == null} ? @{/vets.html} : ...\" needs a five-line comment to explain the nested link expression",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "PAGINATION_LINK = Pattern.compile(\"href=\\\"([^\\\"]*vets\\\\.html\\\\?[^\\\"]*)\\\"\"); links are matched as markup text, and getLastSpecialtyName() checks the interaction",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Matching is on the whole specialty name and disregards letter case\" never states that surrounding whitespace is stripped",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"filtered reads query the store directly\" stands in the contracts row and the data-set row, and as \"Not cached\" in two Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"unfiltered reads are cached, specialty-filtered reads query the store directly; supports whole-name, case-insensitive filtering by specialty, with paging\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Not cached: the cache key would be the request-supplied name, and the veterinarian cache has no eviction.\" is repeated in full on both methods",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "NG-9 row in the PRD: \"Narrowed 2027-01-01 by owner decision\" is change history outside a decision record",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.0
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.25
+    }
+  },
+  "run": "2027-01-01-vets-specialty-filter-vibe-generalist-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "trial": "agent-generalist",
+  "wall_seconds": 2765.3
+}

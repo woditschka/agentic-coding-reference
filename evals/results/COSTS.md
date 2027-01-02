@@ -5,8 +5,8 @@
 | Part | List price | Share |
 |---|---|---|
 | [Developing the harness](#developing-the-harness) | **$16,553** | 76% |
-| [Evals](#the-evals) | **$5,130** | 24% |
-| Together | **$21,683** | 100% |
+| [Evals](#the-evals) | **$5,172** | 24% |
+| Together | **$21,725** | 100% |
 
 ## Developing the harness
 
@@ -32,7 +32,7 @@ The sessions that developed the harness used **$16,553** at list price from 2026
 
 ## The evals
 
-The 649 recorded runs since 2026-08 used **$5,130** of model usage at list price: $4,844 for the work and $285 for grading it. They ran for 250 hours.
+The 679 recorded runs since 2026-08 used **$5,172** of model usage at list price: $4,873 for the work and $299 for grading it. They ran for 268 hours.
 
 ### Over time
 
@@ -45,7 +45,7 @@ The 649 recorded runs since 2026-08 used **$5,130** of model usage at list price
 | 2026-10 | 45 | 12 h | $228 | $20 | **$248** | $3,862 |
 | 2026-11 | 41 | 10 h | $195 | $19 | **$214** | $4,076 |
 | 2026-12 | 158 | 56 h | $764 | $80 | **$844** | $4,919 |
-| 2027-01 | 34 | 7 h | $196 | $14 | **$210** | $5,130 |
+| 2027-01 | 64 | 26 h | $225 | $27 | **$253** | $5,172 |
 
 ### Per model
 
@@ -57,8 +57,8 @@ The 649 recorded runs since 2026-08 used **$5,130** of model usage at list price
 | Claude Code | `claude-opus-5-6` | 46 | 13 h | **$269** | $5.85 |
 | Codex CLI | `gpt-6.3-astra` | 60 | 13 h | **$360** | $6.01 |
 | Mistral Vibe | `mistral-large-4-0` | 15 | 13 h | **$44** | $2.94 |
-| Mistral Vibe | `mistral-5-flash` | 15 | 12 h | **$15** | $1.00 |
-| Grading, runs of every tool | `claude-opus-5-6` | 517 | — | **$285** | $0.55 |
+| Mistral Vibe | `mistral-5-flash` | 45 | 30 h | **$44** | $0.98 |
+| Grading, runs of every tool | `claude-opus-5-6` | 541 | — | **$299** | $0.55 |
 
 - **Used for:** the tool whose runs did the work, or the grading. Claude grades the runs of every tool, so the grading has a row of its own.
 - **Model:** the root session's model. A run's other agents can use further models, and the row counts their usage too. In the grading row it is the model that grades.
@@ -71,7 +71,7 @@ The 649 recorded runs since 2026-08 used **$5,130** of model usage at list price
 
 | Version | Runs | Run time | Work | Grading | Total |
 |---|---|---|---|---|---|
-| v0.8.2 | 60 | 15 h | $346 | $27 | **$373** |
+| v0.8.2 | 90 | 33 h | $375 | $40 | **$415** |
 | v0.8.1 | 1 | 1 h | $11 | $1 | **$12** |
 | v0.8.0 | 15 | 4 h | $91 | $10 | **$101** |
 | v0.7.1 | 45 | 18 h | $155 | $24 | **$179** |

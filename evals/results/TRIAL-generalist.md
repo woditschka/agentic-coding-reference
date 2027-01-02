@@ -16,11 +16,14 @@ Each version links to its full report: every task, what each side built, and the
 | [v0.8.2](trials/generalist-v0.8.2.md) | Claude Code | Generalist | `claude-opus-5-6` | 15/15 | 4.0 | $4.88 | 16 min |
 | [v0.8.2](trials/generalist-v0.8.2.md) | Codex CLI | Team | `gpt-6.3-astra` | 15/15 | 3.8 | $8.52 | 20 min |
 | [v0.8.2](trials/generalist-v0.8.2.md) | Codex CLI | Generalist | `gpt-6.3-astra` | 15/15 | 3.8 | $6.09 | 13 min |
+| [v0.8.2](trials/generalist-v0.8.2.md) | Mistral Vibe | Team | `mistral-5-flash` | 14/15 | 3.4 | $1.36 | 51 min |
+| [v0.8.2](trials/generalist-v0.8.2.md) | Mistral Vibe | Generalist | `mistral-5-flash` | 14/15 | 3.5 | $1.04 | 40 min |
 
 | Version | Against the team | Score | Cost | Time |
 |---|---|---|---|---|
 | v0.8.2 | Claude Code, `claude-opus-5-6` | **0.0**<br>−0.1 to +0.2 | **−44%**<br>−53% to −35% | **−31%**<br>−49% to −13% |
 | v0.8.2 | Codex CLI, `gpt-6.3-astra` | **0.0**<br>−0.2 to +0.2 | **−28%**<br>−35% to −22% | **−36%**<br>−42% to −29% |
+| v0.8.2 | Mistral Vibe, `mistral-5-flash` | **+0.2**<br>0.0 to +0.4 | **−24%**<br>−37% to −10% | **−21%**<br>−36% to −7% |
 
 - **Against the team:** in each version over the building tasks both shapes have run there, with the 95 percent range under it. Two versions moved apart only where their ranges do.
 - **Score, Cost, Time:** averages over the feature and bugfix tasks every version has run, 4 on record, each task counting once. A tool that has not run every one in a version has no average there yet.

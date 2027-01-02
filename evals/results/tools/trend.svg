@@ -42,8 +42,10 @@
 <circle cx="385.0" cy="261.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="650.0" cy="270.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <line x1="120.0" y1="304.9" x2="385.0" y2="296.6" stroke="#8cdfcf" stroke-width="2.4"/>
+<line x1="385.0" y1="296.6" x2="650.0" y2="287.8" stroke="#00b894" stroke-width="2.4"/>
 <circle cx="120.0" cy="304.9" r="4" fill="#8cdfcf" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="385.0" cy="296.6" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="650.0" cy="287.8" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
 <text x="109.0" y="265.1" fill="#a64e21" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.9</text>
 <text x="109.0" y="279.1" fill="#195598" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.7</text>
 <text x="109.0" y="308.9" fill="#007d65" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.0</text>
@@ -52,6 +54,7 @@
 <text x="385.0" y="314.6" fill="#007d65" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.1</text>
 <text x="661.0" y="262.1" fill="#195598" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">4.0  Claude Code</text>
 <text x="661.0" y="276.1" fill="#a64e21" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.8  Codex CLI</text>
+<text x="661.0" y="291.8" fill="#007d65" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">3.4  Mistral Vibe</text>
 <text x="20.0" y="440.0" fill="#191919" font-weight="700" font-size="13">Cost per run, in dollars</text>
 <line x1="50.0" y1="632.0" x2="860.0" y2="632.0" stroke="#e7e7e7"/>
 <text x="42.0" y="636.0" text-anchor="end" font-size="11">0</text>
@@ -75,8 +78,10 @@
 <circle cx="385.0" cy="525.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="650.0" cy="471.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <line x1="120.0" y1="565.9" x2="385.0" y2="608.5" stroke="#8cdfcf" stroke-width="2.4"/>
+<line x1="385.0" y1="608.5" x2="650.0" y2="606.3" stroke="#00b894" stroke-width="2.4"/>
 <circle cx="120.0" cy="565.9" r="4" fill="#8cdfcf" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="385.0" cy="608.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="650.0" cy="606.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
 <text x="109.0" y="466.0" fill="#a64e21" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$9.00</text>
 <text x="109.0" y="530.9" fill="#195598" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$5.57</text>
 <text x="109.0" y="569.9" fill="#007d65" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$3.50</text>
@@ -85,6 +90,7 @@
 <text x="385.0" y="598.5" fill="#007d65" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$1.24</text>
 <text x="661.0" y="466.7" fill="#195598" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$8.67  Claude Code</text>
 <text x="661.0" y="480.7" fill="#a64e21" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$8.52  Codex CLI</text>
+<text x="661.0" y="610.3" fill="#007d65" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">$1.36  Mistral Vibe</text>
 <text x="20.0" y="684.0" fill="#191919" font-weight="700" font-size="13">Time per run, in minutes</text>
 <line x1="50.0" y1="876.0" x2="860.0" y2="876.0" stroke="#e7e7e7"/>
 <text x="42.0" y="880.0" text-anchor="end" font-size="11">0</text>
@@ -108,14 +114,17 @@
 <circle cx="385.0" cy="839.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="650.0" cy="820.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <line x1="120.0" y1="709.1" x2="385.0" y2="710.4" stroke="#8cdfcf" stroke-width="2.4"/>
+<line x1="385.0" y1="710.4" x2="650.0" y2="732.3" stroke="#00b894" stroke-width="2.4"/>
 <circle cx="120.0" cy="709.1" r="4" fill="#8cdfcf" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="385.0" cy="710.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="650.0" cy="732.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
 <text x="109.0" y="713.1" fill="#007d65" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">59 min</text>
 <text x="109.0" y="821.7" fill="#a64e21" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">20 min</text>
 <text x="109.0" y="835.7" fill="#195598" font-weight="600" text-anchor="end" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">17 min</text>
 <text x="385.0" y="700.4" fill="#007d65" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">58 min</text>
 <text x="385.0" y="817.7" fill="#195598" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">17 min</text>
 <text x="385.0" y="857.2" fill="#a64e21" font-weight="600" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">13 min</text>
+<text x="661.0" y="736.3" fill="#007d65" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">51 min  Mistral Vibe</text>
 <text x="661.0" y="811.7" fill="#195598" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">24 min  Claude Code</text>
 <text x="661.0" y="825.7" fill="#a64e21" font-weight="600" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="11">20 min  Codex CLI</text>
 </svg>

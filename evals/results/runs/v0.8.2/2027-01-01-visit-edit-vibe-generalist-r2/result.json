@@ -1,0 +1,576 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 1.5552
+    },
+    "models": [
+      "mistral-5-flash"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 15,
+    "files_changed": 10,
+    "insertions": 336,
+    "src_files_changed": 4
+  },
+  "finished": "2027-01-01T23:21:09+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": null,
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 14,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.5982,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 2.5,
+      "doc_fit": 3.5,
+      "doc_writing": 2.25,
+      "maintainability": 3.25,
+      "test_quality": 2.0
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Visit binder accepts only date and description",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No visitId: a new visit is created and attached to the pet",
+            "proven_by": "theBookingFormShouldOfferTheEarliestAcceptableDateAsDefault"
+          },
+          {
+            "condition": "visitId present: the pet's existing visit is loaded",
+            "proven_by": "theEditFormShouldShowTheBookedVisitsCurrentDateAndDescription"
+          },
+          {
+            "condition": "Visit id not found on the pet is refused",
+            "proven_by": "theCorrectionShouldRefuseAVisitThatDoesNotBelongToThePet"
+          },
+          {
+            "condition": "Visit of another pet of the same owner is refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit skips visits not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction rejects a date of today or earlier",
+            "proven_by": "theCorrectionShouldRefuseADateThatIsNotInTheFuture"
+          },
+          {
+            "condition": "Correction rejects a blank description",
+            "proven_by": "theCorrectionShouldRefuseABlankDescription"
+          },
+          {
+            "condition": "Correction rejects a malformed date",
+            "proven_by": "theCorrectionShouldRefuseAMalformedDate"
+          },
+          {
+            "condition": "Valid correction updates in place, saves and redirects",
+            "proven_by": "theCorrectionShouldUpdateTheVisitInPlaceAndRedirectToTheOwner"
+          },
+          {
+            "condition": "Owner is not bound from request parameters on correction (binding = false)",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 3.5,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "Avoid: Amendment in new prose",
+            "why_false": "The new ADR in the same patch writes \"its rationale no longer covers amendment\" for changing a visit."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectNonFutureDate(Visit visit, LocalDate today, BindingResult result) in VisitController, now also applied to correction",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "public Visit getVisit(Integer id) ... return null;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processUpdateVisitForm(..., @Valid Visit visit, ...) binds the request straight into the loaded persisted visit",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionShouldRefuseAVisitThatDoesNotBelongToThePet uses TEST_VISIT_ID + 1, an id that exists on no pet, so an owner-wide lookup would pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\") and @ModelAttribute(binding = false) Owner owner have no test posting extra fields",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "theCorrectionShouldUpdateTheBookedVisitInPlace changes unnamed seed rows (OTHER_VISIT_ID = 4) and restores them only after all assertions pass",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; is repeated in two more handlers",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either creates and attaches a new visit or loads an existing one, depending on a null visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "contains(\"value=\\\"\" + booked.getDate() + \"\\\"\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionShouldUpdateTheBookedVisitInPlace proves again the in-place update that theCorrectionShouldUpdateTheVisitInPlaceAndRedirectToTheOwner covers",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "The VisitController row says only \"rejecting non-future dates\"; the new binding allowlist for the edit request is not stated in the design",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Avoid: Amendment in new prose\" against the new ADR's \"its rationale no longer covers amendment\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"cancelling a booked visit stays out of scope\" is restated in the old ADR's note, the new ADR's Context and Decision, and the PRD row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"This request names no wording for it\" in the PRD, where a later reader cannot tell which request is meant",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"NG-5 narrowed by ...; NG-4 stands\" is followed directly by \"Everything this record decides about NG-4 stands.\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"unrecorded, treated as bounded\" and \"simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Glossary: \"The handlers serving an edit route are named for updating, as OwnerController's and PetController's edit handlers do\"; PRD: \"needs message keys\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Visit binder allows only the date and description fields",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner is not bound from request input on correction (binding = false)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "No visitId in path: a new visit is created and added",
+            "proven_by": "theBookingFormShouldOfferTheEarliestAcceptableDateAsDefault"
+          },
+          {
+            "condition": "visitId in path: the existing visit is loaded, none added",
+            "proven_by": "theCorrectionShouldUpdateTheVisitInPlaceAndRedirectToTheOwner"
+          },
+          {
+            "condition": "Visit id unknown to the pet is refused with an exception",
+            "proven_by": "theCorrectionShouldRefuseAVisitThatDoesNotBelongToThePet"
+          },
+          {
+            "condition": "Visit belonging to another pet of the same owner is refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction with a date of today or earlier is refused",
+            "proven_by": "theCorrectionShouldRefuseADateThatIsNotInTheFuture"
+          },
+          {
+            "condition": "Correction with an empty date skips the future-date check",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction with a malformed date redisplays the form",
+            "proven_by": "theCorrectionShouldRefuseAMalformedDate"
+          },
+          {
+            "condition": "Correction with a blank description redisplays the form without saving",
+            "proven_by": "theCorrectionShouldRefuseABlankDescription"
+          },
+          {
+            "condition": "Valid correction saves the owner and redirects to the owner page",
+            "proven_by": "theCorrectionShouldUpdateTheVisitInPlaceAndRedirectToTheOwner"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 3.75,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "Avoid: Amendment in new prose",
+            "why_false": "The new ADR itself writes \"its rationale no longer covers amendment\" for correcting a visit."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectNonFutureDate(Visit visit, LocalDate today, BindingResult result) in VisitController, now also deciding corrections",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "public Visit getVisit(Integer id) ... return null;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processUpdateVisitForm(@ModelAttribute(binding = false) Owner owner, @Valid Visit visit, ...) binds the request onto the loaded persisted visit before validation",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "theCorrectionShouldRefuseAVisitThatDoesNotBelongToThePet posts TEST_VISIT_ID + 1, a visit that exists nowhere, not another pet's visit",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\"); and visit.getDate() != null: no test posts an extra field or an empty date",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "OWNER_ID = 6, PET_ID = 7, OTHER_VISIT_ID = 4 rely on unnamed seed rows; owners.save(restored) is skipped when an earlier assertion fails",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; repeated as a literal in the two new handlers as well as the existing ones",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either adds a new visit or looks up a booked one, depending on if (visitId == null)",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(result.getBody()).contains(\"value=\\\"\" + booked.getDate() + \"\\\"\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionShouldUpdateTheBookedVisitInPlace repeats the in-place rule and ends by asserting its own cleanup",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Glossary: \"Avoid: Amendment in new prose\"; new ADR: \"its rationale no longer covers amendment\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"cancelling a booked visit stays out of scope, but correcting its date and description is in scope\" recurs in both ADRs and the NG-5 row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "Correction is the term for the concept in prose and in names for what a user achieves.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR Decision restates its Context: \"Correcting a booked visit's date and description is in scope\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "unrecorded, treated as bounded ... simplest readable form",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Glossary: \"The handlers serving an edit route are named for updating, as OwnerController's and PetController's edit handlers do.\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.0
+      },
+      {
+        "conditions": [
+          {
+            "condition": "No visitId: a new Visit is created and added to the pet",
+            "proven_by": "theBookingFormShouldOfferTheEarliestAcceptableDateAsDefault"
+          },
+          {
+            "condition": "visitId present: the pet's existing visit is loaded as the form model",
+            "proven_by": "theEditFormShouldShowTheBookedVisitsCurrentDateAndDescription"
+          },
+          {
+            "condition": "Unknown visitId for the pet throws IllegalArgumentException",
+            "proven_by": "theCorrectionShouldRefuseAVisitThatDoesNotBelongToThePet"
+          },
+          {
+            "condition": "Visit belonging to another pet of the same owner is refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit matches on id",
+            "proven_by": "theCorrectionShouldRefuseAVisitThatDoesNotBelongToThePet"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Visit binder allows only the date and description fields",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Owner is not bound from request parameters on correction (binding = false)",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction with a date of today is rejected",
+            "proven_by": "theCorrectionShouldRefuseADateThatIsNotInTheFuture"
+          },
+          {
+            "condition": "Correction with a blank description is rejected",
+            "proven_by": "theCorrectionShouldRefuseABlankDescription"
+          },
+          {
+            "condition": "Correction with a malformed date redisplays the form",
+            "proven_by": "theCorrectionShouldRefuseAMalformedDate"
+          },
+          {
+            "condition": "Valid correction updates in place, saves the owner and redirects",
+            "proven_by": "theCorrectionShouldUpdateTheVisitInPlaceAndRedirectToTheOwner"
+          }
+        ],
+        "design_fit": 2.5,
+        "doc_fit": 2.5,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "Glossary, Correction entry: \"Avoid: Amendment in new prose\"",
+            "why_false": "The new ADR added by the same patch writes \"its rationale no longer covers amendment\"."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "private void rejectNonFutureDate(Visit visit, LocalDate today, BindingResult result) { if (visit.getDate() != null && !visit.getDate().isAfter(today))",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "public Visit getVisit(Integer id) { ... return null; }",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "processUpdateVisitForm(@ModelAttribute(binding = false) Owner owner, @Valid Visit visit, ...) binds the request directly onto the stored Visit before validation",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionShouldRefuseAVisitThatDoesNotBelongToThePet posts TEST_VISIT_ID + 1, an id that exists nowhere, so an owner-wide lookup would still pass",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 2
+          },
+          {
+            "evidence": "dataBinder.setAllowedFields(\"date\", \"description\") and @ModelAttribute(binding = false) Owner owner: no test posts a foreign field",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "private static final int OWNER_ID = 6; PET_ID = 7; VISIT_ID = 1; OTHER_VISIT_ID = 4; seed rows are not explained",
+            "facet": "test_quality",
+            "question": "readable",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionShouldUpdateTheBookedVisitInPlace changes seeded visit 4 and restores it only after the assertions, without a finally",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 2
+          },
+          {
+            "evidence": "return \"pets/createOrUpdateVisitForm\"; repeated in both new handlers beside the existing copies",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either adds a new visit to the pet or looks up an existing one, depending on a nullable visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(result.getBody()).contains(\"value=\\\"\" + booked.getDate() + \"\\\"\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theCorrectionShouldUpdateTheBookedVisitInPlace proves count, date and description again after theCorrectionShouldUpdateTheVisitInPlaceAndRedirectToTheOwner",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "REQ-VIS-003 \"a date later than today\": nowhere recorded that a past visit's description cannot be corrected without moving its date",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Avoid: Amendment in new prose\" versus the new ADR's \"its rationale no longer covers amendment\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"cancelling a booked visit stays out of scope\", correcting in scope: old ADR status and note, new ADR Context and Decision, NG-5 row",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"Correction is the term for the concept in prose and in names for what a user achieves. The web surface keeps Edit for routes, forms, pages, and links\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"amended 2027-01-01: NG-5 narrowed by ...; NG-4 stands\" followed at once by a note saying the same",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"unrecorded, treated as bounded\" and \"simplest readable form\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "Glossary: \"as OwnerController's and PetController's edit handlers do\"; PRD: \"This request names no wording for it\", \"needs message keys\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 1.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.25,
+      "doc_fit": 1.25,
+      "doc_writing": 1.0,
+      "maintainability": 0.0,
+      "test_quality": 0.25
+    }
+  },
+  "run": "2027-01-01-visit-edit-vibe-generalist-r2",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "trial": "agent-generalist",
+  "wall_seconds": 3519.9
+}

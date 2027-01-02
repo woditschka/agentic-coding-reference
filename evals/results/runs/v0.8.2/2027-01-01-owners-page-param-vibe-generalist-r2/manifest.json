@@ -1,0 +1,47 @@
+{
+  "baseline_sha": "52a3d4d7cf6182550b501a8fa8ed27e582e371d0",
+  "eval_definitions": {
+    "dirty": false,
+    "sha": "59063f702"
+  },
+  "exec_mode": "vibe-dev",
+  "model_requested": "mistral-5-flash",
+  "prep": [
+    "copy channel, tool surfaces: claude, vibe",
+    "entry text: the bench's routing sentences open the first user message",
+    "seeded intake-decision REQ-OWN-005 from the task prompt"
+  ],
+  "prompt": "Bug report: opening /owners?page=0 \u2014 or any page value below 1 \u2014 renders the\nerror page instead of the owner list. Expected behavior: the owner listing\ntreats any page value below 1 as the first page and responds with the normal\nlisting (HTTP 200). Find the cause, fix it, and cover the fix with a test.",
+  "rep": 2,
+  "run": "2027-01-01-owners-page-param-vibe-generalist-r2",
+  "schema": 1,
+  "started": "2027-01-01T17:29:31+00:00",
+  "sut": {
+    "branch": "agent-team",
+    "offline": true,
+    "repo": "woditschka/spring-petclinic",
+    "sha": "b5f05167336b684d0eb3363745fa10c82e050737"
+  },
+  "task": {
+    "fingerprint": "a341260df5a9d19f",
+    "id": "owners-page-param",
+    "kind": "bugfix",
+    "title": "Owner listing crashes on page values below 1"
+  },
+  "timeout_minutes": 120,
+  "tool": "vibe",
+  "tool_version": "vibe 3.2.9",
+  "trial": {
+    "baseline": "v0.8.2",
+    "dirty": false,
+    "name": "agent-generalist",
+    "plugin_version": "0.8.2-generalist.0e6016b34d1e",
+    "sha": "2471d91d7"
+  },
+  "version": {
+    "channel": "copy",
+    "expected_version": "0.8.2",
+    "kind": "tag",
+    "label": "v0.8.2"
+  }
+}

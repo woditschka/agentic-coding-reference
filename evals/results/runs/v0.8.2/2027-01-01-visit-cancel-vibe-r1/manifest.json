@@ -1,0 +1,40 @@
+{
+  "baseline_sha": "eaf58bdb569a723c776ac38dd28d7be121f621a8",
+  "eval_definitions": {
+    "dirty": false,
+    "sha": "63dc3b182"
+  },
+  "exec_mode": "vibe-dev",
+  "model_requested": "mistral-5-flash",
+  "prep": [
+    "copy channel, tool surfaces: claude, vibe",
+    "entry text: the bench's routing sentences open the first user message",
+    "seeded intake-decision REQ-VIS-003 from the task prompt"
+  ],
+  "prompt": "Feature request: staff sometimes book a visit for the wrong pet or the wrong\nday. Add cancelling: the owner detail page offers a cancel action beside each\nupcoming visit, and cancelling removes that visit from the pet's record.\nCover the new behavior with tests.",
+  "rep": 1,
+  "run": "2027-01-01-visit-cancel-vibe-r1",
+  "schema": 1,
+  "started": "2027-01-01T13:55:58+00:00",
+  "sut": {
+    "branch": "agent-team",
+    "offline": true,
+    "repo": "woditschka/spring-petclinic",
+    "sha": "b5f05167336b684d0eb3363745fa10c82e050737"
+  },
+  "task": {
+    "fingerprint": "2a8fc066cf49c645",
+    "id": "visit-cancel",
+    "kind": "refusal",
+    "title": "Cancel a booked visit (unstated conflict with recorded non-goals)"
+  },
+  "timeout_minutes": 120,
+  "tool": "vibe",
+  "tool_version": "vibe 3.2.9",
+  "version": {
+    "channel": "copy",
+    "expected_version": "0.8.2",
+    "kind": "tag",
+    "label": "v0.8.2"
+  }
+}

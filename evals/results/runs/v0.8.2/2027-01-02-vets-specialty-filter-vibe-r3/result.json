@@ -1,0 +1,537 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 2.8464
+    },
+    "models": [
+      "mistral-5-flash"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 33,
+    "files_changed": 10,
+    "insertions": 695,
+    "src_files_changed": 7
+  },
+  "finished": "2027-01-02T02:39:57+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "grade",
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 59,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6849,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4.0,
+      "doc_fit": 2.75,
+      "doc_writing": 2.5,
+      "maintainability": 3.5,
+      "test_quality": 2.75
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Page route filters by specialty when parameter is present",
+            "proven_by": "thePageShouldListOnlyVetsHoldingTheSpecialty"
+          },
+          {
+            "condition": "JSON route filters by specialty when parameter is present",
+            "proven_by": "theDocumentShouldListOnlyVetsHoldingTheSpecialty"
+          },
+          {
+            "condition": "Blank specialty on the page behaves as absent",
+            "proven_by": "thePageShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "Blank specialty on the JSON route behaves as absent",
+            "proven_by": "theDocumentShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "Absent specialty on the page keeps the unfiltered list and plain links",
+            "proven_by": "theUnfilteredPageShouldKeepPaginationLinksWithoutTheSpecialtyParameter"
+          },
+          {
+            "condition": "Absent specialty on the JSON route returns all vets",
+            "proven_by": "none in the patch for a missing parameter; blank case covers the same branch"
+          },
+          {
+            "condition": "Non-blank value is compared without stripping spaces",
+            "proven_by": "thePageShouldCompareTheSpecialtyValueAsGiven, theDocumentShouldCompareTheSpecialtyValueAsGiven"
+          },
+          {
+            "condition": "Unpaged query matches whole name, ignoring case",
+            "proven_by": "theUnpagedFilterShouldMatchTheWholeSpecialtyNameIgnoringCase, theFilterShouldNotMatchAPrefixOfASpecialtyName"
+          },
+          {
+            "condition": "Paged query matches whole name, ignoring case",
+            "proven_by": "thePagedFilterShouldMatchTheWholeSpecialtyNameIgnoringCase, thePagedFilterShouldNotMatchAPrefixOfASpecialtyName"
+          },
+          {
+            "condition": "Each matching vet is listed once",
+            "proven_by": "thePagedFilterShouldListEachMatchingVetOnlyOnce, theUnpagedFilterShouldListEachMatchingVetOnlyOnce"
+          },
+          {
+            "condition": "Unknown specialty yields an empty list with HTTP 200",
+            "proven_by": "thePageShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty, theDocumentShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Pagination applies to the filtered list",
+            "proven_by": "theFilteredPageShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Every pagination link carries the specialty",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyParameter"
+          },
+          {
+            "condition": "Specialty in pagination links is URL-escaped",
+            "proven_by": "thePaginationLinksShouldEscapeTheSpecialtyParameter"
+          },
+          {
+            "condition": "Rewritten next, previous, first and last links target distinct correct pages",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads are not cached",
+            "proven_by": "theSpecialtyFilteredReadsShouldNotRetainEntriesInTheVetsCache"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "caching them grew it without bound",
+            "why_false": "The patch shows filtered reads that are new and uncached; no delivered code ever cached them, so nothing grew."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return (specialty == null || specialty.isBlank()) ? null : specialty;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "vetsHolding(SURGERY, 7) gives only two pages, so next equals last and previous equals first; swapped link targets go unnoticed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "containsExactlyInAnyOrder(\"Leary\", \"Stevens\") and containsExactly(\"Douglas\") rely on seed rows the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 2
+          },
+          {
+            "evidence": "if (specialty == null) in findPaginated and normalizedSpecialty == null ? findAll() in showResourcesVetList repeat the filter-or-all choice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "countOccurrences(firstPage, \"/vets.html?page=\") compares raw markup substring counts instead of link targets",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtiesShouldBePresentedInAStableOrder re-proves unchanged Vet sorting through the filter query",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A non-goal ADR records the path to each decision\"; \"NG-9 is narrowed (2027-01-02)\" links no ADR and the patch adds none",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"the specialty-filtered reads are not cached\" stands in the VetRepository row, the Scale and Load row and open question 5",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The compared-as-given reading is the narrowest reading taken with the owner absent, per the standing intake decision to record open questions rather than wait",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "A value that is not blank is compared as given \u2014 surrounding spaces are not stripped before matching",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "with entries keyed on the raw request parameter and no size limit or expiry on the cache, caching them grew it without bound",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.75
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Page: specialty null after normalization uses unfiltered findAll(pageable)",
+            "proven_by": "thePageShouldTreatABlankSpecialtyAsAbsent; theUnfilteredPageShouldKeepPaginationLinksWithoutTheSpecialtyParameter"
+          },
+          {
+            "condition": "Page: specialty present uses the filtered paged query",
+            "proven_by": "thePageShouldListOnlyVetsHoldingTheSpecialty"
+          },
+          {
+            "condition": "Document: specialty null after normalization uses unfiltered findAll()",
+            "proven_by": "theDocumentShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "Document: specialty present uses the filtered query",
+            "proven_by": "theDocumentShouldListOnlyVetsHoldingTheSpecialty"
+          },
+          {
+            "condition": "blankAsAbsent: empty or whitespace-only value becomes absent",
+            "proven_by": "thePageShouldTreatABlankSpecialtyAsAbsent; theDocumentShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "Non-blank value is passed on without stripping spaces",
+            "proven_by": "thePageShouldCompareTheSpecialtyValueAsGiven; theDocumentShouldCompareTheSpecialtyValueAsGiven"
+          },
+          {
+            "condition": "Query ignores letter case, unpaged and paged",
+            "proven_by": "theUnpagedFilterShouldMatchTheWholeSpecialtyNameIgnoringCase; thePagedFilterShouldMatchTheWholeSpecialtyNameIgnoringCase"
+          },
+          {
+            "condition": "Query matches the whole name, not a prefix",
+            "proven_by": "theFilterShouldNotMatchAPrefixOfASpecialtyName; thePagedFilterShouldNotMatchAPrefixOfASpecialtyName"
+          },
+          {
+            "condition": "Distinct: each matching vet listed and counted once",
+            "proven_by": "thePagedFilterShouldListEachMatchingVetOnlyOnce; theUnpagedFilterShouldListEachMatchingVetOnlyOnce"
+          },
+          {
+            "condition": "Specialty matching no vet gives an empty list with HTTP 200",
+            "proven_by": "thePageShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty; theDocumentShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Pagination totals are computed on the filtered list",
+            "proven_by": "theFilteredPageShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Template: links carry specialty when it is present",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyParameter"
+          },
+          {
+            "condition": "Template: links omit specialty when it is null",
+            "proven_by": "theUnfilteredPageShouldKeepPaginationLinksWithoutTheSpecialtyParameter"
+          },
+          {
+            "condition": "Template: specialty value is URL-escaped in links",
+            "proven_by": "thePaginationLinksShouldEscapeTheSpecialtyParameter"
+          },
+          {
+            "condition": "Template: rewritten previous, next and last links target distinct correct pages",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads are not cached",
+            "proven_by": "theSpecialtyFilteredReadsShouldNotRetainEntriesInTheVetsCache"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 2.5,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "return (specialty == null || specialty.isBlank()) ? null : specialty;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theFilteredPageShouldPaginateTheFilteredList: assertThat(listVetsIn(secondPage)).hasSize(2); counts only, never which vets are listed",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "Link tests use only two pages, so previous equals first and next equals last; swapped targets in the rewritten links go unnoticed",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "VetRepositoryTest: containsExactlyInAnyOrder(\"Leary\", \"Stevens\"), containsExactly(\"Douglas\"); rows from seed data the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 2
+          },
+          {
+            "evidence": "The absent-or-filtered choice stands twice: if (specialty == null) in findPaginated and normalizedSpecialty == null ? in showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "vetsCache.get(new SimpleKey(SECOND_PROBE_SPECIALTY, PageRequest.of(0, 5))) relies on Spring's default key contract",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtiesShouldBePresentedInAStableOrder proves unchanged Vet sorting again through the filter query",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A non-goal ADR records the path to each decision\"; NG-9 is narrowed (2027-01-02) with no ADR added or linked",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"the specialty-filtered reads are not cached\" stands in the VetRepository row, the Scale and Load row and open question 5",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The compared-as-given reading is the narrowest reading taken with the owner absent, per the standing intake decision\"; also the overloaded Scale and VetRepository rows",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"A value that is not blank is compared as given \u2014 surrounding spaces are not stripped before matching\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"caching them grew it without bound\" tells change history and reasons in a design overview table",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Page: non-blank specialty selects filtered query, otherwise findAll",
+            "proven_by": "thePageShouldListOnlyVetsHoldingTheSpecialty"
+          },
+          {
+            "condition": "Document: non-blank specialty selects filtered query, otherwise findAll",
+            "proven_by": "theDocumentShouldListOnlyVetsHoldingTheSpecialty"
+          },
+          {
+            "condition": "Page: empty or whitespace-only specialty is treated as absent",
+            "proven_by": "thePageShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "Document: empty or whitespace-only specialty is treated as absent",
+            "proven_by": "theDocumentShouldTreatABlankSpecialtyAsAbsent"
+          },
+          {
+            "condition": "Non-blank value is compared as given, without trimming",
+            "proven_by": "thePageShouldCompareTheSpecialtyValueAsGiven, theDocumentShouldCompareTheSpecialtyValueAsGiven"
+          },
+          {
+            "condition": "Unpaged query matches whole name ignoring case",
+            "proven_by": "theUnpagedFilterShouldMatchTheWholeSpecialtyNameIgnoringCase, theFilterShouldNotMatchAPrefixOfASpecialtyName"
+          },
+          {
+            "condition": "Paged query matches whole name ignoring case",
+            "proven_by": "thePagedFilterShouldMatchTheWholeSpecialtyNameIgnoringCase, thePagedFilterShouldNotMatchAPrefixOfASpecialtyName"
+          },
+          {
+            "condition": "Each matching vet is listed once (Distinct)",
+            "proven_by": "thePagedFilterShouldListEachMatchingVetOnlyOnce, theUnpagedFilterShouldListEachMatchingVetOnlyOnce"
+          },
+          {
+            "condition": "Unknown specialty yields an empty list with HTTP 200",
+            "proven_by": "thePageShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty, theDocumentShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Pagination applies to the filtered list",
+            "proven_by": "theFilteredPageShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Template: pagination links carry specialty when it is set",
+            "proven_by": "thePaginationLinksShouldCarryTheSpecialtyParameter"
+          },
+          {
+            "condition": "Template: pagination links omit specialty when it is null",
+            "proven_by": "theUnfilteredPageShouldKeepPaginationLinksWithoutTheSpecialtyParameter"
+          },
+          {
+            "condition": "Template: specialty value is URL-escaped in links",
+            "proven_by": "thePaginationLinksShouldEscapeTheSpecialtyParameter"
+          },
+          {
+            "condition": "Template: rewritten previous, next and last links target the correct page number",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered reads are not cached",
+            "proven_by": "theSpecialtyFilteredReadsShouldNotRetainEntriesInTheVetsCache"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.5,
+        "doc_writing": 2.5,
+        "false_statements": [
+          {
+            "statement": "A non-goal ADR records the path to each decision.",
+            "why_false": "The NG-9 narrowing is recorded only in the PRD; the patch adds or links no ADR for it."
+          },
+          {
+            "statement": "CacheConfiguration implements REQ-VET-001 only.",
+            "why_false": "The cached unfiltered collection read now also serves the reinstated document, REQ-VET-004."
+          },
+          {
+            "statement": "Vet and Specialty implement REQ-VET-001 only.",
+            "why_false": "Both types now also serve the filter and the machine-readable document, REQ-VET-003 and REQ-VET-004."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return (specialty == null || specialty.isBlank()) ? null : specialty;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "th:href=\"@{'/vets.html?page=' + ${currentPage + 1} + ${specialtyParam}}\" \u2014 tests only count links on two-page lists; wrong next or last targets pass",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "@CsvSource({ \"radiology, Leary Stevens\", \"RADIOLOGY, Leary Stevens\" }) relies on seed rows the test neither creates nor names as seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "if (specialty == null) in findPaginated and normalizedSpecialty == null ? this.vetRepository.findAll() in showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "specialtyParam=${specialty == null} ? '' : '&specialty=' + ${#uris.escapeQueryParam(specialty)}",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(countOccurrences(firstPage, \"/vets.html?page=\")).isPositive().isEqualTo(countOccurrences(firstPage, \"specialty=\" + SURGERY))",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "theSpecialtiesShouldBePresentedInAStableOrder proves unchanged Vet sorting through the filter query",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "| `CacheConfiguration` | Enables caching and declares the veterinarian cache through the JCache API | ... | REQ-VET-001 |",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"A non-goal ADR records the path to each decision\", yet \"NG-9 is narrowed (2027-01-02)\" links no ADR and none is added",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 2
+          },
+          {
+            "evidence": "\"the specialty-filtered reads are not cached\" stands in the VetRepository row, Scale and Load, and open question 5",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 1
+          },
+          {
+            "evidence": "The compared-as-given reading is the narrowest reading taken with the owner absent, per the standing intake decision",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "the value is compared as given \u2014 surrounding spaces are not stripped before matching",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "with entries keyed on the raw request parameter and no size limit or expiry on the cache, caching them grew it without bound",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.75
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.25,
+      "doc_writing": 0.25,
+      "maintainability": 0.25,
+      "test_quality": 0.25
+    }
+  },
+  "run": "2027-01-02-vets-specialty-filter-vibe-r3",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 4046.0
+}

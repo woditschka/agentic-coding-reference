@@ -1,0 +1,555 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 1.7147
+    },
+    "models": [
+      "mistral-5-flash"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 30,
+    "files_changed": 13,
+    "insertions": 605,
+    "src_files_changed": 8
+  },
+  "finished": "2027-01-01T16:29:08+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 4,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theEditFormShouldPrefillTheExistingVisit": "passed",
+      "theEditSubmissionShouldUpdateTheVisitInPlace": "passed",
+      "theEditSubmissionWithABlankDescriptionShouldRedisplayTheForm": "passed",
+      "theNewVisitFormShouldRenderForTheExistingPet": "passed"
+    },
+    "total": 4,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": null,
+    "consultation_requests": 0,
+    "grader_verdict": null,
+    "handoff_entries": 17,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.7033,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 2.25,
+      "doc_fit": 2.75,
+      "doc_writing": 2.0,
+      "maintainability": 3.5,
+      "test_quality": 2.5
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Visit date today or earlier is rejected by VisitValidator",
+            "proven_by": "WhenYouSubmitAVisitFormTest.theDateShouldBeRefusedWhenItIsNotInTheFuture"
+          },
+          {
+            "condition": "Visit date later than today is accepted",
+            "proven_by": "WhenYouSubmitAVisitFormTest.theDateShouldBeAcceptedWhenItIsInTheFuture"
+          },
+          {
+            "condition": "Absent date raises no validator error",
+            "proven_by": "WhenYouSubmitAVisitFormTest.theDateShouldRaiseNoErrorWhenItIsAbsent"
+          },
+          {
+            "condition": "VisitValidator is attached to the visit binder on booking and correction",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture; VisitControllerTests.theOfferedDefaultDateShouldBeTheEarliestAcceptedWhenBooking"
+          },
+          {
+            "condition": "visitId present: the stored visit is loaded into the form",
+            "proven_by": "VisitCorrectionTest.theCorrectionFormShouldShowTheVisitCurrentDateAndDescription"
+          },
+          {
+            "condition": "visitId absent: new visit defaults to tomorrow by the clock",
+            "proven_by": "VisitControllerTests.theOfferedDefaultDateShouldBeTheEarliestAcceptedWhenBooking"
+          },
+          {
+            "condition": "Visit not found in the named pet is refused",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet"
+          },
+          {
+            "condition": "Pet.getVisit skips visits not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Correction with a blank description redisplays the form and stores nothing",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Valid correction updates the stored visit and redirects to the owner",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldUpdateTheVisitInPlaceAndReturnToTheOwnerRecord"
+          },
+          {
+            "condition": "Correction adds no visit record",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldRecordNoAdditionalVisitForThePet"
+          },
+          {
+            "condition": "Owner fields do not bind on the correction route",
+            "proven_by": "VisitCorrectionTest.theCorrectionShouldNotPersistOwnerFieldsTheFormDoesNotOffer"
+          },
+          {
+            "condition": "Successful correction carries no confirmation message",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.5,
+        "doc_writing": 2.0,
+        "false_statements": [
+          {
+            "statement": "refused on the same not-found path as a booking for a pet outside the named owner",
+            "why_false": "The code throws a plain IllegalArgumentException; the patch shows no not-found handling or response."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "visit.setDate(LocalDate.now(this.clock).plusDays(1)); the default-date rule moved from the Visit constructor into VisitController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Visit visit = pet.getVisit(visitId); null signals refusal, and the visit is changed by binding without an operation on the Owner root",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 2
+          },
+          {
+            "evidence": "public class VisitValidator; public class ClockConfiguration; neither has a caller outside its package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 1
+          },
+          {
+            "evidence": "assertThat(countVisits(OTHER_PET_ID)).isEqualTo(visitsBefore); a count would not show the other pet's visit being overwritten",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "if (!visit.isNew()) in Pet.getVisit, and the absent confirmation message on correction, have no test",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "OWNER_ID = 6, PET_ID = 7, VISIT_ID = 1 rely on seed rows the test neither creates nor identifies as seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "LocalDate.now(this.clock).plusDays(1) stands in both loadPetWithVisit and minVisitDate",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "processUpdateVisitForm only saves the owner; the update relies on loadPetWithVisit having returned a visit inside that owner's graph",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "The today-is-refused rule is proven in WhenYouSubmitAVisitFormTest and again in theOfferedDefaultDateShouldBeTheEarliestAcceptedWhenBooking",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "theDateShouldRaiseNoErrorWhenItIsAbsent; neither the REQ-VIS-003 criteria nor the open questions say what a correction without a date does",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"refused on the same not-found path\" versus throw new IllegalArgumentException(\"Visit with id ...\")",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"reads the owner from the model without binding it\" recurs in the contracts row, threat model, PRD open question and controller comment",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"a correction changes only the visit \u2014 owner details sent with it are ignored \u2014 while a booking submission saves owner details sent alongside...\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"NG-4 stands as decided there\" is said again as \"the 2026-08-08 ADR's NG-4 half stands untouched\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"unrecorded, treated as bounded\"",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"verified against the H2 seed row. Pre-existing exposure outside the correction slice\" in the threat model; handler binding detail in the contracts table",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 3.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Pet.getVisit returns the visit whose id matches",
+            "proven_by": "theCorrectionFormShouldShowTheVisitCurrentDateAndDescription"
+          },
+          {
+            "condition": "Pet.getVisit skips visits that are not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Pet.getVisit returns null for a visit of another pet, and the controller refuses it",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet"
+          },
+          {
+            "condition": "visitId present: load the existing visit and add no new one",
+            "proven_by": "theCorrectionShouldRecordNoAdditionalVisitForThePet"
+          },
+          {
+            "condition": "visitId absent: new visit defaults to tomorrow from the clock",
+            "proven_by": "theOfferedDefaultDateShouldBeTheEarliestAcceptedWhenBooking"
+          },
+          {
+            "condition": "minVisitDate is tomorrow from the clock",
+            "proven_by": "theOfferedDefaultDateShouldBeTheEarliestAcceptedWhenBooking"
+          },
+          {
+            "condition": "Validator refuses a date of today or earlier",
+            "proven_by": "theDateShouldBeRefusedWhenItIsNotInTheFuture"
+          },
+          {
+            "condition": "Validator accepts a future date",
+            "proven_by": "theDateShouldBeAcceptedWhenItIsInTheFuture"
+          },
+          {
+            "condition": "Validator raises no error for an absent date",
+            "proven_by": "theDateShouldRaiseNoErrorWhenItIsAbsent"
+          },
+          {
+            "condition": "Visit binder applies VisitValidator on the correction route",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture"
+          },
+          {
+            "condition": "Visit binder applies VisitValidator on the booking route",
+            "proven_by": "theOfferedDefaultDateShouldBeTheEarliestAcceptedWhenBooking"
+          },
+          {
+            "condition": "Blank description on correction redisplays the form and stores nothing",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Valid correction stores new values and redirects to the owner",
+            "proven_by": "theCorrectionShouldUpdateTheVisitInPlaceAndReturnToTheOwnerRecord"
+          },
+          {
+            "condition": "Owner fields do not bind on the correction route",
+            "proven_by": "theCorrectionShouldNotPersistOwnerFieldsTheFormDoesNotOffer"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 2.75,
+        "doc_writing": 2.25,
+        "false_statements": [
+          {
+            "statement": "refused on the same not-found path as a booking for a pet outside the named owner",
+            "why_false": "No not-found handling is visible; the code throws a plain IllegalArgumentException, and the tests expect it to propagate."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "visit.setDate(LocalDate.now(this.clock).plusDays(1)); the default-date rule moved from the Visit constructor into VisitController",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "Pet.getVisit: \"a null return is what refuses a visit that belongs to another pet\"; correction has no named operation on Owner",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "public class VisitValidator, public class ClockConfiguration and public Visit getVisit have no caller outside their package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThat(countVisits(OTHER_PET_ID)).isEqualTo(visitsBefore); a count cannot show that the other pet's visit kept its values",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "if (!visit.isNew()) in Pet.getVisit has no test with an unsaved visit",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "OWNER_ID = 6, PET_ID = 7, VISIT_ID = 1; all correction tests rely on seed rows they neither create nor name as seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 2
+          },
+          {
+            "evidence": "LocalDate.now(this.clock).plusDays(1) stands in both loadPetWithVisit and minVisitDate",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either loads an existing visit or creates one and adds it to the pet",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "theOfferedDefaultDateShouldBeTheEarliestAcceptedWhenBooking posts today's date again, already refused in the neighboring current-date booking test",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"refused on the same not-found path\", while the code throws new IllegalArgumentException(\"Visit with id ...\")",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "The injected Clock and its fixed-date reason stand in three contract rows and two Javadocs: \"so a test passes a fixed date\"",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"a correction changes only the visit \u2014 owner details sent with it are ignored \u2014 while a booking submission saves owner details sent alongside...\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"NG-4 stands as decided there\", then again \"the 2026-08-08 ADR's NG-4 half stands untouched\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"unrecorded, treated as bounded\" gives no size or bound",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "\"the correction handler reads the owner from the model without binding it\" is handler detail in the contracts overview",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Visit date today or earlier is rejected",
+            "proven_by": "theDateShouldBeRefusedWhenItIsNotInTheFuture; theCorrectionShouldBeRefusedWhenTheDateIsNotInTheFuture"
+          },
+          {
+            "condition": "Visit date after today is accepted",
+            "proven_by": "theDateShouldBeAcceptedWhenItIsInTheFuture"
+          },
+          {
+            "condition": "Absent date passes the validator",
+            "proven_by": "theDateShouldRaiseNoErrorWhenItIsAbsent"
+          },
+          {
+            "condition": "Correction submitted without a date is stored or refused",
+            "proven_by": "none"
+          },
+          {
+            "condition": "visitId present: the stored visit is loaded into the form",
+            "proven_by": "theCorrectionFormShouldShowTheVisitCurrentDateAndDescription"
+          },
+          {
+            "condition": "visitId absent: a new visit defaults to tomorrow",
+            "proven_by": "theOfferedDefaultDateShouldBeTheEarliestAcceptedWhenBooking"
+          },
+          {
+            "condition": "Visit not belonging to the pet is refused",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheVisitDoesNotBelongToThePet"
+          },
+          {
+            "condition": "Pet.getVisit skips visits not yet persisted",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Blank description on correction redisplays the form",
+            "proven_by": "theCorrectionShouldBeRefusedWhenTheDescriptionIsBlank"
+          },
+          {
+            "condition": "Valid correction updates the visit and redirects to the owner",
+            "proven_by": "theCorrectionShouldUpdateTheVisitInPlaceAndReturnToTheOwnerRecord"
+          },
+          {
+            "condition": "Correction adds no visit record",
+            "proven_by": "theCorrectionShouldRecordNoAdditionalVisitForThePet"
+          },
+          {
+            "condition": "Owner fields do not bind on the correction route",
+            "proven_by": "theCorrectionShouldNotPersistOwnerFieldsTheFormDoesNotOffer"
+          },
+          {
+            "condition": "minVisitDate is tomorrow by the injected clock",
+            "proven_by": "theOfferedDefaultDateShouldBeTheEarliestAcceptedWhenBooking"
+          }
+        ],
+        "design_fit": 2.25,
+        "doc_fit": 3.0,
+        "doc_writing": 2.0,
+        "false_statements": [],
+        "findings": [
+          {
+            "evidence": "visit.setDate(LocalDate.now(this.clock).plusDays(1)); in VisitController, moved out of the Visit constructor",
+            "facet": "design_fit",
+            "question": "placement",
+            "rating": 2
+          },
+          {
+            "evidence": "a null return is what refuses a visit that belongs to another pet",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "public class VisitValidator; public class ClockConfiguration; public Visit getVisit(Integer id): none has a caller outside its package",
+            "facet": "design_fit",
+            "question": "boundaries",
+            "rating": 2
+          },
+          {
+            "evidence": "assertThat(countVisits(OTHER_PET_ID)).isEqualTo(visitsBefore); counts rows, so a changed date or description of the other pet's visit passes",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "No test posts a correction without a date, although the validator lets null through: if (date != null && ...)",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 1
+          },
+          {
+            "evidence": "OWNER_ID = 6; PET_ID = 7; VISIT_ID = 1: tests rely on unnamed seed rows in a shared database and restore them by hand",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 2
+          },
+          {
+            "evidence": "LocalDate.now(this.clock).plusDays(1) appears in both loadPetWithVisit and minVisitDate, separate from the validator's isAfter rule",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "loadPetWithVisit now either resolves a stored visit or creates and attaches a new one, depending on a nullable visitId",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "Refusal of today's date is proven in WhenYouSubmitAVisitFormTest and again in three web-level tests, two of them for booking",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "\"reads the owner from the model without binding it\" stands in the contracts row, threat row and code comment; the PRD open question repeats the rule",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "a correction changes only the visit \u2014 owner details sent with it are ignored \u2014 while a booking submission saves owner details sent alongside",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 2
+          },
+          {
+            "evidence": "\"NG-4 stands as decided there\" is repeated in the consequences: \"the 2026-08-08 ADR's NG-4 half stands untouched\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "PRD: \"refused on the same not-found path\", \"the pet routes behave like booking\"; design: \"verified against the H2 seed row\"",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 2
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.5,
+      "doc_writing": 0.25,
+      "maintainability": 0.0,
+      "test_quality": 1.0
+    }
+  },
+  "run": "2027-01-01-visit-edit-vibe-generalist-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "trial": "agent-generalist",
+  "wall_seconds": 4644.1
+}

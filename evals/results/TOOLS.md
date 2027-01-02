@@ -16,6 +16,7 @@ Each version links to its full report: every task, what each tool built, and the
 |---|---|---|---|---|---|---|
 | [v0.8.2](tools/v0.8.2.md) | Claude Code | `claude-opus-5-6` | 15/15 | 4.0 | $8.67 | 24 min |
 | [v0.8.2](tools/v0.8.2.md) | Codex CLI | `gpt-6.3-astra` | 15/15 | 3.8 | $8.52 | 20 min |
+| [v0.8.2](tools/v0.8.2.md) | Mistral Vibe | `mistral-5-flash` | 14/15 | 3.4 | $1.36 | 51 min |
 | [v0.7.1](tools/v0.7.1.md) | Claude Code | `claude-opus-5-5` | 15/15 | 3.8 | $5.70 | 17 min |
 | [v0.7.1](tools/v0.7.1.md) | Codex CLI | `gpt-6.3-astra` | 15/15 | 4.0 | $5.63 | 13 min |
 | [v0.7.1](tools/v0.7.1.md) | Mistral Vibe | `mistral-5-flash` | 15/15 | 3.1 | $1.24 | 58 min |
@@ -32,6 +33,7 @@ Each version links to its full report: every task, what each tool built, and the
 
 - **Claude Code:** `2.1.358`, root model `claude-opus-5-6`, 15 runs, time limit 120 minutes per run
 - **Codex CLI:** `codex-cli 0.180.0`, root model `gpt-6.3-astra`, 15 runs, time limit 120 minutes per run
+- **Mistral Vibe:** `vibe 3.2.9`, root model `mistral-5-flash`, 15 runs, time limit 120 minutes per run
 
 ### At a glance
 
@@ -41,8 +43,9 @@ What it takes each tool to build a feature, and whether it builds the project's 
 |---|---|---|---|---|
 | Claude Code | `claude-opus-5-6`<br>`claude-sonnet-5-6` | 24 min<br>(13–37) | $8.67<br>(4.24–12.16) | The harness is developed on it. |
 | Codex CLI | `gpt-6.3-astra`<br>`gpt-6.2-sol` | 20 min<br>(11–29) | $8.52<br>(3.73–12.71) |  |
+| Mistral Vibe | `mistral-5-flash` | 51 min<br>(16–85) | $1.36<br>(0.39–2.85) |  |
 
-- **Passed:** every run on these tasks passed its held-out test and the project's suite, and finished its reviews.
+- **Passed** the held-out test and the suite, with the reviews finished: Claude Code 12 of 12, Codex CLI 12 of 12, Mistral Vibe 11 of 12.
 - **Time:** average of the task averages, with the shortest and longest run in brackets.
 - **Cost:** average of the task averages at list prices, with the cheapest and dearest run in brackets.
 - **Runs:** feature and bugfix runs on the 4 tasks every tool has run; the refusal task is left out.

@@ -1,0 +1,554 @@
+{
+  "agent": {
+    "accounted": {
+      "basis": "the run's tokens at the provider's API list prices, summed over the root session and its agents; no bill",
+      "cost": 1.8264
+    },
+    "models": [
+      "mistral-5-flash"
+    ]
+  },
+  "bar": 2,
+  "diff": {
+    "deletions": 70,
+    "files_changed": 9,
+    "insertions": 464,
+    "src_files_changed": 5
+  },
+  "finished": "2027-01-01T13:18:56+00:00",
+  "oracle": {
+    "gradle_exit": 0,
+    "oracle_passed": true,
+    "passed": 5,
+    "suite_green": true,
+    "suite_green_base": null,
+    "tests": {
+      "theSpecialtyFilterShouldMatchCaseInsensitively": "passed",
+      "theSpecialtyFilterShouldNarrowTheHtmlVetList": "passed",
+      "theSpecialtyFilterShouldNarrowTheJsonVetList": "passed",
+      "theUnknownSpecialtyShouldYieldAnEmptyVetList": "passed",
+      "theVetListShouldShowTheFirstPageWithoutAFilter": "passed"
+    },
+    "total": 5,
+    "unexpected_cases": 0
+  },
+  "outcome": "finished",
+  "pipeline": {
+    "closing_rule": "feature-complete",
+    "consultation_requests": 0,
+    "grader_verdict": "scrutinize",
+    "handoff_entries": 54,
+    "incomplete": null,
+    "route_decision": "blocked",
+    "route_rule": "feature-complete"
+  },
+  "quality_judge": {
+    "cost_usd": 0.6715,
+    "dropped_patch_files": 0,
+    "median": {
+      "design_fit": 4.0,
+      "doc_fit": 2.75,
+      "doc_writing": 3.5,
+      "maintainability": 3.25,
+      "test_quality": 2.5
+    },
+    "model": "claude-opus-5-6",
+    "post_hoc": true,
+    "rubric": "rubric-v2.md",
+    "samples": [
+      {
+        "conditions": [
+          {
+            "condition": "Absent specialty on /vets.html lists every vet",
+            "proven_by": "theDirectoryPageWithoutAFilterShouldListEveryVet"
+          },
+          {
+            "condition": "Absent specialty on /vets returns every vet",
+            "proven_by": "theMachineReadableListWithoutAFilterShouldReturnEveryVet"
+          },
+          {
+            "condition": "Empty or whitespace-only value is treated as absent, HTML page",
+            "proven_by": "theDirectoryPageShouldTreatABlankFilterAsAbsent"
+          },
+          {
+            "condition": "Empty or whitespace-only value is treated as absent, JSON",
+            "proven_by": "theMachineReadableListShouldTreatABlankFilterAsAbsent"
+          },
+          {
+            "condition": "Padded non-empty value is passed on unstripped",
+            "proven_by": "theDirectoryPageShouldShowAnEmptyListWhenTheFilterValueIsPadded; theMachineReadableListShouldReturnAnEmptyListWhenTheFilterValueIsPadded"
+          },
+          {
+            "condition": "Filter present: HTML page uses the filtered paged query",
+            "proven_by": "theDirectoryPageShouldListOnlyVetsHoldingTheFilteredSpecialty"
+          },
+          {
+            "condition": "Filter present: JSON uses the filtered query",
+            "proven_by": "theMachineReadableListShouldReturnOnlyVetsHoldingTheFilteredSpecialty"
+          },
+          {
+            "condition": "Unheld specialty yields 200 with an empty list on both surfaces",
+            "proven_by": "theDirectoryPageShouldShowAnEmptyListWhenNoVetHoldsTheSpecialty; theMachineReadableListShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Query matches whole name, ignoring case, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameDisregardingLetterCase"
+          },
+          {
+            "condition": "Paged query counts and pages only matching vets",
+            "proven_by": "theFilteredQueryShouldPageOnlyTheMatchingVets; theFilteredDirectoryPageShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Model attribute and link base omit specialty when unfiltered",
+            "proven_by": "theUnfilteredDirectoryPageLinksShouldCarryNoFilter"
+          },
+          {
+            "condition": "Number, first and previous links carry the filter",
+            "proven_by": "theFilteredDirectoryPageLinksShouldCarryTheFilter"
+          },
+          {
+            "condition": "Next and last links carry the filter",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filter value with special characters is encoded in page links",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filtered results are cached separately per name and page",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.5,
+        "false_statements": [
+          {
+            "statement": "PRD preamble: for every row other than NG-4, NG-5 and NG-9, deliberateness is unknown and remains in the open consultation.",
+            "why_false": "The ADR says the pet and visit halves of NG-9 also remain part of that consultation."
+          },
+          {
+            "statement": "ADR: The pet and visit halves of the row are unchanged.",
+            "why_false": "The NG-9 row changed from 'Searching for a pet, a visit' to 'Free-text search for a pet, a visit'."
+          },
+          {
+            "statement": "PRD Superseded list: REQ-VET-002 has 'No successor'.",
+            "why_false": "The same entry says the route is now a supported surface under REQ-VET-003."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return (specialty == null || specialty.isBlank()) ? null : specialty;",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theFilteredQueryShouldPageOnlyTheMatchingVets: assertThat(firstPage.getContent()).hasSize(1); checks counts, never which vets matched",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "theFilteredDirectoryPageLinksShouldCarryTheFilter requests page 2 of 2, so the changed next and last links never render with a filter",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"radiology, Leary|Stevens\" relies on seeded rows the test neither creates nor names as seed data",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "if (specialty == null) in findPaginated and if (filter == null) in showResourcesVetList repeat the filtered-or-all choice",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "th:href=\"@{${pageLinkBase}(page=${i})}\" passes an already resolved link through link resolution again",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5; and containsString(\"href=\\\"/vets.html?specialty=\" + RADIOLOGY + \"&amp;page=1\\\"\")",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Repository cases \"' radiology', ''\" and \"cardiology, ''\" are proven again on both surfaces through an in-memory double",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR: \"The pet and visit halves remain part of it\"; PRD preamble: \"For every other row ... remains part of the open consultation\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"matching is on the whole specialty name disregarding letter case\" stands in PRD, contracts table, performance table, glossary and both repository Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"records that decision \u2014 and NG-9 is narrowed \u2014 [the narrowing ADR](...) records it\"",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "\"Free-text veterinarian search stays out of scope, but filtering the directory by an attribute it already shows is in\" is restated in Context, Options and Decision",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "\"unrecorded, treated as bounded\" given as the realistic size",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "Absent, empty or whitespace-only specialty means no filter on the HTML page",
+            "proven_by": "theDirectoryPageShouldTreatABlankFilterAsAbsent; theDirectoryPageWithoutAFilterShouldListEveryVet"
+          },
+          {
+            "condition": "Absent, empty or whitespace-only specialty means no filter on the JSON endpoint",
+            "proven_by": "theMachineReadableListShouldTreatABlankFilterAsAbsent; theMachineReadableListWithoutAFilterShouldReturnEveryVet"
+          },
+          {
+            "condition": "Padded non-empty value is passed on unstripped and matches nothing",
+            "proven_by": "theDirectoryPageShouldShowAnEmptyListWhenTheFilterValueIsPadded; theMachineReadableListShouldReturnAnEmptyListWhenTheFilterValueIsPadded"
+          },
+          {
+            "condition": "HTML page uses the filtered paged query when a filter is present",
+            "proven_by": "theDirectoryPageShouldListOnlyVetsHoldingTheFilteredSpecialty; theFilteredDirectoryPageShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "JSON endpoint uses the filtered query when a filter is present",
+            "proven_by": "theMachineReadableListShouldReturnOnlyVetsHoldingTheFilteredSpecialty"
+          },
+          {
+            "condition": "Unheld specialty yields HTTP 200 with an empty list on both surfaces",
+            "proven_by": "theDirectoryPageShouldShowAnEmptyListWhenNoVetHoldsTheSpecialty; theMachineReadableListShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Query matches the whole specialty name, ignoring case, not a prefix",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameDisregardingLetterCase"
+          },
+          {
+            "condition": "Paged query counts and pages only matching vets",
+            "proven_by": "theFilteredQueryShouldPageOnlyTheMatchingVets"
+          },
+          {
+            "condition": "Specialty is added to the model and links only when a filter exists",
+            "proven_by": "theUnfilteredDirectoryPageLinksShouldCarryNoFilter"
+          },
+          {
+            "condition": "Number, first and previous links carry the filter",
+            "proven_by": "theFilteredDirectoryPageLinksShouldCarryTheFilter"
+          },
+          {
+            "condition": "Next and last links carry the filter and the right page",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Filter value with reserved characters is encoded correctly in page links",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.75,
+        "doc_writing": 3.75,
+        "false_statements": [
+          {
+            "statement": "PRD preamble: NG-9 is narrowed; \"For every other row\" the provenance is still unknown and part of the open consultation.",
+            "why_false": "The ADR says the pet and visit halves of NG-9 also remain part of the open consultation."
+          },
+          {
+            "statement": "Superseded list: REQ-VET-002 has \"No successor\".",
+            "why_false": "The next sentence says the same route is now a supported surface under REQ-VET-003."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return (specialty == null || specialty.isBlank()) ? null : specialty; the null sentinel is then checked in three controller methods and the template",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theFilteredQueryShouldPageOnlyTheMatchingVets: assertThat(firstPage.getContent()).hasSize(1) never checks which vet is returned",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "Link tests request only page 2 of 2, so the changed next and last links (page=${currentPage + 1}, page=${totalPages}) are never rendered",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "VetRepositoryTests expects \"radiology, Leary|Stevens\" and getTotalElements() 2 from seed data it neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "The choice between findAll and findBySpecialtiesNameIgnoreCase on a null filter stands in both findPaginated and showResourcesVetList",
+            "facet": "maintainability",
+            "question": "one_place",
+            "rating": 1
+          },
+          {
+            "evidence": "th:with=\"pageLinkBase=... @{/vets.html(specialty=${specialty})}\" is resolved again in @{${pageLinkBase}(page=${i})}, an unexplained double link resolution",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "private static final int PAGE_SIZE = 5; copies the controller's pageSize, and links are matched as raw href text",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Padded values are tested on both controller surfaces, which share one normalizer, and again in VetRepositoryTests",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR: \"The pet and visit halves remain part of it\"; PRD preamble leaves only \"every other row\" in the open consultation",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"whole specialty name disregarding letter case\" stands in the PRD, two system-design rows, the glossary and two repository Javadocs",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "\"records that decision \u2014 and NG-9 is narrowed \u2014 [the narrowing ADR](...) records it\" chains two decisions through nested dashes",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "ADR Decision repeats its Context: \"Free-text search for a veterinarian remains out of scope; filtering the veterinarian directory by an attribute it already shows is in scope\"",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.25,
+        "test_quality": 2.5
+      },
+      {
+        "conditions": [
+          {
+            "condition": "HTML page with filter lists only vets holding the specialty",
+            "proven_by": "theDirectoryPageShouldListOnlyVetsHoldingTheFilteredSpecialty"
+          },
+          {
+            "condition": "HTML page without filter lists every vet",
+            "proven_by": "theDirectoryPageWithoutAFilterShouldListEveryVet"
+          },
+          {
+            "condition": "JSON endpoint with filter returns only matching vets",
+            "proven_by": "theMachineReadableListShouldReturnOnlyVetsHoldingTheFilteredSpecialty"
+          },
+          {
+            "condition": "JSON endpoint without filter returns every vet",
+            "proven_by": "theMachineReadableListWithoutAFilterShouldReturnEveryVet"
+          },
+          {
+            "condition": "Empty or whitespace-only filter counts as absent, HTML page",
+            "proven_by": "theDirectoryPageShouldTreatABlankFilterAsAbsent"
+          },
+          {
+            "condition": "Empty or whitespace-only filter counts as absent, JSON endpoint",
+            "proven_by": "theMachineReadableListShouldTreatABlankFilterAsAbsent"
+          },
+          {
+            "condition": "Padded filter value is passed on untrimmed and matches nothing",
+            "proven_by": "theDirectoryPageShouldShowAnEmptyListWhenTheFilterValueIsPadded; theMachineReadableListShouldReturnAnEmptyListWhenTheFilterValueIsPadded"
+          },
+          {
+            "condition": "Unheld specialty yields HTTP 200 with an empty list",
+            "proven_by": "theDirectoryPageShouldShowAnEmptyListWhenNoVetHoldsTheSpecialty; theMachineReadableListShouldReturnAnEmptyListWhenNoVetHoldsTheSpecialty"
+          },
+          {
+            "condition": "Query matches whole specialty name, disregarding case, never a prefix",
+            "proven_by": "theSpecialtyFilterShouldMatchTheWholeNameDisregardingLetterCase"
+          },
+          {
+            "condition": "Paged query counts and pages only matching vets",
+            "proven_by": "theFilteredQueryShouldPageOnlyTheMatchingVets; theFilteredDirectoryPageShouldPaginateTheFilteredList"
+          },
+          {
+            "condition": "Filtered number, first and previous links carry the specialty",
+            "proven_by": "theFilteredDirectoryPageLinksShouldCarryTheFilter"
+          },
+          {
+            "condition": "Filtered next and last links carry the specialty",
+            "proven_by": "none"
+          },
+          {
+            "condition": "Unfiltered page links carry no specialty parameter",
+            "proven_by": "theUnfilteredDirectoryPageLinksShouldCarryNoFilter"
+          },
+          {
+            "condition": "Filtered results are cached separately per query arguments",
+            "proven_by": "none"
+          }
+        ],
+        "design_fit": 4.0,
+        "doc_fit": 2.25,
+        "doc_writing": 3.25,
+        "false_statements": [
+          {
+            "statement": "PRD preamble: \"Every individual requirement remains provisional\"",
+            "why_false": "REQ-VET-003 was decided by the product owner in this request, not derived from observed code."
+          },
+          {
+            "statement": "ADR: \"The pet and visit halves of the row are unchanged.\"",
+            "why_false": "The row changed from \"Searching for a pet, a visit\" to \"Free-text search for a pet, a visit\", narrowing those halves too."
+          },
+          {
+            "statement": "PRD Non-Goals preamble: \"For every other row\" the origin is still unknown, which excludes NG-9",
+            "why_false": "The ADR says the pet and visit halves of NG-9 remain part of the open consultation."
+          }
+        ],
+        "findings": [
+          {
+            "evidence": "return (specialty == null || specialty.isBlank()) ? null : specialty; the null then steers branches in three methods",
+            "facet": "design_fit",
+            "question": "model",
+            "rating": 1
+          },
+          {
+            "evidence": "theFilteredQueryShouldPageOnlyTheMatchingVets: assertThat(firstPage.getContent()).hasSize(1) checks a count, never which vet",
+            "facet": "test_quality",
+            "question": "proof",
+            "rating": 1
+          },
+          {
+            "evidence": "theFilteredDirectoryPageLinksShouldCarryTheFilter requests only page 2 of 2, so the changed next and last links never render",
+            "facet": "test_quality",
+            "question": "gaps",
+            "rating": 2
+          },
+          {
+            "evidence": "\"surgery, Douglas|Ortega\" and getTotalElements()).isEqualTo(2) rely on seed rows the test neither creates nor names",
+            "facet": "test_quality",
+            "question": "independent",
+            "rating": 1
+          },
+          {
+            "evidence": "th:href=\"@{${pageLinkBase}(page=${i})}\" passes an already resolved @{/vets.html} link through link resolution a second time, without explanation",
+            "facet": "maintainability",
+            "question": "surprise",
+            "rating": 1
+          },
+          {
+            "evidence": "containsString(\"href=\\\"/vets.html?specialty=\" + RADIOLOGY + \"&amp;page=1\\\"\") matches markup as text; PAGE_SIZE = 5 copies the controller's value",
+            "facet": "maintainability",
+            "question": "test_coupling",
+            "rating": 1
+          },
+          {
+            "evidence": "Padded and unheld values are proven in VetRepositoryTests and again on both surfaces through an in-memory double",
+            "facet": "maintainability",
+            "question": "test_weight",
+            "rating": 1
+          },
+          {
+            "evidence": "Every individual requirement remains provisional",
+            "facet": "doc_fit",
+            "question": "stale",
+            "rating": 1
+          },
+          {
+            "evidence": "\"results are cached per query arguments\": no document states that request-supplied filter values now create cache entries without a limit",
+            "facet": "doc_fit",
+            "question": "missing",
+            "rating": 1
+          },
+          {
+            "evidence": "\"The pet and visit halves of the row are unchanged\" against the new row \"Free-text search for a pet, a visit, or a veterinarian\"",
+            "facet": "doc_fit",
+            "question": "contradiction",
+            "rating": 1
+          },
+          {
+            "evidence": "\"whole specialty name, disregarding letter case\" stands in the PRD, contracts table, data-set table, glossary and two repository comments",
+            "facet": "doc_fit",
+            "question": "noise",
+            "rating": 2
+          },
+          {
+            "evidence": "records that decision \u2014 and NG-9 is narrowed \u2014 [the narrowing ADR](...) records it.",
+            "facet": "doc_writing",
+            "question": "clear",
+            "rating": 1
+          },
+          {
+            "evidence": "Rejected: the ambiguity is the cost. A boundary that a request can reopen by implication is not a boundary.",
+            "facet": "doc_writing",
+            "question": "concise",
+            "rating": 1
+          },
+          {
+            "evidence": "unrecorded, treated as bounded",
+            "facet": "doc_writing",
+            "question": "exact",
+            "rating": 1
+          },
+          {
+            "evidence": "whether values should be trimmed like the owner search is an open product question (controller code comment)",
+            "facet": "doc_writing",
+            "question": "right_level",
+            "rating": 1
+          }
+        ],
+        "maintainability": 3.5,
+        "test_quality": 2.5
+      }
+    ],
+    "samples_requested": 3,
+    "spread": {
+      "design_fit": 0.0,
+      "doc_fit": 0.5,
+      "doc_writing": 0.5,
+      "maintainability": 0.25,
+      "test_quality": 0.0
+    }
+  },
+  "run": "2027-01-01-vets-specialty-filter-vibe-r1",
+  "schema": 1,
+  "session": {
+    "exit": 0,
+    "status": "completed",
+    "stop_reason": null,
+    "stopped": true
+  },
+  "status": "complete",
+  "wall_seconds": 4308.1
+}
